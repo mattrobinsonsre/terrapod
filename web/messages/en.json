@@ -28,6 +28,7 @@
     "apiTokens": "API Tokens",
     "sessions": "Sessions",
     "slackLinks": "Slack links",
+    "vcsIdentities": "VCS identities",
     "logOut": "Log out",
     "darkTheme": "Dark theme",
     "lightTheme": "Light theme",
@@ -435,6 +436,78 @@
       "errors": {
         "load": "Could not load your Slack links.",
         "revoke": "Could not revoke that Slack link."
+      }
+    },
+    "vcsIdentities": {
+      "title": "VCS identities",
+      "description": "VCS accounts you have said may act as you on pull-request comments, each held to the roles you pinned. Revoke any you no longer use or do not recognize.",
+      "whatItIs": "A link lets one GitHub or GitLab account act as you on pull-request comment commands, and nowhere else: it is never a way to sign in, and the API, this UI and the CLI never accept it.",
+      "notHonouredYet": "Nothing acts through a link until the pull-request comment commands honor it. Until then, who may run a comment command is still decided by push access to the repository.",
+      "noHosts": "No VCS connection is configured, so there is no host to link an account on yet. An administrator can add one under VCS connections.",
+      "empty": "You have not linked any VCS account.",
+      "declared": "Linked {login} on {host}.",
+      "mismatch": "Linked, but to a different account than the one you checked: {login} on {host} (id {id}). The login now names someone else. If this is not your account, revoke the link now.",
+      "revoke": "Revoke",
+      "revoking": "Revoking…",
+      "revokeLabel": "Revoke the link for {login} on {host}",
+      "confirmRevoke": "Revoke the link for {login} on {host}? That account will no longer act as you. To link it again you would have to declare it again.",
+      "form": {
+        "heading": "Link a VCS account",
+        "host": "Host",
+        "login": "Login",
+        "loginPlaceholder": "your-username",
+        "loginHelp": "Your username on that host. Terrapod looks up the account''s numeric id, and the link is tied to that id, so a renamed or reused login never inherits it.",
+        "preview": "Look up account",
+        "previewing": "Looking up…",
+        "back": "Choose another account",
+        "declare": "Link this account",
+        "declaring": "Linking…"
+      },
+      "preview": {
+        "heading": "Check that this is your account before you link it",
+        "avatarAlt": "Avatar of {login}",
+        "noName": "No display name",
+        "id": "{provider} id {id}",
+        "notVerified": "Terrapod checks that this account exists and belongs to a person, not that it is yours. Link only an account you control."
+      },
+      "pin": {
+        "legend": "Pinned roles: the most this link may ever do",
+        "help": "The pin is a ceiling: the link can never do more than you can, nor more than the roles you tick here, and a role you lose stops counting at once. Tick the narrowest roles you need from a pull request.",
+        "ownerNote": "Admin you hold on a workspace because you own it never passes through a link.",
+        "assignedOnly": "Only roles assigned to you in Terrapod can be pinned. A role your identity provider grants at sign-in is listed here too, but it will be refused.",
+        "adminWarning": "Pinning admin delegates all of your authority to this VCS account. Pin a narrower role unless you really need that.",
+        "noRoles": "You hold no roles that could be pinned, so you cannot link an account yet."
+      },
+      "list": {
+        "heading": "Your links"
+      },
+      "columns": {
+        "account": "Account",
+        "pinnedRoles": "Pinned roles",
+        "linked": "Linked",
+        "actions": "Actions"
+      },
+      "linkedVia": {
+        "declared": "Declared by you"
+      },
+      "errors": {
+        "load": "Could not load your VCS identity links.",
+        "loadHosts": "Could not load the hosts you can link an account on.",
+        "revoke": "Could not revoke that link.",
+        "alreadyLinked": "That account is already linked to a Terrapod identity, and Terrapod does not say whose. If it is yours, ask an operator: the claim is in the audit log.",
+        "notFound": "No account with that login exists on that host, or this host''s connection cannot see it.",
+        "notPerson": "That account is a bot or an organization. Only a person''s account can be linked.",
+        "invalidLogin": "That is not a valid login. Use only letters, digits, dots, underscores and hyphens, and never two dots in a row.",
+        "noConnection": "That host no longer has a VCS connection. Reload the page and pick another.",
+        "providerUnreachable": "The VCS host could not be reached to look up that login. Nothing was linked; try again later.",
+        "notInteractive": "VCS identity links can only be managed from a signed-in session or an interactive token, not from a scoped service token.",
+        "noIdentityProvider": "Your sign-in has no recorded identity provider, so a link could not be tied to your roles. Sign out and sign in again.",
+        "pinEmpty": "Tick at least one role to pin.",
+        "pinNotHeld": "You can only pin roles assigned to you now, not ones your identity provider grants at sign-in: {roles}",
+        "linkGone": "That link no longer exists.",
+        "recordFailed": "Terrapod could not record that change, so nothing was changed. Try again.",
+        "network": "Terrapod could not be reached, so it is not known whether that worked. Check your connection and reload the page.",
+        "generic": "The request failed (status {status})."
       }
     }
   },
