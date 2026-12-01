@@ -4875,7 +4875,7 @@ Service tokens within `auth.token_expiry_warning_days` (default 14) of expiry, *
 POST /api/v1/admin/authentication-tokens/actions/revoke-all
 ```
 
-Admin-only urgent-offboarding lever. Body `{"email": "..."}`; revokes every token bound to that identity and returns `{"data": {"email": ..., "revoked": N}}`. Detached tokens are unbound and unaffected.
+Admin-only urgent-offboarding lever. Body `{"email": "..."}`; revokes every token bound to that identity and returns `{"data": {"email": ..., "revoked": N}}`. Detached tokens are unbound and unaffected. It also deletes every [VCS identity link](#vcs-identity-links) the address declared (`revoked` counts tokens only), as deactivating or deleting the user does.
 
 ### Delete Token
 
@@ -6339,6 +6339,124 @@ Both creating and removing a link write an audit entry (`slack.link.create` /
 `slack.link.revoke`) naming the actor and the Slack identity. A binding is a
 standing ability to act as that account from Slack, and it previously left no record
 at all, so "who attached that Slack account" had no answer.
+
+## VCS identity links
+
+A VCS identity link records that one VCS account may act as you on the
+pull-request comment surface, capped by a pin of your own roles. It is a
+delegation you declare, never an entitlement: it is keyed on the account's
+immutable numeric id, and it is honoured on PR comments only. No other route
+accepts it. See [Linking your VCS identity](vcs-workflows.md#linking-your-vcs-identity)
+for what a link does and does not do.
+
+Every route needs an authenticated user. **Preview, declare and revoke need a
+session or an `interactive` token**; a `service_bound` or `service_detached` token
+gets `403`, because a scoped token could otherwise delegate more than its own
+scope. "Your own" means the same email **and** the same identity provider, on
+list and on revoke.
+
+### List the hosts a link can be declared on
+
+```
+GET /api/v1/vcs-identity-links/hosts
+```
+
+Returns one `vcs-identity-hosts` resource per distinct `(provider, host)` of the
+configured, active VCS connections (`provider`, `host`), with `meta.pagination`.
+`host` is the lowercased hostname (and port, when not the default) of the
+connection's server URL, so `https://api.github.com` and an empty server URL are
+both `github.com`.
+
+### Preview a link
+
+```
+POST /api/v1/vcs-identity-links/preview
+```
+
+```json
+{"data": {"type": "vcs-identity-links",
+          "attributes": {"provider": "github", "host": "github.com", "vcs-login": "octocat"}}}
+```
+
+Looks the login up through a connection on that host and returns the account a
+declaration would link, as a `vcs-accounts` resource: `provider`, `host`,
+`vcs-user-id`, `vcs-login`, `name`, `avatar-url`. Nothing is written. Use it to
+check the name and avatar before declaring, since a typo names someone else.
+
+| Status | When |
+|---|---|
+| `422` | an unsupported provider, a malformed login (only ASCII letters, digits, `.`, `_` and `-`, never `..`; GitHub: no leading or trailing `.`/`-`, at most 39 characters; GitLab: may start with `.` or end with `-`, at most 255), no connection for that host, no connection on it that can see the account, or an account not shown to be a person (a GitHub type other than `User`; a GitLab user whose own record does not say `bot: false`) |
+| `502` | no connection said the account is missing and at least one could not be asked (an outage, or a credential it refused) |
+
+Preview spends the connection's provider rate limit, which polling shares, and has
+no per-user limit. On a GitLab instance that restricts who may see user profiles,
+the connection's token may still see them, so any signed-in user with a session or
+an interactive token can learn a login's name and avatar this way.
+
+### Declare a link
+
+```
+POST /api/v1/vcs-identity-links
+```
+
+```json
+{"data": {"type": "vcs-identity-links",
+          "attributes": {"provider": "github", "host": "github.com",
+                         "vcs-login": "octocat", "pinned-roles": ["developers"]}}}
+```
+
+Resolves the login as preview does and links that account's id to you. Returns
+`201` with the link:
+
+| Attribute | Meaning |
+|---|---|
+| `provider` | `github` or `gitlab` |
+| `host` | the identity host, as `GET .../hosts` spells it |
+| `vcs-user-id` | the account's numeric id on that host, as a string: what a link is keyed on |
+| `vcs-login` | the login as the provider reported it at declaration, for display only |
+| `pinned-roles` | the ceiling, sorted |
+| `linked-via` | `declared` |
+| `linked-at` | RFC3339 |
+
+There is no `email` attribute: every link you can read is your own. The id is
+`vcsid-<uuid>`.
+
+`pinned-roles` must be a non-empty list of roles assigned to you now (role
+assignments for your identity provider and address; a role granted at sign-in by a
+claims rule does not count, because a link cannot carry it); any others are named
+in the `422`. The pin is a ceiling over your assigned roles at the time of use:
+pinning `admin` delegates all of your platform authority, so pin the narrowest role. There is no update: to change a pin, revoke and declare
+again. An account already linked to anyone, you included, is a `409` that does
+not say who holds it; the refusal is audited (below) so an operator can find the
+holder. The preview refusals above apply too.
+
+### List your links
+
+```
+GET /api/v1/vcs-identity-links
+```
+
+Your own links, oldest first, with `meta.pagination`.
+
+### Revoke a link
+
+```
+DELETE /api/v1/vcs-identity-links/{link_id}
+```
+
+`204`. `link_id` is `vcsid-<uuid>` or the bare uuid. Someone else's link answers
+`404`, the same as one that does not exist. There is no administrator delete of
+one user's link; deactivating or deleting a user, or
+`POST /api/v1/admin/authentication-tokens/actions/revoke-all`, deletes every link
+the address declared. A link also resolves to nobody while its owner is
+deactivated or idle past `auth.bound_token_idle_days`, as a bound token does.
+
+Declaring and revoking each write an audit entry, `vcs_identity.link.create` and
+`vcs_identity.link.revoke`, in the same transaction as the change, with
+`resource_id` the link's `vcsid-` id and a detail naming the provider, host,
+account id and login (and, on create, the pin). A declaration refused because the
+account is already linked writes `vcs_identity.link.create` with status `409`, no
+`resource_id`, and a detail naming the attempted account, never its holder.
 
 ## Execution Hooks
 

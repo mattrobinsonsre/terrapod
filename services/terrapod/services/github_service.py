@@ -28,6 +28,7 @@ from terrapod.services.vcs_provider import (
     PullRequest,
     RepositoryListing,
     RepositoryRef,
+    VCSAccount,
     parse_timestamp,
 )
 
@@ -1241,6 +1242,24 @@ async def get_repository_by_id(conn: VCSConnection, repo_id: str) -> dict | None
 async def get_account(conn: VCSConnection, login: str) -> dict | None:
     """A user or organization account by login."""
     return await _get_or_none(conn, f"/users/{url_quote(login, safe='')}")
+
+
+_GITHUB_ACCOUNT_KINDS = {"User": "user", "Bot": "bot", "Organization": "organization"}
+
+
+async def lookup_user(conn: VCSConnection, login: str) -> VCSAccount | None:
+    """`get_account` as a `VCSAccount`; None when the login names nothing."""
+    data = await get_account(conn, login)
+    if not data or data.get("id") is None:
+        return None
+    kind = str(data.get("type") or "")
+    return VCSAccount(
+        id=str(data["id"]),
+        login=str(data.get("login") or ""),
+        name=str(data.get("name") or ""),
+        kind=_GITHUB_ACCOUNT_KINDS.get(kind, kind.lower()),
+        avatar_url=str(data.get("avatar_url") or ""),
+    )
 
 
 _LISTING_CACHE_TTL_SECONDS = 24 * 3600

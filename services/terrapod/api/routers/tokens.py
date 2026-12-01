@@ -47,6 +47,7 @@ from terrapod.db.models import User
 from terrapod.db.session import get_db
 from terrapod.logging_config import get_logger
 from terrapod.redis.client import get_redis_client
+from terrapod.services.vcs_identity_service import delete_all_for_email
 
 router = APIRouter(tags=["tokens"])
 logger = get_logger(__name__)
@@ -212,7 +213,8 @@ def _reject_scope_escape(user: AuthenticatedUser, new_kind: str, pinned: list[st
     detached admin token could not pin a NARROWER role, which is the normal
     administrative act this guard must not block.
     """
-    if user.auth_method != "api_token" or user.kind == "interactive":
+    # Keyed on the kind, not the auth method: a linked VCS identity is scoped too.
+    if user.kind == "interactive":
         return
 
     own = effective_platform_roles(user)
@@ -404,6 +406,7 @@ async def revoke_all_tokens_for_user(
         )
 
     count = await revoke_all_for_user(db, body.email)
+    await delete_all_for_email(db, body.email)
     await db.commit()
     # Bust the cached role resolution for the now-token-less identity.
     await get_redis_client().delete(f"{_TOKEN_ROLES_PREFIX}{body.email}")

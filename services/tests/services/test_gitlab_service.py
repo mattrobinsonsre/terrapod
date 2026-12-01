@@ -563,3 +563,164 @@ class TestAggregateStatusRequestBody:
 
         assert gitlab_state(Verdict(state, "d", None)) == wire
         assert wire in {"pending", "running", "success", "failed", "canceled"}
+
+
+# ── get_user_by_username: login -> immutable id ──────────────────────
+
+
+def _http_resp(status: int, url: str, body: object = None):
+    import httpx
+
+    return httpx.Response(status, json=body, request=httpx.Request("GET", url))
+
+
+def _list_user(id_: int, username: str) -> dict:
+    """A `GET /users?username=` entry as a non-admin token sees it: no `bot` field."""
+    return {
+        "id": id_,
+        "username": username,
+        "name": username.title(),
+        "state": "active",
+        "locked": False,
+        "avatar_url": f"https://gitlab.example.com/{username}.png",
+        "web_url": f"https://gitlab.example.com/{username}",
+    }
+
+
+def _detail_user(id_: int, username: str, **over) -> dict:
+    """A `GET /users/:id` body as a regular user sees it, `bot` included."""
+    body = {**_list_user(id_, username), "bot": False, "public_email": ""}
+    body.update(over)
+    return body
+
+
+class TestGetUserByUsername:
+    """At the HTTP boundary: `GET /users?username=` then `GET /users/:id`, whose
+    `bot` field is the only place a non-admin token can see whether it is a bot."""
+
+    @pytest.mark.asyncio
+    async def test_a_user_resolves_to_its_numeric_id_on_the_connection_token(self):
+        from terrapod.services.gitlab_service import get_user_by_username
+
+        base = "https://gitlab.example.com/api/v4"
+        client = _patched_client(
+            [
+                _http_resp(200, f"{base}/users", [_list_user(4242, "Alice")]),
+                _http_resp(200, f"{base}/users/4242", _detail_user(4242, "Alice")),
+            ]
+        )
+        conn = _mock_conn(server_url="https://gitlab.example.com/")
+        with patch("httpx.AsyncClient", return_value=client):
+            account = await get_user_by_username(conn, "alice")
+
+        assert account is not None
+        assert (account.id, account.login, account.name, account.kind) == (
+            "4242",
+            "Alice",
+            "Alice",
+            "user",
+        )
+        listing, detail = client.request.await_args_list
+        assert listing.args == ("GET", f"{base}/users")
+        assert listing.kwargs["params"] == {
+            "username": "alice",
+            "humans": "true",
+            "without_project_bots": "true",
+        }
+        assert listing.kwargs["headers"]["PRIVATE-TOKEN"] == "glpat-fake-token"
+        assert detail.args == ("GET", f"{base}/users/4242")
+        assert detail.kwargs["headers"]["PRIVATE-TOKEN"] == "glpat-fake-token"
+
+    @pytest.mark.asyncio
+    async def test_only_an_exact_case_insensitive_match_counts(self):
+        from terrapod.services.gitlab_service import get_user_by_username
+
+        client = _patched_client(
+            [_http_resp(200, "https://gitlab.com/x", [_list_user(1, "alice-other")])]
+        )
+        with patch("httpx.AsyncClient", return_value=client):
+            assert await get_user_by_username(_mock_conn(), "alice") is None
+        assert client.request.await_count == 1
+
+    @pytest.mark.asyncio
+    async def test_no_match_is_none(self):
+        from terrapod.services.gitlab_service import get_user_by_username
+
+        client = _patched_client([_http_resp(200, "https://gitlab.com/x", [])])
+        with patch("httpx.AsyncClient", return_value=client):
+            assert await get_user_by_username(_mock_conn(), "nobody") is None
+
+    @pytest.mark.parametrize(
+        ("detail", "kind"),
+        [({"bot": True}, "bot"), ({"bot": None}, "unknown"), ({}, "unknown")],
+        ids=["bot", "null", "absent"],
+    )
+    @pytest.mark.asyncio
+    async def test_only_an_explicit_bot_false_is_a_person(self, detail, kind):
+        """A bot slips past the list filters on an instance that ignores them, and a
+        detail without `bot` proves nothing, so both are refused as not a person."""
+        from terrapod.services.gitlab_service import get_user_by_username
+
+        body = _detail_user(9, "project_7_bot_ab12")
+        body.pop("bot")
+        body.update(detail)
+        client = _patched_client(
+            [
+                _http_resp(200, "https://gitlab.com/x", [_list_user(9, "project_7_bot_ab12")]),
+                _http_resp(200, "https://gitlab.com/x", body),
+            ]
+        )
+        with patch("httpx.AsyncClient", return_value=client):
+            account = await get_user_by_username(_mock_conn(), "project_7_bot_ab12")
+
+        assert account is not None and account.kind == kind and not account.is_person
+
+    @pytest.mark.asyncio
+    async def test_a_user_that_vanished_between_the_two_calls_is_none(self):
+        from terrapod.services.gitlab_service import get_user_by_username
+
+        client = _patched_client(
+            [
+                _http_resp(200, "https://gitlab.com/x", [_list_user(5, "alice")]),
+                _http_resp(404, "https://gitlab.com/x"),
+            ]
+        )
+        with patch("httpx.AsyncClient", return_value=client):
+            assert await get_user_by_username(_mock_conn(), "alice") is None
+
+    @pytest.mark.asyncio
+    async def test_a_5xx_is_retried(self):
+        from terrapod.services.gitlab_service import get_user_by_username
+
+        client = _patched_client(
+            [
+                _http_resp(503, "https://gitlab.com/x"),
+                _http_resp(200, "https://gitlab.com/x", [_list_user(5, "alice")]),
+                _http_resp(200, "https://gitlab.com/x", _detail_user(5, "alice")),
+            ]
+        )
+        with (
+            patch("terrapod.services.gitlab_service.asyncio.sleep", new=AsyncMock()),
+            patch("httpx.AsyncClient", return_value=client),
+        ):
+            account = await get_user_by_username(_mock_conn(), "alice")
+
+        assert account is not None and account.id == "5" and account.is_person
+        assert client.request.await_count == 3
+
+    @pytest.mark.asyncio
+    async def test_a_4xx_is_final_and_raises(self):
+        """An instance restricting user visibility answers 403; nothing is guessed."""
+        import httpx
+
+        from terrapod.services.gitlab_service import get_user_by_username
+
+        client = _patched_client([_http_resp(403, "https://gitlab.com/x")])
+        with (
+            patch("terrapod.services.gitlab_service.asyncio.sleep", new=AsyncMock()),
+            patch("httpx.AsyncClient", return_value=client),
+            pytest.raises(httpx.HTTPStatusError),
+        ):
+            await get_user_by_username(_mock_conn(), "alice")
+
+        assert client.request.await_count == 1

@@ -84,6 +84,89 @@ pull request would get is apply-capable, not merely speculative. Pull requests r
 the repository itself are unaffected. See [Pull requests from
 forks](vcs-integration.md#pull-requests-from-forks).
 
+## Linking your VCS identity
+
+A VCS identity link records that one VCS account may act as you on the
+pull-request comment surface. You declare it in Terrapod; the VCS claims nothing.
+
+**In this release a link changes nothing about who may run a command.**
+Comment commands are still authorised by push access alone, as described above.
+
+What a link is:
+
+- **Keyed on the account's numeric id**, looked up from the login you type
+  through a VCS connection configured for that host. The login is stored for
+  display only, so a renamed or re-registered login does not inherit a link. A
+  login is ASCII letters, digits, `.`, `_` and `-` in the shapes the host allows
+  (GitLab may start with `.` or end with `-`; GitHub may not), and never contains
+  `..` on either host. If no connection on the host
+  can see the account, or none can be asked, nothing is linked.
+- **A person's account only.** A GitHub account whose type is not `User` is
+  refused. On GitLab the account's own record must say `bot: false`: a project or
+  group access-token bot is refused, and so is any account whose record does not
+  carry the field, since that proves nothing. Otherwise any workflow able to
+  comment would act as you.
+- **One account, one Terrapod identity.** A second claim is refused without
+  saying who holds it.
+- **Bounded by a pin**: a non-empty list of roles **assigned to you** when you
+  declare, meaning role assignments for your identity provider and address. A
+  role your identity provider grants at sign-in through a claims rule is not one;
+  a link cannot carry it, so it cannot be pinned. The pin is a ceiling, not a
+  grant: what a link may do is your assigned roles **at the time of each command**
+  intersected with the pin, so a role you lose stops counting at once and a role
+  you gain later is not added. To change a pin, revoke and declare again.
+- **As strong as what you pin.** Pinning `admin` delegates all of your platform
+  authority to that VCS account, for as long as you hold it. Pin the narrowest
+  role that does what you need from a pull request.
+- **Owner admin does not pass through.** The admin you hold on a workspace
+  because you are its `owner-email` comes from ownership, not from a role, so no
+  pin carries it.
+- **Ended with you.** A link resolves to nobody while you are deactivated, or idle
+  past `auth.bound_token_idle_days`, exactly as a bound token does. Deactivating
+  or deleting a user, or revoking all their tokens, deletes every link they
+  declared.
+
+What a link is not:
+
+- **Not a credential.** Only the pull-request comment surface may read it; the
+  API, the UI, the CLI and the provider never accept it.
+- **Not something a service token can make.** Only a session or an
+  `interactive` token can declare or revoke one, because a scoped token could
+  otherwise delegate more than its own scope.
+- **Not visible to anyone else.** You list and revoke your own links, where
+  "your own" means the same email and the same identity provider. There is no
+  administrator delete of one user's link, beyond the offboarding above.
+- **Not verified by the VCS.** Terrapod checks that the login exists and is a
+  person, not that it is yours. See below.
+- **Not replicated to a high-availability follower.** After a failover, declare
+  your links again on the new leader.
+
+### Claiming someone else's login
+
+Because a claim is not verified, someone can link a VCS account that is not
+theirs. What they gain is limited to their own roles under their own pin, and
+anything the link is used for is recorded against them. What it costs the real
+owner is the account: their own declaration is refused with `409`. There is no
+self-service fix in this release. Ask an operator: every accepted declaration,
+and one refused because the account is already linked, is written to the audit
+log as `vcs_identity.link.create`. The refused one's detail names the account
+that was attempted, so an operator can find who holds it (status `201`) and
+offboard or deal with them. Other refusals (an unknown login, a bot, a bad pin,
+an unreachable host) leave only the generic request row. Linking verified
+through the VCS's own sign-in is the planned fix.
+
+Declaring and revoking are written to the audit log as `vcs_identity.link.create`
+and `vcs_identity.link.revoke`. There is no settings page; use the
+[API](api-reference.md#vcs-identity-links) or go-terrapod. Preview first: it
+shows the name and avatar the login resolves to, and a typo names someone else.
+
+Preview and declare ask the VCS host through Terrapod's own connection, so they
+spend that connection's provider rate limit, which polling and PR comments share;
+Terrapod sets no per-user limit on them. On a GitLab instance that restricts who
+may see user profiles, the connection's token may still see them, so any
+signed-in Terrapod user with a session or an interactive token can learn a
+login's name and avatar through preview.
+
 ## How apply-then-merge runs work
 
 A PR push in `apply_then_merge` mode does **not** trigger a speculative plan-only run. It triggers a **full run that saves the plan file**, then sits in `planned` waiting on a user action. When the user comments `terrapod apply`, the apply phase consumes the exact saved tfplan — so the user reviews and approves the same plan that gets applied, with no re-plan in between.
