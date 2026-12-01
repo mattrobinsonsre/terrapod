@@ -21,7 +21,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -131,6 +131,11 @@ class GateVerdict:
     final: bool = False
     #: The run-task boundary (`pre_plan`/`post_plan`/`pre_apply`); empty elsewhere.
     boundary: str = ""
+    #: Released by an override rather than passed; `passed` is True as well.
+    overridden: bool = False
+    #: The VCS login and reason of a PR-comment override; never a Terrapod email.
+    overridden_by_login: str = ""
+    override_reason: str = ""
 
 
 @dataclass(frozen=True)
@@ -251,9 +256,8 @@ def _verdicts_from_evaluations(
     dilute an attestation that is meant to say "these are the gates with teeth,
     and here is how each ruled".
 
-    An overridden failure reports as passed, because the run is not held — but
-    the set is still named, so the override remains visible in the PR rather
-    than only in the API.
+    An overridden failure reports as passed, because the run is not held, and
+    as `overridden`, so the PR shows it was released rather than cleared.
 
     Pure so it can be tested without a database; the query that feeds it lives
     in the collector.
@@ -262,8 +266,11 @@ def _verdicts_from_evaluations(
     for name, enforcement, outcome, overridden_by in evaluations:
         if enforcement != "mandatory":
             continue
-        passed = outcome in _POLICY_PASS_OUTCOMES or overridden_by is not None
-        verdicts.append(GateVerdict("policy", name, passed, enforcement))
+        cleared = outcome in _POLICY_PASS_OUTCOMES
+        overridden = not cleared and overridden_by is not None
+        verdicts.append(
+            GateVerdict("policy", name, cleared or overridden, enforcement, overridden=overridden)
+        )
     return verdicts
 
 
@@ -284,8 +291,11 @@ def _verdict_from_scan(
     """The security-scan verdict, or None when the scan could not have blocked."""
     if enforcement != _SCAN_ENFORCING_LEVEL:
         return None
-    passed = outcome in _SCAN_PASS_OUTCOMES or overridden_by is not None
-    return GateVerdict("security-scan", "security scan", passed, enforcement)
+    cleared = outcome in _SCAN_PASS_OUTCOMES
+    overridden = not cleared and overridden_by is not None
+    return GateVerdict(
+        "security-scan", "security scan", cleared or overridden, enforcement, overridden=overridden
+    )
 
 
 def _verdict_from_ai_policy(row: Any | None, enforcement: str, *, held: bool) -> GateVerdict | None:
@@ -310,7 +320,10 @@ def _verdict_from_ai_policy(row: Any | None, enforcement: str, *, held: bool) ->
     name = "AI policy gate"
     if row is None:
         name = "AI policy gate (awaiting verdict)"
-    return GateVerdict("ai-policy", name, not held, "mandatory", pending=row is None)
+    overridden = not held and row is not None and getattr(row, "overridden_by", None) is not None
+    return GateVerdict(
+        "ai-policy", name, not held, "mandatory", pending=row is None, overridden=overridden
+    )
 
 
 # The three boundaries run tasks fire at (#1837), in the order a run meets
@@ -339,6 +352,19 @@ def _verdict_from_stage(status: str, stage: str = "post_plan") -> GateVerdict:
         pending=status in _STAGE_PENDING_STATUSES,
         final=stage not in run_task_service.OVERRIDABLE_STAGES,
         boundary=stage,
+        overridden=status == "overridden",
+    )
+
+
+def _with_overriders(
+    gates: tuple[GateVerdict, ...], overriders: dict[str, tuple[str, str]]
+) -> tuple[GateVerdict, ...]:
+    """Attach the VCS login and reason of the comment override behind each gate."""
+    return tuple(
+        replace(g, overridden_by_login=overriders[g.gate][0], override_reason=overriders[g.gate][1])
+        if g.overridden and g.gate in overriders
+        else g
+        for g in gates
     )
 
 
@@ -438,6 +464,11 @@ async def _read_gates(db, run: Run) -> tuple[GateVerdict, ...]:
         if ai_verdict is not None:
             gates.append(ai_verdict)
 
+    if any(g.overridden for g in gates):
+        from terrapod.services import gate_override_service
+
+        overriders = await gate_override_service.comment_overriders(db, run_id)
+        return _with_overriders(tuple(gates), overriders)
     return tuple(gates)
 
 
@@ -609,7 +640,13 @@ def _render_workspace_details(
         bits.append(f"{pill} risk: <strong>{_escape(level)}</strong>")
     if row.gates:
         failed = [g for g in row.gates if not g.passed]
-        bits.append(f"blocked by {failed[0].gate}" if failed else "all gates passed")
+        overridden = sum(1 for g in row.gates if g.overridden)
+        if failed:
+            bits.append(f"blocked by {failed[0].gate}")
+        elif overridden:
+            bits.append(f"gates passed, {overridden} overridden")
+        else:
+            bits.append("all gates passed")
     if resource_lines:
         data = row.resource_list or {}
         n = len(data.get("entries") or []) + int(data.get("omitted") or 0)
@@ -630,14 +667,69 @@ def _render_workspace_details(
         if ready:
             lines.extend(["", "**Gates:**", ""])
         for g in row.gates:
-            mark = "🔴" if not g.passed else "🟢"
-            lines.append(f"- {mark} `{_escape(g.name)}` &mdash; {g.gate}, {g.enforcement}")
+            lines.append(_gate_line(g))
+        reasons = _reason_lines(row.gates)
+        if reasons:
+            lines.extend(["", *reasons])
     if resource_lines:
         if ready or row.gates:
             lines.extend(["", "**Changes:**", ""])
         lines.extend(resource_lines)
     lines.extend(["", "</details>"])
     return "\n".join(lines)
+
+
+#: The reason as the comment shows it; the reply and the audit row carry it whole.
+_COMMENT_REASON_CHARS = 80
+
+
+def _code(text: str) -> str:
+    """Text for a code span (not a table cell): no backtick to break out, one line."""
+    return " ".join((text or "").replace("`", "").split())
+
+
+def _gate_line(g: GateVerdict) -> str:
+    head = f"`{_escape(g.name)}` &mdash; {g.gate}, {g.enforcement}"
+    if not g.overridden:
+        return f"- {'🟢' if g.passed else '🔴'} {head}"
+    line = f"- 🟡 {head}, **overridden**"
+    return line + (f" by `@{_code(g.overridden_by_login)}`" if g.overridden_by_login else "")
+
+
+def _reason_lines(gates: tuple[GateVerdict, ...]) -> list[str]:
+    """Each distinct override reason once, after the gates it covers."""
+    seen: list[tuple[str, str]] = []
+    for g in gates:
+        reason = _code(g.override_reason)
+        if g.overridden and reason and (g.overridden_by_login, reason) not in seen:
+            seen.append((g.overridden_by_login, reason))
+    out = []
+    for login, reason in seen:
+        if len(reason) > _COMMENT_REASON_CHARS:
+            reason = reason[: _COMMENT_REASON_CHARS - 1].rstrip() + "…"
+        who = f" from `@{_code(login)}`" if login else ""
+        out.append(f"Override reason{who}: `{reason}`")
+    return out
+
+
+def _gate_overridable(g: GateVerdict, gates: tuple[GateVerdict, ...]) -> bool:
+    """Whether `terrapod override` can release `g`, as `gate_override_service._holding` decides:
+    failed and not final, or an AI gate awaiting its verdict when nothing else holds the run
+    (another gate failed, or post-plan run tasks not yet passed)."""
+    if g.passed or g.final:
+        return False
+    if not g.pending:
+        return True
+    return g.gate == "ai-policy" and not any(
+        o is not g and not o.passed and (not o.pending or o.boundary == "post_plan") for o in gates
+    )
+
+
+def _overridable(row: _Row) -> bool:
+    """Held by a gate `terrapod override` can release."""
+    return row.mode == "apply_then_merge" and any(
+        _gate_overridable(g, row.gates) for g in row.gates
+    )
 
 
 def render_comment(rows: list[_Row], gates: list[str] | None = None) -> str:
@@ -700,14 +792,28 @@ def render_comment(rows: list[_Row], gates: list[str] | None = None) -> str:
             detailed.append((r, block))
 
     tail: list[str] = []
+    held = [r.workspace_name for r in rows if _overridable(r)]
+    if len(held) == 1:
+        tail = [
+            "",
+            "Comment `terrapod override` to override the soft-failed gates holding "
+            f"`{_escape(held[0])}`, from a linked account allowed to.",
+        ]
+    elif held:
+        tail = [
+            "",
+            "Comment `terrapod override` to override the soft-failed gates holding every "
+            "held workspace, or `terrapod override -W <workspace>` for one, from a linked "
+            "account allowed to.",
+        ]
     if len(pending_apply) == 1:
-        tail = ["", f"Comment `terrapod apply` to apply `{_escape(pending_apply[0])}`."]
+        tail += ["", f"Comment `terrapod apply` to apply `{_escape(pending_apply[0])}`."]
     elif pending_apply:
         hint = (
             "Comment `terrapod apply` to apply all pending workspaces, "
             "or `terrapod apply -W <workspace>` for one at a time."
         )
-        tail = ["", hint]
+        tail += ["", hint]
     # Staleness signal, in the format `vcs_status_dispatcher` already uses on
     # its sibling comment. It carries more weight here: this comment is edited
     # as three separate runner uploads land, and every refresh is best-effort

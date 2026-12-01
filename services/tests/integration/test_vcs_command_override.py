@@ -364,3 +364,15 @@ async def test_a_database_error_on_one_workspace_does_not_stop_the_next(app):
         )
     assert sorted(r.status_code for r in rows if r.detail) == [200, 403]
     assert reactions[-1] == "thumbsup"
+
+
+async def test_the_status_comment_shows_who_overrode_and_why_never_an_email(app):
+    from terrapod.services.vcs_status_comment import _read_gates
+
+    ids = await _seed()
+    await _comment(ids, "terrapod override false positive")
+
+    async with get_db_session() as db:
+        (gate,) = await _read_gates(db, await db.get(Run, ids.runs["net"]))
+    assert (gate.passed, gate.overridden) == (True, True)
+    assert (gate.overridden_by_login, gate.override_reason) == ("octocat", "false positive")

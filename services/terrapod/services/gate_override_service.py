@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from terrapod.api.dependencies import AuthenticatedUser
 from terrapod.auth import capabilities as cap
-from terrapod.db.models import Run, TaskStage, Workspace
+from terrapod.db.models import AuditLog, Run, TaskStage, Workspace
 from terrapod.services import (
     ai_policy_service,
     audit_service,
@@ -50,6 +50,10 @@ CHECK_GATE: dict[str, str] = {
 MAX_REASON = 500
 
 _REQUEST_ORIGIN = "api"
+_COMMENT_ORIGIN = "pr_comment"
+# What `_read_detail` parses out of `_audit_entry`'s detail; a round-trip test pins both.
+_GATES_PREFIX = "gates: "
+_REASON_PART = "; reason: "
 _FINAL_BOUNDARY = {"queued": "pre_plan", "planned": "pre_apply"}
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
 
@@ -249,3 +253,37 @@ def _audit_entry(
         "actor_id": user_id,
         "detail": "; ".join(parts),
     }
+
+
+def _read_detail(detail: str) -> tuple[tuple[str, ...], str]:
+    """`(gates, reason)` back out of `_audit_entry`'s detail; the reason is last."""
+    head, _, reason = detail.partition(_REASON_PART)
+    first = head.split("; ", 1)[0]
+    if not first.startswith(_GATES_PREFIX):
+        return (), ""
+    gates = tuple(g for g in first[len(_GATES_PREFIX) :].split(", ") if g in GATE_CAPABILITY)
+    return gates, reason.strip()
+
+
+async def comment_overriders(db: AsyncSession, run_id) -> dict[str, tuple[str, str]]:
+    """Gate -> `(VCS login, reason)` of the PR-comment override that released it.
+
+    Read from the audit rows this module writes, so nothing else stores a reason;
+    an API or UI override has none and is absent.
+    """
+    rows = await db.execute(
+        select(AuditLog.actor_login, AuditLog.detail)
+        .where(
+            AuditLog.resource_type == "run",
+            AuditLog.resource_id == f"run-{run_id}",
+            AuditLog.action == "run.override",
+            AuditLog.origin == _COMMENT_ORIGIN,
+        )
+        .order_by(AuditLog.timestamp.asc(), AuditLog.id.asc())
+    )
+    out: dict[str, tuple[str, str]] = {}
+    for login, detail in rows.all():
+        gates, reason = _read_detail(detail or "")
+        for gate in gates:
+            out[gate] = (login or "", reason)
+    return out
