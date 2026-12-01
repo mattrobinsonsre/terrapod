@@ -108,7 +108,7 @@ class TestTheRowIsVisibleWhenTheEventFires:
             fresh = (await db.execute(select(Workspace).where(Workspace.id == ws.id))).scalar_one()
             run = await run_service.create_run(db, fresh, configuration_version_id=cv.id)
             run = await run_service.transition_run(db, run, "queued")
-            run = await run_service.transition_run(db, run, "planning")
+            await run_service.transition_run(db, run, "planning")
             await db.commit()
         await _settle()
 
@@ -145,7 +145,7 @@ class TestTheRowIsVisibleWhenTheEventFires:
             # `configuring` is reachable from `applying` -- the composite hand-over
             # -- which is the shape the reported bug was seen on.
             live = await run_service.transition_run(db, live, "configuring")
-            live = await run_service.transition_run(db, live, "applied")
+            await run_service.transition_run(db, live, "applied")
             await db.commit()
         await _settle()
 
