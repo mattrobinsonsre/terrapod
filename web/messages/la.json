@@ -38,7 +38,8 @@
     "version": "Versio {version}",
     "vault": "Status OpenBao/Vault",
     "darkTheme": "Thema obscurum",
-    "lightTheme": "Thema lucidum"
+    "lightTheme": "Thema lucidum",
+    "vcsIdentities": "Identitates VCS"
   },
   "switcher": {
     "language": "Lingua",
@@ -436,6 +437,78 @@
         "load": "Nexus tui Slack legi non potuerunt.",
         "revoke": "Ille nexus Slack revocari non potuit."
       }
+    },
+    "vcsIdentities": {
+      "title": "Identitates VCS",
+      "description": "Rationes VCS quas pro te agere in commentariis pull request permisisti, quaeque intra munera fixa. Revoca quas non iam adhibes aut non agnoscis.",
+      "whatItIs": "Nexus unam rationem GitHub aut GitLab pro te agere sinit in mandatis commentariorum pull request, nec usquam alibi: numquam via ad intrandum est, neque API neque haec interfacies neque CLI eum accipit.",
+      "notHonouredYet": "Nihil per nexum agit donec mandata commentariorum pull request eum observent. Interea quis mandatum commentarii exsequi possit adhuc aditus push ad repositorium decernit.",
+      "noHosts": "Nulla conexio VCS constituta est, ergo nondum hospes est in quo rationem nectas. Administrator unam addere potest sub Conexionibus VCS.",
+      "empty": "Nullam rationem VCS nexuisti.",
+      "declared": "{login} in {host} nexum.",
+      "revoke": "Revoca",
+      "revoking": "Revocatur…",
+      "revokeLabel": "Nexum {login} in {host} revoca",
+      "confirmRevoke": "Nexum {login} in {host} revocare? Ea ratio pro te amplius non aget. Ut iterum nectatur, iterum declarare debebis.",
+      "form": {
+        "heading": "Rationem VCS necte",
+        "host": "Hospes",
+        "login": "Nomen usoris",
+        "loginPlaceholder": "nomen-tuum",
+        "loginHelp": "Nomen usoris tuum in eo hospite. Terrapod numerum identificationis rationis quaerit, et nexus ei numero alligatur, ita ut nomen mutatum aut iterum adhibitum eum numquam hereditet.",
+        "preview": "Rationem quaere",
+        "previewing": "Quaeritur…",
+        "back": "Aliam rationem elige",
+        "declare": "Hanc rationem necte",
+        "declaring": "Nectitur…"
+      },
+      "preview": {
+        "heading": "Antequam nectas, inspice num haec ratio tua sit",
+        "avatarAlt": "Imago {login}",
+        "noName": "Nullum nomen ostensum",
+        "id": "Numerus {provider} {id}",
+        "notVerified": "Terrapod probat hanc rationem esse et personae pertinere, non tuam esse. Necte tantum rationem quam ipse regis."
+      },
+      "pin": {
+        "legend": "Munera fixa: plurimum quod hic nexus umquam facere potest",
+        "help": "Fixio tectum est: nexus numquam plus quam tu potest, nec plus quam munera hic notata, et munus quod amittis statim desinit valere. Nota munera angustissima quae ex pull request requiris.",
+        "adminWarning": "Figere admin totam auctoritatem tuam huic rationi VCS mandat. Munus angustius fige nisi id vere requiris.",
+        "noRoles": "Nulla munera habes quae figi possint, ergo nondum rationem nectere potes.",
+        "ownerNote": "Admin quem in spatio laboris habes quia dominus es numquam per nexum transit.",
+        "assignedOnly": "Figi possunt tantum munera tibi in Terrapod attributa. Munus quod praebitor identitatis in ingressu dat hic quoque ostenditur, sed recusabitur."
+      },
+      "list": {
+        "heading": "Nexus tui"
+      },
+      "columns": {
+        "account": "Ratio",
+        "pinnedRoles": "Munera fixa",
+        "linked": "Nexum",
+        "actions": "Actiones"
+      },
+      "linkedVia": {
+        "declared": "A te declaratum"
+      },
+      "errors": {
+        "load": "Nexus identitatum VCS tuos onerare non potuimus.",
+        "loadHosts": "Hospites in quibus rationem nectere potes onerare non potuimus.",
+        "revoke": "Eum nexum revocare non potuimus.",
+        "alreadyLinked": "Ea ratio iam identitati Terrapod nexa est, et Terrapod non dicit cui. Si tua est, operatorem roga: vindicatio in actis inspectionis est.",
+        "notFound": "Nulla ratio eo nomine in eo hospite est, aut conexio eius hospitis eam videre non potest.",
+        "notPerson": "Ea ratio automaton aut societas est. Sola ratio personae necti potest.",
+        "invalidLogin": "Id nomen usoris validum non est. Adhibe tantum litteras, numeros, puncta, lineas imas et lineolas, et numquam duo puncta continua.",
+        "noConnection": "Is hospes iam conexionem VCS non habet. Paginam renova et alium elige.",
+        "providerUnreachable": "Hospes VCS attingi non potuit ut id nomen quaereretur. Nihil nexum est; postea iterum tempta.",
+        "notInteractive": "Nexus identitatum VCS tantum ex sessione intrata aut signo interactivo regi possunt, non ex signo ministerii circumscripto.",
+        "noIdentityProvider": "Ingressui tuo nullus praebitor identitatis inscriptus est, ergo nexus muneribus tuis alligari non posset. Exi et iterum intra.",
+        "pinEmpty": "Nota saltem unum munus figendum.",
+        "pinNotHeld": "Figere potes tantum munera tibi nunc attributa, non ea quae praebitor identitatis in ingressu dat: {roles}",
+        "linkGone": "Is nexus iam non est.",
+        "generic": "Petitio defecit (status {status}).",
+        "recordFailed": "Terrapod eam mutationem inscribere non potuit, ergo nihil mutatum est. Iterum tempta.",
+        "network": "Terrapod attingi non potuit, ergo nescitur num successerit. Conexionem inspice et paginam renova."
+      },
+      "mismatch": "Nexum, sed alii rationi quam inspexisti: {login} in {host} (numerus {id}). Id nomen nunc alius est. Si haec ratio tua non est, nexum statim revoca."
     }
   },
   "registry": {

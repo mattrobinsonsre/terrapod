@@ -38,7 +38,8 @@
     "version": "Versione {version}",
     "vault": "Stato di OpenBao/Vault",
     "darkTheme": "Tema scuro",
-    "lightTheme": "Tema chiaro"
+    "lightTheme": "Tema chiaro",
+    "vcsIdentities": "Identità VCS"
   },
   "switcher": {
     "language": "Lingua",
@@ -436,6 +437,78 @@
         "load": "Non è stato possibile caricare i tuoi collegamenti Slack.",
         "revoke": "Non è stato possibile revocare quel collegamento Slack."
       }
+    },
+    "vcsIdentities": {
+      "title": "Identità VCS",
+      "description": "Gli account VCS che hai dichiarato possono agire per tuo conto nei commenti delle pull request, ciascuno limitato ai ruoli fissati. Revoca quelli che non usi più o che non riconosci.",
+      "whatItIs": "Un collegamento consente a un account GitHub o GitLab di agire per tuo conto nei comandi di commento delle pull request, e da nessun''altra parte: non è mai un modo per accedere, e né l''API, né questa interfaccia, né la CLI lo accettano.",
+      "notHonouredYet": "Nulla agisce tramite un collegamento finché i comandi di commento delle pull request non lo rispettano. Fino ad allora, chi può eseguire un comando di commento è ancora deciso dall''accesso in push al repository.",
+      "noHosts": "Non è configurata alcuna connessione VCS, quindi non c''è ancora un host su cui collegare un account. Un amministratore può aggiungerne una in Connessioni VCS.",
+      "empty": "Non hai collegato alcun account VCS.",
+      "declared": "{login} collegato su {host}.",
+      "revoke": "Revoca",
+      "revoking": "Revoca in corso…",
+      "revokeLabel": "Revoca il collegamento di {login} su {host}",
+      "confirmRevoke": "Revocare il collegamento di {login} su {host}? Quell''account non agirà più per tuo conto. Per collegarlo di nuovo dovresti dichiararlo di nuovo.",
+      "form": {
+        "heading": "Collega un account VCS",
+        "host": "Server",
+        "login": "Nome utente",
+        "loginPlaceholder": "il-tuo-nome-utente",
+        "loginHelp": "Il tuo nome utente su quell''host. Terrapod cerca l''id numerico dell''account e il collegamento è legato a quell''id, così un nome rinominato o riutilizzato non lo eredita mai.",
+        "preview": "Cerca l''account",
+        "previewing": "Ricerca in corso…",
+        "back": "Scegli un altro account",
+        "declare": "Collega questo account",
+        "declaring": "Collegamento in corso…"
+      },
+      "preview": {
+        "heading": "Verifica che questo sia il tuo account prima di collegarlo",
+        "avatarAlt": "Avatar di {login}",
+        "noName": "Nessun nome visualizzato",
+        "id": "Id {provider} {id}",
+        "notVerified": "Terrapod verifica che questo account esista e appartenga a una persona, non che sia tuo. Collega solo un account che controlli."
+      },
+      "pin": {
+        "legend": "Ruoli fissati: il massimo che questo collegamento potrà mai fare",
+        "help": "Fissare i ruoli impone un tetto: il collegamento non può mai fare più di te, né più dei ruoli che spunti qui, e un ruolo che perdi smette subito di contare. Spunta i ruoli più ristretti che ti servono da una pull request.",
+        "adminWarning": "Fissare admin delega tutta la tua autorità a questo account VCS. Fissa un ruolo più ristretto, a meno che non ti serva davvero.",
+        "noRoles": "Non hai ruoli che si possano fissare, quindi non puoi ancora collegare un account.",
+        "ownerNote": "L''admin che hai su un workspace perché ne sei il proprietario non passa mai attraverso un collegamento.",
+        "assignedOnly": "Si possono fissare solo i ruoli che ti sono assegnati in Terrapod. Un ruolo concesso all''accesso dal tuo provider di identità compare anche qui, ma verrà rifiutato."
+      },
+      "list": {
+        "heading": "I tuoi collegamenti"
+      },
+      "columns": {
+        "account": "Account",
+        "pinnedRoles": "Ruoli fissati",
+        "linked": "Collegato",
+        "actions": "Azioni"
+      },
+      "linkedVia": {
+        "declared": "Dichiarato da te"
+      },
+      "errors": {
+        "load": "Impossibile caricare i tuoi collegamenti di identità VCS.",
+        "loadHosts": "Impossibile caricare gli host su cui puoi collegare un account.",
+        "revoke": "Impossibile revocare quel collegamento.",
+        "alreadyLinked": "Quell''account è già collegato a un''identità Terrapod, e Terrapod non dice a quale. Se è tuo, rivolgiti a un operatore: la rivendicazione è nel registro di audit.",
+        "notFound": "Su quell''host non esiste alcun account con quel nome utente, oppure la connessione di quell''host non può vederlo.",
+        "notPerson": "Quell''account è un bot o un''organizzazione. Si può collegare solo l''account di una persona.",
+        "invalidLogin": "Questo nome utente non è valido. Usa solo lettere, cifre, punti, trattini bassi e trattini, e mai due punti di seguito.",
+        "noConnection": "Quell''host non ha più una connessione VCS. Ricarica la pagina e scegline un altro.",
+        "providerUnreachable": "Non è stato possibile raggiungere l''host VCS per cercare quel nome utente. Non è stato collegato nulla; riprova più tardi.",
+        "notInteractive": "I collegamenti di identità VCS si possono gestire solo da una sessione autenticata o con un token interattivo, non con un token di servizio con ambito limitato.",
+        "noIdentityProvider": "Il tuo accesso non ha un provider di identità registrato, quindi un collegamento non potrebbe essere legato ai tuoi ruoli. Esci e accedi di nuovo.",
+        "pinEmpty": "Spunta almeno un ruolo da fissare.",
+        "pinNotHeld": "Puoi fissare solo i ruoli che ti sono assegnati ora, non quelli che il tuo provider di identità concede all''accesso: {roles}",
+        "linkGone": "Quel collegamento non esiste più.",
+        "generic": "La richiesta non è riuscita (stato {status}).",
+        "recordFailed": "Terrapod non è riuscito a registrare la modifica, quindi non è cambiato nulla. Riprova.",
+        "network": "Terrapod non è raggiungibile, quindi non si sa se l''operazione è riuscita. Controlla la connessione e ricarica la pagina."
+      },
+      "mismatch": "Collegato, ma a un account diverso da quello verificato: {login} su {host} (id {id}). Quel nome utente ora indica qualcun altro. Se non è il tuo account, revoca subito il collegamento."
     }
   },
   "registry": {

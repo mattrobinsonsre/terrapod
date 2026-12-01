@@ -38,7 +38,8 @@
     "version": "Version {version}",
     "vault": "OpenBao/Vault-status",
     "darkTheme": "Mørkt tema",
-    "lightTheme": "Lyst tema"
+    "lightTheme": "Lyst tema",
+    "vcsIdentities": "VCS-identiteter"
   },
   "switcher": {
     "language": "Sprog",
@@ -436,6 +437,78 @@
         "load": "Dine Slack-sammenkædninger kunne ikke indlæses.",
         "revoke": "Den Slack-sammenkædning kunne ikke tilbagekaldes."
       }
+    },
+    "vcsIdentities": {
+      "title": "VCS-identiteter",
+      "description": "VCS-konti, som du har angivet må handle som dig i pull request-kommentarer, hver begrænset til de roller, du har fastgjort. Tilbagekald dem, du ikke længere bruger eller ikke genkender.",
+      "whatItIs": "Et link lader én GitHub- eller GitLab-konto handle som dig i kommentarkommandoer på pull requests og ingen andre steder: Det er aldrig en måde at logge ind på, og hverken API''et, denne brugerflade eller CLI''en accepterer det.",
+      "notHonouredYet": "Intet handler gennem et link, før kommentarkommandoerne på pull requests tager hensyn til det. Indtil da er det stadig push-adgang til repositoriet, der afgør, hvem der må køre en kommentarkommando.",
+      "noHosts": "Der er ikke konfigureret nogen VCS-forbindelse, så der er endnu ingen vært at linke en konto på. En administrator kan tilføje en under VCS-forbindelser.",
+      "empty": "Du har ikke linket nogen VCS-konto.",
+      "declared": "Linkede {login} på {host}.",
+      "revoke": "Tilbagekald",
+      "revoking": "Tilbagekalder…",
+      "revokeLabel": "Tilbagekald linket for {login} på {host}",
+      "confirmRevoke": "Tilbagekald linket for {login} på {host}? Kontoen vil ikke længere handle som dig. For at linke den igen skal du angive den på ny.",
+      "form": {
+        "heading": "Link en VCS-konto",
+        "host": "Vært",
+        "login": "Brugernavn",
+        "loginPlaceholder": "dit-brugernavn",
+        "loginHelp": "Dit brugernavn på den vært. Terrapod slår kontoens numeriske id op, og linket bindes til det id, så et omdøbt eller genbrugt brugernavn aldrig arver det.",
+        "preview": "Slå konto op",
+        "previewing": "Slår op…",
+        "back": "Vælg en anden konto",
+        "declare": "Link denne konto",
+        "declaring": "Linker…"
+      },
+      "preview": {
+        "heading": "Kontrollér, at dette er din konto, før du linker den",
+        "avatarAlt": "Avatar for {login}",
+        "noName": "Intet visningsnavn",
+        "id": "{provider}-id {id}",
+        "notVerified": "Terrapod kontrollerer, at kontoen findes og tilhører en person, ikke at den er din. Link kun en konto, du selv kontrollerer."
+      },
+      "pin": {
+        "legend": "Fastgjorte roller: det meste, dette link nogensinde må gøre",
+        "help": "Fastgørelsen er et loft: Linket kan aldrig gøre mere end dig og aldrig mere end de roller, du markerer her, og en rolle, du mister, holder straks op med at tælle. Markér de snævreste roller, du har brug for fra en pull request.",
+        "adminWarning": "At fastgøre admin uddelegerer al din myndighed til denne VCS-konto. Fastgør en snævrere rolle, medmindre du virkelig har brug for det.",
+        "noRoles": "Du har ingen roller, der kan fastgøres, så du kan ikke linke en konto endnu.",
+        "ownerNote": "Admin, som du har på et workspace, fordi du ejer det, går aldrig med gennem et link.",
+        "assignedOnly": "Kun roller, der er tildelt dig i Terrapod, kan fastgøres. En rolle, din identitetsudbyder giver ved login, står her også, men vil blive afvist."
+      },
+      "list": {
+        "heading": "Dine links"
+      },
+      "columns": {
+        "account": "Konto",
+        "pinnedRoles": "Fastgjorte roller",
+        "linked": "Linket",
+        "actions": "Handlinger"
+      },
+      "linkedVia": {
+        "declared": "Angivet af dig"
+      },
+      "errors": {
+        "load": "Dine VCS-identitetslinks kunne ikke indlæses.",
+        "loadHosts": "De værter, du kan linke en konto på, kunne ikke indlæses.",
+        "revoke": "Linket kunne ikke tilbagekaldes.",
+        "alreadyLinked": "Kontoen er allerede linket til en Terrapod-identitet, og Terrapod siger ikke hvilken. Hvis den er din, så spørg en operatør: Kravet står i revisionsloggen.",
+        "notFound": "Der findes ingen konto med det brugernavn på den vært, eller værtens forbindelse kan ikke se den.",
+        "notPerson": "Kontoen er en bot eller en organisation. Kun en persons konto kan linkes.",
+        "invalidLogin": "Det er ikke et gyldigt brugernavn. Brug kun bogstaver, cifre, punktummer, understregninger og bindestreger, og aldrig to punktummer i træk.",
+        "noConnection": "Værten har ikke længere en VCS-forbindelse. Genindlæs siden, og vælg en anden.",
+        "providerUnreachable": "VCS-værten kunne ikke nås for at slå brugernavnet op. Intet blev linket; prøv igen senere.",
+        "notInteractive": "VCS-identitetslinks kan kun administreres fra en logget ind session eller med et interaktivt token, ikke med et afgrænset servicetoken.",
+        "noIdentityProvider": "Dit login har ingen registreret identitetsudbyder, så et link kunne ikke bindes til dine roller. Log ud, og log ind igen.",
+        "pinEmpty": "Markér mindst én rolle at fastgøre.",
+        "pinNotHeld": "Du kan kun fastgøre roller, der er tildelt dig nu, ikke dem, din identitetsudbyder giver ved login: {roles}",
+        "linkGone": "Linket findes ikke længere.",
+        "generic": "Anmodningen mislykkedes (status {status}).",
+        "recordFailed": "Terrapod kunne ikke registrere ændringen, så intet blev ændret. Prøv igen.",
+        "network": "Terrapod kunne ikke nås, så det vides ikke, om det lykkedes. Tjek din forbindelse, og genindlæs siden."
+      },
+      "mismatch": "Linket, men til en anden konto end den, du kontrollerede: {login} på {host} (id {id}). Brugernavnet tilhører nu en anden. Hvis det ikke er din konto, så tilbagekald linket nu."
     }
   },
   "registry": {

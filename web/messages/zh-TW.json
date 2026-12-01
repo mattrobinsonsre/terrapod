@@ -38,7 +38,8 @@
     "version": "版本 {version}",
     "vault": "OpenBao/Vault 狀態",
     "darkTheme": "深色主題",
-    "lightTheme": "淺色主題"
+    "lightTheme": "淺色主題",
+    "vcsIdentities": "VCS 身分"
   },
   "switcher": {
     "language": "語言",
@@ -436,6 +437,78 @@
         "load": "無法載入您的 Slack 連結。",
         "revoke": "無法撤銷該 Slack 連結。"
       }
+    },
+    "vcsIdentities": {
+      "title": "VCS 身分",
+      "description": "你已宣告可以在提取要求留言中代表你操作的 VCS 帳號，每個都受限於你固定的角色。撤銷你不再使用或不認得的帳號。",
+      "whatItIs": "連結讓一個 GitHub 或 GitLab 帳號只在提取要求的留言指令中代表你操作，其他地方一概不行：它絕不是登入方式，API、此介面和 CLI 都不會接受它。",
+      "notHonouredYet": "在提取要求的留言指令開始認可連結之前，不會有任何操作透過連結執行。在此之前，誰可以執行留言指令仍由對存放庫的推送權限決定。",
+      "noHosts": "尚未設定任何 VCS 連線，因此還沒有可以連結帳號的主機。管理員可以在「VCS 連線」中新增。",
+      "empty": "你還沒有連結任何 VCS 帳號。",
+      "declared": "已在 {host} 上連結 {login}。",
+      "revoke": "撤銷",
+      "revoking": "正在撤銷…",
+      "revokeLabel": "撤銷 {host} 上 {login} 的連結",
+      "confirmRevoke": "要撤銷 {host} 上 {login} 的連結嗎？該帳號將不再代表你操作。若要再次連結，必須重新宣告。",
+      "form": {
+        "heading": "連結 VCS 帳號",
+        "host": "主機",
+        "login": "使用者名稱",
+        "loginPlaceholder": "your-username",
+        "loginHelp": "你在該主機上的使用者名稱。Terrapod 會查詢該帳號的數字 ID，連結綁定在這個 ID 上，因此改名或被重新使用的使用者名稱永遠不會繼承它。",
+        "preview": "查詢帳號",
+        "previewing": "正在查詢…",
+        "back": "選擇其他帳號",
+        "declare": "連結此帳號",
+        "declaring": "正在連結…"
+      },
+      "preview": {
+        "heading": "連結之前，請確認這是你的帳號",
+        "avatarAlt": "{login} 的大頭貼",
+        "noName": "無顯示名稱",
+        "id": "{provider} ID {id}",
+        "notVerified": "Terrapod 會檢查該帳號存在且屬於一個人，但不會檢查它是否屬於你。只連結你自己掌控的帳號。"
+      },
+      "pin": {
+        "legend": "固定角色：此連結最多能做的事",
+        "help": "固定是一個上限：連結永遠不能做超出你能做的事，也不能超出你在此勾選的角色，你失去的角色會立即失效。請勾選你在提取要求中所需的最窄角色。",
+        "adminWarning": "固定 admin 會把你的全部權限委派給此 VCS 帳號。除非確實需要，請固定更窄的角色。",
+        "noRoles": "你沒有可以固定的角色，因此暫時無法連結帳號。",
+        "ownerNote": "你因擁有某個工作區而獲得的 admin 權限絕不會透過連結傳遞。",
+        "assignedOnly": "只有在 Terrapod 中指派給你的角色才能固定。身分提供者在登入時授予的角色也會列在這裡，但會被拒絕。"
+      },
+      "list": {
+        "heading": "你的連結"
+      },
+      "columns": {
+        "account": "帳號",
+        "pinnedRoles": "固定角色",
+        "linked": "連結時間",
+        "actions": "動作"
+      },
+      "linkedVia": {
+        "declared": "由你宣告"
+      },
+      "errors": {
+        "load": "無法載入你的 VCS 身分連結。",
+        "loadHosts": "無法載入可以連結帳號的主機。",
+        "revoke": "無法撤銷該連結。",
+        "alreadyLinked": "該帳號已連結到某個 Terrapod 身分，Terrapod 不會透露是誰。如果它是你的，請聯絡維運人員：該宣告記錄在稽核日誌中。",
+        "notFound": "該主機上沒有使用此使用者名稱的帳號，或該主機的連線看不到它。",
+        "notPerson": "該帳號是機器人或組織。只能連結個人帳號。",
+        "invalidLogin": "這不是有效的使用者名稱。只能使用字母、數字、點、底線和連字號，且不能連續使用兩個點。",
+        "noConnection": "該主機已沒有 VCS 連線。請重新整理頁面並選擇其他主機。",
+        "providerUnreachable": "無法連線到 VCS 主機來查詢該使用者名稱。未連結任何內容；請稍後再試。",
+        "notInteractive": "VCS 身分連結只能透過已登入的工作階段或互動式權杖管理，不能透過限定範圍的服務權杖管理。",
+        "noIdentityProvider": "你的登入沒有記錄身分提供者，因此連結無法與你的角色綁定。請登出後重新登入。",
+        "pinEmpty": "請至少勾選一個要固定的角色。",
+        "pinNotHeld": "你只能固定目前指派給你的角色，不能固定身分提供者在登入時授予的角色：{roles}",
+        "linkGone": "該連結已不存在。",
+        "generic": "要求失敗（狀態 {status}）。",
+        "recordFailed": "Terrapod 無法記錄該變更，因此沒有任何改變。請再試一次。",
+        "network": "無法連線到 Terrapod，因此不確定操作是否成功。請檢查網路連線並重新整理頁面。"
+      },
+      "mismatch": "已連結，但連結到的帳號與你確認的不同：{host} 上的 {login}（ID {id}）。該使用者名稱現在屬於其他人。如果這不是你的帳號，請立即撤銷該連結。"
     }
   },
   "registry": {
