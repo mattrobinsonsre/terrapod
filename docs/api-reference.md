@@ -6677,6 +6677,8 @@ POST /api/v1/runs/{run_id}/actions/override-policy
 
 Overrides every failed/errored policy evaluation of a run and immediately re-drives a run held at the post-plan policy gate. **Required permission:** the `run:override` capability on the run's workspace.
 
+The same override, and the scan, AI policy and post-plan run-task ones, can also be made from a pull request with a [`terrapod override`](vcs-workflows.md#overriding-a-gate-from-the-pull-request) comment by a linked VCS account. That path adds no route and changes none of these; it checks the same capabilities, writes the same `overridden-by`, and records the commenter and reason in a `run.override` audit row.
+
 ### Policy checks
 
 ```

@@ -406,7 +406,7 @@ otherwise escape. That records an explicit no-verdict override, honest about
 never having ruled, rather than a pass the gate never gave.
 
 An override is recorded once. A second override of the same run, through the
-API, changes nothing and keeps the first `overridden-by`.
+API or a pull-request comment, changes nothing and keeps the first `overridden-by`.
 
 ### Terraform and OpenTofu only
 

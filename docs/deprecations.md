@@ -128,6 +128,24 @@ with an **empty email** (a detached service token) no longer counts a lock id of
 Before, any empty-email principal holding `workspace:lock` could release a lock
 another empty-email principal had taken.
 
+### `terrapod override`, and overridden gates in the PR comment
+
+A new comment command, `terrapod override [-W <workspace>] [reason]`, releases the
+soft-failed gates holding a pull request's runs: every affected apply-then-merge
+workspace, or the one `-W` names. It needs a [linked](vcs-workflows.md#linking-your-vcs-identity)
+account whatever `vcs.require_identity_mapping_for_commands` says, and the linked
+user's `run:override` (`run-task:manage` for post-plan run tasks) on each
+workspace; it does **not** need push access. The pull request's author is refused
+unless `api.config.vcs.allow_author_override` (default `false`) is set. See
+[Overriding a gate from the pull request](vcs-workflows.md#overriding-a-gate-from-the-pull-request).
+
+The PR status comment changes with it: a gate released by an override used to be
+listed as passed and is now marked `overridden` (with the VCS account and reason
+for a comment override), the workspace's summary counts the overrides instead of
+saying "all gates passed", and a held workspace's comment invites
+`terrapod override`. The GitHub webhook payload for a comment now records whether
+the event was an edit, and an edited `terrapod override` is never acted on.
+
 ### Checkov is fetched from Terrapod's releases, not upstream's
 
 **Act before upgrading if you run air-gapped or allowlist egress by host.**
