@@ -2419,6 +2419,16 @@ class VCSConfig(BaseModel):
             "surface only when this is on."
         ),
     )
+    allow_author_override: bool = Field(
+        default=False,
+        description=(
+            "Let a pull request's author override the soft-failed gates on their own PR "
+            "from a `terrapod override` comment. False (the default) refuses: a gate an "
+            "author could wave through for their own change is not a review. Applies to "
+            "the PR-comment path only; an API or UI override is unchanged. Nothing reads "
+            "this yet: it takes effect with the `terrapod override` comment command."
+        ),
+    )
     commit_statuses: CommitStatusConfig = Field(default_factory=CommitStatusConfig)
     github: GitHubWebhookConfig = Field(default_factory=GitHubWebhookConfig)
     gitlab: GitLabConfig = Field(default_factory=GitLabConfig)
