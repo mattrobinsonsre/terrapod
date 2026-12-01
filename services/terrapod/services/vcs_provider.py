@@ -11,6 +11,7 @@ use these rather than duplicating if/elif chains.
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
+from urllib.parse import urlsplit
 
 from terrapod.db.models import VCSConnection
 from terrapod.logging_config import get_logger
@@ -179,6 +180,49 @@ class MergeabilityStatus:
     state: str
     reason: str
     unknown: bool = False
+
+
+@dataclass(frozen=True)
+class VCSAccount:
+    """A VCS account as the provider reports it: `id` is the immutable numeric id; `kind`
+    is `user`, `bot`, `organization` or `unknown` (not shown to be a person)."""
+
+    id: str
+    login: str
+    name: str
+    kind: str
+    avatar_url: str
+
+    @property
+    def is_person(self) -> bool:
+        return self.kind == "user"
+
+
+_DEFAULT_IDENTITY_HOSTS = {"github": "github.com", "gitlab": "gitlab.com"}
+# github.com's API host names the same accounts as github.com.
+_IDENTITY_HOST_ALIASES = {"api.github.com": "github.com"}
+_DEFAULT_PORTS = {"https": 443, "http": 80}
+
+
+def identity_host(conn: VCSConnection) -> str:
+    """The host a VCS account lives on: lowercased hostname[:port] of the
+    connection's server URL, or the provider default. Empty when unknown."""
+    raw = (conn.server_url or "").strip()
+    if not raw:
+        return _DEFAULT_IDENTITY_HOSTS.get(conn.provider, "")
+    parts = urlsplit(raw if "://" in raw else f"https://{raw}")
+    try:
+        port = parts.port
+    except ValueError:
+        return ""
+    host = (parts.hostname or "").lower()
+    if not host:
+        return ""
+    if ":" in host:
+        host = f"[{host}]"
+    if port is not None and port != _DEFAULT_PORTS.get(parts.scheme):
+        host = f"{host}:{port}"
+    return _IDENTITY_HOST_ALIASES.get(host, host)
 
 
 @dataclass(frozen=True)
@@ -500,3 +544,15 @@ async def pull_requests_for_commit(
         return await github_service.pull_requests_for_commit(conn, owner, repo, sha)
     _logger.warning("pull_requests_for_commit: unknown provider", provider=conn.provider)
     return []
+
+
+async def lookup_account(conn: VCSConnection, login: str) -> VCSAccount | None:
+    """The account a login names on this host, or None. An unknown provider is None:
+    an id resolved on the wrong provider would link the wrong account."""
+    from terrapod.services import github_service, gitlab_service
+
+    if conn.provider == "github":
+        return await github_service.lookup_user(conn, login)
+    if conn.provider == "gitlab":
+        return await gitlab_service.get_user_by_username(conn, login)
+    return None

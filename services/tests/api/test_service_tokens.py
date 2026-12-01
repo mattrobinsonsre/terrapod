@@ -205,9 +205,10 @@ async def test_rotate_non_owner_forbidden(mock_get, *_):
 
 
 @_app_patched
+@patch("terrapod.api.routers.tokens.delete_all_for_email", new_callable=AsyncMock)
 @patch("terrapod.api.routers.tokens.get_redis_client")
 @patch("terrapod.api.routers.tokens.revoke_all_for_user")
-async def test_revoke_all_admin(mock_revoke_all, mock_redis, *_):
+async def test_revoke_all_admin(mock_revoke_all, mock_redis, mock_links, *_):
     mock_revoke_all.return_value = 4
     mock_redis.return_value = MagicMock(delete=AsyncMock())
     app = _make_app(_user(roles=["admin"]))
@@ -220,6 +221,8 @@ async def test_revoke_all_admin(mock_revoke_all, mock_redis, *_):
     assert r.status_code == 200
     assert r.json()["data"] == {"email": "leaver@example.com", "revoked": 4}
     mock_redis.return_value.delete.assert_awaited_once()
+    # Offboarding also removes every VCS identity link the address declared.
+    assert mock_links.await_args.args[1] == "leaver@example.com"
 
 
 @_app_patched
@@ -445,3 +448,30 @@ async def test_an_effectively_admin_service_token_can_pin_a_narrower_role(mock_c
             headers={"Authorization": "Bearer x"},
         )
     assert r.status_code == 201
+
+
+def test_a_vcs_link_principal_is_held_to_its_pin():
+    """A link resolves to a `service_bound` principal whose auth method is not
+    `api_token`; the guard keys on the kind, so it is still held to its pin."""
+    import pytest
+    from fastapi import HTTPException
+
+    from terrapod.api.routers.tokens import _reject_scope_escape
+
+    principal = AuthenticatedUser(
+        email="dev@example.com",
+        display_name=None,
+        roles=["developers", "everyone", "readers"],
+        provider_name="vcs_link",
+        auth_method="vcs_link",
+        kind="service_bound",
+        pinned_roles=["readers"],
+        identity_provider="okta",
+    )
+    with pytest.raises(HTTPException) as interactive:
+        _reject_scope_escape(principal, "interactive", None)
+    assert interactive.value.status_code == 403
+    with pytest.raises(HTTPException) as wider:
+        _reject_scope_escape(principal, "service_bound", ["developers"])
+    assert wider.value.status_code == 403
+    _reject_scope_escape(principal, "service_bound", ["readers"])

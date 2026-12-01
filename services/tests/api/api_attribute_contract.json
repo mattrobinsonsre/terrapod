@@ -1660,6 +1660,27 @@
     "top-consumers",
     "updated-at"
   ],
+  "vcs_identity_links._account_json": [
+    "avatar-url",
+    "host",
+    "name",
+    "provider",
+    "vcs-login",
+    "vcs-user-id"
+  ],
+  "vcs_identity_links._link_json": [
+    "host",
+    "linked-at",
+    "linked-via",
+    "pinned-roles",
+    "provider",
+    "vcs-login",
+    "vcs-user-id"
+  ],
+  "vcs_identity_links.list_hosts": [
+    "host",
+    "provider"
+  ],
   "workspace_extensions._critique_json": [
     "architecture",
     "created-at",
