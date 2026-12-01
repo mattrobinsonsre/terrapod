@@ -1219,6 +1219,18 @@ def _comment_is_after_session_start(c: PRComment, sess: PRSession) -> bool:
     return when >= started
 
 
+def _comment_is_unedited(c: PRComment) -> bool:
+    """Whether the comment's update time is its creation time; unreadable is edited."""
+    try:
+        created = datetime.fromisoformat((c.created_at or "").replace("Z", "+00:00"))
+        updated = datetime.fromisoformat((c.updated_at or "").replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return False
+    if created.tzinfo is None or updated.tzinfo is None:
+        return False
+    return created == updated
+
+
 async def _poll_pr_comments(
     db: AsyncSession,
     conn: VCSConnection,
@@ -1303,6 +1315,16 @@ async def _poll_pr_comments(
             from terrapod.services.vcs_command_parser import is_command_comment
 
             if not is_command_comment(c.body):
+                continue
+            # A poll sees the CURRENT text under the AUTHOR's id, and anyone with write
+            # access can edit someone else's comment, so an edited one never runs.
+            if not _comment_is_unedited(c):
+                logger.warning(
+                    "comment poll: skipped an edited comment",
+                    repo=repo,
+                    pr_number=sess.pr_number,
+                    comment_id=c.id,
+                )
                 continue
             await enqueue_trigger(
                 "vcs_comment_dispatch",

@@ -587,5 +587,7 @@ def test_no_http_route_resolves_a_link_to_a_principal():
     api_root = Path(svc.__file__).resolve().parents[1] / "api"
     files = list(api_root.rglob("*.py"))
     assert any(p.name == "app.py" for p in files), f"no API modules found under {api_root}"
-    offenders = [str(p) for p in files if "resolve_principal" in p.read_text()]
+    resolvers = ("resolve_principal", "resolve_commenter")
+    assert all(callable(getattr(svc, name)) for name in resolvers)
+    offenders = [str(p) for p in files if any(n in p.read_text() for n in resolvers)]
     assert offenders == []

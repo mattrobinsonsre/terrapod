@@ -156,17 +156,18 @@ async def log_vcs_action(
     repo: str,
     detail: str = "",
     status_code: int = 200,
+    actor_email: str = "",
 ) -> None:
     """Audit a PR-comment-driven action (#282 phase 7).
 
-    Records the VCS user (login + provider id) as the actor, without any
-    Terrapod identity mapping — authorization in apply-then-merge mode is
-    delegated to VCS repo permissions, so the audit trail mirrors that.
+    The actor is the VCS user (login + provider id); `actor_email` is the Terrapod
+    user a linked account acts as, so `filter[actor]` finds the action too.
     """
     await log_audit_event(
         db,
         actor_type="vcs_user",
         origin="pr_comment",
+        actor_email=actor_email,
         actor_login=actor_login,
         actor_id=actor_user_id,
         action=verb,
@@ -207,10 +208,8 @@ async def query_audit_log(
     if actor:
         stmt = stmt.where(AuditLog.actor_email == actor)
         count_stmt = count_stmt.where(AuditLog.actor_email == actor)
-    # A separate filter rather than widening `actor`, which is documented as the
-    # email. An entry whose actor_type is vcs_user carries a login and an empty
-    # actor_email by design (`log_vcs_action`), so `filter[actor]` could never
-    # reach one and a PR-comment action was unfindable by actor at all (#2669).
+    # Separate from `actor` (the email): an unlinked account's PR-comment row has an
+    # empty actor_email (`log_vcs_action`), so only this filter reaches it (#2669).
     if actor_login:
         stmt = stmt.where(AuditLog.actor_login == actor_login)
         count_stmt = count_stmt.where(AuditLog.actor_login == actor_login)
