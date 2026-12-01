@@ -7,6 +7,22 @@ machine-readable `Deprecation` / `Sunset` headers the API emits (see below), and
 is governed by the compatibility guarantees in
 [versioning-and-support.md](versioning-and-support.md).
 
+**It also records behaviour changes, per release, and those are the bulk of this
+page.** A behaviour change is not a deprecation — nothing is being removed and
+there is no sunset date — but what Terrapod does differs from the release before
+it, so somebody upgrading needs to know. They live under the
+`## Behaviour changes in …` headings.
+
+That is the division of labour with
+[upgrading-to-2.0.md](upgrading-to-2.0.md), which is scoped to **surfaces that
+break**: a route, config key, flag, attribute or response shape that is removed,
+renamed, or made stricter in the major. A behaviour change belongs here even when
+it lands in 2.0 and even when it needs an operator edit — so do not expect to
+find one in both pages, and do not move one there on the strength of this page's
+title. The upgrade guide may still foreground a behaviour change whose impact is
+broad and silent, as it does for policy sets evaluating on a configure, but that
+is a deliberate exception rather than the default home.
+
 ## The promise
 
 Terrapod does **not** remove or rename anything on a public surface without notice.
