@@ -797,6 +797,7 @@ async def get_pull_request(
         from_fork=_is_fork(mr),
         draft=bool(mr.get("draft", False)),
         author_login=(mr.get("author") or {}).get("username", ""),
+        author_user_id=str((mr.get("author") or {}).get("id") or ""),
         state=mr_state,
         merged=mr_state == "merged" or bool(mr.get("merged_at")),
         base_ref=mr.get("target_branch") or "",

@@ -296,12 +296,13 @@ async def resolve_principal(
     return (await resolve_commenter(db, conn, vcs_user_id)).principal
 
 
-async def resolve_commenter(db: AsyncSession, conn: VCSConnection, vcs_user_id: str) -> Commenter:
-    """`resolve_principal`, saying whether a link exists when it yields nobody."""
+async def _link_for(
+    db: AsyncSession, conn: VCSConnection, vcs_user_id: str
+) -> VCSIdentityLink | None:
     host = identity_host(conn)
     if not vcs_user_id or not host or conn.provider not in SUPPORTED_PROVIDERS:
-        return Commenter(principal=None, linked=False)
-    link = (
+        return None
+    return (
         await db.execute(
             select(VCSIdentityLink).where(
                 VCSIdentityLink.provider == conn.provider,
@@ -310,6 +311,17 @@ async def resolve_commenter(db: AsyncSession, conn: VCSConnection, vcs_user_id: 
             )
         )
     ).scalar_one_or_none()
+
+
+async def linked_email(db: AsyncSession, conn: VCSConnection, vcs_user_id: str) -> str | None:
+    """The Terrapod email an account is linked to, active or not; None when unlinked."""
+    link = await _link_for(db, conn, vcs_user_id)
+    return link.terrapod_email if link is not None else None
+
+
+async def resolve_commenter(db: AsyncSession, conn: VCSConnection, vcs_user_id: str) -> Commenter:
+    """`resolve_principal`, saying whether a link exists when it yields nobody."""
+    link = await _link_for(db, conn, vcs_user_id)
     if link is None:
         return Commenter(principal=None, linked=False)
     # Fails closed for a deactivated or idle owner, as every bound token does.

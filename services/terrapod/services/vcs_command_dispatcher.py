@@ -17,6 +17,9 @@ only) acts as that user under the link's pin, and each verb is checked against
 the capability its API twin checks. An unlinked commenter keeps push access
 alone, unless `vcs.require_identity_mapping_for_commands` refuses them.
 
+`terrapod override` is the exception both ways: it always needs a linked account
+and never push access, since a security reviewer often has no write access.
+
 Triggered task name: `vcs_comment_dispatch`.
 
 Payload shape:
@@ -28,6 +31,7 @@ Payload shape:
     "actor_login": "octocat",
     "actor_user_id": "12345",
     "sender_user_id": "12345",        # webhook only: who caused the event
+    "edited": false,                  # webhook only: an `edited` event
     "body": "terrapod apply -W foo",
   }
 """
@@ -42,7 +46,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import select
 
 from terrapod.auth import capabilities as cap
-from terrapod.db.models import PRSession, Run, VCSConnection, Workspace
+from terrapod.db.models import PRSession, Run, VCSConnection, Workspace, now_utc
 from terrapod.db.session import get_db_session
 from terrapod.logging_config import get_logger
 from terrapod.services import run_service
@@ -65,7 +69,11 @@ logger = get_logger(__name__)
 # untouched: it fires from `vcs_auto_merge.handle_vcs_apply_completed` after a
 # successful apply, only when a workspace sets `auto_merge`, and only when
 # every affected workspace has met its gate.
-_ROUTABLE_VERBS = frozenset({"plan", "apply", "unlock", "help"})
+_ROUTABLE_VERBS = frozenset({"plan", "apply", "unlock", "override", "help"})
+
+#: Verbs the push-access gate does not apply to: `help` acts on nothing, and
+#: `override` is authorized by the linked user's capabilities alone.
+_PUSH_EXEMPT_VERBS = frozenset({"help", "override"})
 
 # Kept in step with docs/vcs-workflows.md, which documents the same table.
 _HELP_BODY = "\n".join(
@@ -78,6 +86,9 @@ _HELP_BODY = "\n".join(
         "| `terrapod apply` | Apply the current planned run for every affected workspace |",
         "| `terrapod apply -W <workspace>` | Apply a single workspace |",
         "| `terrapod unlock` | Release the workspace lock if it is stuck |",
+        "| `terrapod override [reason]` | Override the soft-failed gates holding every "
+        + "affected workspace (a linked account only) |",
+        "| `terrapod override -W <workspace> [reason]` | Override one workspace's |",
         "| `terrapod help` | This list |",
         "",
         # Explicit `+`, not adjacent string literals: inside a list the two
@@ -217,6 +228,19 @@ def _unknown_verb_body(verb: str) -> str:
     return f"**Terrapod** does not recognise `{_inline_code(verb)}`.\n\n{_HELP_BODY}"
 
 
+_REASON_MAX_CHARS = 200
+
+
+def _override_reason(text: str) -> str:
+    """An override's free-text reason, safe for a reply, the status comment and the
+    audit row: one line, no code-span breakout, no mention, bounded."""
+    text = "".join(ch if ch.isprintable() else " " for ch in text)
+    text = " ".join(text.replace("`", "").replace("@", "").split())
+    if len(text) > _REASON_MAX_CHARS:
+        text = text[: _REASON_MAX_CHARS - 1].rstrip() + "…"
+    return text
+
+
 _LINKING_DOCS = (
     "https://github.com/mattrobinsonsre/terrapod/blob/main/docs/vcs-workflows.md"
     "#linking-your-vcs-identity"
@@ -270,6 +294,34 @@ def _refused_body(provider: str, login: str, user_id: str, refusals: list[str]) 
         f"**Terrapod** did not act on these workspaces for {_account(provider, login, user_id)}, "
         "which acts as its linked Terrapod user within the link's pinned roles:\n\n"
         f"{lines}\n\nAny other affected workspace was handled as usual."
+    )
+
+
+def _override_not_linked_body(provider: str, login: str, user_id: str) -> str:
+    return (
+        f"**Terrapod** did not override anything: {_account(provider, login, user_id)} "
+        "is not linked to a Terrapod user. `terrapod override` acts only for a linked "
+        "account, because it is checked against that user's Terrapod capabilities.\n\n"
+        "Link your account in Terrapod's settings. "
+        f"See [Linking your VCS identity]({_LINKING_DOCS})."
+    )
+
+
+def _override_author_body(provider: str, login: str, user_id: str) -> str:
+    return (
+        f"**Terrapod** did not override anything for {_account(provider, login, user_id)}: "
+        "it, or another account linked to the same Terrapod user, opened this pull "
+        "request, and an author may not override the gates on their own change. "
+        "Ask a reviewer to override it."
+    )
+
+
+def _override_body(provider: str, login: str, user_id: str, lines: list[str], reason: str) -> str:
+    items = "\n".join(f"- {line}" for line in lines)
+    tail = f"\n\nReason: `{_inline_code(reason)}`" if reason else ""
+    return (
+        f"**Terrapod** override by {_account(provider, login, user_id)}, acting as its "
+        f"linked Terrapod user within the link's pinned roles:\n\n{items}{tail}"
     )
 
 
@@ -490,6 +542,15 @@ async def handle_vcs_comment_dispatch(payload: dict[str, Any]) -> None:
             comment_id=comment_id,
         )
         return
+    # An override is acted on only as first written, as the poll path already does.
+    if cmd.verb == "override" and payload.get("edited"):
+        logger.info(
+            "vcs_comment_dispatch: ignored an edited override",
+            repo=repo,
+            pr_number=pr_number,
+            comment_id=comment_id,
+        )
+        return
 
     async with get_db_session() as db:
         conn = await db.get(VCSConnection, uuid.UUID(connection_id))
@@ -554,7 +615,7 @@ async def handle_vcs_comment_dispatch(payload: dict[str, Any]) -> None:
         # It buys no protection against comment spam either: a refusal is itself
         # a posted comment, so a gated `help` costs the same provider calls as an
         # ungated one.
-        if cmd.verb != "help":
+        if cmd.verb not in _PUSH_EXEMPT_VERBS:
             access = await _actor_push_access(conn, repo, actor_login, actor_user_id)
         else:
             access = True
@@ -622,6 +683,8 @@ async def _route(
         "candidate_count": len(candidates),
     }
 
+    # Before the identity check: for `override`, which has no push gate, this costs no
+    # more than the unlinked refusal (one reply, no audit row) and echoes only the token.
     if cmd.usage_error is not None:
         logger.info(
             "vcs_comment_dispatch: refused — unreadable flag",
@@ -688,13 +751,24 @@ async def _route(
         await _post_reply(
             db, sess, _identity_unknown_body(conn.provider, actor_login, actor_user_id)
         )
-        await _audit(db, cmd, sess, candidates, actor_login, actor_user_id, status_code=401)
+        # Override has no push check in front, so a row here would be anyone's to write.
+        if cmd.verb != "override":
+            await _audit(db, cmd, sess, candidates, actor_login, actor_user_id, status_code=401)
         return False
     principal = who.principal
     if who.linked and principal is None:
         logger.info("vcs_comment_dispatch: refused, the linked user is inactive", **audit_ctx)
         await _post_reply(db, sess, _link_inactive_body(conn.provider, actor_login, actor_user_id))
         await _audit(db, cmd, sess, candidates, actor_login, actor_user_id, status_code=403)
+        return False
+    if principal is None and cmd.verb == "override":
+        logger.info(
+            "vcs_comment_dispatch: override refused, the commenter is not linked", **audit_ctx
+        )
+        # No row: as with a refused push check, anyone can comment this.
+        await _post_reply(
+            db, sess, _override_not_linked_body(conn.provider, actor_login, actor_user_id)
+        )
         return False
     if principal is None and settings.vcs.require_identity_mapping_for_commands:
         logger.info("vcs_comment_dispatch: refused, the commenter is not linked", **audit_ctx)
@@ -703,6 +777,8 @@ async def _route(
         return False
 
     refused: dict[str, str] = {}
+    acted: bool | None = None
+    audited = candidates
     if cmd.verb == "apply":
         refused = await _route_apply(
             db, sess, candidates, actor_login, actor_user_id, principal=principal, caps=caps
@@ -715,7 +791,12 @@ async def _route(
         refused = await _route_unlock(
             db, candidates, actor_login, actor_user_id, principal=principal, caps=caps
         )
-    if refused:
+    elif cmd.verb == "override":
+        refused, acted, touched = await _route_override(
+            db, conn, sess, candidates, actor_login, actor_user_id, cmd.rest or "", principal
+        )
+        audited = [ws for ws in candidates if ws.name in touched]
+    if refused and cmd.verb != "override":
         await _post_reply(
             db,
             sess,
@@ -728,7 +809,7 @@ async def _route(
         db,
         cmd,
         sess,
-        candidates,
+        audited,
         actor_login,
         actor_user_id,
         actor_email=principal.email if principal else "",
@@ -742,7 +823,7 @@ async def _route(
         {"session_id": str(sess.id)},
         dedup_key=f"vcs_status:{sess.id}",
     )
-    return len(refused) < len(candidates)
+    return acted if acted is not None else len(refused) < len(candidates)
 
 
 async def _audit(
@@ -1272,3 +1353,216 @@ async def _route_unlock(
         )
     await db.commit()
     return refused
+
+
+async def _pull_request(conn: VCSConnection, sess: PRSession):
+    """The PR as the provider describes it now, or None when it cannot be asked."""
+    from terrapod.services import github_service, gitlab_service
+
+    owner, _, repo = (sess.repo or "").partition("/")
+    if not repo:
+        return None
+    svc = gitlab_service if conn.provider == "gitlab" else github_service
+    try:
+        return await svc.get_pull_request(conn, owner, repo, sess.pr_number)
+    except Exception as e:
+        logger.warning(
+            "override: could not read the pull request",
+            repo=sess.repo,
+            pr_number=sess.pr_number,
+            error=repr(e),
+        )
+        return None
+
+
+async def _linked_email(db, conn: VCSConnection, vcs_user_id: str) -> str | None:
+    from terrapod.services import vcs_identity_service
+
+    return await vcs_identity_service.linked_email(db, conn, vcs_user_id)
+
+
+async def _is_author(
+    db, conn, principal: AuthenticatedUser, actor_user_id: str, author: str
+) -> bool:
+    """Whether the commenter opened the PR: the same account, or the author's account
+    linked to the same Terrapod user (any identity provider)."""
+    if author == actor_user_id:
+        return True
+    email = await _linked_email(db, conn, author)
+    return email is not None and email.lower() == principal.email.lower()
+
+
+async def _latest_pr_run(db, ws: Workspace, pr_number: int) -> Run | None:
+    result = await db.execute(
+        select(Run)
+        .where(Run.workspace_id == ws.id, Run.vcs_pull_request_number == pr_number)
+        .order_by(Run.created_at.desc(), Run.id.desc())
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
+async def _override_refusal(
+    db, conn, pr, principal, actor_login: str, actor_user_id: str
+) -> tuple[str, str | None] | None:
+    """Why the whole override is refused, as `(reason, reply or None)`; None to go on.
+
+    Fails closed: a PR that cannot be read, or an author that cannot be established,
+    refuses, since both the current head and the self-override rule depend on it.
+    """
+    from terrapod.config import settings
+
+    if (
+        pr is None
+        or not pr.head_sha
+        or (not settings.vcs.allow_author_override and not pr.author_user_id)
+    ):
+        return (
+            "Terrapod could not ask the provider who opened this pull request, or at "
+            "which commit it stands, so nothing was overridden. Comment again in a moment.",
+            None,
+        )
+    if settings.vcs.allow_author_override:
+        return None
+    try:
+        async with db.begin_nested():
+            own = await _is_author(db, conn, principal, actor_user_id, str(pr.author_user_id))
+    except Exception as e:
+        logger.warning("override: could not check the PR author's link", error=repr(e))
+        return (
+            "the author's link could not be read",
+            _identity_unknown_body(conn.provider, actor_login, actor_user_id),
+        )
+    if own:
+        return (
+            "the commenter opened this pull request",
+            _override_author_body(conn.provider, actor_login, actor_user_id),
+        )
+    return None
+
+
+_FINAL_LABELS = {"run-task": "a pre-plan or pre-apply run task"}
+
+
+async def _route_override(
+    db,
+    conn: VCSConnection,
+    sess: PRSession,
+    candidates: list[Workspace],
+    actor_login: str,
+    actor_user_id: str,
+    raw_reason: str,
+    principal: AuthenticatedUser,
+) -> tuple[dict[str, str], bool, set[str]]:
+    """Override the soft-failed gates holding each candidate's current PR run.
+
+    Returns `(refusals by workspace, whether any gate was overridden, the workspaces
+    acted on or refused)` and posts one reply. Binds to the latest run of each
+    workspace at the PR's current head, as the provider reports it.
+    """
+    from terrapod.services import gate_override_service as gos
+
+    provider = conn.provider
+    reason = _override_reason(raw_reason)
+    every = [ws.name for ws in candidates]
+
+    pr = await _pull_request(conn, sess)
+    refusal = await _override_refusal(db, conn, pr, principal, actor_login, actor_user_id)
+    if refusal is not None:
+        body = refusal[1] or _override_body(
+            provider, actor_login, actor_user_id, [refusal[0]], reason
+        )
+        await _post_reply(db, sess, body)
+        return dict.fromkeys(every, refusal[0]), False, set(every)
+
+    head = pr.head_sha
+    refused: dict[str, str] = {}
+    released: set[str] = set()
+    lines: list[str] = []
+    for ws in candidates:
+        name = f"`{_inline_code(ws.name)}`"
+        run = await _latest_pr_run(db, ws, sess.pr_number)
+        if run is None:
+            lines.append(f"{name}: no run for this pull request, so nothing to override")
+            continue
+        if run.vcs_commit_sha != head:
+            refused[ws.name] = "a newer commit is being evaluated"
+            lines.append(
+                f"{name}: a newer commit is being evaluated (run `run-{run.id}` is at "
+                f"`{(run.vcs_commit_sha or '')[:7] or '?'}`, the pull request at "
+                f"`{head[:7] or '?'}`); its gates run afresh, so nothing was overridden"
+            )
+            continue
+        run_id, started = run.id, now_utc()
+        try:
+            result = await gos.override(
+                db,
+                run,
+                ws,
+                principal,
+                origin="pr_comment",
+                reason=reason,
+                vcs_login=actor_login,
+                vcs_user_id=actor_user_id,
+            )
+        except Exception as e:
+            logger.warning("override: failed", workspace=ws.name, run_id=str(run_id), error=repr(e))
+            await db.rollback()
+            # A rollback expires every loaded row; re-read what the loop and audit use.
+            for row in (sess, conn, *candidates):
+                await db.refresh(row)
+            # The service commits the release before it moves the run on.
+            if await _released_since(db, run_id, actor_user_id, started):
+                released.add(ws.name)
+                lines.append(
+                    f"{name}: released on run `run-{run_id}` at `{head[:7]}`, but the run "
+                    "did not move on; check the run"
+                )
+                continue
+            refused[ws.name] = "the override could not be completed"
+            lines.append(
+                f"{name}: the override could not be completed; check the run, and comment "
+                "again if it is still held"
+            )
+            continue
+        parts: list[str] = []
+        if result.overridden:
+            released.add(ws.name)
+            gates = ", ".join(f"`{g}`" for g in result.overridden)
+            parts.append(
+                f"overrode {gates} on run `run-{run.id}` at `{head[:7]}`; "
+                f"the run is now `{result.run_status}`"
+            )
+        parts += [f"`{g}` needs `{c}`" for g, c in result.refused]
+        parts += [
+            f"{_FINAL_LABELS.get(g, g)} failed, and that verdict is final: no override "
+            "can release it"
+            for g in result.final
+        ]
+        if not parts:
+            parts.append(
+                "nothing to override: no gate holds its run (already overridden, or none failed)"
+            )
+        elif not result.overridden:
+            refused[ws.name] = "; ".join(parts)
+        lines.append(f"{name}: " + "; ".join(parts))
+    await _post_reply(db, sess, _override_body(provider, actor_login, actor_user_id, lines, reason))
+    return refused, bool(released), released | set(refused)
+
+
+async def _released_since(db, run_id, actor_user_id: str, since) -> bool:
+    """Whether this commenter's override of `run_id` committed at or after `since`."""
+    from terrapod.db.models import AuditLog
+
+    row = await db.execute(
+        select(AuditLog.id)
+        .where(
+            AuditLog.resource_type == "run",
+            AuditLog.resource_id == f"run-{run_id}",
+            AuditLog.action == "run.override",
+            AuditLog.actor_id == actor_user_id,
+            AuditLog.timestamp >= since,
+        )
+        .limit(1)
+    )
+    return row.first() is not None

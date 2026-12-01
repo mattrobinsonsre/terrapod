@@ -37,7 +37,7 @@ async def test_help_posts_the_command_list_on_github():
 
     post.assert_awaited_once()
     body = post.await_args.args[4]
-    for verb in ("terrapod plan", "terrapod apply", "terrapod unlock"):
+    for verb in ("terrapod plan", "terrapod apply", "terrapod unlock", "terrapod override"):
         assert verb in body
     # `terrapod merge` force-merged the pull request with the App's own
     # credentials on nothing but someone's ability to comment. It was removed,

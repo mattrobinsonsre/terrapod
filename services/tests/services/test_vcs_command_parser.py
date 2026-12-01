@@ -183,3 +183,55 @@ class TestAnUnrecognisedVerbIsCarried:
 
     def test_trailing_punctuation_does_not_hide_a_typo(self):
         assert parse("terrapod aply.").unrecognised == "aply"
+
+
+class TestOverride:
+    def test_bare_override_scopes_every_workspace_with_no_reason(self):
+        assert parse("terrapod override") == Command(
+            verb="override", workspace=None, raw="terrapod override"
+        )
+
+    def test_a_workspace_flag_scopes_it_to_one(self):
+        c = parse("terrapod override -W prod")
+        assert (c.verb, c.workspace, c.rest, c.usage_error) == ("override", "prod", None, None)
+
+    def test_the_rest_of_the_line_is_the_reason(self):
+        c = parse("terrapod override -W prod reviewed with the security team")
+        assert (c.workspace, c.rest) == ("prod", "reviewed with the security team")
+
+    def test_a_reason_without_a_workspace(self):
+        c = parse("terrapod override false positive, see the run")
+        assert (c.workspace, c.rest) == (None, "false positive, see the run")
+
+    def test_the_flag_may_follow_the_reason(self):
+        c = parse("terrapod override accepted risk --workspace=prod")
+        assert (c.workspace, c.rest) == ("prod", "accepted risk")
+
+    def test_mixed_case_verb_keeps_the_reason_as_written(self):
+        c = parse("Terrapod OVERRIDE -W prod Looks Fine")
+        assert (c.verb, c.workspace, c.rest) == ("override", "prod", "Looks Fine")
+
+    def test_a_reason_is_only_read_for_override(self):
+        """Every verb keeps its prose in `rest`; only the override route reads it."""
+        import inspect
+
+        from terrapod.services import vcs_command_dispatcher as disp
+
+        assert parse("terrapod apply -W prod now please").rest == "now please"
+        src = inspect.getsource(disp)
+        assert src.count("cmd.rest") == 1
+        assert "_route_override(" in src[: src.index("cmd.rest")].rsplit("elif", 1)[1]
+
+    def test_code_fenced_override_is_ignored(self):
+        assert parse("```\nterrapod override -W prod\n```") is None
+
+    def test_mid_sentence_override_is_not_a_command(self):
+        assert parse("please run terrapod override") is None
+
+    def test_a_comma_glued_to_another_name_is_not_consumed(self):
+        c = parse("terrapod override -W prod,stage")
+        assert (c.workspace, c.usage_error) == (None, "-W prod,stage")
+
+    def test_a_comma_then_a_space_ends_the_workspace(self):
+        c = parse("terrapod override -W prod, reviewed")
+        assert (c.workspace, c.rest) == ("prod", "reviewed")

@@ -2425,8 +2425,8 @@ class VCSConfig(BaseModel):
             "Let a pull request's author override the soft-failed gates on their own PR "
             "from a `terrapod override` comment. False (the default) refuses: a gate an "
             "author could wave through for their own change is not a review. Applies to "
-            "the PR-comment path only; an API or UI override is unchanged. Nothing reads "
-            "this yet: it takes effect with the `terrapod override` comment command."
+            "the PR-comment path only; an API or UI override is unchanged. The author is "
+            "the PR's account, or any account linked to the same Terrapod user."
         ),
     )
     commit_statuses: CommitStatusConfig = Field(default_factory=CommitStatusConfig)

@@ -1054,3 +1054,45 @@ class TestLookupUser:
         client = self._client(_http_resp(200, "https://api.github.com/users/x", body))
         with patch("httpx.AsyncClient", return_value=client):
             assert await lookup_user(_mock_conn(token=app_pem), "alice") is None
+
+
+class TestPullRequestAuthor:
+    """The author's immutable id, which the override path compares; a login can be renamed."""
+
+    def _pr(self, user):
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.raise_for_status = MagicMock()
+        resp.json.return_value = {
+            "number": 7,
+            "head": {"sha": "a" * 40, "ref": "feat", "repo": {"full_name": "acme/infra"}},
+            "base": {"ref": "main", "repo": {"full_name": "acme/infra"}},
+            "title": "t",
+            "user": user,
+        }
+        return resp
+
+    @pytest.mark.asyncio
+    @patch("terrapod.services.github_service._api_call_token")
+    @patch("terrapod.services.github_service._github_request")
+    async def test_the_author_id_is_read_as_a_string(self, mock_request, mock_token):
+        from terrapod.services.github_service import get_pull_request
+
+        mock_token.return_value = "t"
+        mock_request.return_value = self._pr({"login": "octocat", "id": 4242})
+
+        pr = await get_pull_request(_mock_conn(), "acme", "infra", 7)
+
+        assert (pr.author_login, pr.author_user_id) == ("octocat", "4242")
+        assert mock_request.await_args.args[1].endswith("/repos/acme/infra/pulls/7")
+
+    @pytest.mark.asyncio
+    @patch("terrapod.services.github_service._api_call_token")
+    @patch("terrapod.services.github_service._github_request")
+    async def test_a_missing_author_is_empty_not_invented(self, mock_request, mock_token):
+        from terrapod.services.github_service import get_pull_request
+
+        mock_token.return_value = "t"
+        mock_request.return_value = self._pr(None)
+
+        assert (await get_pull_request(_mock_conn(), "acme", "infra", 7)).author_user_id == ""

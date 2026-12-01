@@ -7,8 +7,7 @@ mentions never match. Unknown verbs match the parser but resolve to
 of silently ignoring a deliberate-looking message.
 
 Per the design in #282:
-- Authorization is delegated to VCS repo permissions — the parser does
-  not consult Terrapod RBAC.
+- The parser does not authorize anything; the dispatcher does.
 - Code-fenced blocks (``` ... ```) MUST NOT match. Users discussing the
   bot in a code sample shouldn't get a reply.
 - The command must start at the beginning of a non-blank line (after
@@ -39,7 +38,7 @@ from dataclasses import dataclass
 # route to it -- the provider's own merge button, and the workspace's
 # `auto_merge` setting, which merges after a SUCCESSFUL apply under
 # configuration an operator wrote rather than under a comment anyone can post.
-_KNOWN_VERBS = frozenset({"plan", "apply", "unlock", "help"})
+_KNOWN_VERBS = frozenset({"plan", "apply", "unlock", "override", "help"})
 
 
 @dataclass(frozen=True)
@@ -61,13 +60,13 @@ class Command:
     talking nonsense. Both still get the usage table — that is #1797's
     deliberate trade, unchanged here.
 
-    `usage_error` is set for plan/apply/unlock when the line carries a
+    `usage_error` is set for plan/apply/unlock/override when the line carries a
     flag-shaped token the parser could not read, naming it. An unread `-W`
     leaves `workspace` None, which the dispatcher takes as "every affected
     workspace", so such a command must be refused rather than run.
 
     `rest` is the text after the verb with the recognised flags removed,
-    or None when there is none.
+    or None when there is none; for `override` it is the free-text reason.
     """
 
     verb: str

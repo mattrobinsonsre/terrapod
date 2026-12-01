@@ -79,6 +79,7 @@ class PullRequest:
         "title",
         "draft",
         "author_login",
+        "author_user_id",
         "state",
         "merged",
         "from_fork",
@@ -95,6 +96,7 @@ class PullRequest:
         from_fork: bool,
         draft: bool = False,
         author_login: str = "",
+        author_user_id: str = "",
         state: str = "",
         merged: bool = False,
         base_ref: str = "",
@@ -105,6 +107,8 @@ class PullRequest:
         self.title = title
         self.draft = draft
         self.author_login = author_login
+        # The provider's immutable numeric id; empty when the provider did not say.
+        self.author_user_id = author_user_id
         # `state` is provider-native ("open"/"closed" for GitHub;
         # "opened"/"closed"/"merged"/"locked" for GitLab). `merged` is
         # the normalised "did this PR/MR actually merge?" — used by the
