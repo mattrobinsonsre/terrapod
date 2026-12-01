@@ -33,11 +33,17 @@ from terrapod.db.models import Run, Workspace
 from terrapod.db.session import get_db
 from terrapod.engines import TERRAFORM
 from terrapod.logging_config import get_logger
-from terrapod.services import policy_check_service, run_service
+from terrapod.services import (
+    gate_override_service,
+    policy_check_service,
+    run_service,
+)
 from terrapod.services.policy_check_service import PolicyCheck
 from terrapod.services.workspace_rbac_service import resolve_workspace_capabilities_for
 
 router = APIRouter(tags=["policy-checks"])
+# `run_service` is exported because the route tests patch the re-drive through it.
+__all__ = ["router", "run_service"]
 logger = get_logger(__name__)
 
 
@@ -202,17 +208,16 @@ async def override_policy_check(
             detail=f"Policy check is {check.status}; only a soft_failed check can be overridden",
         )
 
-    count = await policy_check_service.override_check(db, run, check.kind, user.email)
-    await db.commit()
-    if run.status == "planning":
-        run = await run_service.complete_plan(db, run)
-        await db.commit()
+    gate = gate_override_service.CHECK_GATE[check.kind]
+    result = await gate_override_service.override_gates(
+        db, run, None, user, (gate,), caps=caps, origin="api"
+    )
 
     logger.info(
         "Policy check overridden",
         run_id=str(run.id),
         check=check.kind,
-        overridden=count,
+        overridden=result.records[gate],
         by=user.email,
     )
     check = await policy_check_service.get_check(db, run, check.kind)

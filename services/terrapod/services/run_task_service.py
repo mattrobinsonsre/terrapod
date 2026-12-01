@@ -559,6 +559,8 @@ async def override_stage(db: AsyncSession, task_stage_id: uuid.UUID) -> TaskStag
             "stage, which supports an admin override."
         )
 
+    # Re-read under a row lock so a concurrent override finds it already overridden.
+    await db.refresh(ts, attribute_names=["status"], with_for_update=True)
     if ts.status != "failed":
         raise ValueError(f"Can only override stages in 'failed' status, got '{ts.status}'")
 
