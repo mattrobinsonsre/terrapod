@@ -2674,6 +2674,9 @@
             "require_push_permission_for_commands": {
               "type": "boolean"
             },
+            "require_identity_mapping_for_commands": {
+              "type": "boolean"
+            },
             "commit_statuses": {
               "type": "object",
               "additionalProperties": false,

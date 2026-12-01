@@ -2405,6 +2405,20 @@ class VCSConfig(BaseModel):
             "with a reply saying so."
         ),
     )
+    require_identity_mapping_for_commands: bool = Field(
+        default=False,
+        description=(
+            "Refuse a `terrapod plan`, `apply` or `unlock` PR comment from a VCS account "
+            "no Terrapod user has linked. A linked commenter is always checked against "
+            "that user's live Terrapod capabilities for the verb, on top of push access. "
+            "Off by default because commenting with push access is documented behaviour "
+            "existing apply-then-merge deployments rely on. While off, an unlinked "
+            "commenter keeps today's push-access-only behaviour, including `terrapod "
+            "unlock` breaking anyone's lock, and a linked user refused by RBAC can "
+            "unlink and fall back to push access. RBAC is a real boundary on this "
+            "surface only when this is on."
+        ),
+    )
     commit_statuses: CommitStatusConfig = Field(default_factory=CommitStatusConfig)
     github: GitHubWebhookConfig = Field(default_factory=GitHubWebhookConfig)
     gitlab: GitLabConfig = Field(default_factory=GitLabConfig)

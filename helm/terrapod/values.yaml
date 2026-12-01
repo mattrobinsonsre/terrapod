@@ -1253,6 +1253,15 @@ api:
       # authorized. The check fails closed: a command whose author cannot be
       # established is refused, with a reply on the PR saying so.
       require_push_permission_for_commands: true
+      # Refuse `terrapod plan` / `apply` / `unlock` from a VCS account no Terrapod
+      # user has linked (docs/vcs-workflows.md, "Linking your VCS identity"). A
+      # linked commenter is always checked against that user's live capabilities
+      # for the verb, on top of push access. Off by default because commenting
+      # with push access is documented behaviour that existing deployments rely
+      # on. While off, an unlinked commenter keeps push-access-only behaviour
+      # (`terrapod unlock` breaks anyone's lock), and a linked user refused by
+      # RBAC can unlink and fall back to it, so RBAC binds here only when on.
+      require_identity_mapping_for_commands: false
       # Aggregate statuses on every open PR, so branch protection can require a stable
       # name. Require `plan` and `policy` freely; requiring `apply` needs
       # apply_is_required_check below, or it blocks its own apply.

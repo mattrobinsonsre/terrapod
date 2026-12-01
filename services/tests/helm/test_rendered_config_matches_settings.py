@@ -203,6 +203,11 @@ class TestTheKeysOperatorsSetActuallyReachThePod:
             "a PR comment can apply infrastructure again",
         ),
         (
+            "api.config.vcs.require_identity_mapping_for_commands",
+            True,
+            "an operator who required a linked identity still lets anyone with push command",
+        ),
+        (
             "api.config.vcs.commit_statuses.enabled",
             False,
             "the explicit false is discarded and the aggregate statuses stay on",
