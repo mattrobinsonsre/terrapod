@@ -451,6 +451,10 @@ field CreateVCSConnectionRequest.Provider string
 field CreateVCSConnectionRequest.ServerURL string
 field CreateVCSConnectionRequest.Token string
 field CreateVCSConnectionRequest.WebhookSecret string
+field CreateVCSIdentityLinkRequest.Host string `json:"host"`
+field CreateVCSIdentityLinkRequest.PinnedRoles []string `json:"pinned-roles"`
+field CreateVCSIdentityLinkRequest.Provider string `json:"provider"`
+field CreateVCSIdentityLinkRequest.VCSLogin string `json:"vcs-login"`
 field CreateVariableRequest.ApplyOnly bool `json:"apply-only,omitempty"`
 field CreateVariableRequest.Category string `json:"category"`
 field CreateVariableRequest.ConfigureOnly bool `json:"configure-only,omitempty"`
@@ -1522,6 +1526,12 @@ field User.HasPassword bool `json:"has-password"`
 field User.IsActive bool `json:"is-active"`
 field User.LastLoginAt string `json:"last-login-at,omitempty"`
 field User.UpdatedAt string `json:"updated-at,omitempty"`
+field VCSAccount.AvatarURL string `json:"avatar-url"`
+field VCSAccount.Host string `json:"host"`
+field VCSAccount.Name string `json:"name"`
+field VCSAccount.Provider string `json:"provider"`
+field VCSAccount.VCSLogin string `json:"vcs-login"`
+field VCSAccount.VCSUserID string `json:"vcs-user-id"`
 field VCSArchiveList.Items []CachedVCSArchive
 field VCSArchiveList.NextCursor string
 field VCSArchiveList.PageSize int
@@ -1566,6 +1576,16 @@ field VCSConnection.UpdatedAt string `json:"updated-at,omitempty"`
 field VCSConsumer.Calls int64 `json:"calls"`
 field VCSConsumer.Kind string `json:"kind"`
 field VCSConsumer.Name string `json:"name"`
+field VCSIdentityHost.Host string `json:"host"`
+field VCSIdentityHost.Provider string `json:"provider"`
+field VCSIdentityLink.Host string `json:"host"`
+field VCSIdentityLink.ID string `json:"id"`
+field VCSIdentityLink.LinkedAt string `json:"linked-at"`
+field VCSIdentityLink.LinkedVia string `json:"linked-via"`
+field VCSIdentityLink.PinnedRoles []string `json:"pinned-roles"`
+field VCSIdentityLink.Provider string `json:"provider"`
+field VCSIdentityLink.VCSLogin string `json:"vcs-login"`
+field VCSIdentityLink.VCSUserID string `json:"vcs-user-id"`
 field VCSLabelTotal.Calls int64 `json:"calls"`
 field VCSLabelTotal.Key string `json:"key"`
 field VCSLabelTotal.Label string `json:"label"`
@@ -1934,6 +1954,7 @@ method (*Client) CreateRunTrigger(ctx context.Context, req CreateRunTriggerReque
 method (*Client) CreateStateVersion(ctx context.Context, workspaceID string, req CreateStateVersionRequest) (*StateVersion, error)
 method (*Client) CreateUser(ctx context.Context, req CreateUserRequest) (*User, error)
 method (*Client) CreateVCSConnection(ctx context.Context, req CreateVCSConnectionRequest) (*VCSConnection, error)
+method (*Client) CreateVCSIdentityLink(ctx context.Context, req CreateVCSIdentityLinkRequest) (*VCSIdentityLink, error)
 method (*Client) CreateVariable(ctx context.Context, workspaceID string, req CreateVariableRequest) (*Variable, error)
 method (*Client) CreateVariableSet(ctx context.Context, req CreateVariableSetRequest) (*VariableSet, error)
 method (*Client) CreateVarsetVariable(ctx context.Context, varsetID string, req CreateVarsetVariableRequest) (*VariableSetVariable, error)
@@ -1970,6 +1991,7 @@ method (*Client) DeleteStateVersion(ctx context.Context, stateVersionID string) 
 method (*Client) DeleteUser(ctx context.Context, email string) error
 method (*Client) DeleteVCSArchive(ctx context.Context, key string) error
 method (*Client) DeleteVCSConnection(ctx context.Context, id string) error
+method (*Client) DeleteVCSIdentityLink(ctx context.Context, id string) error
 method (*Client) DeleteVariable(ctx context.Context, workspaceID, id string) error
 method (*Client) DeleteVariableSet(ctx context.Context, id string) error
 method (*Client) DeleteVarsetVariable(ctx context.Context, varsetID, varID string) error
@@ -2076,6 +2098,7 @@ method (*Client) ListAllModuleAutodiscoveryRules(ctx context.Context) ([]ModuleA
 method (*Client) ListAllPackageCache(ctx context.Context, opts PackageCacheListOptions) ([]CachedPackageFile, error)
 method (*Client) ListAllVCSArchiveCache(ctx context.Context, opts VCSArchiveListOptions) ([]CachedVCSArchive, error)
 method (*Client) ListAllVCSConnections(ctx context.Context) ([]VCSConnection, error)
+method (*Client) ListAllVCSIdentityLinks(ctx context.Context) ([]VCSIdentityLink, error)
 method (*Client) ListAllVariables(ctx context.Context, workspaceID string) ([]Variable, error)
 method (*Client) ListAllWorkspaces(ctx context.Context, opts WorkspaceListOptions) ([]Workspace, error)
 method (*Client) ListAnsibleExecutionEnvironments( ctx context.Context, ) (*AnsibleExecutionEnvironments, error)
@@ -2132,6 +2155,8 @@ method (*Client) ListUserAPITokens(ctx context.Context, userID string) ([]APITok
 method (*Client) ListUsers(ctx context.Context) ([]User, error)
 method (*Client) ListVCSArchiveCache(ctx context.Context, opts VCSArchiveListOptions) (*VCSArchiveList, error)
 method (*Client) ListVCSConnections(ctx context.Context) ([]VCSConnection, error)
+method (*Client) ListVCSIdentityHosts(ctx context.Context) ([]VCSIdentityHost, error)
+method (*Client) ListVCSIdentityLinks(ctx context.Context) ([]VCSIdentityLink, error)
 method (*Client) ListVariableSets(ctx context.Context) ([]VariableSet, error)
 method (*Client) ListVariables(ctx context.Context, workspaceID string) ([]Variable, error)
 method (*Client) ListVarsetVariables(ctx context.Context, varsetID string) ([]VariableSetVariable, error)
@@ -2160,6 +2185,7 @@ method (*Client) PreviewUnsavedAutodiscoveryRule(ctx context.Context, attrs map[
 method (*Client) PreviewUnsavedModuleAutodiscoveryRule(ctx context.Context, req ModuleAutodiscoveryRuleRequest) (*ModuleAutodiscoveryPreview, error)
 method (*Client) PreviewUnsavedModuleAutodiscoveryRuleWithOptions(ctx context.Context, req ModuleAutodiscoveryRuleRequest, opts ModuleAutodiscoveryPreviewOptions) (*ModuleAutodiscoveryPreview, error)
 method (*Client) PreviewUnsavedRoleReach(ctx context.Context, req CreateRoleRequest, opts *RoleReachOptions) (*RoleReach, error)
+method (*Client) PreviewVCSIdentityLink(ctx context.Context, provider, host, login string) (*VCSAccount, error)
 method (*Client) ProvisionCatalogItem(ctx context.Context, itemID string, attrs map[string]any) (*CatalogInstance, error)
 method (*Client) Put(ctx context.Context, path string, payload []byte) ([]byte, error)
 method (*Client) PutRaw(ctx context.Context, path, contentType string, payload []byte) ([]byte, error)
@@ -2315,6 +2341,7 @@ type CreateRunTriggerRequest struct
 type CreateStateVersionRequest struct
 type CreateUserRequest struct
 type CreateVCSConnectionRequest struct
+type CreateVCSIdentityLinkRequest struct
 type CreateVariableRequest struct
 type CreateVariableSetRequest struct
 type CreateVarsetVariableRequest struct
@@ -2466,11 +2493,14 @@ type UpdateVarsetVariableRequest struct
 type UpdateWorkspaceRequest struct
 type UsageAssumption struct
 type User struct
+type VCSAccount struct
 type VCSArchiveList struct
 type VCSArchiveListOptions struct
 type VCSArchiveTotal struct
 type VCSConnection struct
 type VCSConsumer struct
+type VCSIdentityHost struct
+type VCSIdentityLink struct
 type VCSLabelTotal struct
 type ValidationError struct
 type VarOrigin struct

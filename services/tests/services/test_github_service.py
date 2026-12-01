@@ -907,3 +907,150 @@ class TestAggregateStatusRequestBody:
         assert body["description"] == verdict.description
         assert len(body["description"]) <= MAX_DESCRIPTION and body["description"].isascii()
         assert "target_url" not in body
+
+
+# ── lookup_user: login -> immutable id ───────────────────────────────
+
+
+def _http_resp(status: int, url: str, body: object = None, headers: dict | None = None):
+    import httpx
+
+    return httpx.Response(
+        status, json=body, headers=headers or {}, request=httpx.Request("GET", url)
+    )
+
+
+class TestLookupUser:
+    """At the HTTP boundary: the request a login lookup puts on the wire."""
+
+    @pytest.fixture(autouse=True)
+    def _clear_cache(self):
+        from terrapod.services import github_service
+
+        github_service._token_cache.clear()  # noqa: SLF001
+        yield
+        github_service._token_cache.clear()  # noqa: SLF001
+
+    def _client(self, *responses):
+        mint = _http_resp(201, "https://api.github.com/app", {"token": "ghs_installation"})
+        return _patched_client([mint, *responses])
+
+    @pytest.mark.asyncio
+    async def test_a_user_resolves_to_its_numeric_id_on_the_installation_token(self, app_pem):
+        from terrapod.services.github_service import lookup_user
+
+        user = {
+            "id": 583231,
+            "login": "Octocat",
+            "name": "The Octocat",
+            "type": "User",
+            "avatar_url": "https://avatars.example/u/583231",
+        }
+        client = self._client(_http_resp(200, "https://api.github.com/users/x", user))
+        with patch("httpx.AsyncClient", return_value=client):
+            account = await lookup_user(_mock_conn(token=app_pem), "octocat")
+
+        assert account is not None
+        assert (account.id, account.login, account.name, account.kind) == (
+            "583231",
+            "Octocat",
+            "The Octocat",
+            "user",
+        )
+        assert account.avatar_url == "https://avatars.example/u/583231"
+        mint, lookup = client.request.await_args_list
+        assert "/app/installations/67890/access_tokens" in mint.args[1]
+        assert lookup.args == ("GET", "https://api.github.com/users/octocat")
+        assert lookup.kwargs["headers"]["Authorization"] == "Bearer ghs_installation"
+
+    @pytest.mark.asyncio
+    async def test_the_login_is_quoted_into_one_path_segment(self, app_pem):
+        from terrapod.services.github_service import lookup_user
+
+        client = self._client(_http_resp(404, "https://api.github.com/users/x"))
+        with patch("httpx.AsyncClient", return_value=client):
+            await lookup_user(_mock_conn(token=app_pem, server_url=""), "a/../orgs?x=1")
+
+        _mint, lookup = client.request.await_args_list
+        assert lookup.args[1] == "https://api.github.com/users/a%2F..%2Forgs%3Fx%3D1"
+
+    @pytest.mark.asyncio
+    async def test_enterprise_server_is_asked_on_its_own_api(self, app_pem):
+        from terrapod.services.github_service import lookup_user
+
+        conn = _mock_conn(token=app_pem, server_url="https://ghe.example.com/api/v3")
+        client = self._client(_http_resp(404, "https://ghe.example.com/api/v3/users/x"))
+        with patch("httpx.AsyncClient", return_value=client):
+            await lookup_user(conn, "alice")
+
+        _mint, lookup = client.request.await_args_list
+        assert lookup.args[1] == "https://ghe.example.com/api/v3/users/alice"
+
+    @pytest.mark.asyncio
+    async def test_an_unknown_login_is_none(self, app_pem):
+        from terrapod.services.github_service import lookup_user
+
+        client = self._client(_http_resp(404, "https://api.github.com/users/x"))
+        with patch("httpx.AsyncClient", return_value=client):
+            assert await lookup_user(_mock_conn(token=app_pem), "nobody-here") is None
+
+    @pytest.mark.parametrize(
+        ("github_type", "kind"), [("Bot", "bot"), ("Organization", "organization")]
+    )
+    @pytest.mark.asyncio
+    async def test_a_bot_or_an_organization_is_not_a_person(self, app_pem, github_type, kind):
+        from terrapod.services.github_service import lookup_user
+
+        body = {"id": 41898282, "login": "github-actions[bot]", "type": github_type}
+        client = self._client(_http_resp(200, "https://api.github.com/users/x", body))
+        with patch("httpx.AsyncClient", return_value=client):
+            account = await lookup_user(_mock_conn(token=app_pem), "github-actions[bot]")
+
+        assert account is not None and account.kind == kind and not account.is_person
+
+    @pytest.mark.asyncio
+    async def test_a_5xx_is_retried(self, app_pem):
+        from unittest.mock import AsyncMock
+
+        from terrapod.services.github_service import lookup_user
+
+        body = {"id": 1, "login": "alice", "type": "User"}
+        client = self._client(
+            _http_resp(502, "https://api.github.com/users/x"),
+            _http_resp(200, "https://api.github.com/users/x", body),
+        )
+        with (
+            patch("terrapod.services.github_service.asyncio.sleep", new=AsyncMock()),
+            patch("httpx.AsyncClient", return_value=client),
+        ):
+            account = await lookup_user(_mock_conn(token=app_pem), "alice")
+
+        assert account is not None and account.id == "1"
+        assert client.request.await_count == 3
+
+    @pytest.mark.asyncio
+    async def test_a_4xx_other_than_404_is_final_and_raises(self, app_pem):
+        from unittest.mock import AsyncMock
+
+        import httpx
+
+        from terrapod.services.github_service import lookup_user
+
+        client = self._client(_http_resp(401, "https://api.github.com/users/x"))
+        with (
+            patch("terrapod.services.github_service.asyncio.sleep", new=AsyncMock()),
+            patch("httpx.AsyncClient", return_value=client),
+            pytest.raises(httpx.HTTPStatusError),
+        ):
+            await lookup_user(_mock_conn(token=app_pem), "alice")
+
+        assert client.request.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_a_body_without_an_id_is_not_an_account(self, app_pem):
+        from terrapod.services.github_service import lookup_user
+
+        body = {"login": "alice", "type": "User"}
+        client = self._client(_http_resp(200, "https://api.github.com/users/x", body))
+        with patch("httpx.AsyncClient", return_value=client):
+            assert await lookup_user(_mock_conn(token=app_pem), "alice") is None

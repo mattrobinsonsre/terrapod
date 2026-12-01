@@ -88,11 +88,12 @@ class TestOffboardingRevocation:
     (Detached/org-level tokens, bound_to NULL, are intentionally left alone.)"""
 
     @pytest.mark.asyncio
+    @patch("terrapod.services.vcs_identity_service.delete_all_for_email", new_callable=AsyncMock)
     @patch("terrapod.redis.client.get_redis_client")
     @patch("terrapod.auth.sessions.revoke_all_user_sessions", new_callable=AsyncMock)
     @patch("terrapod.auth.api_tokens.revoke_all_for_user", new_callable=AsyncMock)
     async def test_revokes_sessions_token_cache_and_api_tokens(
-        self, mock_tokens, mock_sessions, mock_redis
+        self, mock_tokens, mock_sessions, mock_redis, mock_links
     ):
         from terrapod.api.routers import users
 
@@ -104,5 +105,6 @@ class TestOffboardingRevocation:
 
         mock_sessions.assert_awaited_once_with("gone@example.com")
         mock_tokens.assert_awaited_once_with(db, "gone@example.com")
+        mock_links.assert_awaited_once_with(db, "gone@example.com")
         redis.delete.assert_awaited_once()
         assert "gone@example.com" in redis.delete.call_args.args[0]

@@ -22,6 +22,7 @@ from terrapod.services.vcs_provider import (
     PullRequest,
     RepositoryListing,
     RepositoryRef,
+    VCSAccount,
     parse_timestamp,
 )
 
@@ -998,6 +999,41 @@ async def get_group(conn: VCSConnection, ident: str | int) -> dict | None:
 async def get_namespace(conn: VCSConnection, path: str) -> dict | None:
     """A namespace by path — a group or a user; `kind` says which."""
     return await _get_or_none(conn, f"/namespaces/{url_quote(path, safe='')}")
+
+
+async def get_user_by_username(conn: VCSConnection, username: str) -> VCSAccount | None:
+    """The user a username names (exact, case-insensitive), or None; raises on a provider
+    error. Only the user's own record carries `bot`, and only `bot: false` is a person."""
+    resp = await _gitlab_request(
+        "GET",
+        f"{_api_url(conn)}/users",
+        conn,
+        params={"username": username, "humans": "true", "without_project_bots": "true"},
+    )
+    resp.raise_for_status()
+    users = resp.json()
+    wanted = username.casefold()
+    match = next(
+        (
+            u
+            for u in (users if isinstance(users, list) else [])
+            if str(u.get("username") or "").casefold() == wanted and u.get("id") is not None
+        ),
+        None,
+    )
+    if match is None:
+        return None
+    user = await _get_or_none(conn, f"/users/{url_quote(str(match['id']), safe='')}")
+    if not user or str(user.get("id")) != str(match["id"]):
+        return None
+    bot = user.get("bot")
+    return VCSAccount(
+        id=str(user["id"]),
+        login=str(user.get("username") or match["username"]),
+        name=str(user.get("name") or ""),
+        kind="user" if bot is False else "bot" if bot is True else "unknown",
+        avatar_url=str(user.get("avatar_url") or ""),
+    )
 
 
 async def list_group_projects(

@@ -191,15 +191,18 @@ async def _revoke_all_user_access(db: AsyncSession, email: str) -> None:
     admin roles on API-token requests), and every API token *bound to* the
     identity (`bound_to == email`). Detached service tokens (`bound_to` NULL)
     are org-level, not this user's, so they are intentionally left alone. Used
-    by both deactivate and delete so neither leaves a window."""
+    by both deactivate and delete so neither leaves a window. VCS identity links go
+    too: each is a standing delegation of the identity on PR comments."""
     from terrapod.api.dependencies import _TOKEN_ROLES_PREFIX
     from terrapod.auth.api_tokens import revoke_all_for_user
     from terrapod.auth.sessions import revoke_all_user_sessions
     from terrapod.redis.client import get_redis_client
+    from terrapod.services import vcs_identity_service
 
     await revoke_all_user_sessions(email)
     await get_redis_client().delete(_TOKEN_ROLES_PREFIX + email)
     await revoke_all_for_user(db, email)
+    await vcs_identity_service.delete_all_for_email(db, email)
 
 
 @router.patch("/users/{email}")
