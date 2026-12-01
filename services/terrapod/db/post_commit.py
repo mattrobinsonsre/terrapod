@@ -37,6 +37,7 @@ nothing.
 from __future__ import annotations
 
 import asyncio
+import functools
 from collections.abc import Callable, Coroutine
 from typing import Any
 
@@ -65,9 +66,6 @@ TIMEOUT_SECONDS = 2.0
 #: and the coroutine then never runs. Holding it here until it completes is the
 #: documented idiom.
 _in_flight: set[asyncio.Task[None]] = set()
-
-#: Set once the listeners are attached, so a second install is a no-op.
-_installed = False
 
 
 def run_after_commit(
@@ -118,12 +116,22 @@ async def _run_batch(
             logger.debug("post-commit side effect failed", what=what, error=str(e))
 
 
+@functools.cache
 def install_hooks() -> None:
-    """Attach the drain listeners to the global `Session` class. Idempotent."""
-    global _installed
-    if _installed:
-        return
-    _installed = True
+    """Attach the drain listeners to the global `Session` class.
+
+    Idempotent through `functools.cache` rather than a module-level flag. The
+    flag was correct and unreadable to any dataflow analysis: the write that
+    armed it was dead within the single invocation that performed it, because
+    the read making it work happens on the *next* call. CodeQL reported that as
+    `py/unused-global-variable` and was right about the code even though the
+    code was right about the behaviour.
+
+    The cache states the once-only property instead of implementing it, and it
+    adds something the flag never offered: `install_hooks.cache_clear()`, so a
+    test can re-attach. Both callers -- app startup and one integration test --
+    are single-threaded, so the first-call race the flag also had is unchanged.
+    """
 
     @event.listens_for(Session, "after_commit")
     def _drain(session: Session) -> None:
