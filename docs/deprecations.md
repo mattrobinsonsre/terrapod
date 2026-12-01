@@ -93,6 +93,41 @@ Overriding a failed **run task** stage is unchanged and still needs
 | create a custom role after the upgrade | `workspace:settings` alone no longer overrides, which is deliberate. Grant `run:override` where you want it, with or without `workspace:settings` |
 | downgrade | the downgrade removes `run:override` from every role, since the previous release rejects a capability it does not know the next time a role is edited. **On the previous release `workspace:settings` alone overrides again**, so a role you tightened after the upgrade (holding `workspace:settings` but not `run:override`) regains override |
 
+### A linked commenter's PR commands are checked against their Terrapod capabilities
+
+A `terrapod plan`, `apply` or `unlock` comment from a VCS account a Terrapod user
+has [linked](vcs-workflows.md#linking-your-vcs-identity) now needs, on each
+workspace, the capability the API checks for the same action, on top of push
+access: `run:apply` (or `run:apply-destroy` for a destroy) to apply, `run:apply` to
+re-plan (plus `run:cancel` when a live run is cancelled), and `workspace:lock` to
+unlock your own lock, with `workspace:force-unlock` for anyone else's. Nothing
+changes for a commenter who has not linked an account, and links are new in this
+release, so no existing deployment's commands change on upgrade.
+
+The new switch `api.config.vcs.require_identity_mapping_for_commands` (default
+`false`) refuses those three commands from an unlinked account. While it is off,
+an unlinked commenter with push access can still break anyone's lock with
+`terrapod unlock`, and a linked user refused by RBAC can revoke the link to fall
+back to push access alone. Set it `true` when Terrapod's RBAC should bind on this
+surface; link every commenter's account first. See
+[Who may run which command](vcs-workflows.md#who-may-run-which-command).
+
+Terrapod no longer acts on an **edited** comment command it cannot attribute, which
+previously ran as the comment's author whoever edited it. A comment read by polling
+(GitLab always; GitHub when the webhook did not arrive first) is skipped once edited,
+by anyone, including its author; a GitHub webhook edit runs only when the author made
+it. Post a new comment instead of editing one.
+
+A linked account whose Terrapod user is deactivated or idle past
+`auth.bound_token_idle_days` is refused, with a reply saying so, rather than treated
+as unlinked. Links are new in this release, so no existing command changes.
+
+One API change rides along: `POST /workspaces/{id}/actions/unlock` by a principal
+with an **empty email** (a detached service token) no longer counts a lock id of
+`lock-` as its own, so releasing such a lock now needs `workspace:force-unlock`.
+Before, any empty-email principal holding `workspace:lock` could release a lock
+another empty-email principal had taken.
+
 ### Checkov is fetched from Terrapod's releases, not upstream's
 
 **Act before upgrading if you run air-gapped or allowlist egress by host.**
