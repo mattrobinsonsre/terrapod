@@ -1785,6 +1785,11 @@ def create_application() -> FastAPI:
 
     include_terrapod(slack_router)
 
+    # VCS identity links — a VCS account that may act as a Terrapod user on PR comments.
+    from terrapod.api.routers.vcs_identity_links import router as vcs_identity_links_router
+
+    include_terrapod(vcs_identity_links_router)
+
     # Remote-state consumer allowlist — Terrapod-native management of the
     # producer-controlled cross-workspace `terraform_remote_state` grants
     # (#344). The CLI never manages these; the read-path authorization

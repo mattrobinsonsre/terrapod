@@ -3272,6 +3272,41 @@ class SlackIdentityLink(Base):
     )
 
 
+class VCSIdentityLink(Base):
+    """A VCS account its owner declared may act as them on PR comments, keyed on the
+    provider's immutable id and capped by `pinned_roles` (a `service_bound` ceiling)."""
+
+    __tablename__ = "vcs_identity_links"
+    __table_args__ = (
+        UniqueConstraint("provider", "host", "vcs_user_id", name="uq_vcs_identity"),
+        Index("ix_vcs_identity_links_owner", "terrapod_email", "identity_provider"),
+        CheckConstraint(
+            "CASE WHEN jsonb_typeof(pinned_roles) = 'array' "
+            "THEN jsonb_array_length(pinned_roles) > 0 ELSE false END",
+            name="ck_vcs_identity_links_pinned_roles",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=generate_uuid7
+    )
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    # From `vcs_provider.identity_host`, so one host is never spelled two ways.
+    host: Mapped[str] = mapped_column(String(255), nullable=False)
+    vcs_user_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    vcs_login: Mapped[str] = mapped_column(String(255), nullable=False)
+    terrapod_email: Mapped[str] = mapped_column(String(320), nullable=False)
+    # NOT NULL, unlike the Slack link: roles are keyed (provider, email).
+    identity_provider: Mapped[str] = mapped_column(String(63), nullable=False)
+    # Lets a subject-pinned role assignment match the declarer.
+    identity_subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    pinned_roles: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    linked_via: Mapped[str] = mapped_column(String(32), nullable=False, default="declared")
+    linked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now_utc
+    )
+
+
 # --- Configuration Versions ---
 
 
