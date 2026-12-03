@@ -38,7 +38,8 @@
     "version": "Wersja {version}",
     "vault": "Stan OpenBao/Vault",
     "darkTheme": "Ciemny motyw",
-    "lightTheme": "Jasny motyw"
+    "lightTheme": "Jasny motyw",
+    "vcsIdentities": "Tożsamości VCS"
   },
   "switcher": {
     "language": "Język",
@@ -436,6 +437,78 @@
         "load": "Nie udało się wczytać twoich powiązań Slack.",
         "revoke": "Nie udało się unieważnić tego powiązania Slack."
       }
+    },
+    "vcsIdentities": {
+      "title": "Tożsamości VCS",
+      "description": "Konta VCS, którym zezwoliłeś działać w twoim imieniu w komentarzach pull requestów, każde ograniczone do przypiętych ról. Unieważnij te, których już nie używasz lub nie rozpoznajesz.",
+      "whatItIs": "Powiązanie pozwala jednemu kontu GitHub lub GitLab działać w twoim imieniu w poleceniach z komentarzy pull requestów i nigdzie indziej: nigdy nie służy do logowania, a API, ten interfejs ani CLI nigdy go nie przyjmują.",
+      "notHonouredYet": "Nic nie działa przez powiązanie, dopóki polecenia z komentarzy pull requestów go nie uwzględniają. Do tego czasu o tym, kto może uruchomić polecenie z komentarza, nadal decyduje dostęp push do repozytorium.",
+      "noHosts": "Nie skonfigurowano żadnego połączenia VCS, więc nie ma jeszcze hosta, na którym można powiązać konto. Administrator może je dodać w Połączeniach VCS.",
+      "empty": "Nie powiązałeś żadnego konta VCS.",
+      "declared": "Powiązano {login} na {host}.",
+      "revoke": "Unieważnij",
+      "revoking": "Unieważnianie…",
+      "revokeLabel": "Unieważnij powiązanie {login} na {host}",
+      "confirmRevoke": "Unieważnić powiązanie {login} na {host}? To konto przestanie działać w twoim imieniu. Aby je ponownie powiązać, trzeba będzie je ponownie zadeklarować.",
+      "form": {
+        "heading": "Powiąż konto VCS",
+        "host": "Serwer",
+        "login": "Nazwa użytkownika",
+        "loginPlaceholder": "twoja-nazwa",
+        "loginHelp": "Twoja nazwa użytkownika na tym hoście. Terrapod wyszukuje numeryczny identyfikator konta, a powiązanie jest przypisane do tego identyfikatora, więc zmieniona lub ponownie użyta nazwa nigdy go nie dziedziczy.",
+        "preview": "Wyszukaj konto",
+        "previewing": "Wyszukiwanie…",
+        "back": "Wybierz inne konto",
+        "declare": "Powiąż to konto",
+        "declaring": "Wiązanie…"
+      },
+      "preview": {
+        "heading": "Sprawdź, czy to twoje konto, zanim je powiążesz",
+        "avatarAlt": "Awatar {login}",
+        "noName": "Brak nazwy wyświetlanej",
+        "id": "Identyfikator {provider} {id}",
+        "notVerified": "Terrapod sprawdza, czy to konto istnieje i należy do osoby, a nie czy jest twoje. Powiązuj tylko konto, które kontrolujesz."
+      },
+      "pin": {
+        "legend": "Przypięte role: najwięcej, ile to powiązanie kiedykolwiek może zrobić",
+        "help": "Przypięcie to sufit: powiązanie nigdy nie może zrobić więcej niż ty ani więcej niż role zaznaczone tutaj, a rola, którą stracisz, od razu przestaje się liczyć. Zaznacz najwęższe role, których potrzebujesz z pull requesta.",
+        "adminWarning": "Przypięcie roli admin przekazuje całą twoją władzę temu kontu VCS. Przypnij węższą rolę, chyba że naprawdę tego potrzebujesz.",
+        "noRoles": "Nie masz ról, które można przypiąć, więc nie możesz jeszcze powiązać konta.",
+        "ownerNote": "Uprawnienia admin, które masz w przestrzeni roboczej jako jej właściciel, nigdy nie przechodzą przez powiązanie.",
+        "assignedOnly": "Przypiąć można tylko role przypisane ci w Terrapod. Rola nadawana przy logowaniu przez twojego dostawcę tożsamości też jest tu widoczna, ale zostanie odrzucona."
+      },
+      "list": {
+        "heading": "Twoje powiązania"
+      },
+      "columns": {
+        "account": "Konto",
+        "pinnedRoles": "Przypięte role",
+        "linked": "Powiązano",
+        "actions": "Akcje"
+      },
+      "linkedVia": {
+        "declared": "Zadeklarowane przez ciebie"
+      },
+      "errors": {
+        "load": "Nie udało się wczytać twoich powiązań tożsamości VCS.",
+        "loadHosts": "Nie udało się wczytać hostów, na których możesz powiązać konto.",
+        "revoke": "Nie udało się unieważnić tego powiązania.",
+        "alreadyLinked": "To konto jest już powiązane z tożsamością Terrapod, a Terrapod nie mówi z którą. Jeśli jest twoje, zwróć się do operatora: roszczenie jest w dzienniku audytu.",
+        "notFound": "Na tym hoście nie ma konta o tej nazwie użytkownika albo połączenie tego hosta go nie widzi.",
+        "notPerson": "To konto jest botem lub organizacją. Powiązać można tylko konto osoby.",
+        "invalidLogin": "To nie jest prawidłowa nazwa użytkownika. Używaj tylko liter, cyfr, kropek, podkreśleń i myślników, i nigdy dwóch kropek z rzędu.",
+        "noConnection": "Ten host nie ma już połączenia VCS. Odśwież stronę i wybierz inny.",
+        "providerUnreachable": "Nie udało się połączyć z hostem VCS, aby wyszukać tę nazwę użytkownika. Nic nie zostało powiązane; spróbuj ponownie później.",
+        "notInteractive": "Powiązaniami tożsamości VCS można zarządzać tylko z zalogowanej sesji lub tokenem interaktywnym, a nie ograniczonym tokenem usługowym.",
+        "noIdentityProvider": "Twoje logowanie nie ma zapisanego dostawcy tożsamości, więc powiązania nie dałoby się przypisać do twoich ról. Wyloguj się i zaloguj ponownie.",
+        "pinEmpty": "Zaznacz co najmniej jedną rolę do przypięcia.",
+        "pinNotHeld": "Możesz przypiąć tylko role przypisane ci teraz, a nie te, które twój dostawca tożsamości nadaje przy logowaniu: {roles}",
+        "linkGone": "To powiązanie już nie istnieje.",
+        "generic": "Żądanie nie powiodło się (status {status}).",
+        "recordFailed": "Terrapod nie zdołał zapisać tej zmiany, więc nic nie zostało zmienione. Spróbuj ponownie.",
+        "network": "Nie udało się połączyć z Terrapod, więc nie wiadomo, czy się udało. Sprawdź połączenie i odśwież stronę."
+      },
+      "mismatch": "Powiązano, ale z innym kontem niż sprawdzone: {login} na {host} (identyfikator {id}). Ta nazwa użytkownika należy teraz do kogoś innego. Jeśli to nie twoje konto, unieważnij powiązanie od razu."
     }
   },
   "registry": {

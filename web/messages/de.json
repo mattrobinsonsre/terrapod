@@ -38,7 +38,8 @@
     "version": "Version {version}",
     "vault": "OpenBao/Vault-Status",
     "darkTheme": "Dunkles Design",
-    "lightTheme": "Helles Design"
+    "lightTheme": "Helles Design",
+    "vcsIdentities": "VCS-Identitäten"
   },
   "switcher": {
     "language": "Sprache",
@@ -436,6 +437,78 @@
         "load": "Ihre Slack-Verknüpfungen konnten nicht geladen werden.",
         "revoke": "Diese Slack-Verknüpfung konnte nicht widerrufen werden."
       }
+    },
+    "vcsIdentities": {
+      "title": "VCS-Identitäten",
+      "description": "VCS-Konten, die laut Ihrer Angabe in Pull-Request-Kommentaren in Ihrem Namen handeln dürfen, jeweils begrenzt auf die angehefteten Rollen. Widerrufen Sie alle, die Sie nicht mehr nutzen oder nicht kennen.",
+      "whatItIs": "Eine Verknüpfung lässt ein GitHub- oder GitLab-Konto bei Kommentarbefehlen in Pull-Requests in Ihrem Namen handeln, und nirgends sonst: Sie ist nie ein Weg zur Anmeldung, und weder die API noch diese Oberfläche noch die CLI akzeptieren sie.",
+      "notHonouredYet": "Über eine Verknüpfung handelt nichts, bis die Kommentarbefehle in Pull-Requests sie berücksichtigen. Bis dahin entscheidet weiterhin der Push-Zugriff auf das Repository, wer einen Kommentarbefehl ausführen darf.",
+      "noHosts": "Es ist keine VCS-Verbindung konfiguriert, daher gibt es noch keinen Host, auf dem Sie ein Konto verknüpfen können. Ein Administrator kann unter VCS-Verbindungen eine hinzufügen.",
+      "empty": "Sie haben kein VCS-Konto verknüpft.",
+      "declared": "{login} auf {host} verknüpft.",
+      "revoke": "Widerrufen",
+      "revoking": "Wird widerrufen…",
+      "revokeLabel": "Verknüpfung für {login} auf {host} widerrufen",
+      "confirmRevoke": "Verknüpfung für {login} auf {host} widerrufen? Dieses Konto handelt dann nicht mehr in Ihrem Namen. Um es wieder zu verknüpfen, müssten Sie es erneut erklären.",
+      "form": {
+        "heading": "VCS-Konto verknüpfen",
+        "host": "Host",
+        "login": "Benutzername",
+        "loginPlaceholder": "ihr-benutzername",
+        "loginHelp": "Ihr Benutzername auf diesem Host. Terrapod ermittelt die numerische ID des Kontos, und die Verknüpfung hängt an dieser ID, sodass ein umbenannter oder wiederverwendeter Benutzername sie nie erbt.",
+        "preview": "Konto nachschlagen",
+        "previewing": "Wird nachgeschlagen…",
+        "back": "Anderes Konto wählen",
+        "declare": "Dieses Konto verknüpfen",
+        "declaring": "Wird verknüpft…"
+      },
+      "preview": {
+        "heading": "Prüfen Sie vor dem Verknüpfen, dass dies Ihr Konto ist",
+        "avatarAlt": "Avatar von {login}",
+        "noName": "Kein Anzeigename",
+        "id": "{provider}-ID {id}",
+        "notVerified": "Terrapod prüft, dass dieses Konto existiert und einer Person gehört, nicht aber, dass es Ihnen gehört. Verknüpfen Sie nur ein Konto, das Sie kontrollieren."
+      },
+      "pin": {
+        "legend": "Angeheftete Rollen: das Höchste, was diese Verknüpfung je tun darf",
+        "help": "Das Anheften ist eine Obergrenze: Die Verknüpfung kann nie mehr als Sie und nie mehr als die hier angekreuzten Rollen, und eine Rolle, die Sie verlieren, zählt sofort nicht mehr. Kreuzen Sie die engsten Rollen an, die Sie aus einem Pull-Request brauchen.",
+        "adminWarning": "Wenn Sie admin anheften, übertragen Sie Ihre gesamte Befugnis an dieses VCS-Konto. Heften Sie eine engere Rolle an, sofern Sie das nicht wirklich brauchen.",
+        "noRoles": "Sie haben keine Rollen, die angeheftet werden könnten, daher können Sie noch kein Konto verknüpfen.",
+        "ownerNote": "Admin-Rechte, die Sie auf einem Workspace haben, weil er Ihnen gehört, gehen nie über eine Verknüpfung.",
+        "assignedOnly": "Anheften lassen sich nur Rollen, die Ihnen in Terrapod zugewiesen sind. Eine Rolle, die Ihr Identitätsanbieter bei der Anmeldung vergibt, steht hier ebenfalls, wird aber abgelehnt."
+      },
+      "list": {
+        "heading": "Ihre Verknüpfungen"
+      },
+      "columns": {
+        "account": "Konto",
+        "pinnedRoles": "Angeheftete Rollen",
+        "linked": "Verknüpft",
+        "actions": "Aktionen"
+      },
+      "linkedVia": {
+        "declared": "Von Ihnen erklärt"
+      },
+      "errors": {
+        "load": "Ihre VCS-Identitätsverknüpfungen konnten nicht geladen werden.",
+        "loadHosts": "Die Hosts, auf denen Sie ein Konto verknüpfen können, konnten nicht geladen werden.",
+        "revoke": "Diese Verknüpfung konnte nicht widerrufen werden.",
+        "alreadyLinked": "Dieses Konto ist bereits mit einer Terrapod-Identität verknüpft, und Terrapod sagt nicht, mit welcher. Wenn es Ihres ist, wenden Sie sich an einen Betreiber: Der Anspruch steht im Audit-Log.",
+        "notFound": "Auf diesem Host gibt es kein Konto mit diesem Benutzernamen, oder die Verbindung dieses Hosts kann es nicht sehen.",
+        "notPerson": "Dieses Konto ist ein Bot oder eine Organisation. Nur das Konto einer Person kann verknüpft werden.",
+        "invalidLogin": "Das ist kein gültiger Benutzername. Verwenden Sie nur Buchstaben, Ziffern, Punkte, Unterstriche und Bindestriche, und nie zwei Punkte hintereinander.",
+        "noConnection": "Dieser Host hat keine VCS-Verbindung mehr. Laden Sie die Seite neu und wählen Sie einen anderen.",
+        "providerUnreachable": "Der VCS-Host war nicht erreichbar, um diesen Benutzernamen nachzuschlagen. Es wurde nichts verknüpft; versuchen Sie es später erneut.",
+        "notInteractive": "VCS-Identitätsverknüpfungen lassen sich nur aus einer angemeldeten Sitzung oder mit einem interaktiven Token verwalten, nicht mit einem eingeschränkten Service-Token.",
+        "noIdentityProvider": "Für Ihre Anmeldung ist kein Identitätsanbieter hinterlegt, daher könnte eine Verknüpfung nicht an Ihre Rollen gebunden werden. Melden Sie sich ab und erneut an.",
+        "pinEmpty": "Kreuzen Sie mindestens eine Rolle zum Anheften an.",
+        "pinNotHeld": "Sie können nur Rollen anheften, die Ihnen jetzt zugewiesen sind, nicht solche, die Ihr Identitätsanbieter bei der Anmeldung vergibt: {roles}",
+        "linkGone": "Diese Verknüpfung existiert nicht mehr.",
+        "generic": "Die Anfrage ist fehlgeschlagen (Status {status}).",
+        "recordFailed": "Terrapod konnte diese Änderung nicht speichern, es wurde also nichts geändert. Versuchen Sie es erneut.",
+        "network": "Terrapod war nicht erreichbar, daher ist unklar, ob es geklappt hat. Prüfen Sie Ihre Verbindung und laden Sie die Seite neu."
+      },
+      "mismatch": "Verknüpft, aber mit einem anderen Konto als dem geprüften: {login} auf {host} (ID {id}). Der Benutzername gehört jetzt jemand anderem. Wenn das nicht Ihr Konto ist, widerrufen Sie die Verknüpfung sofort."
     }
   },
   "registry": {

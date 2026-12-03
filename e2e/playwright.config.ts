@@ -327,6 +327,13 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: ADMIN_AUTH },
     },
     {
+      // Declare, refusals and revoke run as admin; the own-rows describe
+      // overrides storageState to user.json via test.use().
+      name: 'vcs-identities',
+      testMatch: 'vcs-identities.spec.ts',
+      use: { ...devices['Desktop Chrome'], storageState: ADMIN_AUTH },
+    },
+    {
       // The mobile / responsive guard (#719): runs the responsive suite at a
       // phone viewport (Pixel 7, ~412px). The existing Desktop Chrome projects
       // are the desktop guard — together they enforce "one DRY UI, adapted by

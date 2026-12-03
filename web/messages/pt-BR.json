@@ -38,7 +38,8 @@
     "version": "Versão {version}",
     "vault": "Status do OpenBao/Vault",
     "darkTheme": "Tema escuro",
-    "lightTheme": "Tema claro"
+    "lightTheme": "Tema claro",
+    "vcsIdentities": "Identidades VCS"
   },
   "switcher": {
     "language": "Idioma",
@@ -436,6 +437,78 @@
         "load": "Não foi possível carregar seus vínculos do Slack.",
         "revoke": "Não foi possível revogar esse vínculo do Slack."
       }
+    },
+    "vcsIdentities": {
+      "title": "Identidades VCS",
+      "description": "As contas VCS que você declarou que podem agir em seu nome nos comentários de pull request, cada uma limitada às funções fixadas. Revogue as que você não usa mais ou não reconhece.",
+      "whatItIs": "Um vínculo permite que uma conta do GitHub ou do GitLab aja em seu nome nos comandos de comentário de pull requests, e em nenhum outro lugar: nunca é uma forma de entrar, e nem a API, nem esta interface, nem a CLI o aceitam.",
+      "notHonouredYet": "Nada age por meio de um vínculo até que os comandos de comentário de pull requests passem a respeitá-lo. Até lá, quem pode executar um comando de comentário continua sendo decidido pelo acesso de push ao repositório.",
+      "noHosts": "Nenhuma conexão VCS está configurada, então ainda não há um host em que vincular uma conta. Um administrador pode adicionar uma em Conexões VCS.",
+      "empty": "Você não vinculou nenhuma conta VCS.",
+      "declared": "{login} vinculado em {host}.",
+      "revoke": "Revogar",
+      "revoking": "Revogando…",
+      "revokeLabel": "Revogar o vínculo de {login} em {host}",
+      "confirmRevoke": "Revogar o vínculo de {login} em {host}? Essa conta deixará de agir em seu nome. Para vinculá-la de novo, você teria que declará-la novamente.",
+      "form": {
+        "heading": "Vincular uma conta VCS",
+        "host": "Servidor",
+        "login": "Usuário",
+        "loginPlaceholder": "seu-usuario",
+        "loginHelp": "Seu nome de usuário nesse host. O Terrapod busca o id numérico da conta e o vínculo fica preso a esse id, então um usuário renomeado ou reutilizado nunca o herda.",
+        "preview": "Buscar conta",
+        "previewing": "Buscando…",
+        "back": "Escolher outra conta",
+        "declare": "Vincular esta conta",
+        "declaring": "Vinculando…"
+      },
+      "preview": {
+        "heading": "Confira se esta é a sua conta antes de vinculá-la",
+        "avatarAlt": "Avatar de {login}",
+        "noName": "Sem nome de exibição",
+        "id": "Id do {provider} {id}",
+        "notVerified": "O Terrapod verifica que esta conta existe e pertence a uma pessoa, não que ela é sua. Vincule apenas uma conta que você controla."
+      },
+      "pin": {
+        "legend": "Funções fixadas: o máximo que este vínculo poderá fazer",
+        "help": "Fixar funções define um teto: o vínculo nunca pode fazer mais do que você, nem mais do que as funções marcadas aqui, e uma função que você perde deixa de contar na hora. Marque as funções mais restritas de que precisa a partir de um pull request.",
+        "adminWarning": "Fixar admin delega toda a sua autoridade a esta conta VCS. Fixe uma função mais restrita, a menos que você realmente precise disso.",
+        "noRoles": "Você não tem funções que possam ser fixadas, então ainda não pode vincular uma conta.",
+        "ownerNote": "O admin que você tem em um workspace por ser o dono nunca passa por um vínculo.",
+        "assignedOnly": "Só é possível fixar funções atribuídas a você no Terrapod. Uma função que seu provedor de identidade concede no login também aparece aqui, mas será recusada."
+      },
+      "list": {
+        "heading": "Seus vínculos"
+      },
+      "columns": {
+        "account": "Conta",
+        "pinnedRoles": "Funções fixadas",
+        "linked": "Vinculado",
+        "actions": "Ações"
+      },
+      "linkedVia": {
+        "declared": "Declarado por você"
+      },
+      "errors": {
+        "load": "Não foi possível carregar seus vínculos de identidade VCS.",
+        "loadHosts": "Não foi possível carregar os hosts em que você pode vincular uma conta.",
+        "revoke": "Não foi possível revogar esse vínculo.",
+        "alreadyLinked": "Essa conta já está vinculada a uma identidade do Terrapod, e o Terrapod não diz a qual. Se for sua, fale com um operador: a reivindicação está no log de auditoria.",
+        "notFound": "Não existe nenhuma conta com esse usuário nesse host, ou a conexão desse host não consegue vê-la.",
+        "notPerson": "Essa conta é um bot ou uma organização. Só a conta de uma pessoa pode ser vinculada.",
+        "invalidLogin": "Esse não é um usuário válido. Use apenas letras, dígitos, pontos, sublinhados e hifens, e nunca dois pontos seguidos.",
+        "noConnection": "Esse host não tem mais uma conexão VCS. Recarregue a página e escolha outro.",
+        "providerUnreachable": "Não foi possível contatar o host VCS para buscar esse usuário. Nada foi vinculado; tente novamente mais tarde.",
+        "notInteractive": "Vínculos de identidade VCS só podem ser gerenciados a partir de uma sessão conectada ou de um token interativo, não de um token de serviço com escopo restrito.",
+        "noIdentityProvider": "Seu login não tem um provedor de identidade registrado, então um vínculo não poderia ser associado às suas funções. Saia e entre novamente.",
+        "pinEmpty": "Marque pelo menos uma função para fixar.",
+        "pinNotHeld": "Você só pode fixar funções atribuídas a você agora, não as que seu provedor de identidade concede no login: {roles}",
+        "linkGone": "Esse vínculo não existe mais.",
+        "generic": "A solicitação falhou (status {status}).",
+        "recordFailed": "O Terrapod não conseguiu registrar essa alteração, então nada foi mudado. Tente novamente.",
+        "network": "Não foi possível contatar o Terrapod, então não se sabe se funcionou. Verifique sua conexão e recarregue a página."
+      },
+      "mismatch": "Vinculado, mas a uma conta diferente da que você conferiu: {login} em {host} (id {id}). Esse usuário agora é de outra pessoa. Se não for sua conta, revogue o vínculo agora."
     }
   },
   "registry": {
