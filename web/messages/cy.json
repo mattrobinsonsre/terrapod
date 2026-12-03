@@ -442,7 +442,6 @@
       "title": "Hunaniaethau VCS",
       "description": "Cyfrifon VCS rydych wedi dweud y cânt weithredu fel chi mewn sylwadau pull request, pob un wedi''i gyfyngu i''r rolau a binioch. Dirymwch unrhyw rai nad ydych yn eu defnyddio mwyach neu nad ydych yn eu hadnabod.",
       "whatItIs": "Mae cysylltiad yn gadael i un cyfrif GitHub neu GitLab weithredu fel chi ar orchmynion sylwadau pull request, a nunlle arall: nid yw byth yn ffordd o fewngofnodi, ac nid yw''r API, y rhyngwyneb hwn na''r CLI byth yn ei dderbyn.",
-      "notHonouredYet": "Nid oes dim yn gweithredu drwy gysylltiad nes bod gorchmynion sylwadau pull request yn ei barchu. Tan hynny, mynediad push i''r ystorfa sy''n dal i benderfynu pwy gaiff redeg gorchymyn sylw.",
       "noHosts": "Nid oes cysylltiad VCS wedi''i ffurfweddu, felly nid oes gwesteiwr eto i gysylltu cyfrif arno. Gall gweinyddwr ychwanegu un o dan Gysylltiadau VCS.",
       "empty": "Nid ydych wedi cysylltu unrhyw gyfrif VCS.",
       "declared": "Cysylltwyd {login} ar {host}.",

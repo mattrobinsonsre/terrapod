@@ -442,7 +442,6 @@
       "title": "Identity VCS",
       "description": "Účty VCS, o kterých jste uvedli, že smějí jednat vaším jménem v komentářích pull requestů, každý omezený na připnuté role. Odvolejte ty, které už nepoužíváte nebo je nepoznáváte.",
       "whatItIs": "Propojení umožní jednomu účtu GitHub nebo GitLab jednat vaším jménem v příkazech z komentářů pull requestů a nikde jinde: nikdy neslouží k přihlášení a API, toto rozhraní ani CLI ho nikdy nepřijmou.",
-      "notHonouredYet": "Přes propojení nic nejedná, dokud ho příkazy z komentářů pull requestů nezačnou respektovat. Do té doby o tom, kdo smí spustit příkaz z komentáře, stále rozhoduje push přístup k repozitáři.",
       "noHosts": "Není nastaveno žádné připojení VCS, takže zatím není hostitel, na kterém by šlo účet propojit. Správce ho může přidat v Připojeních VCS.",
       "empty": "Nepropojili jste žádný účet VCS.",
       "declared": "{login} na {host} propojen.",

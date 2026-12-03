@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 
@@ -324,29 +324,6 @@ describe('bidi isolation', () => {
   })
 })
 
-describe('the "not honoured yet" sentence expires with the dispatcher change', () => {
-  // Only true while no PR-comment path resolves a link. When one does, this fails on purpose.
-  it('holds only while nothing outside the service calls resolve_principal', () => {
-    const root = join(REPO, 'services/terrapod')
-    const files = (readdirSync(root, { recursive: true }) as string[]).filter((f) => f.endsWith('.py'))
-    assert.ok(files.length > 100, `only ${files.length} python files under services/terrapod: re-point this gate`)
-    assert.ok(files.includes('services/vcs_command_dispatcher.py'), 'the dispatcher moved: re-point this gate')
-    assert.ok(SERVICE.includes('def resolve_principal('), 'resolve_principal moved: re-point this gate')
-    const callers = files.filter(
-      (f) => f !== 'services/vcs_identity_service.py' && /resolve_principal/.test(readFileSync(join(root, f), 'utf8')),
-    )
-    assert.deepEqual(
-      callers,
-      [],
-      'Something now resolves VCS identity links (see the files above), so the page line "Nothing acts through ' +
-        'a link until ..." is false. Delete settings.vcsIdentities.notHonouredYet from every catalogue ' +
-        '(and en-GB), its JSX block (data-testid="vcs-link-not-honoured") in ' +
-        'web/src/app/settings/vcs-identities/page.tsx, its E2E assertion in e2e/tests/vcs-identities.spec.ts ' +
-        'and this test; then reword docs/vcs-workflows.md.',
-    )
-  })
-})
-
 describe('the page wording in every offered locale', () => {
   const locales = (() => {
     const block = CONFIG.match(/export const locales = \[([\s\S]*?)\] as const/)
@@ -394,7 +371,7 @@ describe('the page wording in every offered locale', () => {
   it('is translated, not English copied, outside en and en-GB', () => {
     for (const loc of locales.filter((l) => l !== 'en' && l !== 'en-GB')) {
       const got = load(loc).settings.vcsIdentities
-      for (const key of ['description', 'notHonouredYet', 'pin.help', 'errors.alreadyLinked']) {
+      for (const key of ['description', 'pin.help', 'errors.alreadyLinked']) {
         const pick = (o: Record<string, unknown>) =>
           key.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown>)?.[k], o)
         assert.notEqual(pick(got), pick(en), `${loc}: ${key} is the English string`)

@@ -442,7 +442,6 @@
       "title": "Identités VCS",
       "description": "Les comptes VCS dont vous avez déclaré qu''ils peuvent agir en votre nom dans les commentaires de pull request, chacun limité aux rôles épinglés. Révoquez ceux que vous n''utilisez plus ou que vous ne reconnaissez pas.",
       "whatItIs": "Un lien permet à un compte GitHub ou GitLab d''agir en votre nom dans les commandes de commentaire des pull requests, et nulle part ailleurs : ce n''est jamais un moyen de se connecter, et ni l''API, ni cette interface, ni la CLI ne l''acceptent.",
-      "notHonouredYet": "Rien n''agit par un lien tant que les commandes de commentaire des pull requests ne le prennent pas en compte. D''ici là, c''est toujours l''accès en push au dépôt qui décide qui peut lancer une commande de commentaire.",
       "noHosts": "Aucune connexion VCS n''est configurée : il n''existe donc encore aucun hôte sur lequel lier un compte. Un administrateur peut en ajouter une dans Connexions VCS.",
       "empty": "Vous n''avez lié aucun compte VCS.",
       "declared": "{login} lié sur {host}.",

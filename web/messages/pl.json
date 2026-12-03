@@ -442,7 +442,6 @@
       "title": "Tożsamości VCS",
       "description": "Konta VCS, którym zezwoliłeś działać w twoim imieniu w komentarzach pull requestów, każde ograniczone do przypiętych ról. Unieważnij te, których już nie używasz lub nie rozpoznajesz.",
       "whatItIs": "Powiązanie pozwala jednemu kontu GitHub lub GitLab działać w twoim imieniu w poleceniach z komentarzy pull requestów i nigdzie indziej: nigdy nie służy do logowania, a API, ten interfejs ani CLI nigdy go nie przyjmują.",
-      "notHonouredYet": "Nic nie działa przez powiązanie, dopóki polecenia z komentarzy pull requestów go nie uwzględniają. Do tego czasu o tym, kto może uruchomić polecenie z komentarza, nadal decyduje dostęp push do repozytorium.",
       "noHosts": "Nie skonfigurowano żadnego połączenia VCS, więc nie ma jeszcze hosta, na którym można powiązać konto. Administrator może je dodać w Połączeniach VCS.",
       "empty": "Nie powiązałeś żadnego konta VCS.",
       "declared": "Powiązano {login} na {host}.",

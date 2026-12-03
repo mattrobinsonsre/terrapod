@@ -442,7 +442,6 @@
       "title": "VCS-Identitäten",
       "description": "VCS-Konten, die laut Ihrer Angabe in Pull-Request-Kommentaren in Ihrem Namen handeln dürfen, jeweils begrenzt auf die angehefteten Rollen. Widerrufen Sie alle, die Sie nicht mehr nutzen oder nicht kennen.",
       "whatItIs": "Eine Verknüpfung lässt ein GitHub- oder GitLab-Konto bei Kommentarbefehlen in Pull-Requests in Ihrem Namen handeln, und nirgends sonst: Sie ist nie ein Weg zur Anmeldung, und weder die API noch diese Oberfläche noch die CLI akzeptieren sie.",
-      "notHonouredYet": "Über eine Verknüpfung handelt nichts, bis die Kommentarbefehle in Pull-Requests sie berücksichtigen. Bis dahin entscheidet weiterhin der Push-Zugriff auf das Repository, wer einen Kommentarbefehl ausführen darf.",
       "noHosts": "Es ist keine VCS-Verbindung konfiguriert, daher gibt es noch keinen Host, auf dem Sie ein Konto verknüpfen können. Ein Administrator kann unter VCS-Verbindungen eine hinzufügen.",
       "empty": "Sie haben kein VCS-Konto verknüpft.",
       "declared": "{login} auf {host} verknüpft.",

@@ -442,7 +442,6 @@
       "title": "VCS-identiteter",
       "description": "VCS-konton som du har angett får agera som du i pull request-kommentarer, vart och ett begränsat till de roller du fäst. Återkalla dem du inte längre använder eller inte känner igen.",
       "whatItIs": "En länk låter ett GitHub- eller GitLab-konto agera som du i kommentarskommandon på pull requests, och ingen annanstans: den är aldrig ett sätt att logga in, och varken API:t, det här gränssnittet eller CLI:t godtar den.",
-      "notHonouredYet": "Ingenting agerar genom en länk förrän kommentarskommandona på pull requests tar hänsyn till den. Tills dess avgörs det fortfarande av push-åtkomst till förrådet vem som får köra ett kommentarskommando.",
       "noHosts": "Ingen VCS-anslutning är konfigurerad, så det finns ännu ingen värd att länka ett konto på. En administratör kan lägga till en under VCS-anslutningar.",
       "empty": "Du har inte länkat något VCS-konto.",
       "declared": "Länkade {login} på {host}.",

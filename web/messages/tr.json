@@ -442,7 +442,6 @@
       "title": "VCS kimlikleri",
       "description": "Pull request yorumlarında sizin adınıza hareket edebileceğini belirttiğiniz VCS hesapları; her biri sabitlediğiniz rollerle sınırlıdır. Artık kullanmadığınız veya tanımadığınız hesapların bağlantısını kaldırın.",
       "whatItIs": "Bir bağlantı, tek bir GitHub veya GitLab hesabının pull request yorum komutlarında sizin adınıza hareket etmesini sağlar, başka hiçbir yerde değil: Asla oturum açma yolu değildir ve API, bu arayüz ve CLI onu asla kabul etmez.",
-      "notHonouredYet": "Pull request yorum komutları bağlantıyı dikkate alana kadar bağlantı üzerinden hiçbir şey yapılmaz. O zamana kadar bir yorum komutunu kimin çalıştırabileceğini hâlâ depoya push erişimi belirler.",
       "noHosts": "Yapılandırılmış bir VCS bağlantısı yok, bu yüzden henüz hesap bağlanabilecek bir sunucu yok. Bir yönetici VCS bağlantıları altında bir tane ekleyebilir.",
       "empty": "Hiç VCS hesabı bağlamadınız.",
       "declared": "{host} üzerinde {login} bağlandı.",

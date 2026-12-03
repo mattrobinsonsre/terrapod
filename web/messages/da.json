@@ -442,7 +442,6 @@
       "title": "VCS-identiteter",
       "description": "VCS-konti, som du har angivet må handle som dig i pull request-kommentarer, hver begrænset til de roller, du har fastgjort. Tilbagekald dem, du ikke længere bruger eller ikke genkender.",
       "whatItIs": "Et link lader én GitHub- eller GitLab-konto handle som dig i kommentarkommandoer på pull requests og ingen andre steder: Det er aldrig en måde at logge ind på, og hverken API''et, denne brugerflade eller CLI''en accepterer det.",
-      "notHonouredYet": "Intet handler gennem et link, før kommentarkommandoerne på pull requests tager hensyn til det. Indtil da er det stadig push-adgang til repositoriet, der afgør, hvem der må køre en kommentarkommando.",
       "noHosts": "Der er ikke konfigureret nogen VCS-forbindelse, så der er endnu ingen vært at linke en konto på. En administrator kan tilføje en under VCS-forbindelser.",
       "empty": "Du har ikke linket nogen VCS-konto.",
       "declared": "Linkede {login} på {host}.",
