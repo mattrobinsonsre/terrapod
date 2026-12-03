@@ -38,7 +38,8 @@
     "version": "Versão {version}",
     "vault": "Estado do OpenBao/Vault",
     "darkTheme": "Tema escuro",
-    "lightTheme": "Tema claro"
+    "lightTheme": "Tema claro",
+    "vcsIdentities": "Identidades VCS"
   },
   "switcher": {
     "language": "Idioma",
@@ -436,6 +437,77 @@
         "load": "Não foi possível carregar as suas ligações Slack.",
         "revoke": "Não foi possível revogar essa ligação Slack."
       }
+    },
+    "vcsIdentities": {
+      "title": "Identidades VCS",
+      "description": "As contas VCS que declarou poderem agir em seu nome nos comentários de pull request, cada uma limitada às funções fixadas. Revogue as que já não usa ou não reconhece.",
+      "whatItIs": "Uma ligação permite que uma conta do GitHub ou do GitLab aja em seu nome nos comandos de comentário de pull requests, e em mais nenhum lado: nunca é uma forma de iniciar sessão, e nem a API, nem esta interface, nem a CLI a aceitam.",
+      "noHosts": "Não está configurada nenhuma ligação VCS, pelo que ainda não há nenhum anfitrião onde ligar uma conta. Um administrador pode adicionar uma em Ligações VCS.",
+      "empty": "Não ligou nenhuma conta VCS.",
+      "declared": "{login} ligado em {host}.",
+      "revoke": "Revogar",
+      "revoking": "A revogar…",
+      "revokeLabel": "Revogar a ligação de {login} em {host}",
+      "confirmRevoke": "Revogar a ligação de {login} em {host}? Essa conta deixará de agir em seu nome. Para a ligar de novo, teria de a declarar novamente.",
+      "form": {
+        "heading": "Ligar uma conta VCS",
+        "host": "Anfitrião",
+        "login": "Utilizador",
+        "loginPlaceholder": "o-seu-utilizador",
+        "loginHelp": "O seu nome de utilizador nesse anfitrião. O Terrapod procura o id numérico da conta e a ligação fica presa a esse id, pelo que um utilizador renomeado ou reutilizado nunca a herda.",
+        "preview": "Procurar conta",
+        "previewing": "A procurar…",
+        "back": "Escolher outra conta",
+        "declare": "Ligar esta conta",
+        "declaring": "A ligar…"
+      },
+      "preview": {
+        "heading": "Confirme que esta é a sua conta antes de a ligar",
+        "avatarAlt": "Avatar de {login}",
+        "noName": "Sem nome de apresentação",
+        "id": "Id do {provider} {id}",
+        "notVerified": "O Terrapod verifica que esta conta existe e pertence a uma pessoa, não que é sua. Ligue apenas uma conta que controle."
+      },
+      "pin": {
+        "legend": "Funções fixadas: o máximo que esta ligação poderá fazer",
+        "help": "Fixar funções define um teto: a ligação nunca pode fazer mais do que o utilizador, nem mais do que as funções assinaladas aqui, e uma função que perca deixa de contar de imediato. Assinale as funções mais restritas de que precisa a partir de um pull request.",
+        "adminWarning": "Fixar admin delega toda a sua autoridade nesta conta VCS. Fixe uma função mais restrita, a não ser que precise mesmo disso.",
+        "noRoles": "Não tem funções que possam ser fixadas, pelo que ainda não pode ligar uma conta.",
+        "ownerNote": "O admin que tem num workspace por ser o proprietário nunca passa por uma ligação.",
+        "assignedOnly": "Só é possível fixar funções que lhe estão atribuídas no Terrapod. Uma função que o seu fornecedor de identidade concede no início de sessão também aparece aqui, mas será recusada."
+      },
+      "list": {
+        "heading": "As suas ligações"
+      },
+      "columns": {
+        "account": "Conta",
+        "pinnedRoles": "Funções fixadas",
+        "linked": "Ligado",
+        "actions": "Ações"
+      },
+      "linkedVia": {
+        "declared": "Declarado por si"
+      },
+      "errors": {
+        "load": "Não foi possível carregar as suas ligações de identidade VCS.",
+        "loadHosts": "Não foi possível carregar os anfitriões onde pode ligar uma conta.",
+        "revoke": "Não foi possível revogar essa ligação.",
+        "alreadyLinked": "Essa conta já está ligada a uma identidade do Terrapod, e o Terrapod não diz a qual. Se for sua, fale com um operador: a reivindicação consta do registo de auditoria.",
+        "notFound": "Não existe nenhuma conta com esse utilizador nesse anfitrião, ou a ligação desse anfitrião não a consegue ver.",
+        "notPerson": "Essa conta é um bot ou uma organização. Só a conta de uma pessoa pode ser ligada.",
+        "invalidLogin": "Esse não é um utilizador válido. Use apenas letras, algarismos, pontos, sublinhados e hífenes, e nunca dois pontos seguidos.",
+        "noConnection": "Esse anfitrião já não tem uma ligação VCS. Recarregue a página e escolha outro.",
+        "providerUnreachable": "Não foi possível contactar o anfitrião VCS para procurar esse utilizador. Nada foi ligado; tente novamente mais tarde.",
+        "notInteractive": "As ligações de identidade VCS só podem ser geridas a partir de uma sessão iniciada ou de um token interativo, não de um token de serviço com âmbito restrito.",
+        "noIdentityProvider": "O seu início de sessão não tem um fornecedor de identidade registado, pelo que uma ligação não poderia ser associada às suas funções. Termine a sessão e inicie-a novamente.",
+        "pinEmpty": "Assinale pelo menos uma função para fixar.",
+        "pinNotHeld": "Só pode fixar funções que lhe estão atribuídas agora, não as que o seu fornecedor de identidade concede no início de sessão: {roles}",
+        "linkGone": "Essa ligação já não existe.",
+        "generic": "O pedido falhou (estado {status}).",
+        "recordFailed": "O Terrapod não conseguiu registar essa alteração, pelo que nada foi mudado. Tente novamente.",
+        "network": "Não foi possível contactar o Terrapod, pelo que não se sabe se funcionou. Verifique a sua ligação e recarregue a página."
+      },
+      "mismatch": "Ligado, mas a uma conta diferente da que confirmou: {login} em {host} (id {id}). Esse utilizador pertence agora a outra pessoa. Se não for a sua conta, revogue a ligação já."
     }
   },
   "registry": {

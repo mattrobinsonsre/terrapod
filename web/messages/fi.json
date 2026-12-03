@@ -38,7 +38,8 @@
     "version": "Versio {version}",
     "vault": "OpenBao/Vaultin tila",
     "darkTheme": "Tumma teema",
-    "lightTheme": "Vaalea teema"
+    "lightTheme": "Vaalea teema",
+    "vcsIdentities": "VCS-identiteetit"
   },
   "switcher": {
     "language": "Kieli",
@@ -436,6 +437,77 @@
         "load": "Slack-liitoksiasi ei voitu ladata.",
         "revoke": "Tätä Slack-liitosta ei voitu perua."
       }
+    },
+    "vcsIdentities": {
+      "title": "VCS-identiteetit",
+      "description": "VCS-tilit, joiden olet ilmoittanut saavan toimia puolestasi pull request -kommenteissa, kukin rajattuna kiinnitettyihin rooleihin. Poista linkitys tileiltä, joita et enää käytä tai joita et tunnista.",
+      "whatItIs": "Linkki antaa yhden GitHub- tai GitLab-tilin toimia puolestasi pull requestien kommenttikomennoissa, eikä missään muualla: se ei ole koskaan tapa kirjautua, eivätkä API, tämä käyttöliittymä tai CLI hyväksy sitä.",
+      "noHosts": "VCS-yhteyttä ei ole määritetty, joten tiliä ei vielä voi linkittää millekään palvelimelle. Ylläpitäjä voi lisätä yhteyden kohdassa VCS-yhteydet.",
+      "empty": "Et ole linkittänyt yhtään VCS-tiliä.",
+      "declared": "{login} linkitetty palvelimella {host}.",
+      "revoke": "Poista linkitys",
+      "revoking": "Poistetaan linkitystä…",
+      "revokeLabel": "Poista tilin {login} linkitys palvelimella {host}",
+      "confirmRevoke": "Poistetaanko tilin {login} linkitys palvelimella {host}? Tili ei enää toimi puolestasi. Linkittääksesi sen uudelleen sinun pitäisi ilmoittaa se uudelleen.",
+      "form": {
+        "heading": "Linkitä VCS-tili",
+        "host": "Palvelin",
+        "login": "Käyttäjätunnus",
+        "loginPlaceholder": "your-username",
+        "loginHelp": "Käyttäjätunnuksesi kyseisellä palvelimella. Terrapod hakee tilin numeerisen tunnisteen, ja linkki sidotaan siihen, joten uudelleennimetty tai uudelleenkäytetty tunnus ei koskaan peri sitä.",
+        "preview": "Hae tili",
+        "previewing": "Haetaan…",
+        "back": "Valitse toinen tili",
+        "declare": "Linkitä tämä tili",
+        "declaring": "Linkitetään…"
+      },
+      "preview": {
+        "heading": "Tarkista ennen linkittämistä, että tämä on sinun tilisi",
+        "avatarAlt": "Käyttäjän {login} avatar",
+        "noName": "Ei näyttönimeä",
+        "id": "{provider}-tunniste {id}",
+        "notVerified": "Terrapod tarkistaa, että tili on olemassa ja kuuluu henkilölle, ei sitä, että se on sinun. Linkitä vain tili, jota hallitset."
+      },
+      "pin": {
+        "legend": "Kiinnitetyt roolit: eniten, mitä tämä linkki voi koskaan tehdä",
+        "help": "Kiinnitys on katto: linkki ei voi koskaan tehdä enempää kuin sinä eikä enempää kuin tässä valitsemasi roolit, ja menettämäsi rooli lakkaa heti laskemasta. Valitse suppeimmat roolit, joita tarvitset pull requestista.",
+        "adminWarning": "Admin-roolin kiinnittäminen delegoi koko valtuutesi tälle VCS-tilille. Kiinnitä suppeampi rooli, ellet todella tarvitse sitä.",
+        "noRoles": "Sinulla ei ole kiinnitettäviä rooleja, joten et voi vielä linkittää tiliä.",
+        "ownerNote": "Admin-oikeus, joka sinulla on työtilaan omistajana, ei koskaan siirry linkin kautta.",
+        "assignedOnly": "Kiinnittää voi vain rooleja, jotka sinulle on määritetty Terrapodissa. Identiteetintarjoajasi kirjautuessa antama rooli näkyy myös tässä, mutta se hylätään."
+      },
+      "list": {
+        "heading": "Linkkisi"
+      },
+      "columns": {
+        "account": "Tili",
+        "pinnedRoles": "Kiinnitetyt roolit",
+        "linked": "Linkitetty",
+        "actions": "Toiminnot"
+      },
+      "linkedVia": {
+        "declared": "Sinun ilmoittamasi"
+      },
+      "errors": {
+        "load": "VCS-identiteettilinkkejäsi ei voitu ladata.",
+        "loadHosts": "Palvelimia, joille voit linkittää tilin, ei voitu ladata.",
+        "revoke": "Linkitystä ei voitu poistaa.",
+        "alreadyLinked": "Tili on jo linkitetty Terrapod-identiteettiin, eikä Terrapod kerro mihin. Jos tili on sinun, kysy operaattorilta: vaatimus on tarkastuslokissa.",
+        "notFound": "Palvelimella ei ole tiliä tällä käyttäjätunnuksella, tai palvelimen yhteys ei näe sitä.",
+        "notPerson": "Tili on botti tai organisaatio. Vain henkilön tilin voi linkittää.",
+        "invalidLogin": "Käyttäjätunnus ei kelpaa. Käytä vain kirjaimia, numeroita, pisteitä, alaviivoja ja yhdysmerkkejä, äläkä koskaan kahta pistettä peräkkäin.",
+        "noConnection": "Palvelimella ei ole enää VCS-yhteyttä. Lataa sivu uudelleen ja valitse toinen.",
+        "providerUnreachable": "VCS-palvelimeen ei saatu yhteyttä käyttäjätunnuksen hakemiseksi. Mitään ei linkitetty; yritä myöhemmin uudelleen.",
+        "notInteractive": "VCS-identiteettilinkkejä voi hallita vain kirjautuneesta istunnosta tai interaktiivisella tunnuksella, ei rajatulla palvelutunnuksella.",
+        "noIdentityProvider": "Kirjautumisellesi ei ole tallennettu identiteetintarjoajaa, joten linkkiä ei voitaisi sitoa rooleihisi. Kirjaudu ulos ja uudelleen sisään.",
+        "pinEmpty": "Valitse vähintään yksi kiinnitettävä rooli.",
+        "pinNotHeld": "Voit kiinnittää vain rooleja, jotka on nyt määritetty sinulle, et rooleja, joita identiteetintarjoajasi antaa kirjautuessa: {roles}",
+        "linkGone": "Linkkiä ei enää ole.",
+        "generic": "Pyyntö epäonnistui (tila {status}).",
+        "recordFailed": "Terrapod ei voinut tallentaa muutosta, joten mitään ei muutettu. Yritä uudelleen.",
+        "network": "Terrapodiin ei saatu yhteyttä, joten ei tiedetä, onnistuiko toiminto. Tarkista yhteys ja lataa sivu uudelleen."
+      },
+      "mismatch": "Linkitetty, mutta eri tiliin kuin tarkistit: {login} palvelimella {host} (tunniste {id}). Käyttäjätunnus kuuluu nyt jollekulle muulle. Jos tili ei ole sinun, poista linkitys heti."
     }
   },
   "registry": {

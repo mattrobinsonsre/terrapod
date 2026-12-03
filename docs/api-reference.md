@@ -6347,7 +6347,8 @@ pull-request comment surface, capped by a pin of your own roles. It is a
 delegation you declare, never an entitlement: it is keyed on the account's
 immutable numeric id, and it is honoured on PR comments only. No other route
 accepts it. See [Linking your VCS identity](vcs-workflows.md#linking-your-vcs-identity)
-for what a link does and does not do.
+for what a link does and does not do. The web UI manages them at Account → VCS
+identities (`/settings/vcs-identities`) through these routes.
 
 Every route needs an authenticated user. **Preview, declare and revoke need a
 session or an `interactive` token**; a `service_bound` or `service_detached` token

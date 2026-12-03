@@ -38,7 +38,8 @@
     "version": "버전 {version}",
     "vault": "OpenBao/Vault 상태",
     "darkTheme": "다크 테마",
-    "lightTheme": "라이트 테마"
+    "lightTheme": "라이트 테마",
+    "vcsIdentities": "VCS ID"
   },
   "switcher": {
     "language": "언어",
@@ -436,6 +437,77 @@
         "load": "Slack 연결을 불러올 수 없었습니다.",
         "revoke": "해당 Slack 연결을 해지할 수 없었습니다."
       }
+    },
+    "vcsIdentities": {
+      "title": "VCS ID",
+      "description": "풀 리퀘스트 댓글에서 사용자를 대신해 동작해도 된다고 선언한 VCS 계정입니다. 각 계정은 고정한 역할로 제한됩니다. 더 이상 쓰지 않거나 알아보지 못하는 계정은 연결을 해제하세요.",
+      "whatItIs": "링크는 GitHub 또는 GitLab 계정 하나가 풀 리퀘스트 댓글 명령에서만 사용자를 대신해 동작하게 합니다. 로그인 수단이 되는 일은 결코 없으며, API, 이 UI, CLI는 이를 받아들이지 않습니다.",
+      "noHosts": "구성된 VCS 연결이 없어서 아직 계정을 연결할 호스트가 없습니다. 관리자가 VCS 연결에서 추가할 수 있습니다.",
+      "empty": "연결한 VCS 계정이 없습니다.",
+      "declared": "{host}의 {login}을(를) 연결했습니다.",
+      "revoke": "연결 해제",
+      "revoking": "연결 해제하는 중…",
+      "revokeLabel": "{host}의 {login} 연결 해제",
+      "confirmRevoke": "{host}의 {login} 연결을 해제할까요? 이 계정은 더 이상 사용자를 대신해 동작하지 않습니다. 다시 연결하려면 다시 선언해야 합니다.",
+      "form": {
+        "heading": "VCS 계정 연결",
+        "host": "호스트",
+        "login": "사용자 이름",
+        "loginPlaceholder": "your-username",
+        "loginHelp": "해당 호스트에서의 사용자 이름입니다. Terrapod가 계정의 숫자 ID를 조회하고 링크는 그 ID에 묶이므로, 이름이 바뀌거나 재사용된 사용자 이름은 링크를 물려받지 않습니다.",
+        "preview": "계정 조회",
+        "previewing": "조회하는 중…",
+        "back": "다른 계정 선택",
+        "declare": "이 계정 연결",
+        "declaring": "연결하는 중…"
+      },
+      "preview": {
+        "heading": "연결하기 전에 본인 계정인지 확인하세요",
+        "avatarAlt": "{login}의 아바타",
+        "noName": "표시 이름 없음",
+        "id": "{provider} ID {id}",
+        "notVerified": "Terrapod는 이 계정이 존재하고 사람의 계정인지 확인하지만, 본인의 계정인지는 확인하지 않습니다. 직접 관리하는 계정만 연결하세요."
+      },
+      "pin": {
+        "legend": "고정 역할: 이 링크가 할 수 있는 최대 범위",
+        "help": "고정은 상한선입니다. 링크는 사용자보다 많은 일도, 여기서 선택한 역할보다 많은 일도 결코 할 수 없으며, 잃은 역할은 즉시 효력을 잃습니다. 풀 리퀘스트에서 필요한 가장 좁은 역할을 선택하세요.",
+        "adminWarning": "admin을 고정하면 사용자의 모든 권한을 이 VCS 계정에 위임하게 됩니다. 정말 필요한 경우가 아니라면 더 좁은 역할을 고정하세요.",
+        "noRoles": "고정할 수 있는 역할이 없어서 아직 계정을 연결할 수 없습니다.",
+        "ownerNote": "워크스페이스 소유자라서 가진 admin 권한은 링크를 통해 절대 넘어가지 않습니다.",
+        "assignedOnly": "Terrapod에서 할당받은 역할만 고정할 수 있습니다. ID 공급자가 로그인할 때 부여하는 역할도 여기에 표시되지만 거부됩니다."
+      },
+      "list": {
+        "heading": "내 링크"
+      },
+      "columns": {
+        "account": "계정",
+        "pinnedRoles": "고정 역할",
+        "linked": "연결됨",
+        "actions": "작업"
+      },
+      "linkedVia": {
+        "declared": "직접 선언함"
+      },
+      "errors": {
+        "load": "VCS ID 링크를 불러오지 못했습니다.",
+        "loadHosts": "계정을 연결할 수 있는 호스트를 불러오지 못했습니다.",
+        "revoke": "해당 링크의 연결을 해제하지 못했습니다.",
+        "alreadyLinked": "이 계정은 이미 Terrapod ID에 연결되어 있으며, Terrapod는 그것이 누구인지 밝히지 않습니다. 본인 계정이라면 운영자에게 문의하세요. 해당 신청은 감사 로그에 있습니다.",
+        "notFound": "해당 호스트에 그 사용자 이름의 계정이 없거나, 해당 호스트의 연결이 그 계정을 볼 수 없습니다.",
+        "notPerson": "이 계정은 봇 또는 조직입니다. 사람의 계정만 연결할 수 있습니다.",
+        "invalidLogin": "올바른 사용자 이름이 아닙니다. 문자, 숫자, 점, 밑줄, 하이픈만 사용하고 점을 두 번 연속 쓰지 마세요.",
+        "noConnection": "이 호스트에는 더 이상 VCS 연결이 없습니다. 페이지를 새로 고치고 다른 호스트를 선택하세요.",
+        "providerUnreachable": "사용자 이름을 조회하기 위해 VCS 호스트에 연결할 수 없었습니다. 아무것도 연결되지 않았습니다. 나중에 다시 시도하세요.",
+        "notInteractive": "VCS ID 링크는 로그인한 세션이나 대화형 토큰에서만 관리할 수 있으며, 범위가 제한된 서비스 토큰으로는 관리할 수 없습니다.",
+        "noIdentityProvider": "로그인에 기록된 ID 공급자가 없어서 링크를 역할에 묶을 수 없습니다. 로그아웃한 뒤 다시 로그인하세요.",
+        "pinEmpty": "고정할 역할을 하나 이상 선택하세요.",
+        "pinNotHeld": "지금 할당된 역할만 고정할 수 있으며, ID 공급자가 로그인할 때 부여하는 역할은 고정할 수 없습니다: {roles}",
+        "linkGone": "해당 링크는 더 이상 존재하지 않습니다.",
+        "generic": "요청이 실패했습니다(상태 {status}).",
+        "recordFailed": "Terrapod가 변경 사항을 기록하지 못해 아무것도 바뀌지 않았습니다. 다시 시도하세요.",
+        "network": "Terrapod에 연결할 수 없어 성공했는지 알 수 없습니다. 연결을 확인하고 페이지를 새로 고치세요."
+      },
+      "mismatch": "연결되었지만 확인한 계정과 다른 계정에 연결되었습니다: {host}의 {login} (ID {id}). 이 사용자 이름은 이제 다른 사람의 것입니다. 본인 계정이 아니라면 지금 바로 연결을 해제하세요."
     }
   },
   "registry": {

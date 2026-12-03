@@ -38,7 +38,8 @@
     "version": "Versie {version}",
     "vault": "OpenBao/Vault-status",
     "darkTheme": "Donker thema",
-    "lightTheme": "Licht thema"
+    "lightTheme": "Licht thema",
+    "vcsIdentities": "VCS-identiteiten"
   },
   "switcher": {
     "language": "Taal",
@@ -436,6 +437,77 @@
         "load": "Je Slack-koppelingen konden niet worden geladen.",
         "revoke": "Die Slack-koppeling kon niet worden ingetrokken."
       }
+    },
+    "vcsIdentities": {
+      "title": "VCS-identiteiten",
+      "description": "VCS-accounts waarvan u hebt aangegeven dat ze in pull-requestopmerkingen namens u mogen handelen, elk beperkt tot de vastgezette rollen. Trek in wat u niet meer gebruikt of niet herkent.",
+      "whatItIs": "Met een koppeling mag één GitHub- of GitLab-account namens u handelen bij opmerkingsopdrachten in pull requests, en nergens anders: het is nooit een manier om in te loggen, en de API, deze interface en de CLI accepteren het nooit.",
+      "noHosts": "Er is geen VCS-verbinding geconfigureerd, dus er is nog geen host om een account op te koppelen. Een beheerder kan er een toevoegen onder VCS-verbindingen.",
+      "empty": "U hebt geen VCS-account gekoppeld.",
+      "declared": "{login} gekoppeld op {host}.",
+      "revoke": "Intrekken",
+      "revoking": "Bezig met intrekken…",
+      "revokeLabel": "Koppeling voor {login} op {host} intrekken",
+      "confirmRevoke": "Koppeling voor {login} op {host} intrekken? Dat account handelt dan niet langer namens u. Om het opnieuw te koppelen moet u het opnieuw opgeven.",
+      "form": {
+        "heading": "Een VCS-account koppelen",
+        "host": "Server",
+        "login": "Gebruikersnaam",
+        "loginPlaceholder": "uw-gebruikersnaam",
+        "loginHelp": "Uw gebruikersnaam op die host. Terrapod zoekt het numerieke id van het account op en de koppeling hangt aan dat id, zodat een hernoemde of hergebruikte gebruikersnaam haar nooit erft.",
+        "preview": "Account opzoeken",
+        "previewing": "Bezig met opzoeken…",
+        "back": "Een ander account kiezen",
+        "declare": "Dit account koppelen",
+        "declaring": "Bezig met koppelen…"
+      },
+      "preview": {
+        "heading": "Controleer of dit uw account is voordat u het koppelt",
+        "avatarAlt": "Avatar van {login}",
+        "noName": "Geen weergavenaam",
+        "id": "{provider}-id {id}",
+        "notVerified": "Terrapod controleert dat dit account bestaat en van een persoon is, niet dat het van u is. Koppel alleen een account dat u beheert."
+      },
+      "pin": {
+        "legend": "Vastgezette rollen: het meeste dat deze koppeling ooit mag doen",
+        "help": "Vastzetten is een plafond: de koppeling kan nooit meer dan u, en nooit meer dan de rollen die u hier aanvinkt, en een rol die u verliest telt meteen niet meer. Vink de smalste rollen aan die u vanuit een pull request nodig hebt.",
+        "adminWarning": "Door admin vast te zetten draagt u al uw bevoegdheid over aan dit VCS-account. Zet een smallere rol vast, tenzij u dat echt nodig hebt.",
+        "noRoles": "U hebt geen rollen die vastgezet kunnen worden, dus u kunt nog geen account koppelen.",
+        "ownerNote": "Admin die u op een workspace hebt omdat u de eigenaar bent, gaat nooit via een koppeling mee.",
+        "assignedOnly": "Alleen rollen die u in Terrapod zijn toegewezen, kunnen worden vastgezet. Een rol die uw identiteitsprovider bij het aanmelden toekent, staat hier ook, maar wordt geweigerd."
+      },
+      "list": {
+        "heading": "Uw koppelingen"
+      },
+      "columns": {
+        "account": "Account",
+        "pinnedRoles": "Vastgezette rollen",
+        "linked": "Gekoppeld",
+        "actions": "Acties"
+      },
+      "linkedVia": {
+        "declared": "Door u opgegeven"
+      },
+      "errors": {
+        "load": "Uw VCS-identiteitskoppelingen konden niet worden geladen.",
+        "loadHosts": "De hosts waarop u een account kunt koppelen, konden niet worden geladen.",
+        "revoke": "Die koppeling kon niet worden ingetrokken.",
+        "alreadyLinked": "Dat account is al gekoppeld aan een Terrapod-identiteit, en Terrapod zegt niet aan welke. Is het van u, vraag het dan aan een beheerder: de claim staat in het auditlog.",
+        "notFound": "Er bestaat op die host geen account met die gebruikersnaam, of de verbinding van die host kan het niet zien.",
+        "notPerson": "Dat account is een bot of een organisatie. Alleen het account van een persoon kan worden gekoppeld.",
+        "invalidLogin": "Dat is geen geldige gebruikersnaam. Gebruik alleen letters, cijfers, punten, underscores en koppeltekens, en nooit twee punten achter elkaar.",
+        "noConnection": "Die host heeft geen VCS-verbinding meer. Laad de pagina opnieuw en kies een andere.",
+        "providerUnreachable": "De VCS-host was niet bereikbaar om die gebruikersnaam op te zoeken. Er is niets gekoppeld; probeer het later opnieuw.",
+        "notInteractive": "VCS-identiteitskoppelingen kunnen alleen worden beheerd vanuit een aangemelde sessie of met een interactief token, niet met een beperkt servicetoken.",
+        "noIdentityProvider": "Bij uw aanmelding is geen identiteitsprovider vastgelegd, dus een koppeling kan niet aan uw rollen worden verbonden. Meld u af en opnieuw aan.",
+        "pinEmpty": "Vink minstens één rol aan om vast te zetten.",
+        "pinNotHeld": "U kunt alleen rollen vastzetten die nu aan u zijn toegewezen, niet rollen die uw identiteitsprovider bij het aanmelden toekent: {roles}",
+        "linkGone": "Die koppeling bestaat niet meer.",
+        "generic": "Het verzoek is mislukt (status {status}).",
+        "recordFailed": "Terrapod kon die wijziging niet vastleggen, dus er is niets veranderd. Probeer het opnieuw.",
+        "network": "Terrapod was niet bereikbaar, dus het is onbekend of het gelukt is. Controleer uw verbinding en laad de pagina opnieuw."
+      },
+      "mismatch": "Gekoppeld, maar aan een ander account dan het gecontroleerde: {login} op {host} (id {id}). Die gebruikersnaam is nu van iemand anders. Is dit niet uw account, trek de koppeling dan nu in."
     }
   },
   "registry": {

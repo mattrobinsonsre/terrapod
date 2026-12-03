@@ -38,7 +38,8 @@
     "version": "Versión {version}",
     "vault": "Estado de OpenBao/Vault",
     "darkTheme": "Tema oscuro",
-    "lightTheme": "Tema claro"
+    "lightTheme": "Tema claro",
+    "vcsIdentities": "Identidades VCS"
   },
   "switcher": {
     "language": "Idioma",
@@ -436,6 +437,77 @@
         "load": "No se pudieron cargar tus enlaces de Slack.",
         "revoke": "No se pudo revocar ese enlace de Slack."
       }
+    },
+    "vcsIdentities": {
+      "title": "Identidades VCS",
+      "description": "Las cuentas VCS que ha declarado que pueden actuar en su nombre en los comentarios de pull request, cada una limitada a los roles fijados. Revoque las que ya no use o no reconozca.",
+      "whatItIs": "Un vínculo permite que una cuenta de GitHub o GitLab actúe en su nombre en los comandos de comentario de las pull requests, y en ningún otro sitio: nunca sirve para iniciar sesión, y ni la API, ni esta interfaz, ni la CLI lo aceptan.",
+      "noHosts": "No hay ninguna conexión VCS configurada, así que todavía no hay ningún host en el que vincular una cuenta. Un administrador puede añadir una en Conexiones VCS.",
+      "empty": "No ha vinculado ninguna cuenta VCS.",
+      "declared": "{login} vinculado en {host}.",
+      "revoke": "Revocar",
+      "revoking": "Revocando…",
+      "revokeLabel": "Revocar el vínculo de {login} en {host}",
+      "confirmRevoke": "¿Revocar el vínculo de {login} en {host}? Esa cuenta dejará de actuar en su nombre. Para vincularla de nuevo tendría que volver a declararla.",
+      "form": {
+        "heading": "Vincular una cuenta VCS",
+        "host": "Servidor",
+        "login": "Usuario",
+        "loginPlaceholder": "su-usuario",
+        "loginHelp": "Su nombre de usuario en ese host. Terrapod busca el id numérico de la cuenta y el vínculo queda atado a ese id, de modo que un usuario renombrado o reutilizado nunca lo hereda.",
+        "preview": "Buscar la cuenta",
+        "previewing": "Buscando…",
+        "back": "Elegir otra cuenta",
+        "declare": "Vincular esta cuenta",
+        "declaring": "Vinculando…"
+      },
+      "preview": {
+        "heading": "Compruebe que esta es su cuenta antes de vincularla",
+        "avatarAlt": "Avatar de {login}",
+        "noName": "Sin nombre visible",
+        "id": "Id de {provider} {id}",
+        "notVerified": "Terrapod comprueba que esta cuenta existe y pertenece a una persona, no que sea suya. Vincule solo una cuenta que controle."
+      },
+      "pin": {
+        "legend": "Roles fijados: lo máximo que este vínculo podrá hacer",
+        "help": "Fijar roles pone un techo: el vínculo nunca puede hacer más que usted, ni más que los roles que marque aquí, y un rol que pierda deja de contar al instante. Marque los roles más restringidos que necesite desde una pull request.",
+        "adminWarning": "Fijar admin delega toda su autoridad en esta cuenta VCS. Fije un rol más restringido salvo que de verdad lo necesite.",
+        "noRoles": "No tiene roles que se puedan fijar, así que todavía no puede vincular una cuenta.",
+        "ownerNote": "El admin que tiene en un workspace por ser su propietario nunca se transmite a través de un vínculo.",
+        "assignedOnly": "Solo se pueden fijar los roles que tiene asignados en Terrapod. Un rol que su proveedor de identidad concede al iniciar sesión también aparece aquí, pero se rechazará."
+      },
+      "list": {
+        "heading": "Sus vínculos"
+      },
+      "columns": {
+        "account": "Cuenta",
+        "pinnedRoles": "Roles fijados",
+        "linked": "Vinculado",
+        "actions": "Acciones"
+      },
+      "linkedVia": {
+        "declared": "Declarado por usted"
+      },
+      "errors": {
+        "load": "No se pudieron cargar sus vínculos de identidad VCS.",
+        "loadHosts": "No se pudieron cargar los hosts en los que puede vincular una cuenta.",
+        "revoke": "No se pudo revocar ese vínculo.",
+        "alreadyLinked": "Esa cuenta ya está vinculada a una identidad de Terrapod, y Terrapod no dice a cuál. Si es suya, consulte a un operador: la reclamación consta en el registro de auditoría.",
+        "notFound": "No existe ninguna cuenta con ese usuario en ese host, o la conexión de ese host no puede verla.",
+        "notPerson": "Esa cuenta es un bot o una organización. Solo se puede vincular la cuenta de una persona.",
+        "invalidLogin": "Ese usuario no es válido. Use solo letras, dígitos, puntos, guiones bajos y guiones, y nunca dos puntos seguidos.",
+        "noConnection": "Ese host ya no tiene una conexión VCS. Recargue la página y elija otro.",
+        "providerUnreachable": "No se pudo contactar con el host VCS para buscar ese usuario. No se ha vinculado nada; inténtelo más tarde.",
+        "notInteractive": "Los vínculos de identidad VCS solo se pueden gestionar desde una sesión iniciada o un token interactivo, no desde un token de servicio restringido.",
+        "noIdentityProvider": "Su inicio de sesión no tiene un proveedor de identidad registrado, así que un vínculo no podría atarse a sus roles. Cierre sesión y vuelva a iniciarla.",
+        "pinEmpty": "Marque al menos un rol para fijar.",
+        "pinNotHeld": "Solo puede fijar roles que tenga asignados ahora, no los que su proveedor de identidad concede al iniciar sesión: {roles}",
+        "linkGone": "Ese vínculo ya no existe.",
+        "generic": "La solicitud ha fallado (estado {status}).",
+        "recordFailed": "Terrapod no pudo registrar ese cambio, así que no se ha cambiado nada. Inténtelo de nuevo.",
+        "network": "No se pudo contactar con Terrapod, así que no se sabe si ha funcionado. Compruebe su conexión y recargue la página."
+      },
+      "mismatch": "Vinculado, pero a una cuenta distinta de la que comprobó: {login} en {host} (id {id}). Ese usuario ahora corresponde a otra persona. Si no es su cuenta, revoque el vínculo ahora."
     }
   },
   "registry": {

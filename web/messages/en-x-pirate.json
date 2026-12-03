@@ -38,7 +38,8 @@
     "version": "Ship's mark {version}",
     "vault": "State o’ the OpenBao/Vault strongroom",
     "darkTheme": "Black flag theme",
-    "lightTheme": "Sunny deck theme"
+    "lightTheme": "Sunny deck theme",
+    "vcsIdentities": "VCS hands"
   },
   "switcher": {
     "language": "Tongue",
@@ -436,6 +437,77 @@
         "load": "Could nay haul in yer Slack lines.",
         "revoke": "Could nay cut loose that Slack line."
       }
+    },
+    "vcsIdentities": {
+      "title": "VCS hands",
+      "description": "VCS hands ye''ve said may sail under yer colours on pull-request comments, each held t'' the roles ye pinned. Cut loose any ye no longer use or don''t know, matey.",
+      "whatItIs": "A line lets one GitHub or GitLab hand sail under yer colours on pull-request comment commands, an'' nowhere else: it be never a way t'' come aboard, an'' th'' API, this deck an'' th'' CLI never take it.",
+      "noHosts": "No VCS connection be rigged, so there be no port t'' tie a hand on yet. A captain can add one under VCS connections.",
+      "empty": "Ye''ve tied no VCS hand.",
+      "declared": "Tied {login} on {host}, arr.",
+      "revoke": "Cut loose",
+      "revoking": "Cuttin'' loose…",
+      "revokeLabel": "Cut loose th'' line fer {login} on {host}",
+      "confirmRevoke": "Cut loose th'' line fer {login} on {host}? That hand shall nay sail under yer colours again. T'' tie it again ye''d have t'' declare it anew.",
+      "form": {
+        "heading": "Tie a VCS hand",
+        "host": "Port",
+        "login": "Hand''s name",
+        "loginPlaceholder": "yer-name",
+        "loginHelp": "Yer name on that port. Terrapod looks up th'' hand''s numbered mark, an'' th'' line be lashed t'' that mark, so a renamed or reused name never plunders it.",
+        "preview": "Spy th'' hand",
+        "previewing": "Spyin''…",
+        "back": "Pick another hand",
+        "declare": "Tie this hand",
+        "declaring": "Tyin''…"
+      },
+      "preview": {
+        "heading": "Make sure this be yer own hand afore ye tie it",
+        "avatarAlt": "Portrait o'' {login}",
+        "noName": "No name on th'' manifest",
+        "id": "{provider} mark {id}",
+        "notVerified": "Terrapod checks this hand exists an'' be a livin'' soul, not that it be yers. Tie only a hand ye command."
+      },
+      "pin": {
+        "legend": "Pinned roles: th'' most this line may ever do",
+        "help": "Th'' pin be a ceilin'': th'' line can never do more than ye can, nor more than th'' roles ye tick here, an'' a role ye lose stops countin'' at once. Tick th'' narrowest roles ye need from a pull request.",
+        "adminWarning": "Pinnin'' admin hands all yer authority t'' this VCS hand. Pin a narrower role unless ye truly need it, matey.",
+        "noRoles": "Ye hold no roles that could be pinned, so ye can''t tie a hand yet.",
+        "ownerNote": "Admin ye hold on a workspace ''cause ye own her never passes through a line, arr.",
+        "assignedOnly": "Only roles assigned t'' ye in Terrapod can be pinned. A role yer identity provider grants at boardin'' be listed here too, but it''ll be refused."
+      },
+      "list": {
+        "heading": "Yer lines"
+      },
+      "columns": {
+        "account": "Hand",
+        "pinnedRoles": "Pinned roles",
+        "linked": "Tied",
+        "actions": "Orders"
+      },
+      "linkedVia": {
+        "declared": "Declared by yerself"
+      },
+      "errors": {
+        "load": "Couldn''t haul in yer VCS lines.",
+        "loadHosts": "Couldn''t haul in th'' ports ye can tie a hand on.",
+        "revoke": "Couldn''t cut that line loose.",
+        "alreadyLinked": "That hand be already tied t'' a Terrapod identity, an'' Terrapod won''t say whose. If it be yers, ask an operator: th'' claim be in th'' ship''s log.",
+        "notFound": "No hand by that name sails from that port, or this port''s connection can''t spy it.",
+        "notPerson": "That hand be a bot or a whole crew. Only a livin'' soul''s hand can be tied.",
+        "invalidLogin": "That be no proper name. Use only letters, digits, dots, underscores an'' hyphens, an'' never two dots in a row.",
+        "noConnection": "That port has no VCS connection no more. Reload th'' page an'' pick another.",
+        "providerUnreachable": "Th'' VCS port couldn''t be reached t'' look up that name. Nothin'' was tied; try again later.",
+        "notInteractive": "VCS lines can only be managed from a signed-in session or an interactive token, not a scoped service token, arr.",
+        "noIdentityProvider": "Yer boardin'' has no recorded identity provider, so a line couldn''t be lashed t'' yer roles. Go ashore an'' come aboard again.",
+        "pinEmpty": "Tick at least one role t'' pin.",
+        "pinNotHeld": "Ye can only pin roles assigned t'' ye now, not ones yer identity provider grants at boardin'': {roles}",
+        "linkGone": "That line be gone.",
+        "generic": "Th'' request sank (status {status}).",
+        "recordFailed": "Terrapod couldn''t log that change in th'' ship''s book, so nothin'' changed. Try again.",
+        "network": "Terrapod couldn''t be reached, so nobody knows if that worked. Check yer rigging an'' reload th'' page."
+      },
+      "mismatch": "Tied, but t'' a different hand than th'' one ye checked: {login} on {host} (mark {id}). That name now belongs t'' another sailor. If this ain''t yer hand, cut th'' line loose now."
     }
   },
   "registry": {

@@ -38,7 +38,8 @@
     "version": "Vershun {version}",
     "vault": "OpenBao/Vault stayts",
     "darkTheme": "Dark theem plz",
-    "lightTheme": "Brite theem plz"
+    "lightTheme": "Brite theem plz",
+    "vcsIdentities": "VCS idenitiez"
   },
   "switcher": {
     "language": "Langwidge",
@@ -436,6 +437,77 @@
         "load": "Culd not loadz UR Slak linkz.",
         "revoke": "Culd not yeet dat Slak link."
       }
+    },
+    "vcsIdentities": {
+      "title": "VCS idenitiez",
+      "description": "VCS akkountz U sed can be U on pull-request komments, each stuk 2 teh rolez U pinnd. Yeet any U dont use no moar or dont recognise.",
+      "whatItIs": "A link letz 1 GitHub or GitLab akkount be U on pull-request komment kommandz, an nowhere else: it iz nevr a way 2 sign in, an teh API, dis UI an teh CLI nevr acceptz it. srsly.",
+      "noHosts": "No VCS konnekshun iz set up, so dere iz no host 2 link a akkount on yet. A admin can add 1 undr VCS konnekshunz.",
+      "empty": "U haz not linkd any VCS akkount.",
+      "declared": "Linkd {login} on {host}. yay!",
+      "revoke": "Yeet",
+      "revoking": "Yeetin…",
+      "revokeLabel": "Yeet teh link 4 {login} on {host}",
+      "confirmRevoke": "Yeet teh link 4 {login} on {host}? Dat akkount can not be U no moar. 2 link it agen U wud haz 2 declare it agen.",
+      "form": {
+        "heading": "Link a VCS akkount",
+        "host": "Hostz",
+        "login": "Loggin",
+        "loginPlaceholder": "ur-naem",
+        "loginHelp": "Ur naem on dat host. Terrapod lookz up teh akkount''s numbr id, an teh link iz tied 2 dat id, so a renaemd or reyoosd loggin nevr getz it.",
+        "preview": "Look up akkount",
+        "previewing": "Lookin up…",
+        "back": "Pik anothr akkount",
+        "declare": "Link dis akkount",
+        "declaring": "Linkin…"
+      },
+      "preview": {
+        "heading": "Chek dis iz ur akkount b4 U link it",
+        "avatarAlt": "Pikchur ov {login}",
+        "noName": "No dispway naem",
+        "id": "{provider} id {id}",
+        "notVerified": "Terrapod cheks dis akkount iz real an iz a hooman, not dat it iz urz. Link only a akkount U control."
+      },
+      "pin": {
+        "legend": "Pinnd rolez: teh moast dis link can evr do",
+        "help": "Teh pin iz a ceilin: teh link can nevr do moar than U can, nor moar than teh rolez U tik here, an a role U lose stopz kountin rite away. Tik teh smallest rolez U need frum a pull request.",
+        "adminWarning": "Pinnin admin givez ALL ur powr 2 dis VCS akkount. Pin a smallr role unless U rly need dat. srsly.",
+        "noRoles": "U haz no rolez dat can b pinnd, so U cant link a akkount yet.",
+        "ownerNote": "Admin U haz on a workspace cuz U own it nevr goez thru a link.",
+        "assignedOnly": "Only rolez givn 2 U in Terrapod can b pinnd. A role ur idenity providr givez at sign-in iz here 2, but it wil b refuzd."
+      },
+      "list": {
+        "heading": "Ur linkz"
+      },
+      "columns": {
+        "account": "Akkount",
+        "pinnedRoles": "Pinnd rolez",
+        "linked": "Linkd",
+        "actions": "Akshunz"
+      },
+      "linkedVia": {
+        "declared": "U sed so"
+      },
+      "errors": {
+        "load": "Cud not load ur VCS idenity linkz.",
+        "loadHosts": "Cud not load teh hostz U can link a akkount on.",
+        "revoke": "Cud not yeet dat link.",
+        "alreadyLinked": "Dat akkount iz alredy linkd 2 a Terrapod idenity, an Terrapod no sayz hoo. If it iz urz, ask a operatr: teh klaim iz in teh audit log.",
+        "notFound": "No akkount wif dat loggin on dat host, or dis host''s konnekshun cant see it.",
+        "notPerson": "Dat akkount iz a bot or a organizashun. Only a hooman''s akkount can b linkd.",
+        "invalidLogin": "Dat iz not a gud loggin. Use only letterz, numbrz, dotz, undrscorez an hyfenz, an nevr 2 dotz in a row.",
+        "noConnection": "Dat host haz no VCS konnekshun no moar. Reload teh paej an pik anothr.",
+        "providerUnreachable": "Teh VCS host cud not b reachd 2 look up dat loggin. Nuthin got linkd; try agen latr.",
+        "notInteractive": "VCS idenity linkz can only b managd frum a signd-in seshun or a interaktiv tokin, not a scoepd servis tokin.",
+        "noIdentityProvider": "Ur sign-in haz no idenity providr, so a link cud not b tied 2 ur rolez. Sign out an sign in agen.",
+        "pinEmpty": "Tik at leest 1 role 2 pin.",
+        "pinNotHeld": "U can only pin rolez givn 2 U now, not wunz ur idenity providr givez at sign-in: {roles}",
+        "linkGone": "Dat link iz gon.",
+        "generic": "Teh reqwest faild (status {status}). oh noes.",
+        "recordFailed": "Terrapod cud not rekord dat chaenj, so nuthin chaenjd. Try agen.",
+        "network": "Terrapod cud not b reachd, so nobody noez if dat workd. Chek ur konnekshun an reload teh paej."
+      },
+      "mismatch": "Linkd, but 2 a difrent akkount than teh 1 U chekd: {login} on {host} (id {id}). Dat loggin iz sumwun elsez now. If dis iz not ur akkount, yeet teh link rite now."
     }
   },
   "registry": {
