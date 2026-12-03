@@ -10,10 +10,13 @@ The default image covers most use cases, but you may need additional tools -- cl
 
 ### Building a Custom Image
 
-Base your image on the default runner and add what you need. The base is Debian, so use `apt-get` (not `apk`):
+Base your image on the default runner and add what you need. The base is Debian, so use `apt-get` (not `apk`).
+
+**Pin the base to the version your deployment runs** -- `helm list` reports it as the release's APP VERSION. Do not base it on `:latest`: that tag floats, so an otherwise unchanged rebuild can move your runner to a different Terrapod version, including across a major or onto a pre-release, and take it outside the supported
+[skew window](versioning-and-support.md#component-version-skew).
 
 ```dockerfile
-FROM ghcr.io/mattrobinsonsre/terrapod-runner:latest
+FROM ghcr.io/mattrobinsonsre/terrapod-runner:v1.11.7
 
 USER root
 
