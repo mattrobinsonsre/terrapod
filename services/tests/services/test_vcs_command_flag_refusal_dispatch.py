@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from terrapod.services import vcs_command_dispatcher as disp
+from terrapod.services.vcs_identity_service import Commenter
 
 CONN_ID = uuid.uuid4()
 
@@ -50,6 +51,11 @@ def _db(sess, workspaces):
     db = AsyncMock()
     db.get = AsyncMock(return_value=_conn())
     db.execute = AsyncMock(side_effect=[sess_res, ws_res])
+    # The identity check runs in a savepoint; an unlinked commenter keeps push access.
+    nested = MagicMock()
+    nested.__aenter__ = AsyncMock(return_value=nested)
+    nested.__aexit__ = AsyncMock(return_value=False)
+    db.begin_nested = MagicMock(return_value=nested)
     return db
 
 
@@ -80,6 +86,8 @@ async def _dispatch(body, *, workspaces=("prod", "staging", "dev")):
             _react=AsyncMock(return_value=99),
             _unreact=AsyncMock(),
             _post_comment=AsyncMock(),
+            _commenter_for=AsyncMock(return_value=Commenter(principal=None, linked=False)),
+            _capabilities=AsyncMock(return_value={}),
             enqueue_trigger=AsyncMock(),
             log_vcs_action=AsyncMock(),
         ),
@@ -93,6 +101,8 @@ async def _dispatch(body, *, workspaces=("prod", "staging", "dev")):
             cancel=cancel,
             enqueue=disp.enqueue_trigger,
             audit=disp.log_vcs_action,
+            identity=disp._commenter_for,
+            capabilities=disp._capabilities,
             posts=disp._post_comment.await_args_list,
             reacts=[c.args[4] for c in disp._react.await_args_list],
             unreacts=disp._unreact.await_count,
@@ -139,6 +149,15 @@ async def test_a_malformed_command_touches_nothing(body):
 
 
 @pytest.mark.parametrize("body", _MALFORMED)
+async def test_a_malformed_command_is_refused_before_the_identity_and_capability_checks(body):
+    r = await _dispatch(body)
+
+    r.identity.assert_not_awaited()
+    r.capabilities.assert_not_awaited()
+    assert "could not read" in r.posts[0].args[3]
+
+
+@pytest.mark.parametrize("body", _MALFORMED)
 async def test_a_malformed_command_gets_a_thumbs_down_and_one_reply(body):
     r = await _dispatch(body)
 
@@ -182,7 +201,8 @@ async def test_a_well_formed_scoped_command_still_runs_on_the_one_workspace():
             _react=AsyncMock(return_value=99),
             _unreact=AsyncMock(),
             _post_comment=AsyncMock(),
-            _route_apply=AsyncMock(),
+            _route_apply=AsyncMock(return_value={}),
+            _commenter_for=AsyncMock(return_value=Commenter(principal=None, linked=False)),
             enqueue_trigger=AsyncMock(),
             log_vcs_action=AsyncMock(),
         ),

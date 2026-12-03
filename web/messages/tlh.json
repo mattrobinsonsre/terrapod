@@ -38,7 +38,8 @@
     "version": "mI' {version}",
     "vault": "OpenBao/Vault Dotlh",
     "darkTheme": "Hurgh Qogh",
-    "lightTheme": "wov Qogh"
+    "lightTheme": "wov Qogh",
+    "vcsIdentities": "VCS ngu''meH pongmey"
   },
   "switcher": {
     "language": "Hol",
@@ -436,6 +437,77 @@
         "load": "Slack rarmeylIj laDlaHbe'.",
         "revoke": "Slack rar chIllaHbe'."
       }
+    },
+    "vcsIdentities": {
+      "title": "VCS ngu''meH pongmey",
+      "description": "pull request QInmey bIngDaq SoH rur vumlaHbogh VCS De''wI''mey, patlhmey DawIvbogh neH lo''laH. DaleghHa''bogh Dalo''be''bogh je yIchIl.",
+      "whatItIs": "pull request QIn ra''meyDaq neH SoH rur vumlaH GitHub pagh GitLab De''wI'' wa'' rar: ''el''meH mIw ghaH net Qo'', ''ej rar laj API, HaSta''vam, CLI je ghobe''.",
+      "noHosts": "VCS rarwI'' tu''lu''be'', vaj De''wI'' rarmeH Duj tu''lu''be''. VCS rarwI''mey Daq rarwI'' chel loHwI''.",
+      "empty": "VCS De''wI'' Darar''be''.",
+      "declared": "{host} Daq {login} rarlu''ta''.",
+      "revoke": "yIchIl",
+      "revoking": "chIllu''taH…",
+      "revokeLabel": "{host} Daq {login} rar yIchIl",
+      "confirmRevoke": "{host} Daq {login} rar DachIl''a''? SoH rur vumbe'' net De''wI''. Dararqa''meH, Damaqqa''nIS.",
+      "form": {
+        "heading": "VCS De''wI'' yIrar",
+        "host": "Duj",
+        "login": "pong",
+        "loginPlaceholder": "ponglIj",
+        "loginHelp": "Dujvam Daq ponglIj. De''wI'' mI'' ngu''wI'' tu''laH Terrapod, ''ej mI''vam rar lo''lu'', vaj rar Hev pong choHlu''bogh pagh lo''qa''lu''bogh net ghobe''.",
+        "preview": "De''wI'' yInej",
+        "previewing": "nejlu''taH…",
+        "back": "latlh De''wI'' yIwIv",
+        "declare": "De''wI''vam yIrar",
+        "declaring": "rarlu''taH…"
+      },
+      "preview": {
+        "heading": "Dararpa'' De''wI''lIj ''oH''a'' yInuD",
+        "avatarAlt": "{login} mIllogh",
+        "noName": "cha''meH pong tu''lu''be''",
+        "id": "{provider} mI'' {id}",
+        "notVerified": "De''wI''vam tu''lu''ta''mo'' ''ej ghot ghajmo'' nuD Terrapod; De''wI''lIj ''oH''a'' nuDbe''. De''wI'' Dachu''bogh neH yIrar."
+      },
+      "pin": {
+        "legend": "patlhmey DawIvta''bogh: rarvam laH tIn law''",
+        "help": "chal ''oH wIv''e'': SoH law'' ta''laHbe'' rar, naDev patlhmey DawIvbogh law'' ta''laHbe'' je, ''ej patlh DaghajHa''chugh, SIbI'' lo''be''lu''. pull request vo'' DaneHbogh patlhmey mach law'' yIwIv.",
+        "adminWarning": "admin DawIvchugh, VCS De''wI''vam Danobpu'' Hoch HoSlIj. Da''eHqu''be''chugh, patlh mach yIwIv.",
+        "noRoles": "patlh wIvlu''laHbogh Daghajbe'', vaj De''wI'' DararlaHbe''.",
+        "ownerNote": "Dujlogh DaghajmoH admin chaw'' rar vegh ghoS''be'' net.",
+        "assignedOnly": "Terrapod Daq SoHvaD nobbogh patlhmey neH wIvlu''laH. ''el''DI'' ngu''wI'' nobbogh patlh naDev tu''lu'' je, ''ach lajQo''lu''."
+      },
+      "list": {
+        "heading": "rarmeylIj"
+      },
+      "columns": {
+        "account": "De''wI''",
+        "pinnedRoles": "patlhmey wIvlu''ta''bogh",
+        "linked": "rarlu''ta''",
+        "actions": "vangmey"
+      },
+      "linkedVia": {
+        "declared": "SoH Damaq"
+      },
+      "errors": {
+        "load": "VCS rarmeylIj lI''laHbe''.",
+        "loadHosts": "De''wI'' DararlaHbogh Dujmey lI''laHbe''.",
+        "revoke": "rarvam chIllaHbe''.",
+        "alreadyLinked": "Terrapod ngu''meH pong rarlu''ta''pu'' De''wI''vam, ''ej ''Iv ''oH ja''be'' Terrapod. De''wI''lIj ''oHchugh, vumwI'' yIghel: audit log Daq ''oH tlhob.",
+        "notFound": "Dujvam Daq pongvam ghajbogh De''wI'' tu''lu''be'', pagh Dujvam rarwI'' leghlaHbe''.",
+        "notPerson": "QoghIj pagh ghom ''oH De''wI''vam. ghot De''wI'' neH rarlu''laH.",
+        "invalidLogin": "pong lI'' ''oHbe''. ngutlh, mI'', Dop, bIng tlhegh, tlhegh mach neH yIlo'', ''ej Dop cha'' tlha''be''.",
+        "noConnection": "VCS rarwI'' ghajbe'' net Dujvam. ''ay'' yIlI''qa'' ''ej latlh yIwIv.",
+        "providerUnreachable": "pongvam nejmeH VCS Duj Suchlu''laHbe''. pagh rarlu''; tugh yInIDqa''.",
+        "notInteractive": "''el''ta''bogh session pagh interactive token vo'' neH VCS rarmey vu''lu''laH, service token vo'' ghobe''.",
+        "noIdentityProvider": "''el''meH ngu''wI'' ghajbe'' ''el''lIj, vaj patlhmeylIj rarlu''laHbe''. yImej ''ej yI''elqa''.",
+        "pinEmpty": "wIvmeH patlh wa'' yIwIv.",
+        "pinNotHeld": "DaH SoHvaD nobbogh patlhmey neH DawIvlaH, ''el''DI'' ngu''wI'' nobbogh patlhmey ghobe'': {roles}",
+        "linkGone": "tu''lu''be'' net rarvam.",
+        "generic": "tlhobmeH Qagh (Dotlh {status}).",
+        "recordFailed": "choHmeH ta'' qonlaHbe'' Terrapod, vaj pagh choHlu''. yInIDqa''.",
+        "network": "Terrapod Suchlu''laHbe'', vaj Qap''a'' wISovbe''. rarwI''lIj yInuD ''ej ''ay'' yIlI''qa''."
+      },
+      "mismatch": "rarlu''ta'', ''ach De''wI'' DanuDpu''bogh rarlu''be''; latlh De''wI'' rarlu''ta'': {host} Daq {login} (mI'' {id}). DaH latlh ghot ponglu''. De''wI''lIj ''oHbe''chugh, DaH rar yIchIl."
     }
   },
   "registry": {

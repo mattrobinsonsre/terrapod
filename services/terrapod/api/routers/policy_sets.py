@@ -4,8 +4,7 @@ Terrapod-native management surface for OPA policy-as-code enforcement.
 Policy sets are admin-managed; their Rego policies are validated with
 ``opa check`` at write time so broken Rego is rejected up front rather
 than at run time. Run policy evaluations are readable by anyone with
-read on the run's workspace; the override action requires workspace
-admin.
+read on the run's workspace; the override action requires `run:override`.
 
 UX CONTRACT: consumed by the web frontend — the admin policy-sets page
 and the run-detail policy panel. Changes to response shapes, attribute
@@ -62,12 +61,19 @@ from terrapod.db.models import (
 )
 from terrapod.db.session import get_db
 from terrapod.logging_config import get_logger
-from terrapod.services import policy_engine, policy_set_service, run_service
+from terrapod.services import (
+    gate_override_service,
+    policy_engine,
+    policy_set_service,
+    run_service,
+)
 from terrapod.services.workspace_rbac_service import (
     resolve_workspace_capabilities_for,
 )
 
 router = APIRouter(tags=["policy-sets"])
+# `run_service` is exported because the route tests patch the re-drive through it.
+__all__ = ["router", "run_service"]
 logger = get_logger(__name__)
 
 VALID_ENFORCEMENT = {"advisory", "mandatory"}
@@ -677,13 +683,10 @@ async def override_run_policy(
     caps = await resolve_workspace_capabilities_for(db, user, ws)
     require_override(caps)
 
-    count = await policy_set_service.override_run_policies(db, run.id, user.email)
-    await db.commit()
-
-    # Re-drive a run still held at the post-plan policy gate.
-    if run.status == "planning":
-        run = await run_service.complete_plan(db, run)
-        await db.commit()
+    result = await gate_override_service.override_gates(
+        db, run, ws, user, (gate_override_service.POLICY,), caps=caps, origin="api"
+    )
+    count = result.records[gate_override_service.POLICY]
 
     logger.info(
         "Policy evaluations overridden",
@@ -695,7 +698,7 @@ async def override_run_policy(
     return JSONResponse(
         content={
             "data": [_evaluation_json(e) for e in evals],
-            "meta": {"overridden": count, "run-status": run.status},
+            "meta": {"overridden": count, "run-status": result.run_status},
         }
     )
 

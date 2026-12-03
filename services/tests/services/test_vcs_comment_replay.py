@@ -106,7 +106,7 @@ async def test_the_poller_does_not_dispatch_a_comment_written_before_the_session
         author_login="octocat",
         author_user_id="1",
         created_at=(SESSION_START + timedelta(minutes=1)).isoformat().replace("+00:00", "Z"),
-        updated_at="",
+        updated_at=(SESSION_START + timedelta(minutes=1)).isoformat().replace("+00:00", "Z"),
     )
 
     sessions = MagicMock()
@@ -131,3 +131,87 @@ async def test_the_poller_does_not_dispatch_a_comment_written_before_the_session
     assert "200" in str(dispatched[0])
     # And the cursor advances past it, so it is not re-dispatched next cycle.
     assert sess.last_processed_comment_id == "200"
+
+
+# ── an edited comment is never dispatched from the poll ──────────────
+#
+# A poll sees a comment's CURRENT text under its AUTHOR's id, and an account with
+# write access can edit someone else's comment before the cursor passes it.
+
+
+def _polled(cid, created, updated):
+    return SimpleNamespace(
+        id=cid,
+        body="terrapod apply",
+        author_login="octocat",
+        author_user_id="1",
+        created_at=created,
+        updated_at=updated,
+    )
+
+
+async def _poll(comments):
+    import uuid
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from terrapod.services import vcs_poller
+
+    sess = SimpleNamespace(
+        id=uuid.uuid4(),
+        repo="org/repo",
+        pr_number=7,
+        created_at=SESSION_START,
+        last_processed_comment_id="10",
+    )
+    sessions = MagicMock()
+    sessions.scalars = MagicMock(return_value=MagicMock(all=MagicMock(return_value=[sess])))
+    db = AsyncMock()
+    db.execute = AsyncMock(return_value=sessions)
+    conn = SimpleNamespace(id=uuid.uuid4(), provider="gitlab")
+    with (
+        patch(
+            "terrapod.services.gitlab_service.list_pr_comments_typed",
+            new_callable=AsyncMock,
+            return_value=comments,
+        ),
+        patch("terrapod.services.vcs_poller.enqueue_trigger", new_callable=AsyncMock) as enqueue,
+        patch.object(vcs_poller.logger, "warning") as info,
+    ):
+        await vcs_poller._poll_pr_comments(db, conn, "org/repo")
+    ids = [c.args[1]["comment_id"] for c in enqueue.await_args_list]
+    return ids, sess, info
+
+
+_T = "2026-09-20T12:05:00.000Z"
+
+
+async def test_an_edited_comment_is_skipped_and_an_unedited_one_dispatched():
+    ids, sess, info = await _poll(
+        [
+            _polled("20", _T, _T),
+            _polled("21", _T, "2026-09-20T12:06:00.000Z"),
+        ]
+    )
+    assert ids == ["20"]
+    assert sess.last_processed_comment_id == "21", "the edited comment is passed, not retried"
+    skipped = [c for c in info.call_args_list if "edited" in c.args[0]]
+    assert skipped and "terrapod apply" not in str(skipped), "the log carries no comment text"
+    assert skipped[0].kwargs["comment_id"] == "21", "an operator can find the skipped comment"
+
+
+async def test_the_two_providers_spellings_of_one_instant_are_not_an_edit():
+    ids, _, _ = await _poll(
+        [_polled("20", "2026-09-20T12:05:00Z", "2026-09-20T12:05:00.000+00:00")]
+    )
+    assert ids == ["20"]
+
+
+async def test_a_missing_or_unreadable_updated_at_fails_closed():
+    ids, _, _ = await _poll(
+        [
+            _polled("20", _T, ""),
+            _polled("21", _T, None),
+            _polled("22", _T, "yesterday"),
+        ]
+    )
+    assert ids == []

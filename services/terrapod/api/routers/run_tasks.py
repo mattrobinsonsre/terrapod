@@ -522,7 +522,7 @@ async def override_task_stage(
     user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> JSONResponse:
-    """Override a failed task stage. Requires admin on the workspace."""
+    """Override a failed task stage. Requires `run-task:manage` on the workspace."""
     from terrapod.services.run_task_service import override_stage
 
     ts_uuid = parse_id(ts_id, "ts-", detail="Task stage not found")

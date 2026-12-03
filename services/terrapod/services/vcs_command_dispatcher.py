@@ -1,10 +1,8 @@
 """Dispatcher for `terrapod ...` comments on PRs/MRs (#282 phase 4).
 
 Receives parsed commands from the webhook receiver (or the poll-fallback
-comment scanner) and routes them to the right action. Authorization is
-delegated to VCS repo permissions (the apply-then-merge contract) — this
-module records the VCS actor on whatever run/action it kicks off, but
-does not consult Terrapod RBAC.
+comment scanner) and routes them to the right action, recording the VCS actor
+on whatever run/action it kicks off.
 
 Being able to comment is NOT on its own authorization. Every command is
 gated on the author having push access to the repository
@@ -12,6 +10,12 @@ gated on the author having push access to the repository
 provider at command time. Branch protection is still the gate on the apply
 itself; this is the gate on who may ask for one — and on `terrapod unlock`,
 which branch protection does not cover at all.
+
+On top of push access, a commenter whose VCS account a Terrapod user has linked
+(`vcs_identity_service.resolve_principal`, keyed on the provider's numeric id
+only) acts as that user under the link's pin, and each verb is checked against
+the capability its API twin checks. An unlinked commenter keeps push access
+alone, unless `vcs.require_identity_mapping_for_commands` refuses them.
 
 Triggered task name: `vcs_comment_dispatch`.
 
@@ -23,6 +27,7 @@ Payload shape:
     "comment_id": "987654321",        # provider-side, for dedup / audit
     "actor_login": "octocat",
     "actor_user_id": "12345",
+    "sender_user_id": "12345",        # webhook only: who caused the event
     "body": "terrapod apply -W foo",
   }
 """
@@ -32,10 +37,11 @@ from __future__ import annotations
 import re
 import unicodedata
 import uuid
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
+from terrapod.auth import capabilities as cap
 from terrapod.db.models import PRSession, Run, VCSConnection, Workspace
 from terrapod.db.session import get_db_session
 from terrapod.logging_config import get_logger
@@ -43,6 +49,9 @@ from terrapod.services import run_service
 from terrapod.services.audit_service import log_vcs_action
 from terrapod.services.scheduler import enqueue_trigger
 from terrapod.services.vcs_command_parser import Command, parse
+
+if TYPE_CHECKING:
+    from terrapod.api.dependencies import AuthenticatedUser
 
 logger = get_logger(__name__)
 
@@ -86,7 +95,7 @@ _HELP_BODY = "\n".join(
 # Silence cannot distinguish "not received" from "received and ignored", which
 # is the complaint #1799 was opened about.
 _NO_SESSION_BODY = (
-    "Terrapod received this command, but it is not tracking this "
+    "**Terrapod** received this command, but it is not tracking this "
     "pull request, so there is nothing to run.\n\n"
     "That happens when no workspace in **apply-then-merge** mode plans "
     "against this repository and branch, or when the pull request was "
@@ -97,7 +106,7 @@ _NO_SESSION_BODY = (
 )
 
 _NO_CANDIDATES_BODY = (
-    "Terrapod received this command, but no **apply-then-merge** workspace "
+    "**Terrapod** received this command, but no **apply-then-merge** workspace "
     "is affected by this pull request, so there is nothing to run.\n\n"
     "Check that a workspace points at this repository and that its "
     "working directory matches a path this pull request changes."
@@ -105,7 +114,7 @@ _NO_CANDIDATES_BODY = (
 
 
 _NO_PUSH_ACCESS_BODY = (
-    "Terrapod received this command, but it only acts on commands from people "
+    "**Terrapod** received this command, but it only acts on commands from people "
     "who can push to this repository.\n\n"
     "`terrapod apply` applies real infrastructure changes and `terrapod unlock` "
     "releases a workspace lock, so being able to comment is not on its own "
@@ -115,7 +124,7 @@ _NO_PUSH_ACCESS_BODY = (
 )
 
 _UNKNOWN_ACCESS_BODY = (
-    "Terrapod received this command, but could not check whether you can push "
+    "**Terrapod** received this command, but could not check whether you can push "
     "to this repository, so it did not run it.\n\n"
     "That is usually a transient provider error or a rate limit — comment "
     "again in a moment. If it persists, check the VCS connection on the "
@@ -125,7 +134,7 @@ _UNKNOWN_ACCESS_BODY = (
 
 def _no_workspace_body(name: str) -> str:
     return (
-        f"Terrapod received this command, but no workspace named `{name}` is "
+        f"**Terrapod** received this command, but no workspace named `{name}` is "
         "affected by this pull request.\n\n"
         "Check the spelling, and that the workspace is in **apply-then-merge** "
         "mode with a working directory this pull request touches. Omit "
@@ -205,7 +214,63 @@ def _inline_code(text: str) -> str:
 
 
 def _unknown_verb_body(verb: str) -> str:
-    return f"Terrapod does not recognise `{_inline_code(verb)}`.\n\n{_HELP_BODY}"
+    return f"**Terrapod** does not recognise `{_inline_code(verb)}`.\n\n{_HELP_BODY}"
+
+
+_LINKING_DOCS = (
+    "https://github.com/mattrobinsonsre/terrapod/blob/main/docs/vcs-workflows.md"
+    "#linking-your-vcs-identity"
+)
+
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+
+
+def _redact_emails(text: str) -> str:
+    """A PR may be public, so a Terrapod address never reaches a reply."""
+    return _EMAIL.sub("(a Terrapod user)", text)
+
+
+def _account(provider: str, login: str, user_id: str) -> str:
+    """The VCS account a reply is about, by login and numeric id, never by email."""
+    name = {"github": "GitHub", "gitlab": "GitLab"}.get(provider, "VCS")
+    return f"the {name} account `@{_inline_code(login)}` (id `{_inline_code(user_id)}`)"
+
+
+def _not_linked_body(provider: str, login: str, user_id: str) -> str:
+    return (
+        f"**Terrapod** received this command, but {_account(provider, login, user_id)} "
+        "is not linked to a Terrapod user, and this deployment acts on pull-request "
+        "commands only from linked accounts, so nothing was done.\n\n"
+        f"See [Linking your VCS identity]({_LINKING_DOCS})."
+    )
+
+
+def _identity_unknown_body(provider: str, login: str, user_id: str) -> str:
+    return (
+        f"**Terrapod** received this command, but could not establish which Terrapod "
+        f"user {_account(provider, login, user_id)} acts as, or what that user may do, "
+        "so it did nothing.\n\nThat is usually transient: comment again in a moment."
+    )
+
+
+def _link_inactive_body(provider: str, login: str, user_id: str) -> str:
+    return (
+        f"**Terrapod** received this command, but {_account(provider, login, user_id)} "
+        "is linked to a Terrapod user who is not active (deactivated, or not signed in "
+        "within the idle window), so nothing was done.\n\n"
+        "If your session idled out, sign in to Terrapod again. If your Terrapod account was "
+        "deactivated, an administrator must reactivate it, or you can revoke the link. "
+        f"See [Linking your VCS identity]({_LINKING_DOCS})."
+    )
+
+
+def _refused_body(provider: str, login: str, user_id: str, refusals: list[str]) -> str:
+    lines = "\n".join(f"- {r}" for r in refusals)
+    return (
+        f"**Terrapod** did not act on these workspaces for {_account(provider, login, user_id)}, "
+        "which acts as its linked Terrapod user within the link's pinned roles:\n\n"
+        f"{lines}\n\nAny other affected workspace was handled as usual."
+    )
 
 
 # The acknowledgement emoji, in Terrapod's provider-neutral vocabulary, which
@@ -415,6 +480,17 @@ async def handle_vcs_comment_dispatch(payload: dict[str, Any]) -> None:
     actor_user_id = str(payload.get("actor_user_id") or "")
     comment_id = str(payload.get("comment_id") or "")
 
+    # An account with write access can edit someone else's comment, which would then
+    # act as its author; only the webhook names the sender, so only it can be checked.
+    if "sender_user_id" in payload and str(payload["sender_user_id"] or "") != actor_user_id:
+        logger.info(
+            "vcs_comment_dispatch: ignored, the event's sender is not the comment's author",
+            repo=repo,
+            pr_number=pr_number,
+            comment_id=comment_id,
+        )
+        return
+
     async with get_db_session() as db:
         conn = await db.get(VCSConnection, uuid.UUID(connection_id))
         if conn is None:
@@ -598,30 +674,66 @@ async def _route(
             await _post_reply(db, sess, _NO_CANDIDATES_BODY)
         return False
 
+    from terrapod.config import settings
+
+    try:
+        # A savepoint: a failed read leaves the transaction, and the rows the reply
+        # and audit need, usable. Every check runs before anything changes.
+        async with db.begin_nested():
+            who = await _commenter_for(db, conn, actor_user_id)
+            caps = await _capabilities(db, who.principal, candidates) if who.principal else None
+    except Exception as e:
+        # Fails closed: an unknown link, or unread capabilities, may have refused this.
+        logger.warning("vcs_comment_dispatch: could not check the commenter", error=repr(e))
+        await _post_reply(
+            db, sess, _identity_unknown_body(conn.provider, actor_login, actor_user_id)
+        )
+        await _audit(db, cmd, sess, candidates, actor_login, actor_user_id, status_code=401)
+        return False
+    principal = who.principal
+    if who.linked and principal is None:
+        logger.info("vcs_comment_dispatch: refused, the linked user is inactive", **audit_ctx)
+        await _post_reply(db, sess, _link_inactive_body(conn.provider, actor_login, actor_user_id))
+        await _audit(db, cmd, sess, candidates, actor_login, actor_user_id, status_code=403)
+        return False
+    if principal is None and settings.vcs.require_identity_mapping_for_commands:
+        logger.info("vcs_comment_dispatch: refused, the commenter is not linked", **audit_ctx)
+        await _post_reply(db, sess, _not_linked_body(conn.provider, actor_login, actor_user_id))
+        await _audit(db, cmd, sess, candidates, actor_login, actor_user_id, status_code=401)
+        return False
+
+    refused: dict[str, str] = {}
     if cmd.verb == "apply":
-        await _route_apply(db, sess, candidates, actor_login, actor_user_id)
+        refused = await _route_apply(
+            db, sess, candidates, actor_login, actor_user_id, principal=principal, caps=caps
+        )
     elif cmd.verb == "plan":
-        await _route_plan(db, sess, candidates, actor_login, actor_user_id)
+        refused = await _route_plan(
+            db, sess, candidates, actor_login, actor_user_id, principal=principal, caps=caps
+        )
     elif cmd.verb == "unlock":
-        await _route_unlock(db, candidates, actor_login, actor_user_id)
+        refused = await _route_unlock(
+            db, candidates, actor_login, actor_user_id, principal=principal, caps=caps
+        )
+    if refused:
+        await _post_reply(
+            db,
+            sess,
+            _refused_body(conn.provider, actor_login, actor_user_id, list(refused.values())),
+        )
 
     # Audit: one entry per affected workspace. Dual-actor model — see
-    # log_vcs_action / #282. Errors swallowed so audit failure never
-    # breaks the dispatch path.
-    for ws in candidates:
-        try:
-            await log_vcs_action(
-                db,
-                verb=cmd.verb,
-                workspace_id=str(ws.id),
-                actor_login=actor_login,
-                actor_user_id=actor_user_id,
-                pr_number=sess.pr_number,
-                repo=sess.repo,
-                detail=cmd.raw,
-            )
-        except Exception as e:
-            logger.warning("audit log failed", verb=cmd.verb, error=str(e))
+    # log_vcs_action / #282.
+    await _audit(
+        db,
+        cmd,
+        sess,
+        candidates,
+        actor_login,
+        actor_user_id,
+        actor_email=principal.email if principal else "",
+        refused=refused,
+    )
 
     # Every command-driven mutation refreshes the status comment so the
     # PR thread reflects the latest state in seconds.
@@ -630,7 +742,69 @@ async def _route(
         {"session_id": str(sess.id)},
         dedup_key=f"vcs_status:{sess.id}",
     )
-    return True
+    return len(refused) < len(candidates)
+
+
+async def _audit(
+    db,
+    cmd: Command,
+    sess: PRSession,
+    candidates: list[Workspace],
+    actor_login: str,
+    actor_user_id: str,
+    *,
+    actor_email: str = "",
+    status_code: int = 200,
+    refused: dict[str, str] | None = None,
+) -> None:
+    """One row per candidate; a refused workspace is a 403. Errors are swallowed so
+    an audit failure never breaks the dispatch path."""
+    refused = refused or {}
+    for ws in candidates:
+        reason = refused.get(ws.name)
+        try:
+            await log_vcs_action(
+                db,
+                verb=cmd.verb,
+                workspace_id=str(ws.id),
+                actor_login=actor_login,
+                actor_user_id=actor_user_id,
+                actor_email=actor_email,
+                pr_number=sess.pr_number,
+                repo=sess.repo,
+                detail=f"{cmd.raw} (refused: {reason})" if reason else cmd.raw,
+                status_code=403 if reason else status_code,
+            )
+        except Exception as e:
+            logger.warning("audit log failed", verb=cmd.verb, error=str(e))
+
+
+async def _commenter_for(db, conn: VCSConnection, actor_user_id: str):
+    """Who a commenter acts as, keyed on the provider's numeric id alone: no login or
+    email fallback."""
+    from terrapod.services import vcs_identity_service
+
+    return await vcs_identity_service.resolve_commenter(db, conn, actor_user_id)
+
+
+async def _capabilities(
+    db, principal: AuthenticatedUser, candidates: list[Workspace]
+) -> dict[str, frozenset[str]]:
+    """The principal's live capabilities on every candidate, read before any change."""
+    from terrapod.services import workspace_rbac_service
+
+    return {
+        ws.name: await workspace_rbac_service.resolve_workspace_capabilities_for(db, principal, ws)
+        for ws in candidates
+    }
+
+
+def _require(caps: frozenset[str], needed, ws: Workspace) -> str | None:
+    """The refusal line for `ws` when `caps` lacks any of `needed`, else None."""
+    missing = sorted(c for c in needed if not cap.has_capability(caps, c))
+    if not missing:
+        return None
+    return f"`{_inline_code(ws.name)}` needs " + ", ".join(f"`{c}`" for c in missing)
 
 
 async def _route_apply(
@@ -639,13 +813,18 @@ async def _route_apply(
     candidates: list[Workspace],
     actor_login: str,
     actor_user_id: str,
-) -> None:
+    *,
+    principal: AuthenticatedUser | None = None,
+    caps: dict[str, frozenset[str]] | None = None,
+) -> dict[str, str]:
     """For each candidate workspace, confirm the current planned run.
 
     The mergeability gate is enforced inside `run_service.confirm_run`
     (phase 5) — if the PR isn't mergeable, confirm raises and we log /
-    later surface the reason on the status comment.
+    later surface the reason on the status comment. A linked `principal`, holding
+    `caps` by workspace name, needs what the API's confirm needs; returns the refusals.
     """
+    refused: dict[str, str] = {}
     for ws in candidates:
         # Find the most recent planned run for this PR on this workspace.
         result = await db.execute(
@@ -666,6 +845,13 @@ async def _route_apply(
                 pr_number=sess.pr_number,
             )
             continue
+        if principal is not None:
+            refusal = _require(
+                (caps or {}).get(ws.name, frozenset()), {cap.confirm_capability(run.is_destroy)}, ws
+            )
+            if refusal:
+                refused[ws.name] = refusal
+                continue
         # Stamp the actor before triggering confirm so the audit trail
         # captures who applied the run from the comment side.
         run.vcs_actor_login = actor_login
@@ -708,7 +894,8 @@ async def _route_apply(
             await _post_reply(
                 db,
                 sess,
-                f"Cannot apply `{_inline_code(ws.name)}` yet — {_inline_code(str(e))}",
+                f"Cannot apply `{_inline_code(ws.name)}` yet — "
+                f"{_inline_code(_redact_emails(str(e)))}",
             )
         except Exception as e:
             logger.warning(
@@ -718,6 +905,7 @@ async def _route_apply(
                 error=str(e),
             )
     await db.commit()
+    return refused
 
 
 async def _pr_is_from_fork(db, sess: PRSession) -> bool:
@@ -757,7 +945,10 @@ async def _route_plan(
     candidates: list[Workspace],
     actor_login: str,
     actor_user_id: str,
-) -> None:
+    *,
+    principal: AuthenticatedUser | None = None,
+    caps: dict[str, frozenset[str]] | None = None,
+) -> dict[str, str]:
     """Cancel the current run on each candidate and create a fresh one
     against the same head SHA.
 
@@ -781,7 +972,11 @@ async def _route_plan(
     and a run carries both — so the row we are replacing already knows
     everything needed to replace it, with no extra API call and no schema
     change.
+
+    A linked `principal` needs what creating that run through the API needs, plus
+    `run:cancel` when a live run is cancelled; returns the refusals by workspace name.
     """
+    refused: dict[str, str] = {}
     # Local import: the dispatcher is reached from the scheduler, and the
     # poller pulls in the archive/storage stack. Importing it at module
     # scope would drag that into every dispatch.
@@ -837,7 +1032,7 @@ async def _route_plan(
                 "this branch's code with the workspace's credentials, so it is "
                 "off by default. A maintainer can turn it on per workspace.",
             )
-            return
+            return refused
 
     for ws in candidates:
         active = await db.execute(
@@ -847,8 +1042,27 @@ async def _route_plan(
                 Run.status.notin_(run_service.TERMINAL_STATES),
             )
         )
+        live = list(active.scalars().all())
+        if principal is not None:
+            # The run `_replan_pr` creates: apply-capable in apply-then-merge mode.
+            needed = {
+                cap.create_run_capability(
+                    plan_only=ws.vcs_workflow != "apply_then_merge",
+                    is_destroy=False,
+                    is_configure=False,
+                )
+            }
+            if live:
+                needed.add(cap.RUN_CANCEL)
+            refusal = _require((caps or {}).get(ws.name, frozenset()), needed, ws)
+            if refusal:
+                refused[ws.name] = refusal
+                continue
+        # A savepoint per workspace: a failed create discards this workspace's cancels
+        # and partial rows without expiring the rows the rest of the command reads.
+        savepoint = await db.begin_nested()
         canceled_any = False
-        for run in active.scalars().all():
+        for run in live:
             run.vcs_actor_login = actor_login
             run.vcs_actor_user_id = actor_user_id
             try:
@@ -867,7 +1081,7 @@ async def _route_plan(
                     run_id=str(run.id),
                     error=str(e),
                 )
-        await _replan_pr(
+        replanned = await _replan_pr(
             db,
             ws,
             sess,
@@ -878,6 +1092,10 @@ async def _route_plan(
             canceled_any=canceled_any,
             paths_unions=paths_unions,
         )
+        if replanned is False:
+            await savepoint.rollback()
+        else:
+            await savepoint.commit()
         # Per workspace, matching the poller (#1835). A single commit after
         # the loop meant a failure on workspace 3 of 5 discarded the cancels
         # already performed on 1 and 2 -- the `_replan_pr` docstring's promise
@@ -893,6 +1111,7 @@ async def _route_plan(
                 error=repr(e),
             )
             await db.rollback()
+    return refused
 
 
 async def _replan_pr(
@@ -906,8 +1125,14 @@ async def _replan_pr(
     parse_repo_url,
     canceled_any: bool,
     paths_unions: dict | None = None,
-) -> None:
+) -> bool:
     """Create the replacement plan for `terrapod plan` on one workspace.
+
+    Returns True where the caller should commit its savepoint -- a run was
+    created, or there was nothing to create -- and False only where a partial
+    create must be rolled back. Every path says which rather than falling off
+    the end: `None` meant both "created it" and "declined", for four separate
+    reasons, which is a refusal that cannot be told from success.
 
     Separate from `_route_plan` so the cancel loop stays readable and so a
     failure here cannot stop the remaining candidates being re-planned: a
@@ -932,12 +1157,12 @@ async def _replan_pr(
             pr_number=sess.pr_number,
             canceled_any=canceled_any,
         )
-        return
+        return True
 
     conn = await db.get(VCSConnection, ws.vcs_connection_id)
     if conn is None:
         logger.warning("plan: workspace has no VCS connection", workspace=ws.name)
-        return
+        return True
     parsed = parse_repo_url(conn, ws.vcs_repo_url)
     if parsed is None:
         logger.warning(
@@ -945,7 +1170,7 @@ async def _replan_pr(
             workspace=ws.name,
             repo_url=ws.vcs_repo_url,
         )
-        return
+        return True
     owner, repo_name = parsed
 
     sha = sess.head_sha or previous.vcs_commit_sha
@@ -973,13 +1198,13 @@ async def _replan_pr(
         )
         # A DB-level failure (IntegrityError, DBAPIError) leaves the session
         # needing a rollback, and `_create_vcs_run` flushes before it creates
-        # the run. Without this the NEXT candidate's first query raises
+        # the run. Without one the NEXT candidate's first query raises
         # PendingRollbackError, which escapes the handler entirely and the
         # scheduler drops the whole command with no retry -- one bad workspace
-        # silently killing the rest. Rolling back also discards the orphaned
-        # configuration_version row a partial create leaves behind.
-        await db.rollback()
-        return
+        # silently killing the rest. The caller rolls back its savepoint, which
+        # also discards the orphaned configuration_version row a partial create
+        # leaves behind; a full rollback would expire every row it still reads.
+        return False
 
     if run is None:
         # A live run already covers this SHA — the command is a no-op rather
@@ -989,7 +1214,7 @@ async def _replan_pr(
             workspace=ws.name,
             pr_number=sess.pr_number,
         )
-        return
+        return True
 
     run.vcs_actor_login = actor_login
     run.vcs_actor_user_id = actor_user_id
@@ -999,6 +1224,7 @@ async def _replan_pr(
         run_id=str(run.id),
         pr_number=sess.pr_number,
     )
+    return True
 
 
 async def _route_unlock(
@@ -1006,38 +1232,43 @@ async def _route_unlock(
     candidates: list[Workspace],
     actor_login: str,
     actor_user_id: str,
-) -> None:
-    """Release the workspace lock if stuck.
+    *,
+    principal: AuthenticatedUser | None = None,
+    caps: dict[str, frozenset[str]] | None = None,
+) -> dict[str, str]:
+    """Release the workspace lock if stuck; returns the refusals by workspace name.
 
-    Unlock is a manual escape hatch (Atlantis ships the same). It is the FORCE
-    variant: every locked candidate is released with no capability check and no
-    test of whose lock it is. The API, for the same operation, requires
-    `workspace:lock` at minimum and `workspace:force-unlock` -- admin tier -- to
-    break a lock held by someone else (`tfe_v2.unlock_workspace`). So this path
-    performs an admin-tier operation on the strength of push access.
+    Unlock is a manual escape hatch (Atlantis ships the same). A linked
+    `principal` needs what the API's unlock needs (`unlock_capability`):
+    `workspace:lock`, plus `workspace:force-unlock` to break someone else's lock.
 
-    Two claims this docstring used to make are no longer true (#2670). "Anyone
-    who can comment on the PR can unlock" predates
-    `vcs.require_push_permission_for_commands`, which is on by default, so the
-    bar is push rather than comment. And "no apply is happening" was the
-    argument for the gate not mattering -- but releasing a state lock is not
-    inert, because the lock exists to stop concurrent state writes, so breaking
-    someone else's is safety-relevant even though it applies nothing itself.
-
-    Closing the asymmetry needs a Terrapod identity for the commenter, which
-    this path does not have: authorization here is delegated to the VCS and no
-    VCS-login-to-Terrapod-user mapping exists (#2618). Until one does, the
-    enforced model is the push-access gate, and that is what this says.
+    An unlinked commenter, with `vcs.require_identity_mapping_for_commands` off,
+    still gets the FORCE variant on push access alone: every locked candidate is
+    released with no capability check and no test of whose lock it is. Releasing
+    a state lock is not inert, because the lock exists to stop concurrent state
+    writes, which is why the switch exists.
     """
+    refused: dict[str, str] = {}
     for ws in candidates:
-        if ws.locked:
-            ws.locked = False
-            ws.lock_id = None
-            ws.lock_reason = None
-            ws.locked_by = None
-            logger.info(
-                "unlock: released workspace lock",
-                workspace=ws.name,
-                actor_login=actor_login,
+        if not ws.locked:
+            continue
+        if principal is not None:
+            refusal = _require(
+                (caps or {}).get(ws.name, frozenset()),
+                cap.unlock_capability(ws, principal.email),
+                ws,
             )
+            if refusal:
+                refused[ws.name] = refusal
+                continue
+        ws.locked = False
+        ws.lock_id = None
+        ws.lock_reason = None
+        ws.locked_by = None
+        logger.info(
+            "unlock: released workspace lock",
+            workspace=ws.name,
+            actor_login=actor_login,
+        )
     await db.commit()
+    return refused

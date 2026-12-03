@@ -1,6 +1,6 @@
 """Tests for the audit service."""
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from terrapod.services.audit_service import (
     log_audit_event,
@@ -264,3 +264,47 @@ class TestTheActorFilters:
         where = await self._whereclause()
         assert "actor_login" not in where
         assert "actor_email" not in where
+
+
+class TestAMappedCommentActionNamesItsTerrapodUser:
+    """A PR-comment action by a linked account carries the linked user's email, so
+    `filter[actor]` finds it beside that user's API and UI actions."""
+
+    async def test_the_email_reaches_the_row(self):
+        from terrapod.services import audit_service
+
+        with patch.object(audit_service, "log_audit_event", new_callable=AsyncMock) as log:
+            await audit_service.log_vcs_action(
+                AsyncMock(),
+                verb="unlock",
+                workspace_id="ws-1",
+                actor_login="octocat",
+                actor_user_id="4242",
+                pr_number=7,
+                repo="org/repo",
+                actor_email="alice@example.com",
+            )
+
+        kw = log.await_args.kwargs
+        assert kw["actor_email"] == "alice@example.com"
+        assert (kw["actor_type"], kw["actor_login"], kw["actor_id"]) == (
+            "vcs_user",
+            "octocat",
+            "4242",
+        )
+
+    async def test_an_unlinked_account_leaves_it_empty(self):
+        from terrapod.services import audit_service
+
+        with patch.object(audit_service, "log_audit_event", new_callable=AsyncMock) as log:
+            await audit_service.log_vcs_action(
+                AsyncMock(),
+                verb="unlock",
+                workspace_id="ws-1",
+                actor_login="octocat",
+                actor_user_id="4242",
+                pr_number=7,
+                repo="org/repo",
+            )
+
+        assert log.await_args.kwargs["actor_email"] == ""

@@ -38,7 +38,8 @@
     "version": "版本 {version}",
     "vault": "OpenBao/Vault 状态",
     "darkTheme": "深色主题",
-    "lightTheme": "浅色主题"
+    "lightTheme": "浅色主题",
+    "vcsIdentities": "VCS 身份"
   },
   "switcher": {
     "language": "语言",
@@ -436,6 +437,77 @@
         "load": "无法加载您的 Slack 关联。",
         "revoke": "无法撤销该 Slack 关联。"
       }
+    },
+    "vcsIdentities": {
+      "title": "VCS 身份",
+      "description": "你已声明可以在拉取请求评论中代表你操作的 VCS 账号，每个都受限于你固定的角色。撤销你不再使用或不认识的账号。",
+      "whatItIs": "链接让一个 GitHub 或 GitLab 账号仅在拉取请求的评论命令中代表你操作，别处一概不行：它绝不是登录方式，API、此界面和 CLI 都不会接受它。",
+      "noHosts": "尚未配置任何 VCS 连接，因此还没有可以链接账号的主机。管理员可以在“VCS 连接”中添加。",
+      "empty": "你还没有链接任何 VCS 账号。",
+      "declared": "已在 {host} 上链接 {login}。",
+      "revoke": "撤销",
+      "revoking": "正在撤销…",
+      "revokeLabel": "撤销 {host} 上 {login} 的链接",
+      "confirmRevoke": "要撤销 {host} 上 {login} 的链接吗？该账号将不再代表你操作。若要再次链接，需要重新声明。",
+      "form": {
+        "heading": "链接 VCS 账号",
+        "host": "主机",
+        "login": "用户名",
+        "loginPlaceholder": "your-username",
+        "loginHelp": "你在该主机上的用户名。Terrapod 会查找该账号的数字 ID，链接绑定在这个 ID 上，因此改名或被重新使用的用户名永远不会继承它。",
+        "preview": "查找账号",
+        "previewing": "正在查找…",
+        "back": "选择其他账号",
+        "declare": "链接此账号",
+        "declaring": "正在链接…"
+      },
+      "preview": {
+        "heading": "链接之前，请确认这是你的账号",
+        "avatarAlt": "{login} 的头像",
+        "noName": "无显示名称",
+        "id": "{provider} ID {id}",
+        "notVerified": "Terrapod 会检查该账号存在且属于一个人，但不会检查它是否属于你。只链接你自己控制的账号。"
+      },
+      "pin": {
+        "legend": "固定角色：此链接最多能做的事",
+        "help": "固定是一个上限：链接永远不能做超出你能做的事，也不能超出你在此勾选的角色，你失去的角色会立即失效。请勾选你在拉取请求中所需的最窄角色。",
+        "adminWarning": "固定 admin 会把你的全部权限委托给此 VCS 账号。除非确实需要，请固定更窄的角色。",
+        "noRoles": "你没有可以固定的角色，因此暂时无法链接账号。",
+        "ownerNote": "你因拥有某个工作区而获得的 admin 权限绝不会通过链接传递。",
+        "assignedOnly": "只有在 Terrapod 中分配给你的角色才能固定。身份提供商在登录时授予的角色也会列在这里，但会被拒绝。"
+      },
+      "list": {
+        "heading": "你的链接"
+      },
+      "columns": {
+        "account": "账号",
+        "pinnedRoles": "固定角色",
+        "linked": "链接时间",
+        "actions": "操作"
+      },
+      "linkedVia": {
+        "declared": "由你声明"
+      },
+      "errors": {
+        "load": "无法加载你的 VCS 身份链接。",
+        "loadHosts": "无法加载可以链接账号的主机。",
+        "revoke": "无法撤销该链接。",
+        "alreadyLinked": "该账号已链接到某个 Terrapod 身份，Terrapod 不会透露是谁。如果它是你的，请联系运维人员：该声明记录在审计日志中。",
+        "notFound": "该主机上不存在使用此用户名的账号，或者该主机的连接看不到它。",
+        "notPerson": "该账号是机器人或组织。只能链接个人账号。",
+        "invalidLogin": "这不是有效的用户名。只能使用字母、数字、点、下划线和连字符，且不能连续使用两个点。",
+        "noConnection": "该主机已没有 VCS 连接。请刷新页面并选择其他主机。",
+        "providerUnreachable": "无法连接 VCS 主机来查找该用户名。未链接任何内容；请稍后重试。",
+        "notInteractive": "VCS 身份链接只能通过已登录的会话或交互式令牌管理，不能通过限定范围的服务令牌管理。",
+        "noIdentityProvider": "你的登录没有记录身份提供商，因此链接无法与你的角色绑定。请退出后重新登录。",
+        "pinEmpty": "请至少勾选一个要固定的角色。",
+        "pinNotHeld": "你只能固定当前分配给你的角色，不能固定身份提供商在登录时授予的角色：{roles}",
+        "linkGone": "该链接已不存在。",
+        "generic": "请求失败（状态 {status}）。",
+        "recordFailed": "Terrapod 无法记录该更改，因此没有任何变化。请重试。",
+        "network": "无法连接 Terrapod，因此不确定操作是否成功。请检查网络连接并刷新页面。"
+      },
+      "mismatch": "已链接，但链接到的账号与你确认的不同：{host} 上的 {login}（ID {id}）。该用户名现在属于其他人。如果这不是你的账号，请立即撤销该链接。"
     }
   },
   "registry": {

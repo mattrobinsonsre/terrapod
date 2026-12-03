@@ -145,6 +145,16 @@ NOTIFICATION_MANAGE = "notification:manage"  # create/update/delete/verify notif
 RUN_TASK_MANAGE = "run-task:manage"  # create/update/delete run tasks + stage override
 RUN_TRIGGER_MANAGE = "run-trigger:manage"  # create/delete run triggers
 
+
+def unlock_capability(ws, email: str) -> frozenset[str]:
+    """What releasing `ws`'s lock needs: `workspace:lock`, plus `workspace:force-unlock`
+    unless the lock is `email`'s own (`lock-<email>`, the id the lock route mints)."""
+    own = bool(email) and bool(ws.lock_id) and ws.lock_id == f"lock-{email}"
+    if ws.locked and not own:
+        return frozenset({WORKSPACE_LOCK, WORKSPACE_FORCE_UNLOCK})
+    return frozenset({WORKSPACE_LOCK})
+
+
 # ── Pool ────────────────────────────────────────────────────────────────────
 POOL_READ = "pool:read"  # show pool, list listeners, pool event stream
 POOL_ASSIGN = "pool:assign"  # assign the pool to a workspace (write tier)

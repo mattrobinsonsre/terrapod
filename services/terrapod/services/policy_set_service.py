@@ -376,9 +376,22 @@ async def run_policy_summary(db: AsyncSession, run_id: uuid.UUID) -> dict[str, A
 async def override_run_policies(db: AsyncSession, run_id: uuid.UUID, email: str) -> int:
     """Mark every failed/errored evaluation of a run as overridden.
 
-    Returns the number of evaluations overridden. The caller commits.
+    Returns the number of evaluations overridden. The caller commits. The rows are
+    locked first, so a concurrent override counts (and stamps) each row only once.
     """
-    evals = await get_run_evaluations(db, run_id)
+    evals = (
+        (
+            await db.execute(
+                select(PolicyEvaluation)
+                .where(PolicyEvaluation.run_id == run_id)
+                .order_by(PolicyEvaluation.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        )
+        .scalars()
+        .all()
+    )
     count = 0
     stamp = now_utc()
     for e in evals:

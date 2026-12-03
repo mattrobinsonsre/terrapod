@@ -38,6 +38,7 @@ import {
   KeyRound,
   type LucideIcon,
   Link2,
+  GitPullRequest,
   Moon,
   Sun,
 } from 'lucide-react'
@@ -111,6 +112,8 @@ const ACCOUNT_ITEMS: NavItem[] = [
   // A Slack binding lets that Slack account act as you, so it belongs beside
   // tokens and sessions — the things you revoke when something is wrong.
   { href: '/settings/slack', labelKey: 'slackLinks', icon: Link2 },
+  // A VCS identity link lets that account act as you on PR comments: same reasoning.
+  { href: '/settings/vcs-identities', labelKey: 'vcsIdentities', icon: GitPullRequest },
 ]
 
 // Help / reference destinations — NOT account items. Grouped separately so

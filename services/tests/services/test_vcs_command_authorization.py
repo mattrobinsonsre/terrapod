@@ -21,6 +21,8 @@ reason the sibling ack tests give: a correct helper nothing consults is the
 failure mode this surface has actually shipped before.
 """
 
+import inspect
+import re
 import uuid
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
@@ -28,7 +30,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from terrapod.auth import capabilities as cap
 from terrapod.services import vcs_command_dispatcher as disp
+from terrapod.services.vcs_command_parser import parse
+from terrapod.services.vcs_identity_service import Commenter
 
 CONN_ID = uuid.uuid4()
 
@@ -283,8 +288,6 @@ class TestTerrapodMergeIsGone:
         """Source-introspection, because the routing is a chain of
         `cmd.verb == "..."` that no list is consulted for: a branch added back
         to the chain alone would be routed, undocumented, and green."""
-        import inspect
-        import re
 
         routed = set(re.findall(r'cmd\.verb\s*==\s*"([a-z-]+)"', inspect.getsource(disp)))
         assert routed, "found no `cmd.verb == ...` comparisons; the routing shape changed"
@@ -293,7 +296,6 @@ class TestTerrapodMergeIsGone:
     def test_nothing_offers_a_comment_driven_merge(self):
         """The dispatcher has no path to a provider merge, and the auto-merge
         module no longer exports one to it."""
-        import inspect
 
         from terrapod.services import vcs_auto_merge
 
@@ -314,7 +316,6 @@ class TestTerrapodMergeIsGone:
         workspace whose own `auto_merge` setting asked for it, and only once
         every affected workspace has met its gate. Removing the comment command
         must not have taken it with it."""
-        import inspect
 
         from terrapod.services import vcs_auto_merge
 
@@ -323,3 +324,388 @@ class TestTerrapodMergeIsGone:
         src = inspect.getsource(vcs_auto_merge)
         assert "w.auto_merge for w in affected" in src
         assert "_meets_required_state" in src
+
+
+# ── A linked commenter is checked against their Terrapod capabilities ──
+
+
+def _preset(level):
+    return frozenset(
+        cap.expand_preset(
+            workspace_permission=level,
+            pool_permission=None,
+            registry_permission=None,
+            catalog_permission=None,
+        )
+    )
+
+
+_ALICE = SimpleNamespace(email="alice@example.com")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+
+
+def _caps(caps):
+    return patch(
+        "terrapod.services.workspace_rbac_service.resolve_workspace_capabilities_for",
+        AsyncMock(return_value=frozenset(caps)),
+    )
+
+
+def _as(caps, name="prod"):
+    """The keyword arguments a `_route_*` takes for Alice holding `caps` on `name`."""
+    return {"principal": _ALICE, "caps": {name: frozenset(caps)}}
+
+
+def _key(on):
+    return patch("terrapod.config.settings.vcs.require_identity_mapping_for_commands", on)
+
+
+def _locked_ws(name="prod"):
+    ws = _ws(name)
+    ws.locked, ws.lock_id, ws.lock_reason, ws.locked_by = (
+        True,
+        "lock-ops@example.com",
+        "maintenance",
+        "ops@example.com",
+    )
+    return ws
+
+
+def _planned(is_destroy=False):
+    return SimpleNamespace(
+        id=uuid.uuid4(), status="planned", is_destroy=is_destroy, workspace_id=uuid.uuid4()
+    )
+
+
+def _apply_db(run):
+    res = MagicMock()
+    res.scalar_one_or_none = MagicMock(return_value=run)
+    db = AsyncMock()
+    db.execute = AsyncMock(return_value=res)
+    return db
+
+
+def _savepoint_db():
+    """An AsyncMock session whose `begin_nested()` is an async context manager."""
+    db = AsyncMock()
+    nested = MagicMock()
+    nested.__aenter__ = AsyncMock(return_value=nested)
+    nested.__aexit__ = AsyncMock(return_value=False)
+    db.begin_nested = MagicMock(return_value=nested)
+    return db
+
+
+def _who(principal, *, linked=None):
+    return Commenter(
+        principal=principal, linked=principal is not None if linked is None else linked
+    )
+
+
+async def _route(body, candidates, principal, *, db=None, login="octocat", uid="4242", linked=None):
+    """`_route` with the provider, the audit table and the status refresh mocked."""
+    with (
+        patch.object(
+            disp, "_commenter_for", AsyncMock(return_value=_who(principal, linked=linked))
+        ) as lookup,
+        patch.object(disp, "_post_reply", AsyncMock()) as reply,
+        patch.object(disp, "log_vcs_action", AsyncMock()) as audit,
+        patch.object(disp, "enqueue_trigger", AsyncMock()),
+    ):
+        accepted = await disp._route(
+            db or _savepoint_db(), parse(body), _conn(), _sess(), candidates, login, uid
+        )
+    return SimpleNamespace(
+        accepted=accepted,
+        lookup=lookup,
+        replies=[c.args[2] for c in reply.await_args_list],
+        audit=[c.kwargs for c in audit.await_args_list],
+    )
+
+
+class TestTheRulingTable:
+    async def test_an_unlinked_commenter_with_the_key_off_behaves_as_before(self):
+        ws = _locked_ws()
+        with _key(False):
+            out = await _route("terrapod unlock", [ws], None)
+
+        assert ws.locked is False, "the push-access-only behaviour changed"
+        assert out.accepted is True
+        assert out.replies == []
+        assert [a["status_code"] for a in out.audit] == [200]
+        assert out.audit[0].get("actor_email", "") == ""
+
+    async def test_an_unlinked_commenter_with_the_key_on_is_refused_with_the_account_named(self):
+        ws = _locked_ws()
+        with _key(True):
+            out = await _route("terrapod unlock", [ws], None)
+
+        assert ws.locked is True
+        assert out.accepted is False
+        (body,) = out.replies
+        assert "`@octocat`" in body and "`4242`" in body
+        assert "GitHub" in body
+        assert [a["status_code"] for a in out.audit] == [401]
+
+    async def test_the_lookup_is_keyed_on_the_numeric_id_alone(self):
+        """No email or login fallback: the login never reaches the identity lookup."""
+        with _key(False), _caps(_preset("write")):
+            out = await _route("terrapod unlock", [_locked_ws()], _ALICE, uid="4242")
+
+        assert out.lookup.await_args.args[2:] == ("4242",)
+        assert "octocat" not in out.lookup.await_args.args
+
+    async def test_an_identity_that_cannot_be_established_is_refused_whatever_the_key(self):
+        ws = _locked_ws()
+        db = _savepoint_db()
+        with (
+            _key(False),
+            patch.object(disp, "_commenter_for", AsyncMock(side_effect=RuntimeError("db"))),
+            patch.object(disp, "_post_reply", AsyncMock()) as reply,
+            patch.object(disp, "log_vcs_action", AsyncMock()) as audit,
+            patch.object(disp, "enqueue_trigger", AsyncMock()),
+        ):
+            accepted = await disp._route(
+                db, parse("terrapod unlock"), _conn(), _sess(), [ws], "octocat", "4242"
+            )
+
+        assert accepted is False
+        assert ws.locked is True
+        assert "could not" in reply.await_args.args[2]
+        db.begin_nested.assert_called_once()
+        db.rollback.assert_not_awaited(), "a full rollback expires the rows the reply needs"
+        assert [c.kwargs["status_code"] for c in audit.await_args_list] == [401]
+
+    async def test_a_capability_lookup_failing_part_way_changes_nothing_and_still_answers(self):
+        mine, theirs = _locked_ws("mine"), _locked_ws("theirs")
+        mine.lock_id = "lock-alice@example.com"
+        lookup = AsyncMock(side_effect=[_preset("admin"), RuntimeError("db aborted")])
+        with (
+            _key(False),
+            patch(
+                "terrapod.services.workspace_rbac_service.resolve_workspace_capabilities_for",
+                lookup,
+            ),
+        ):
+            out = await _route("terrapod unlock", [mine, theirs], _ALICE)
+
+        assert (mine.locked, theirs.locked) == (True, True), "an unlock ran before the failure"
+        assert out.accepted is False
+        (body,) = out.replies
+        assert "could not" in body and "alice" not in body
+        assert [a["status_code"] for a in out.audit] == [401, 401]
+
+    @pytest.mark.parametrize("key", [False, True])
+    async def test_a_link_whose_owner_is_inactive_is_refused_and_told_so(self, key):
+        """Not treated as unlinked: with the key off that would fall back to push access."""
+        ws = _locked_ws()
+        with _key(key):
+            out = await _route("terrapod unlock", [ws], None, linked=True)
+
+        assert ws.locked is True
+        assert out.accepted is False
+        (body,) = out.replies
+        assert "not active" in body and "`@octocat`" in body
+        assert "administrator must reactivate" in body and "idled out" in body
+        assert "not linked" not in body
+        assert [a["status_code"] for a in out.audit] == [403]
+
+    async def test_a_linked_commenter_refused_everywhere_gets_a_thumbs_down_and_a_403_row(self):
+        ws = _locked_ws()
+        with _key(False), _caps(_preset("read")):
+            out = await _route("terrapod unlock", [ws], _ALICE)
+
+        assert ws.locked is True
+        assert out.accepted is False
+        assert "`workspace:lock`" in out.replies[0]
+        assert [a["status_code"] for a in out.audit] == [403]
+        assert out.audit[0]["actor_email"] == "alice@example.com"
+
+    async def test_partial_success_acts_where_allowed_and_lists_the_rest_in_one_reply(self):
+        mine, theirs = _locked_ws("mine"), _locked_ws("theirs")
+        mine.lock_id = "lock-alice@example.com"
+        with _key(False), _caps(_preset("plan")):
+            out = await _route("terrapod unlock", [mine, theirs], _ALICE)
+
+        assert (mine.locked, theirs.locked) == (False, True)
+        assert out.accepted is True
+        (body,) = out.replies
+        assert "`theirs`" in body and "`mine`" not in body
+        assert sorted(a["status_code"] for a in out.audit) == [200, 403]
+        assert {a["actor_email"] for a in out.audit} == {"alice@example.com"}
+
+
+class TestApplyNeedsWhatTheApiConfirmNeeds:
+    async def test_a_write_user_may_apply(self):
+        run = _planned()
+        with patch.object(disp.run_service, "confirm_run", AsyncMock()) as confirm:
+            refused = await disp._route_apply(
+                _apply_db(run), _sess(), [_ws()], "octocat", "4242", **_as(_preset("write"))
+            )
+
+        confirm.assert_awaited_once()
+        assert not refused
+
+    async def test_a_destroy_needs_apply_destroy(self):
+        run = _planned(is_destroy=True)
+        with patch.object(disp.run_service, "confirm_run", AsyncMock()) as confirm:
+            refused = await disp._route_apply(
+                _apply_db(run), _sess(), [_ws()], "octocat", "4242", **_as({cap.RUN_APPLY})
+            )
+
+        confirm.assert_not_awaited()
+        assert "`run:apply-destroy`" in refused["prod"]
+        assert run.__dict__.get("vcs_actor_login") is None, "a refused run was stamped"
+
+    async def test_a_plan_tier_user_is_refused_apply(self):
+        with patch.object(disp.run_service, "confirm_run", AsyncMock()) as confirm:
+            refused = await disp._route_apply(
+                _apply_db(_planned()), _sess(), [_ws()], "octocat", "4242", **_as(_preset("plan"))
+            )
+
+        confirm.assert_not_awaited()
+        assert "`run:apply`" in refused["prod"]
+
+    def test_apply_takes_its_rule_from_confirm_capability(self):
+        src = inspect.getsource(disp._route_apply)
+        assert "confirm_capability(" in src
+
+
+class TestPlanNeedsWhatTheApiCreateNeeds:
+    def _db(self, live_runs):
+        active = MagicMock()
+        active.scalars = MagicMock(return_value=MagicMock(all=MagicMock(return_value=live_runs)))
+        db = AsyncMock()
+        db.execute = AsyncMock(return_value=active)
+        return db
+
+    async def _plan(self, caps, live_runs=()):
+        ws = _ws()
+        ws.allow_fork_pr_plans = True
+        replan = AsyncMock()
+        with (
+            patch.object(disp, "_replan_pr", replan),
+            patch.object(disp.run_service, "cancel_run", AsyncMock()) as cancel,
+            patch("terrapod.services.vcs_poller._compute_paths_unions", AsyncMock(return_value={})),
+        ):
+            refused = await disp._route_plan(
+                self._db(list(live_runs)),
+                _sess(),
+                [ws],
+                "octocat",
+                "4242",
+                **_as(caps),
+            )
+        return refused, replan, cancel
+
+    async def test_a_plan_tier_user_is_refused_because_the_pr_run_can_apply(self):
+        refused, replan, cancel = await self._plan(_preset("plan"))
+
+        replan.assert_not_awaited()
+        cancel.assert_not_awaited()
+        assert "`run:apply`" in refused["prod"]
+
+    async def test_a_write_user_re_plans(self):
+        refused, replan, _ = await self._plan(_preset("write"))
+
+        replan.assert_awaited_once()
+        assert not refused
+
+    async def test_cancelling_a_live_run_also_needs_run_cancel(self):
+        live = SimpleNamespace(id=uuid.uuid4())
+        refused, replan, cancel = await self._plan({cap.RUN_APPLY}, live_runs=[live])
+
+        cancel.assert_not_awaited()
+        replan.assert_not_awaited()
+        assert "`run:cancel`" in refused["prod"]
+
+    def test_plan_takes_its_rule_from_create_run_capability(self):
+        assert "create_run_capability(" in inspect.getsource(disp._route_plan)
+
+
+# ── An edit only acts when its editor is its author ──────────────────
+
+
+class TestAnEditByAnotherAccountIsIgnored:
+    async def test_an_edit_by_someone_else_is_dropped_before_anything_happens(self):
+        db = _db(_conn(), _sess(), [_ws()])
+        payload = {**_payload(), "sender_user_id": "777"}
+        with _run(db), patch.object(disp, "_actor_push_access", AsyncMock(return_value=True)):
+            await disp.handle_vcs_comment_dispatch(payload)
+            routed = disp._route.await_count
+            reacted = disp._react.await_count
+
+        assert routed == 0
+        assert reacted == 0
+        db.execute.assert_not_awaited()
+
+    async def test_an_event_whose_sender_is_the_author_is_routed(self):
+        db = _db(_conn(), _sess(), [_ws()])
+        payload = {**_payload(), "sender_user_id": "4242"}
+        with _run(db), patch.object(disp, "_actor_push_access", AsyncMock(return_value=True)):
+            await disp.handle_vcs_comment_dispatch(payload)
+            routed = disp._route.await_count
+
+        assert routed == 1
+
+    async def test_an_event_with_an_empty_sender_is_dropped(self):
+        db = _db(_conn(), _sess(), [_ws()])
+        with _run(db), patch.object(disp, "_actor_push_access", AsyncMock(return_value=True)):
+            await disp.handle_vcs_comment_dispatch({**_payload(), "sender_user_id": ""})
+            routed = disp._route.await_count
+
+        assert routed == 0
+
+
+# ── Terrapod's replies never leak an email and never read as a command ──
+
+#: Sample arguments for every reply builder. A builder missing here fails
+#: `test_every_reply_builder_is_covered`, so a new one cannot skip the check.
+_BUILDER_ARGS = {
+    "_no_workspace_body": ("prod",),
+    "_unknown_verb_body": ("aply",),
+    "_not_linked_body": ("github", "octocat", "4242"),
+    "_identity_unknown_body": ("gitlab", "octocat", "4242"),
+    "_link_inactive_body": ("github", "octocat", "4242"),
+    "_refused_body": ("github", "octocat", "4242", ["`prod` needs `run:apply`"]),
+    "_usage_error_body": ("\u2014W",),
+}
+
+
+def _every_reply():
+    bodies = [v for k, v in vars(disp).items() if k.endswith("_BODY") and isinstance(v, str)]
+    bodies += [getattr(disp, name)(*args) for name, args in _BUILDER_ARGS.items()]
+    return bodies
+
+
+def test_every_reply_builder_is_covered():
+    builders = {k for k, v in vars(disp).items() if k.endswith("_body") and callable(v)}
+    assert builders == set(_BUILDER_ARGS)
+
+
+@pytest.mark.parametrize("index", range(len(_every_reply())))
+def test_no_reply_names_an_email_or_starts_a_line_with_the_prefix(index):
+    body = _every_reply()[index]
+    assert not _EMAIL.search(body), body
+    assert parse(body) is None, f"a reply parses as a command: {body!r}"
+    for line in body.splitlines():
+        assert not line.lstrip().lower().startswith("terrapod"), line
+
+
+async def test_a_gate_reason_carrying_a_lock_holder_email_is_not_posted_on_the_pr():
+    """`confirm_run` names the lock id, which is `lock-<email>`, in its refusal."""
+    run = _planned()
+    with (
+        patch.object(
+            disp.run_service,
+            "confirm_run",
+            AsyncMock(
+                side_effect=ValueError('workspace is locked (lock ID: "lock-ops@example.com")')
+            ),
+        ),
+        patch.object(disp, "_post_reply", AsyncMock()) as reply,
+    ):
+        await disp._route_apply(_apply_db(run), _sess(), [_ws()], "octocat", "4242")
+
+    body = reply.await_args.args[2]
+    assert "workspace is locked" in body
+    assert not _EMAIL.search(body), body

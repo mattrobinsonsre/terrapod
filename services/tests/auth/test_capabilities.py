@@ -324,3 +324,40 @@ def test_can_override_is_run_override_alone():
 
 def test_a_preset_admin_role_still_summarises_as_admin():
     assert cap.summarize_capabilities(_ws("admin"))["workspace_permission"] == "admin"
+
+
+def _lock(locked=True, lock_id="lock-alice@example.com"):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(locked=locked, lock_id=lock_id)
+
+
+def test_releasing_your_own_lock_needs_only_the_lock_capability():
+    assert cap.unlock_capability(_lock(), "alice@example.com") == {cap.WORKSPACE_LOCK}
+
+
+def test_releasing_someone_elses_lock_also_needs_force_unlock():
+    needed = cap.unlock_capability(_lock(), "bob@example.com")
+    assert needed == {cap.WORKSPACE_LOCK, cap.WORKSPACE_FORCE_UNLOCK}
+
+
+def test_a_lock_id_that_is_not_the_email_form_counts_as_someone_elses():
+    """A CLI state lock carries its own id, so only `lock-<email>` is provably yours."""
+    needed = cap.unlock_capability(_lock(lock_id="a1b2-uuid"), "alice@example.com")
+    assert cap.WORKSPACE_FORCE_UNLOCK in needed
+    assert cap.WORKSPACE_FORCE_UNLOCK in cap.unlock_capability(_lock(lock_id=None), "")
+
+
+def test_an_unlocked_workspace_needs_only_the_lock_capability():
+    needed = cap.unlock_capability(_lock(locked=False, lock_id=None), "bob@example.com")
+    assert needed == {cap.WORKSPACE_LOCK}
+
+
+def test_the_unlock_route_takes_its_rule_from_unlock_capability():
+    import inspect
+
+    from terrapod.api.routers import tfe_v2
+
+    src = inspect.getsource(tfe_v2.unlock_workspace)
+    assert "unlock_capability(" in src
+    assert 'f"lock-{' not in src, "the own-lock rule is restated in the route"

@@ -38,7 +38,8 @@
     "version": "Marklar {version}",
     "vault": "Marklar/Marklar marklar",
     "darkTheme": "Dark marklar",
-    "lightTheme": "Light marklar"
+    "lightTheme": "Light marklar",
+    "vcsIdentities": "Marklar marklars"
   },
   "switcher": {
     "language": "Marklar",
@@ -436,6 +437,77 @@
         "load": "Could not load your Marklar marklars.",
         "revoke": "Could not revoke that Marklar marklar."
       }
+    },
+    "vcsIdentities": {
+      "title": "Marklar marklars",
+      "description": "Marklar marklars you have said may act as you on marklar marklars, each held to the marklars you pinned. Revoke any you no longer use or do not recognise.",
+      "whatItIs": "A marklar lets one Marklar or Marklar marklar act as you on marklar marklar marklars, and nowhere else: it is never a marklar to sign in, and the Marklar, this Marklar and the Marklar never accept it.",
+      "noHosts": "No Marklar marklar is configured, so there is no marklar to link a marklar on yet. A marklar can add one under Marklar marklars.",
+      "empty": "You have not linked any Marklar marklar.",
+      "declared": "Marklared {login} on {host}.",
+      "revoke": "Marklar",
+      "revoking": "Marklaring…",
+      "revokeLabel": "Revoke the marklar for {login} on {host}",
+      "confirmRevoke": "Revoke the marklar for {login} on {host}? That marklar will no longer act as you. To link it again you would have to declare it again.",
+      "form": {
+        "heading": "Link a Marklar marklar",
+        "host": "Marklar",
+        "login": "Marklar",
+        "loginPlaceholder": "your-marklar",
+        "loginHelp": "Your marklar on that marklar. Marklar looks up the marklar''s numeric marklar, and the marklar is tied to that marklar, so a renamed or reused marklar never inherits it.",
+        "preview": "Look up marklar",
+        "previewing": "Marklaring…",
+        "back": "Choose another marklar",
+        "declare": "Link this marklar",
+        "declaring": "Marklaring…"
+      },
+      "preview": {
+        "heading": "Check that this is your marklar before you link it",
+        "avatarAlt": "Marklar of {login}",
+        "noName": "No marklar marklar",
+        "id": "{provider} marklar {id}",
+        "notVerified": "Marklar checks that this marklar exists and belongs to a marklar, not that it is yours. Link only a marklar you control."
+      },
+      "pin": {
+        "legend": "Pinned marklars: the most this marklar may ever do",
+        "help": "The marklar is a marklar: the marklar can never do more than you can, nor more than the marklars you tick here, and a marklar you lose stops counting at once. Tick the narrowest marklars you need from a marklar marklar.",
+        "adminWarning": "Pinning admin delegates all of your marklar to this Marklar marklar. Pin a narrower marklar unless you really need that.",
+        "noRoles": "You hold no marklars that could be pinned, so you cannot link a marklar yet.",
+        "ownerNote": "Marklar you hold on a marklar because you own it never passes through a marklar.",
+        "assignedOnly": "Only marklars assigned to you in Marklar can be pinned. A marklar your marklar marklar grants at sign-in is listed here too, but it will be refused."
+      },
+      "list": {
+        "heading": "Your marklars"
+      },
+      "columns": {
+        "account": "Marklar",
+        "pinnedRoles": "Pinned marklars",
+        "linked": "Marklared",
+        "actions": "Marklars"
+      },
+      "linkedVia": {
+        "declared": "Marklared by you"
+      },
+      "errors": {
+        "load": "Could not load your Marklar marklar marklars.",
+        "loadHosts": "Could not load the marklars you can link a marklar on.",
+        "revoke": "Could not revoke that marklar.",
+        "alreadyLinked": "That marklar is already linked to a Marklar marklar, and Marklar does not say whose. If it is yours, ask a marklar: the marklar is in the marklar marklar.",
+        "notFound": "No marklar with that marklar exists on that marklar, or this marklar''s marklar cannot see it.",
+        "notPerson": "That marklar is a marklar or a marklar. Only a marklar''s marklar can be linked.",
+        "invalidLogin": "That is not a valid marklar. Use only marklars, marklars, marklars, marklars and marklars, and never two marklars in a row.",
+        "noConnection": "That marklar no longer has a Marklar marklar. Reload the marklar and pick another.",
+        "providerUnreachable": "The Marklar marklar could not be reached to look up that marklar. Nothing was linked; try again later.",
+        "notInteractive": "Marklar marklar marklars can only be managed from a signed-in marklar or an interactive marklar, not from a scoped marklar marklar.",
+        "noIdentityProvider": "Your marklar has no recorded marklar marklar, so a marklar could not be tied to your marklars. Sign out and sign in again.",
+        "pinEmpty": "Tick at least one marklar to pin.",
+        "pinNotHeld": "You can only pin marklars assigned to you now, not ones your marklar marklar grants at sign-in: {roles}",
+        "linkGone": "That marklar no longer exists.",
+        "generic": "The marklar failed (marklar {status}).",
+        "recordFailed": "Marklar could not record that marklar, so nothing was changed. Try again.",
+        "network": "Marklar could not be reached, so it is not known whether that worked. Check your marklar and reload the marklar."
+      },
+      "mismatch": "Marklared, but to a different marklar than the one you checked: {login} on {host} (marklar {id}). The marklar now names someone else. If this is not your marklar, revoke the marklar now."
     }
   },
   "registry": {

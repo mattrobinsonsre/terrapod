@@ -4206,6 +4206,7 @@ async def unlock_workspace(
     await ha_role.ensure_leader("unlock workspaces")
     ws = await _get_workspace_by_id(workspace_id, db, request=request)
     caps = await resolve_workspace_capabilities_for(db, user, ws)
+    needed = cap.unlock_capability(ws, user.email)
 
     # Check: at minimum the lock capability is required
     if not has_capability(caps, cap.WORKSPACE_LOCK):
@@ -4215,8 +4216,9 @@ async def unlock_workspace(
         )
 
     # If locked by someone else, require the force-unlock capability
-    own_lock = ws.lock_id and (ws.lock_id == f"lock-{user.email}")
-    if ws.locked and not own_lock and not has_capability(caps, cap.WORKSPACE_FORCE_UNLOCK):
+    if cap.WORKSPACE_FORCE_UNLOCK in needed and not has_capability(
+        caps, cap.WORKSPACE_FORCE_UNLOCK
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Requires admin permission to force-unlock workspace locked by another user",

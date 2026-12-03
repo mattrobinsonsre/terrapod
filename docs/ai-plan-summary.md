@@ -405,6 +405,9 @@ ran, or failed before ruling -- which is the one state a mandatory gate cannot
 otherwise escape. That records an explicit no-verdict override, honest about
 never having ruled, rather than a pass the gate never gave.
 
+An override is recorded once. A second override of the same run, through the
+API, changes nothing and keeps the first `overridden-by`.
+
 ### Terraform and OpenTofu only
 
 A Pulumi run is reported as not evaluated and is **never held**. Its preview

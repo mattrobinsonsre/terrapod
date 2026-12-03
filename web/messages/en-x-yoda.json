@@ -38,7 +38,8 @@
     "version": "Version {version}, this is",
     "vault": "Status of OpenBao/Vault",
     "darkTheme": "Dark, the theme is",
-    "lightTheme": "Light, the theme is"
+    "lightTheme": "Light, the theme is",
+    "vcsIdentities": "Identities VCS"
   },
   "switcher": {
     "language": "Language",
@@ -436,6 +437,77 @@
         "load": "Your Slack links, load I could not.",
         "revoke": "That Slack link, revoke I could not."
       }
+    },
+    "vcsIdentities": {
+      "title": "Identities VCS",
+      "description": "As you on pull-request comments, these VCS accounts act may, each to the roles you pinned held. Any you no longer use or do not recognise, revoke you must.",
+      "whatItIs": "As you on pull-request comment commands, one GitHub or GitLab account a link lets act, and nowhere else: a way to sign in, never it is, and accept it, the API, this UI and the CLI never do.",
+      "noHosts": "Configured, no VCS connection is, so a host to link an account on, yet there is not. Under VCS connections, one an administrator can add.",
+      "empty": "Any VCS account, linked you have not.",
+      "declared": "{login} on {host}, linked it is.",
+      "revoke": "Revoke, you will",
+      "revoking": "Revoking, I am…",
+      "revokeLabel": "The link for {login} on {host}, revoke",
+      "confirmRevoke": "The link for {login} on {host}, revoke? As you, that account no longer will act. To link it again, declare it again you would have to.",
+      "form": {
+        "heading": "A VCS account, link",
+        "host": "Host, this is",
+        "login": "Login, yours",
+        "loginPlaceholder": "username-your",
+        "loginHelp": "On that host, your username this is. The account''s numeric id, Terrapod looks up, and to that id the link is tied, so a renamed or reused login never inherits it.",
+        "preview": "The account, look up",
+        "previewing": "Looking up, I am…",
+        "back": "Another account, choose",
+        "declare": "This account, link",
+        "declaring": "Linking, I am…"
+      },
+      "preview": {
+        "heading": "Before you link it, your account this is, check",
+        "avatarAlt": "Of {login}, the avatar",
+        "noName": "A display name, there is not",
+        "id": "{provider} id, {id} it is",
+        "notVerified": "That this account exists and to a person belongs, Terrapod checks; that yours it is, not. Only an account you control, link."
+      },
+      "pin": {
+        "legend": "Pinned roles: the most this link ever may do",
+        "help": "A ceiling, the pin is: more than you can, the link never can do, nor more than the roles you tick here, and a role you lose, at once counting it stops. The narrowest roles from a pull request you need, tick.",
+        "adminWarning": "All of your authority to this VCS account, pinning admin delegates. A narrower role pin, unless that you really need.",
+        "noRoles": "Roles that could be pinned, you hold not, so an account yet you cannot link.",
+        "ownerNote": "Admin you hold on a workspace because you own it, through a link it never passes.",
+        "assignedOnly": "Only roles assigned to you in Terrapod, pinned can be. A role your identity provider at sign-in grants, listed here too it is, but refused it will be."
+      },
+      "list": {
+        "heading": "Your links, these are"
+      },
+      "columns": {
+        "account": "Account, this is",
+        "pinnedRoles": "Roles pinned",
+        "linked": "Linked, when",
+        "actions": "Actions, these are"
+      },
+      "linkedVia": {
+        "declared": "Declared by you, it was"
+      },
+      "errors": {
+        "load": "Your VCS identity links, load we could not.",
+        "loadHosts": "The hosts you can link an account on, load we could not.",
+        "revoke": "That link, revoke we could not.",
+        "alreadyLinked": "To a Terrapod identity, already linked that account is, and whose, Terrapod does not say. If yours it is, an operator ask: in the audit log, the claim is.",
+        "notFound": "On that host, no account with that login exists, or see it, this host''s connection cannot.",
+        "notPerson": "A bot or an organization, that account is. Only a person''s account, linked can be.",
+        "invalidLogin": "A valid login, that is not. Only letters, digits, dots, underscores and hyphens use, and two dots in a row, never.",
+        "noConnection": "A VCS connection, that host no longer has. The page reload, and another pick.",
+        "providerUnreachable": "To look up that login, reached the VCS host could not be. Nothing linked was; later, try again.",
+        "notInteractive": "From a signed-in session or an interactive token only, VCS identity links managed can be, not from a scoped service token.",
+        "noIdentityProvider": "No recorded identity provider, your sign-in has, so to your roles a link tied could not be. Sign out and sign in again, you must.",
+        "pinEmpty": "At least one role to pin, tick.",
+        "pinNotHeld": "Only roles assigned to you now, pin you can, not ones your identity provider at sign-in grants: {roles}",
+        "linkGone": "Exist any more, that link does not.",
+        "generic": "Failed, the request has (status {status}).",
+        "recordFailed": "Record that change, Terrapod could not, so nothing changed. Try again, you must.",
+        "network": "Reached, Terrapod could not be, so whether that worked, known it is not. Your connection check, and the page reload."
+      },
+      "mismatch": "Linked it is, but to a different account than the one you checked: {login} on {host} (id {id}). Someone else, the login now names. If yours this account is not, revoke the link now you must."
     }
   },
   "registry": {

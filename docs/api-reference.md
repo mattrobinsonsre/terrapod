@@ -6116,7 +6116,7 @@ GET /api/v1/admin/audit-log
 | Parameter | Type | Description |
 |---|---|---|
 | `filter[actor]` | string | Filter by actor email |
-| `filter[actor-login]` | string | Filter by VCS login. A `vcs_user` entry carries a login and an empty `actor-email`, so `filter[actor]` cannot reach one; the two are ANDed, so send whichever the value belongs to, not both |
+| `filter[actor-login]` | string | Filter by VCS login. A `vcs_user` entry from an unlinked account carries a login and an empty `actor-email`, so `filter[actor]` cannot reach it (a linked account's entry carries the linked user's email too); the two are ANDed, so send whichever the value belongs to, not both |
 | `filter[resource-type]` | string | Filter by resource type (e.g. `workspaces`, `runs`) |
 | `filter[action]` | string | Filter by action: an HTTP method (GET, POST, PATCH, DELETE) or a system-event verb such as `vault.read` |
 | `filter[since]` | datetime | Only entries after this timestamp (RFC3339) |
@@ -6347,7 +6347,8 @@ pull-request comment surface, capped by a pin of your own roles. It is a
 delegation you declare, never an entitlement: it is keyed on the account's
 immutable numeric id, and it is honoured on PR comments only. No other route
 accepts it. See [Linking your VCS identity](vcs-workflows.md#linking-your-vcs-identity)
-for what a link does and does not do.
+for what a link does and does not do. The web UI manages them at Account → VCS
+identities (`/settings/vcs-identities`) through these routes.
 
 Every route needs an authenticated user. **Preview, declare and revoke need a
 session or an `interactive` token**; a `service_bound` or `service_detached` token

@@ -147,6 +147,24 @@ async def test_a_link_of_a_deactivated_or_idle_owner_resolves_to_nobody(app):
         assert await svc.resolve_principal(db, conn, "4242") is None, "deactivated"
 
 
+async def test_an_inactive_owners_link_is_reported_as_linked_but_inactive(app):
+    """Distinct from no link at all, so a commenter is told the truth and cannot
+    fall back to the unlinked behaviour."""
+    conn = await _seed()
+    await _declare(_person())
+
+    async with get_db_session() as db:
+        idle = await svc.resolve_commenter(db, conn, "4242")
+        nobody = await svc.resolve_commenter(db, conn, "9999")
+    assert (idle.linked, idle.principal) == (True, None)
+    assert (nobody.linked, nobody.principal) == (False, None)
+
+    await mark_user_seen("alice@example.com", 3600)
+    async with get_db_session() as db:
+        active = await svc.resolve_commenter(db, conn, "4242")
+    assert active.linked and active.principal.email == "alice@example.com"
+
+
 async def test_offboarding_deletes_every_link_of_the_address(app):
     await _seed()
     await _declare(_person())

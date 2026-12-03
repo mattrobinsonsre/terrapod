@@ -2010,6 +2010,8 @@ jobs:
           for k in \
             vcs.require_connection_authorization \
             vcs.require_push_permission_for_commands \
+            vcs.require_identity_mapping_for_commands \
+            vcs.allow_author_override \
             vcs.commit_statuses.enabled \
             vcs.commit_statuses.per_workspace \
             database.pool_pre_ping \
@@ -2020,7 +2022,15 @@ jobs:
               | grep -q "${leaf}: false" \
               || { echo "setting ${k}=false does not reach the ConfigMap"; exit 1; }
           done
-          echo "an explicit false reaches the pod for all six keys"
+          echo "an explicit false reaches the pod for all eight keys"
+          # The identity-mapping switch defaults false, so its other direction is the one an operator sets.
+          helm template ./helm/terrapod --set api.config.vcs.require_identity_mapping_for_commands=true \
+            | grep -q "require_identity_mapping_for_commands: true" \
+            || { echo "setting require_identity_mapping_for_commands=true does not reach the ConfigMap"; exit 1; }
+          # The author-override switch defaults false, so its other direction is the one an operator sets.
+          helm template ./helm/terrapod --set api.config.vcs.allow_author_override=true \
+            | grep -q "allow_author_override: true" \
+            || { echo "setting allow_author_override=true does not reach the ConfigMap"; exit 1; }
 
           # Direction 2 used to live here, re-checking that every rendered key is
           # one `Settings` accepts. `scripts/check_helm_config_contract.py`

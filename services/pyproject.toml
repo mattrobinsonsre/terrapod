@@ -262,6 +262,15 @@ select = [
     "B",    # flake8-bugbear
     "C4",   # flake8-comprehensions
     "UP",   # pyupgrade
+    # Only these two of flake8-return, and the narrowness is measured rather
+    # than timid: they are the class CodeQL reported as `py/mixed-returns` on
+    # `_replan_pr`, where `None` meant both "created it" and "declined", for
+    # four separate reasons, so a refusal could not be told from success. The
+    # whole RET family would add 29 findings that are style opinions and not
+    # that class (RET501 x15, RET504 x9, RET505 x5), which is how a gate
+    # acquires noise people learn to wave through. These two sit at zero.
+    "RET502",  # a bare `return` in a function that also returns a value
+    "RET503",  # a path that falls off the end of such a function
 ]
 ignore = [
     "E501",  # line too long (handled by formatter)

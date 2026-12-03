@@ -385,6 +385,47 @@ test.describe('Responsive harness (phone viewport)', () => {
     await expect(page.locator('table')).toBeHidden()
   })
 
+  test('VCS identity links are usable with a thumb at phone width', async ({ page }) => {
+    // Served from fixtures: declaring needs a real VCS host, which this stack lacks.
+    const links = '/api/v1/vcs-identity-links'
+    const meta = { pagination: { 'current-page': 1, 'page-size': 100, 'total-count': 1, 'total-pages': 1 } }
+    const row = {
+      id: 'vcsid-resp',
+      type: 'vcs-identity-links',
+      attributes: {
+        provider: 'gitlab', host: 'gitlab.example.com', 'vcs-user-id': '42',
+        'vcs-login': 'a-very-long-gitlab-username-for-the-phone-layout',
+        'pinned-roles': ['everyone', 'platform-engineering-readers'],
+        'linked-via': 'declared', 'linked-at': '2026-11-30T12:00:00Z',
+      },
+    }
+    let deleted = 0
+    await page.route((url) => url.pathname === `${links}/hosts`, (route: Route) => route.fulfill({
+      json: { data: [{ type: 'vcs-identity-hosts', id: 'gitlab:gitlab.example.com', attributes: { provider: 'gitlab', host: 'gitlab.example.com' } }], meta },
+    }))
+    await page.route((url) => url.pathname === links, (route: Route) => route.fulfill({ json: { data: [row], meta } }))
+    await page.route((url) => url.pathname === `${links}/vcsid-resp`, (route: Route) => {
+      deleted += 1
+      return route.fulfill({ status: 204, body: '' })
+    })
+    await page.goto('/settings/vcs-identities')
+
+    const login = page.getByLabel('Login', { exact: true })
+    await expect(login).toBeVisible()
+    expect(parseFloat(await login.evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16)
+
+    // A card, not the table, and its revoke is a full-size button behind a confirm.
+    await expect(page.locator('table')).toBeHidden()
+    const revoke = page.getByRole('button', { name: /Revoke the link for @a-very-long/ }).filter({ visible: true })
+    expect((await revoke.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    let asked = ''
+    page.once('dialog', (d: Dialog) => { asked = d.message(); void d.dismiss() })
+    await revoke.click()
+    expect(asked).toContain('gitlab.example.com')
+    expect(deleted).toBe(0)
+    await expectNoHorizontalPageScroll(page)
+  })
+
   test('VCS connection consumption renders at phone width (#1339)', async ({ page }) => {
     // Seed a real connection first. On an empty page the table is not in the
     // DOM at all, so the assertion would pass however the breakpoints are

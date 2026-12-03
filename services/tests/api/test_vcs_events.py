@@ -450,3 +450,36 @@ class TestTwoGitlabConnectionsOnOneHost:
                 "https://gitlab.com/acme/infra.git", "the-global-secret"
             )
         assert got is only
+
+
+@patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+@patch("terrapod.api.app.init_redis")
+@patch("terrapod.api.app.init_db")
+@patch("terrapod.api.routers.vcs_events.enqueue_trigger", new_callable=AsyncMock)
+@patch("terrapod.api.routers.vcs_events._resolve_connection", new_callable=AsyncMock)
+@patch("terrapod.api.routers.vcs_events.validate_webhook_signature", return_value=True)
+async def test_a_pr_comment_event_carries_who_sent_it_beside_who_wrote_it(
+    _sig, mock_resolve, mock_enqueue, *_mocks
+):
+    """An edit names the editor in `sender` and the author in `comment.user`;
+    the dispatcher needs both to ignore an edit someone else made."""
+    mock_resolve.return_value = MagicMock(id="c1")
+    event = {
+        **_PUSH,
+        "action": "edited",
+        "issue": {"number": 7, "pull_request": {}},
+        "comment": {"id": 99, "body": "terrapod apply", "user": {"login": "author", "id": 4242}},
+        "sender": {"login": "editor", "id": 777},
+    }
+    async with AsyncClient(transport=ASGITransport(app=_app()), base_url=_BASE) as c:
+        resp = await c.post(
+            "/api/terrapod/v1/vcs-events/github",
+            content=json.dumps(event).encode(),
+            headers={"X-GitHub-Event": "issue_comment"},
+        )
+
+    assert resp.status_code == 200
+    (call,) = [c for c in mock_enqueue.await_args_list if c.args[0] == "vcs_comment_dispatch"]
+    payload = call.args[1]
+    assert payload["actor_user_id"] == "4242"
+    assert payload["sender_user_id"] == "777"

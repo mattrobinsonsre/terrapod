@@ -102,5 +102,13 @@
         "planSummarySummarising": "Summarising preview…"
       }
     }
+  },
+  "settings": {
+    "vcsIdentities": {
+      "description": "VCS accounts you have said may act as you on pull-request comments, each held to the roles you pinned. Revoke any you no longer use or do not recognise.",
+      "errors": {
+        "notPerson": "That account is a bot or an organisation. Only a person''s account can be linked."
+      }
+    }
   }
 }
