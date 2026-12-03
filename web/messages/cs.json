@@ -38,7 +38,8 @@
     "version": "Verze {version}",
     "vault": "Stav OpenBao/Vault",
     "darkTheme": "Tmavý motiv",
-    "lightTheme": "Světlý motiv"
+    "lightTheme": "Světlý motiv",
+    "vcsIdentities": "Identity VCS"
   },
   "switcher": {
     "language": "Jazyk",
@@ -436,6 +437,78 @@
         "load": "Vaše propojení Slack se nepodařilo načíst.",
         "revoke": "Toto propojení Slack se nepodařilo odvolat."
       }
+    },
+    "vcsIdentities": {
+      "title": "Identity VCS",
+      "description": "Účty VCS, o kterých jste uvedli, že smějí jednat vaším jménem v komentářích pull requestů, každý omezený na připnuté role. Odvolejte ty, které už nepoužíváte nebo je nepoznáváte.",
+      "whatItIs": "Propojení umožní jednomu účtu GitHub nebo GitLab jednat vaším jménem v příkazech z komentářů pull requestů a nikde jinde: nikdy neslouží k přihlášení a API, toto rozhraní ani CLI ho nikdy nepřijmou.",
+      "notHonouredYet": "Přes propojení nic nejedná, dokud ho příkazy z komentářů pull requestů nezačnou respektovat. Do té doby o tom, kdo smí spustit příkaz z komentáře, stále rozhoduje push přístup k repozitáři.",
+      "noHosts": "Není nastaveno žádné připojení VCS, takže zatím není hostitel, na kterém by šlo účet propojit. Správce ho může přidat v Připojeních VCS.",
+      "empty": "Nepropojili jste žádný účet VCS.",
+      "declared": "{login} na {host} propojen.",
+      "revoke": "Odvolat",
+      "revoking": "Odvolávání…",
+      "revokeLabel": "Odvolat propojení {login} na {host}",
+      "confirmRevoke": "Odvolat propojení {login} na {host}? Tento účet už nebude jednat vaším jménem. Pro opětovné propojení byste ho museli znovu deklarovat.",
+      "form": {
+        "heading": "Propojit účet VCS",
+        "host": "Hostitel",
+        "login": "Uživatelské jméno",
+        "loginPlaceholder": "vase-jmeno",
+        "loginHelp": "Vaše uživatelské jméno na tomto hostiteli. Terrapod vyhledá číselné ID účtu a propojení je vázané na toto ID, takže přejmenované nebo znovu použité jméno ho nikdy nezdědí.",
+        "preview": "Vyhledat účet",
+        "previewing": "Vyhledávání…",
+        "back": "Zvolit jiný účet",
+        "declare": "Propojit tento účet",
+        "declaring": "Propojování…"
+      },
+      "preview": {
+        "heading": "Než účet propojíte, ověřte, že je to váš účet",
+        "avatarAlt": "Avatar {login}",
+        "noName": "Bez zobrazovaného jména",
+        "id": "ID {provider} {id}",
+        "notVerified": "Terrapod ověřuje, že účet existuje a patří osobě, ne že je váš. Propojte jen účet, který ovládáte."
+      },
+      "pin": {
+        "legend": "Připnuté role: nejvíc, co toto propojení kdy smí udělat",
+        "help": "Připnutí je strop: propojení nikdy nesmí víc než vy ani víc než role, které zde zaškrtnete, a role, o kterou přijdete, okamžitě přestane platit. Zaškrtněte nejužší role, které z pull requestu potřebujete.",
+        "adminWarning": "Připnutím role admin delegujete veškerou svou pravomoc na tento účet VCS. Připněte užší roli, pokud to opravdu nepotřebujete.",
+        "noRoles": "Nemáte žádné role, které by šlo připnout, takže zatím nemůžete účet propojit.",
+        "ownerNote": "Admin, který máte na pracovním prostoru, protože ho vlastníte, nikdy nepřechází přes propojení.",
+        "assignedOnly": "Připnout lze jen role, které máte přiřazené v Terrapodu. Role, kterou uděluje poskytovatel identity při přihlášení, je zde uvedena také, ale bude odmítnuta."
+      },
+      "list": {
+        "heading": "Vaše propojení"
+      },
+      "columns": {
+        "account": "Účet",
+        "pinnedRoles": "Připnuté role",
+        "linked": "Propojeno",
+        "actions": "Akce"
+      },
+      "linkedVia": {
+        "declared": "Deklarováno vámi"
+      },
+      "errors": {
+        "load": "Vaše propojení identit VCS se nepodařilo načíst.",
+        "loadHosts": "Hostitele, na kterých můžete propojit účet, se nepodařilo načíst.",
+        "revoke": "Toto propojení se nepodařilo odvolat.",
+        "alreadyLinked": "Tento účet je už propojen s identitou Terrapod a Terrapod neříká s jakou. Pokud je váš, obraťte se na operátora: nárok je v auditním protokolu.",
+        "notFound": "Na tomto hostiteli neexistuje účet s tímto uživatelským jménem, nebo ho připojení tohoto hostitele nevidí.",
+        "notPerson": "Tento účet je bot nebo organizace. Propojit lze jen účet osoby.",
+        "invalidLogin": "To není platné uživatelské jméno. Používejte jen písmena, číslice, tečky, podtržítka a pomlčky, a nikdy dvě tečky za sebou.",
+        "noConnection": "Tento hostitel už nemá připojení VCS. Znovu načtěte stránku a zvolte jiný.",
+        "providerUnreachable": "Hostitele VCS se nepodařilo kontaktovat kvůli vyhledání uživatelského jména. Nic nebylo propojeno; zkuste to později.",
+        "notInteractive": "Propojení identit VCS lze spravovat jen z přihlášené relace nebo interaktivním tokenem, ne omezeným servisním tokenem.",
+        "noIdentityProvider": "Vaše přihlášení nemá zaznamenaného poskytovatele identity, takže propojení by nešlo svázat s vašimi rolemi. Odhlaste se a znovu se přihlaste.",
+        "pinEmpty": "Zaškrtněte alespoň jednu roli k připnutí.",
+        "pinNotHeld": "Připnout můžete jen role, které máte nyní přiřazené, ne ty, které vám poskytovatel identity uděluje při přihlášení: {roles}",
+        "linkGone": "Toto propojení už neexistuje.",
+        "generic": "Požadavek selhal (stav {status}).",
+        "recordFailed": "Terrapod nemohl změnu zaznamenat, takže se nic nezměnilo. Zkuste to znovu.",
+        "network": "Terrapod se nepodařilo kontaktovat, takže není jasné, zda se to povedlo. Zkontrolujte připojení a znovu načtěte stránku."
+      },
+      "mismatch": "Propojeno, ale s jiným účtem, než jste ověřili: {login} na {host} (ID {id}). Toto uživatelské jméno nyní patří někomu jinému. Pokud to není váš účet, propojení hned odvolejte."
     }
   },
   "registry": {

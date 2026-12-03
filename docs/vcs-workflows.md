@@ -188,9 +188,25 @@ an unreachable host) leave only the generic request row. Linking verified
 through the VCS's own sign-in is the planned fix.
 
 Declaring and revoking are written to the audit log as `vcs_identity.link.create`
-and `vcs_identity.link.revoke`. There is no settings page; use the
-[API](api-reference.md#vcs-identity-links) or go-terrapod. Preview first: it
-shows the name and avatar the login resolves to, and a typo names someone else.
+and `vcs_identity.link.revoke`.
+
+**Manage your links at Account → VCS identities** (`/settings/vcs-identities`),
+beside API tokens and Slack links. Pick a host from the VCS connections
+configured on this deployment, type your login and look it up: the page shows
+the avatar, display name and numeric id the login resolves to before anything is
+written, and a typo names someone else. Then tick the roles to pin. Nothing is
+ticked to begin with, and the page warns when you tick `admin`. It offers the
+roles your sign-in carries, but only roles assigned to you in Terrapod can be
+pinned: one your identity provider grants at sign-in is listed too and refused,
+with its name. If the login names a different account by the time you link it,
+the page says so and offers to revoke. Your links are listed with their host,
+login, pin and when you linked them, and each has a **Revoke** button that asks
+you to confirm. The page says which refusal you met (already linked, without
+naming the holder; no such login; a bot or organization; the VCS host
+unreachable; Terrapod itself unreachable; a scoped token) in plain words. An
+avatar is shown only as PNG, JPEG, GIF or WebP up to 1 MB, fetched without
+credentials or redirects; anything else shows the login's first letter. The [API](api-reference.md#vcs-identity-links) and go-terrapod do the same
+things.
 
 Preview and declare ask the VCS host through Terrapod's own connection, so they
 spend that connection's provider rate limit, which polling and PR comments share;

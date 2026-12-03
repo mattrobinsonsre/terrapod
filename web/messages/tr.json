@@ -38,7 +38,8 @@
     "version": "Sürüm {version}",
     "vault": "OpenBao/Vault durumu",
     "darkTheme": "Koyu tema",
-    "lightTheme": "Açık tema"
+    "lightTheme": "Açık tema",
+    "vcsIdentities": "VCS kimlikleri"
   },
   "switcher": {
     "language": "Dil",
@@ -436,6 +437,78 @@
         "load": "Slack bağlantılarınız yüklenemedi.",
         "revoke": "Bu Slack bağlantısı kaldırılamadı."
       }
+    },
+    "vcsIdentities": {
+      "title": "VCS kimlikleri",
+      "description": "Pull request yorumlarında sizin adınıza hareket edebileceğini belirttiğiniz VCS hesapları; her biri sabitlediğiniz rollerle sınırlıdır. Artık kullanmadığınız veya tanımadığınız hesapların bağlantısını kaldırın.",
+      "whatItIs": "Bir bağlantı, tek bir GitHub veya GitLab hesabının pull request yorum komutlarında sizin adınıza hareket etmesini sağlar, başka hiçbir yerde değil: Asla oturum açma yolu değildir ve API, bu arayüz ve CLI onu asla kabul etmez.",
+      "notHonouredYet": "Pull request yorum komutları bağlantıyı dikkate alana kadar bağlantı üzerinden hiçbir şey yapılmaz. O zamana kadar bir yorum komutunu kimin çalıştırabileceğini hâlâ depoya push erişimi belirler.",
+      "noHosts": "Yapılandırılmış bir VCS bağlantısı yok, bu yüzden henüz hesap bağlanabilecek bir sunucu yok. Bir yönetici VCS bağlantıları altında bir tane ekleyebilir.",
+      "empty": "Hiç VCS hesabı bağlamadınız.",
+      "declared": "{host} üzerinde {login} bağlandı.",
+      "revoke": "Bağlantıyı kaldır",
+      "revoking": "Bağlantı kaldırılıyor…",
+      "revokeLabel": "{host} üzerindeki {login} bağlantısını kaldır",
+      "confirmRevoke": "{host} üzerindeki {login} bağlantısı kaldırılsın mı? Bu hesap artık sizin adınıza hareket etmeyecek. Yeniden bağlamak için onu yeniden beyan etmeniz gerekir.",
+      "form": {
+        "heading": "Bir VCS hesabı bağla",
+        "host": "Sunucu",
+        "login": "Kullanıcı adı",
+        "loginPlaceholder": "kullanici-adiniz",
+        "loginHelp": "O sunucudaki kullanıcı adınız. Terrapod hesabın sayısal kimliğini bulur ve bağlantı bu kimliğe bağlanır; böylece yeniden adlandırılan veya yeniden kullanılan bir kullanıcı adı onu asla devralmaz.",
+        "preview": "Hesabı bul",
+        "previewing": "Aranıyor…",
+        "back": "Başka bir hesap seç",
+        "declare": "Bu hesabı bağla",
+        "declaring": "Bağlanıyor…"
+      },
+      "preview": {
+        "heading": "Bağlamadan önce bunun sizin hesabınız olduğunu doğrulayın",
+        "avatarAlt": "{login} avatarı",
+        "noName": "Görünen ad yok",
+        "id": "{provider} kimliği {id}",
+        "notVerified": "Terrapod bu hesabın var olduğunu ve bir kişiye ait olduğunu denetler, sizin olduğunu değil. Yalnızca denetiminizdeki bir hesabı bağlayın."
+      },
+      "pin": {
+        "legend": "Sabitlenmiş roller: bu bağlantının yapabileceği en fazla şey",
+        "help": "Sabitleme bir tavandır: Bağlantı asla sizden fazlasını ve burada işaretlediğiniz rollerden fazlasını yapamaz; kaybettiğiniz bir rol de hemen sayılmaz olur. Bir pull request için ihtiyaç duyduğunuz en dar rolleri işaretleyin.",
+        "adminWarning": "admin rolünü sabitlemek tüm yetkinizi bu VCS hesabına devreder. Gerçekten gerekmedikçe daha dar bir rol sabitleyin.",
+        "noRoles": "Sabitlenebilecek rolünüz yok, bu yüzden henüz hesap bağlayamazsınız.",
+        "ownerNote": "Sahibi olduğunuz için bir çalışma alanında sahip olduğunuz admin yetkisi asla bir bağlantıdan geçmez.",
+        "assignedOnly": "Yalnızca Terrapod''da size atanmış roller sabitlenebilir. Kimlik sağlayıcınızın oturum açarken verdiği bir rol de burada listelenir, ancak reddedilir."
+      },
+      "list": {
+        "heading": "Bağlantılarınız"
+      },
+      "columns": {
+        "account": "Hesap",
+        "pinnedRoles": "Sabitlenmiş roller",
+        "linked": "Bağlandı",
+        "actions": "Eylemler"
+      },
+      "linkedVia": {
+        "declared": "Sizin beyanınız"
+      },
+      "errors": {
+        "load": "VCS kimlik bağlantılarınız yüklenemedi.",
+        "loadHosts": "Hesap bağlayabileceğiniz sunucular yüklenemedi.",
+        "revoke": "Bu bağlantı kaldırılamadı.",
+        "alreadyLinked": "Bu hesap zaten bir Terrapod kimliğine bağlı ve Terrapod hangisi olduğunu söylemez. Hesap sizinse bir operatöre başvurun: talep denetim günlüğünde yer alır.",
+        "notFound": "O sunucuda bu kullanıcı adına sahip bir hesap yok veya sunucunun bağlantısı onu göremiyor.",
+        "notPerson": "Bu hesap bir bot veya kuruluş. Yalnızca bir kişinin hesabı bağlanabilir.",
+        "invalidLogin": "Bu geçerli bir kullanıcı adı değil. Yalnızca harf, rakam, nokta, alt çizgi ve kısa çizgi kullanın ve asla art arda iki nokta kullanmayın.",
+        "noConnection": "Bu sunucunun artık bir VCS bağlantısı yok. Sayfayı yeniden yükleyip başka birini seçin.",
+        "providerUnreachable": "Bu kullanıcı adını aramak için VCS sunucusuna ulaşılamadı. Hiçbir şey bağlanmadı; daha sonra yeniden deneyin.",
+        "notInteractive": "VCS kimlik bağlantıları yalnızca oturum açılmış bir oturumdan veya etkileşimli bir belirteçle yönetilebilir, kapsamı sınırlı bir hizmet belirteciyle değil.",
+        "noIdentityProvider": "Oturum açmanızda kayıtlı bir kimlik sağlayıcı yok, bu yüzden bağlantı rollerinize bağlanamaz. Oturumu kapatıp yeniden açın.",
+        "pinEmpty": "Sabitlemek için en az bir rol işaretleyin.",
+        "pinNotHeld": "Yalnızca şu anda size atanmış rolleri sabitleyebilirsiniz, kimlik sağlayıcınızın oturum açarken verdiklerini değil: {roles}",
+        "linkGone": "Bu bağlantı artık yok.",
+        "generic": "İstek başarısız oldu (durum {status}).",
+        "recordFailed": "Terrapod bu değişikliği kaydedemedi, bu yüzden hiçbir şey değişmedi. Yeniden deneyin.",
+        "network": "Terrapod''a ulaşılamadı, bu yüzden işlemin başarılı olup olmadığı bilinmiyor. Bağlantınızı denetleyip sayfayı yeniden yükleyin."
+      },
+      "mismatch": "Bağlandı, ancak denetlediğinizden farklı bir hesaba: {host} üzerinde {login} (kimlik {id}). Bu kullanıcı adı artık başka birine ait. Bu sizin hesabınız değilse bağlantıyı hemen kaldırın."
     }
   },
   "registry": {

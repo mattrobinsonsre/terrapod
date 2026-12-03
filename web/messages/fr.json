@@ -38,7 +38,8 @@
     "version": "Version {version}",
     "vault": "État d’OpenBao/Vault",
     "darkTheme": "Thème sombre",
-    "lightTheme": "Thème clair"
+    "lightTheme": "Thème clair",
+    "vcsIdentities": "Identités VCS"
   },
   "switcher": {
     "language": "Langue",
@@ -436,6 +437,78 @@
         "load": "Impossible de charger vos liaisons Slack.",
         "revoke": "Impossible de révoquer cette liaison Slack."
       }
+    },
+    "vcsIdentities": {
+      "title": "Identités VCS",
+      "description": "Les comptes VCS dont vous avez déclaré qu''ils peuvent agir en votre nom dans les commentaires de pull request, chacun limité aux rôles épinglés. Révoquez ceux que vous n''utilisez plus ou que vous ne reconnaissez pas.",
+      "whatItIs": "Un lien permet à un compte GitHub ou GitLab d''agir en votre nom dans les commandes de commentaire des pull requests, et nulle part ailleurs : ce n''est jamais un moyen de se connecter, et ni l''API, ni cette interface, ni la CLI ne l''acceptent.",
+      "notHonouredYet": "Rien n''agit par un lien tant que les commandes de commentaire des pull requests ne le prennent pas en compte. D''ici là, c''est toujours l''accès en push au dépôt qui décide qui peut lancer une commande de commentaire.",
+      "noHosts": "Aucune connexion VCS n''est configurée : il n''existe donc encore aucun hôte sur lequel lier un compte. Un administrateur peut en ajouter une dans Connexions VCS.",
+      "empty": "Vous n''avez lié aucun compte VCS.",
+      "declared": "{login} lié sur {host}.",
+      "revoke": "Révoquer",
+      "revoking": "Révocation…",
+      "revokeLabel": "Révoquer le lien de {login} sur {host}",
+      "confirmRevoke": "Révoquer le lien de {login} sur {host} ? Ce compte n''agira plus en votre nom. Pour le lier à nouveau, il faudrait le déclarer de nouveau.",
+      "form": {
+        "heading": "Lier un compte VCS",
+        "host": "Hôte",
+        "login": "Identifiant",
+        "loginPlaceholder": "votre-identifiant",
+        "loginHelp": "Votre nom d''utilisateur sur cet hôte. Terrapod recherche l''identifiant numérique du compte et le lien est rattaché à cet identifiant : un nom renommé ou réutilisé n''en hérite donc jamais.",
+        "preview": "Rechercher le compte",
+        "previewing": "Recherche…",
+        "back": "Choisir un autre compte",
+        "declare": "Lier ce compte",
+        "declaring": "Liaison…"
+      },
+      "preview": {
+        "heading": "Vérifiez qu''il s''agit bien de votre compte avant de le lier",
+        "avatarAlt": "Avatar de {login}",
+        "noName": "Aucun nom affiché",
+        "id": "Identifiant {provider} {id}",
+        "notVerified": "Terrapod vérifie que ce compte existe et appartient à une personne, pas qu''il est le vôtre. Ne liez qu''un compte que vous contrôlez."
+      },
+      "pin": {
+        "legend": "Rôles épinglés : le maximum que ce lien pourra jamais faire",
+        "help": "L''épinglage est un plafond : le lien ne peut jamais faire plus que vous, ni plus que les rôles cochés ici, et un rôle que vous perdez cesse aussitôt de compter. Cochez les rôles les plus restreints dont vous avez besoin depuis une pull request.",
+        "adminWarning": "Épingler admin délègue toute votre autorité à ce compte VCS. Épinglez un rôle plus restreint, sauf si vous en avez vraiment besoin.",
+        "noRoles": "Vous ne détenez aucun rôle épinglable : vous ne pouvez donc pas encore lier de compte.",
+        "ownerNote": "L''admin que vous détenez sur un workspace parce que vous en êtes propriétaire ne passe jamais par un lien.",
+        "assignedOnly": "Seuls les rôles qui vous sont attribués dans Terrapod peuvent être épinglés. Un rôle que votre fournisseur d''identité accorde à la connexion figure aussi ici, mais sera refusé."
+      },
+      "list": {
+        "heading": "Vos liens"
+      },
+      "columns": {
+        "account": "Compte",
+        "pinnedRoles": "Rôles épinglés",
+        "linked": "Lié",
+        "actions": "Actions"
+      },
+      "linkedVia": {
+        "declared": "Déclaré par vous"
+      },
+      "errors": {
+        "load": "Impossible de charger vos liens d''identité VCS.",
+        "loadHosts": "Impossible de charger les hôtes sur lesquels vous pouvez lier un compte.",
+        "revoke": "Impossible de révoquer ce lien.",
+        "alreadyLinked": "Ce compte est déjà lié à une identité Terrapod, et Terrapod ne dit pas laquelle. S''il est à vous, adressez-vous à un opérateur : la revendication figure dans le journal d''audit.",
+        "notFound": "Aucun compte avec cet identifiant n''existe sur cet hôte, ou la connexion de cet hôte ne peut pas le voir.",
+        "notPerson": "Ce compte est un bot ou une organisation. Seul le compte d''une personne peut être lié.",
+        "invalidLogin": "Cet identifiant n''est pas valide. N''utilisez que des lettres, des chiffres, des points, des tirets bas et des tirets, et jamais deux points d''affilée.",
+        "noConnection": "Cet hôte n''a plus de connexion VCS. Rechargez la page et choisissez-en un autre.",
+        "providerUnreachable": "L''hôte VCS n''a pas pu être joint pour rechercher cet identifiant. Rien n''a été lié ; réessayez plus tard.",
+        "notInteractive": "Les liens d''identité VCS ne se gèrent que depuis une session connectée ou un jeton interactif, pas depuis un jeton de service restreint.",
+        "noIdentityProvider": "Votre connexion n''a aucun fournisseur d''identité enregistré : un lien ne pourrait donc pas être rattaché à vos rôles. Déconnectez-vous puis reconnectez-vous.",
+        "pinEmpty": "Cochez au moins un rôle à épingler.",
+        "pinNotHeld": "Vous ne pouvez épingler que des rôles qui vous sont attribués maintenant, pas ceux que votre fournisseur d''identité accorde à la connexion : {roles}",
+        "linkGone": "Ce lien n''existe plus.",
+        "generic": "La requête a échoué (statut {status}).",
+        "recordFailed": "Terrapod n''a pas pu enregistrer cette modification : rien n''a été changé. Réessayez.",
+        "network": "Terrapod est injoignable : impossible de savoir si l''opération a abouti. Vérifiez votre connexion et rechargez la page."
+      },
+      "mismatch": "Lié, mais à un autre compte que celui vérifié : {login} sur {host} (identifiant {id}). Cet identifiant désigne désormais quelqu''un d''autre. Si ce n''est pas votre compte, révoquez le lien maintenant."
     }
   },
   "registry": {

@@ -38,7 +38,8 @@
     "version": "Version {version}",
     "vault": "OpenBao/Vault-status",
     "darkTheme": "Mörkt tema",
-    "lightTheme": "Ljust tema"
+    "lightTheme": "Ljust tema",
+    "vcsIdentities": "VCS-identiteter"
   },
   "switcher": {
     "language": "Språk",
@@ -436,6 +437,78 @@
         "load": "Dina Slack-kopplingar kunde inte hämtas.",
         "revoke": "Den Slack-kopplingen kunde inte återkallas."
       }
+    },
+    "vcsIdentities": {
+      "title": "VCS-identiteter",
+      "description": "VCS-konton som du har angett får agera som du i pull request-kommentarer, vart och ett begränsat till de roller du fäst. Återkalla dem du inte längre använder eller inte känner igen.",
+      "whatItIs": "En länk låter ett GitHub- eller GitLab-konto agera som du i kommentarskommandon på pull requests, och ingen annanstans: den är aldrig ett sätt att logga in, och varken API:t, det här gränssnittet eller CLI:t godtar den.",
+      "notHonouredYet": "Ingenting agerar genom en länk förrän kommentarskommandona på pull requests tar hänsyn till den. Tills dess avgörs det fortfarande av push-åtkomst till förrådet vem som får köra ett kommentarskommando.",
+      "noHosts": "Ingen VCS-anslutning är konfigurerad, så det finns ännu ingen värd att länka ett konto på. En administratör kan lägga till en under VCS-anslutningar.",
+      "empty": "Du har inte länkat något VCS-konto.",
+      "declared": "Länkade {login} på {host}.",
+      "revoke": "Återkalla",
+      "revoking": "Återkallar…",
+      "revokeLabel": "Återkalla länken för {login} på {host}",
+      "confirmRevoke": "Återkalla länken för {login} på {host}? Kontot kommer inte längre att agera som du. För att länka det igen måste du ange det på nytt.",
+      "form": {
+        "heading": "Länka ett VCS-konto",
+        "host": "Värd",
+        "login": "Användarnamn",
+        "loginPlaceholder": "your-username",
+        "loginHelp": "Ditt användarnamn på den värden. Terrapod slår upp kontots numeriska id och länken knyts till det id:t, så ett omdöpt eller återanvänt användarnamn ärver den aldrig.",
+        "preview": "Slå upp konto",
+        "previewing": "Slår upp…",
+        "back": "Välj ett annat konto",
+        "declare": "Länka det här kontot",
+        "declaring": "Länkar…"
+      },
+      "preview": {
+        "heading": "Kontrollera att det här är ditt konto innan du länkar det",
+        "avatarAlt": "Avatar för {login}",
+        "noName": "Inget visningsnamn",
+        "id": "{provider}-id {id}",
+        "notVerified": "Terrapod kontrollerar att kontot finns och tillhör en person, inte att det är ditt. Länka bara ett konto som du kontrollerar."
+      },
+      "pin": {
+        "legend": "Fästa roller: det mesta den här länken någonsin får göra",
+        "help": "Att fästa roller sätter ett tak: länken kan aldrig göra mer än du, och aldrig mer än rollerna du kryssar i här, och en roll du förlorar slutar räknas direkt. Kryssa i de snävaste roller du behöver från en pull request.",
+        "adminWarning": "Att fästa admin delegerar hela din behörighet till det här VCS-kontot. Fäst en snävare roll om du inte verkligen behöver det.",
+        "noRoles": "Du har inga roller som kan fästas, så du kan inte länka ett konto ännu.",
+        "ownerNote": "Admin som du har på en arbetsyta för att du äger den följer aldrig med genom en länk.",
+        "assignedOnly": "Bara roller som är tilldelade dig i Terrapod kan fästas. En roll som din identitetsleverantör ger vid inloggning visas också här, men kommer att avvisas."
+      },
+      "list": {
+        "heading": "Dina länkar"
+      },
+      "columns": {
+        "account": "Konto",
+        "pinnedRoles": "Fästa roller",
+        "linked": "Länkad",
+        "actions": "Åtgärder"
+      },
+      "linkedVia": {
+        "declared": "Angiven av dig"
+      },
+      "errors": {
+        "load": "Det gick inte att läsa in dina VCS-identitetslänkar.",
+        "loadHosts": "Det gick inte att läsa in värdarna där du kan länka ett konto.",
+        "revoke": "Det gick inte att återkalla länken.",
+        "alreadyLinked": "Kontot är redan länkat till en Terrapod-identitet, och Terrapod säger inte vilken. Om det är ditt, fråga en operatör: anspråket finns i granskningsloggen.",
+        "notFound": "Det finns inget konto med det användarnamnet på den värden, eller så kan värdens anslutning inte se det.",
+        "notPerson": "Kontot är en bot eller en organisation. Bara en persons konto kan länkas.",
+        "invalidLogin": "Det är inte ett giltigt användarnamn. Använd bara bokstäver, siffror, punkter, understreck och bindestreck, och aldrig två punkter i rad.",
+        "noConnection": "Värden har inte längre någon VCS-anslutning. Läs in sidan igen och välj en annan.",
+        "providerUnreachable": "VCS-värden gick inte att nå för att slå upp användarnamnet. Ingenting länkades; försök igen senare.",
+        "notInteractive": "VCS-identitetslänkar kan bara hanteras från en inloggad session eller med en interaktiv token, inte med en begränsad tjänsttoken.",
+        "noIdentityProvider": "Din inloggning har ingen registrerad identitetsleverantör, så en länk skulle inte kunna knytas till dina roller. Logga ut och logga in igen.",
+        "pinEmpty": "Kryssa i minst en roll att fästa.",
+        "pinNotHeld": "Du kan bara fästa roller som är tilldelade dig nu, inte sådana som din identitetsleverantör ger vid inloggning: {roles}",
+        "linkGone": "Länken finns inte längre.",
+        "generic": "Begäran misslyckades (status {status}).",
+        "recordFailed": "Terrapod kunde inte registrera ändringen, så ingenting ändrades. Försök igen.",
+        "network": "Terrapod gick inte att nå, så det är okänt om det lyckades. Kontrollera anslutningen och läs in sidan igen."
+      },
+      "mismatch": "Länkad, men till ett annat konto än det du kontrollerade: {login} på {host} (id {id}). Användarnamnet tillhör nu någon annan. Om det inte är ditt konto, återkalla länken nu."
     }
   },
   "registry": {

@@ -38,7 +38,8 @@
     "version": "Versjon {version}",
     "vault": "OpenBao/Vault-status",
     "darkTheme": "Mørkt tema",
-    "lightTheme": "Lyst tema"
+    "lightTheme": "Lyst tema",
+    "vcsIdentities": "VCS-identiteter"
   },
   "switcher": {
     "language": "Språk",
@@ -436,6 +437,78 @@
         "load": "Slack-koblingene dine kunne ikke lastes.",
         "revoke": "Den Slack-koblingen kunne ikke trekkes tilbake."
       }
+    },
+    "vcsIdentities": {
+      "title": "VCS-identiteter",
+      "description": "VCS-kontoer du har oppgitt at kan handle som deg i pull request-kommentarer, hver begrenset til rollene du har festet. Tilbakekall dem du ikke lenger bruker eller ikke kjenner igjen.",
+      "whatItIs": "En kobling lar én GitHub- eller GitLab-konto handle som deg i kommentarkommandoer på pull requests, og ingen andre steder: Den er aldri en måte å logge inn på, og verken API-et, dette grensesnittet eller CLI-en godtar den.",
+      "notHonouredYet": "Ingenting handler gjennom en kobling før kommentarkommandoene på pull requests tar hensyn til den. Inntil da er det fortsatt push-tilgang til repositoriet som avgjør hvem som kan kjøre en kommentarkommando.",
+      "noHosts": "Ingen VCS-tilkobling er konfigurert, så det finnes ennå ingen vert å koble en konto på. En administrator kan legge til en under VCS-tilkoblinger.",
+      "empty": "Du har ikke koblet noen VCS-konto.",
+      "declared": "Koblet {login} på {host}.",
+      "revoke": "Tilbakekall",
+      "revoking": "Tilbakekaller…",
+      "revokeLabel": "Tilbakekall koblingen for {login} på {host}",
+      "confirmRevoke": "Tilbakekalle koblingen for {login} på {host}? Kontoen vil ikke lenger handle som deg. For å koble den igjen må du oppgi den på nytt.",
+      "form": {
+        "heading": "Koble en VCS-konto",
+        "host": "Vert",
+        "login": "Brukernavn",
+        "loginPlaceholder": "ditt-brukernavn",
+        "loginHelp": "Brukernavnet ditt på den verten. Terrapod slår opp kontoens numeriske id, og koblingen knyttes til den id-en, så et omdøpt eller gjenbrukt brukernavn aldri arver den.",
+        "preview": "Slå opp konto",
+        "previewing": "Slår opp…",
+        "back": "Velg en annen konto",
+        "declare": "Koble denne kontoen",
+        "declaring": "Kobler…"
+      },
+      "preview": {
+        "heading": "Kontroller at dette er kontoen din før du kobler den",
+        "avatarAlt": "Avatar for {login}",
+        "noName": "Ingen visningsnavn",
+        "id": "{provider}-id {id}",
+        "notVerified": "Terrapod kontrollerer at kontoen finnes og tilhører en person, ikke at den er din. Koble bare en konto du selv kontrollerer."
+      },
+      "pin": {
+        "legend": "Festede roller: det meste denne koblingen noen gang kan gjøre",
+        "help": "Festingen er et tak: Koblingen kan aldri gjøre mer enn deg, og aldri mer enn rollene du krysser av her, og en rolle du mister, slutter straks å telle. Kryss av de smaleste rollene du trenger fra en pull request.",
+        "adminWarning": "Å feste admin delegerer all myndigheten din til denne VCS-kontoen. Fest en smalere rolle med mindre du virkelig trenger det.",
+        "noRoles": "Du har ingen roller som kan festes, så du kan ikke koble en konto ennå.",
+        "ownerNote": "Admin du har på et arbeidsområde fordi du eier det, følger aldri med gjennom en kobling.",
+        "assignedOnly": "Bare roller som er tildelt deg i Terrapod, kan festes. En rolle identitetsleverandøren din gir ved innlogging, vises også her, men vil bli avvist."
+      },
+      "list": {
+        "heading": "Koblingene dine"
+      },
+      "columns": {
+        "account": "Konto",
+        "pinnedRoles": "Festede roller",
+        "linked": "Koblet",
+        "actions": "Handlinger"
+      },
+      "linkedVia": {
+        "declared": "Oppgitt av deg"
+      },
+      "errors": {
+        "load": "Kunne ikke laste inn VCS-identitetskoblingene dine.",
+        "loadHosts": "Kunne ikke laste inn vertene du kan koble en konto på.",
+        "revoke": "Kunne ikke tilbakekalle koblingen.",
+        "alreadyLinked": "Kontoen er allerede koblet til en Terrapod-identitet, og Terrapod sier ikke hvilken. Hvis den er din, spør en operatør: Kravet står i revisjonsloggen.",
+        "notFound": "Det finnes ingen konto med det brukernavnet på den verten, eller vertens tilkobling kan ikke se den.",
+        "notPerson": "Kontoen er en bot eller en organisasjon. Bare en persons konto kan kobles.",
+        "invalidLogin": "Det er ikke et gyldig brukernavn. Bruk bare bokstaver, sifre, punktum, understreker og bindestreker, og aldri to punktum etter hverandre.",
+        "noConnection": "Verten har ikke lenger en VCS-tilkobling. Last inn siden på nytt og velg en annen.",
+        "providerUnreachable": "VCS-verten kunne ikke nås for å slå opp brukernavnet. Ingenting ble koblet; prøv igjen senere.",
+        "notInteractive": "VCS-identitetskoblinger kan bare administreres fra en innlogget økt eller med et interaktivt token, ikke med et avgrenset tjenestetoken.",
+        "noIdentityProvider": "Innloggingen din har ingen registrert identitetsleverandør, så en kobling kunne ikke knyttes til rollene dine. Logg ut og logg inn igjen.",
+        "pinEmpty": "Kryss av minst én rolle å feste.",
+        "pinNotHeld": "Du kan bare feste roller som er tildelt deg nå, ikke dem identitetsleverandøren din gir ved innlogging: {roles}",
+        "linkGone": "Koblingen finnes ikke lenger.",
+        "generic": "Forespørselen mislyktes (status {status}).",
+        "recordFailed": "Terrapod kunne ikke registrere endringen, så ingenting ble endret. Prøv igjen.",
+        "network": "Terrapod kunne ikke nås, så det er ukjent om det lyktes. Sjekk tilkoblingen og last inn siden på nytt."
+      },
+      "mismatch": "Koblet, men til en annen konto enn den du kontrollerte: {login} på {host} (id {id}). Brukernavnet tilhører nå noen andre. Hvis dette ikke er kontoen din, tilbakekall koblingen nå."
     }
   },
   "registry": {

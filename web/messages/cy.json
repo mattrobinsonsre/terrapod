@@ -38,7 +38,8 @@
     "version": "Fersiwn {version}",
     "vault": "Statws OpenBao/Vault",
     "darkTheme": "Thema tywyll",
-    "lightTheme": "Thema golau"
+    "lightTheme": "Thema golau",
+    "vcsIdentities": "Hunaniaethau VCS"
   },
   "switcher": {
     "language": "Iaith",
@@ -436,6 +437,78 @@
         "load": "Methu llwytho eich cysylltiadau Slack.",
         "revoke": "Methu dirymu'r cysylltiad Slack hwnnw."
       }
+    },
+    "vcsIdentities": {
+      "title": "Hunaniaethau VCS",
+      "description": "Cyfrifon VCS rydych wedi dweud y cânt weithredu fel chi mewn sylwadau pull request, pob un wedi''i gyfyngu i''r rolau a binioch. Dirymwch unrhyw rai nad ydych yn eu defnyddio mwyach neu nad ydych yn eu hadnabod.",
+      "whatItIs": "Mae cysylltiad yn gadael i un cyfrif GitHub neu GitLab weithredu fel chi ar orchmynion sylwadau pull request, a nunlle arall: nid yw byth yn ffordd o fewngofnodi, ac nid yw''r API, y rhyngwyneb hwn na''r CLI byth yn ei dderbyn.",
+      "notHonouredYet": "Nid oes dim yn gweithredu drwy gysylltiad nes bod gorchmynion sylwadau pull request yn ei barchu. Tan hynny, mynediad push i''r ystorfa sy''n dal i benderfynu pwy gaiff redeg gorchymyn sylw.",
+      "noHosts": "Nid oes cysylltiad VCS wedi''i ffurfweddu, felly nid oes gwesteiwr eto i gysylltu cyfrif arno. Gall gweinyddwr ychwanegu un o dan Gysylltiadau VCS.",
+      "empty": "Nid ydych wedi cysylltu unrhyw gyfrif VCS.",
+      "declared": "Cysylltwyd {login} ar {host}.",
+      "revoke": "Dirymu",
+      "revoking": "Wrthi''n dirymu…",
+      "revokeLabel": "Dirymu''r cysylltiad ar gyfer {login} ar {host}",
+      "confirmRevoke": "Dirymu''r cysylltiad ar gyfer {login} ar {host}? Ni fydd y cyfrif hwnnw''n gweithredu fel chi mwyach. I''w gysylltu eto byddai''n rhaid i chi ei ddatgan eto.",
+      "form": {
+        "heading": "Cysylltu cyfrif VCS",
+        "host": "Gwesteiwr",
+        "login": "Enw defnyddiwr",
+        "loginPlaceholder": "eich-enw-defnyddiwr",
+        "loginHelp": "Eich enw defnyddiwr ar y gwesteiwr hwnnw. Mae Terrapod yn chwilio am ID rhifol y cyfrif, ac mae''r cysylltiad ynghlwm wrth yr ID hwnnw, felly ni fydd enw wedi''i ailenwi neu ei ailddefnyddio byth yn ei etifeddu.",
+        "preview": "Chwilio am y cyfrif",
+        "previewing": "Wrthi''n chwilio…",
+        "back": "Dewis cyfrif arall",
+        "declare": "Cysylltu''r cyfrif hwn",
+        "declaring": "Wrthi''n cysylltu…"
+      },
+      "preview": {
+        "heading": "Gwiriwch mai eich cyfrif chi yw hwn cyn ei gysylltu",
+        "avatarAlt": "Afatar {login}",
+        "noName": "Dim enw arddangos",
+        "id": "ID {provider} {id}",
+        "notVerified": "Mae Terrapod yn gwirio bod y cyfrif hwn yn bodoli ac yn perthyn i berson, nid mai chi biau ef. Cysylltwch gyfrif rydych yn ei reoli yn unig."
+      },
+      "pin": {
+        "legend": "Rolau wedi''u pinio: y mwyaf y caiff y cysylltiad hwn byth ei wneud",
+        "help": "Nenfwd yw''r pin: ni all y cysylltiad byth wneud mwy na chi, na mwy na''r rolau rydych yn eu ticio yma, ac mae rôl rydych yn ei cholli yn peidio â chyfrif ar unwaith. Ticiwch y rolau culaf sydd eu hangen arnoch o pull request.",
+        "adminWarning": "Mae pinio admin yn dirprwyo eich holl awdurdod i''r cyfrif VCS hwn. Piniwch rôl gulach oni bai bod gwir angen hynny arnoch.",
+        "noRoles": "Nid oes gennych unrhyw rolau y gellid eu pinio, felly ni allwch gysylltu cyfrif eto.",
+        "ownerNote": "Nid yw''r admin sydd gennych ar weithle am mai chi yw ei berchennog byth yn mynd drwy gysylltiad.",
+        "assignedOnly": "Dim ond rolau a neilltuwyd i chi yn Terrapod y gellir eu pinio. Mae rôl y mae eich darparwr hunaniaeth yn ei rhoi wrth fewngofnodi wedi''i rhestru yma hefyd, ond caiff ei gwrthod."
+      },
+      "list": {
+        "heading": "Eich cysylltiadau"
+      },
+      "columns": {
+        "account": "Cyfrif",
+        "pinnedRoles": "Rolau wedi''u pinio",
+        "linked": "Cysylltwyd",
+        "actions": "Gweithredoedd"
+      },
+      "linkedVia": {
+        "declared": "Wedi''i ddatgan gennych chi"
+      },
+      "errors": {
+        "load": "Methu llwytho eich cysylltiadau hunaniaeth VCS.",
+        "loadHosts": "Methu llwytho''r gwesteiwyr y gallwch gysylltu cyfrif arnynt.",
+        "revoke": "Methu dirymu''r cysylltiad hwnnw.",
+        "alreadyLinked": "Mae''r cyfrif hwnnw eisoes wedi''i gysylltu â hunaniaeth Terrapod, ac nid yw Terrapod yn dweud pa un. Os mai chi biau ef, gofynnwch i weithredwr: mae''r hawliad yn y log archwilio.",
+        "notFound": "Nid oes cyfrif gyda''r enw defnyddiwr hwnnw ar y gwesteiwr hwnnw, neu ni all cysylltiad y gwesteiwr hwnnw ei weld.",
+        "notPerson": "Bot neu sefydliad yw''r cyfrif hwnnw. Dim ond cyfrif person y gellir ei gysylltu.",
+        "invalidLogin": "Nid yw hwnnw''n enw defnyddiwr dilys. Defnyddiwch lythrennau, digidau, dotiau, tanlinellau a chysylltnodau yn unig, a byth ddau ddot yn olynol.",
+        "noConnection": "Nid oes gan y gwesteiwr hwnnw gysylltiad VCS mwyach. Ail-lwythwch y dudalen a dewis un arall.",
+        "providerUnreachable": "Methwyd â chyrraedd y gwesteiwr VCS i chwilio am yr enw defnyddiwr hwnnw. Ni chysylltwyd dim; rhowch gynnig arall arni yn nes ymlaen.",
+        "notInteractive": "Dim ond o sesiwn wedi mewngofnodi neu docyn rhyngweithiol y gellir rheoli cysylltiadau hunaniaeth VCS, nid o docyn gwasanaeth cyfyngedig.",
+        "noIdentityProvider": "Nid oes darparwr hunaniaeth wedi''i gofnodi ar gyfer eich mewngofnodi, felly ni ellid clymu cysylltiad wrth eich rolau. Allgofnodwch a mewngofnodwch eto.",
+        "pinEmpty": "Ticiwch o leiaf un rôl i''w phinio.",
+        "pinNotHeld": "Dim ond rolau a neilltuwyd i chi nawr y gallwch eu pinio, nid rhai y mae eich darparwr hunaniaeth yn eu rhoi wrth fewngofnodi: {roles}",
+        "linkGone": "Nid yw''r cysylltiad hwnnw''n bodoli mwyach.",
+        "generic": "Methodd y cais (statws {status}).",
+        "recordFailed": "Methodd Terrapod â chofnodi''r newid hwnnw, felly ni newidiwyd dim. Rhowch gynnig arall arni.",
+        "network": "Methwyd â chyrraedd Terrapod, felly nid yw''n hysbys a weithiodd hynny. Gwiriwch eich cysylltiad ac ail-lwythwch y dudalen."
+      },
+      "mismatch": "Wedi cysylltu, ond â chyfrif gwahanol i''r un a wiriwyd gennych: {login} ar {host} (ID {id}). Mae''r enw defnyddiwr bellach yn perthyn i rywun arall. Os nad eich cyfrif chi yw hwn, dirymwch y cysylltiad nawr."
     }
   },
   "registry": {
