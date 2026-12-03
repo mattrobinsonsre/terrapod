@@ -260,8 +260,10 @@ async def run_scan_summary(db: AsyncSession, run_id: uuid.UUID) -> dict[str, Any
 
 async def override_run_scan(db: AsyncSession, run_id: uuid.UUID, email: str) -> int:
     """Mark a failed/errored scan result as overridden. Returns the count
-    overridden (0 or 1). The caller commits."""
+    overridden (0 or 1). The caller commits. Locked, so a concurrent override is a no-op."""
     scan = await get_run_scan(db, run_id)
+    if scan is not None:
+        await db.refresh(scan, with_for_update=True)
     if scan is None or scan.outcome not in ("failed", "errored") or scan.overridden_by is not None:
         return 0
     scan.overridden_by = email

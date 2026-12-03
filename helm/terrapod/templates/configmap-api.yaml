@@ -692,6 +692,7 @@ data:
       {{- end }}
       {{/* dig: a `| default` would discard an explicit false. */}}
       require_identity_mapping_for_commands: {{ dig "require_identity_mapping_for_commands" false .Values.api.config.vcs }}
+      allow_author_override: {{ dig "allow_author_override" false .Values.api.config.vcs }}
       {{/* Restored: the `| default true` cleanup deleted this line as collateral,
            and nothing caught it — the values contract snapshots keys in
            values.yaml, not rendered output. An operator who had set this false (the

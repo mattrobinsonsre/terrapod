@@ -1262,6 +1262,12 @@ api:
       # (`terrapod unlock` breaks anyone's lock), and a linked user refused by
       # RBAC can unlink and fall back to it, so RBAC binds here only when on.
       require_identity_mapping_for_commands: false
+      # Let a PR's author override the soft-failed gates on their own PR from a
+      # `terrapod override` comment. Off refuses: a gate the author can wave
+      # through for their own change is not a review. PR-comment path only; API
+      # and UI overrides are unaffected. Not read yet: it takes effect with the
+      # `terrapod override` comment command.
+      allow_author_override: false
       # Aggregate statuses on every open PR, so branch protection can require a stable
       # name. Require `plan` and `policy` freely; requiring `apply` needs
       # apply_is_required_check below, or it blocks its own apply.

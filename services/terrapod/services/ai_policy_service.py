@@ -343,10 +343,13 @@ async def record_evaluation(
         )
 
 
-async def get_evaluation(db: AsyncSession, run_id: uuid.UUID) -> AIPolicyEvaluation | None:
-    return (
-        await db.execute(select(AIPolicyEvaluation).where(AIPolicyEvaluation.run_id == run_id))
-    ).scalar_one_or_none()
+async def get_evaluation(
+    db: AsyncSession, run_id: uuid.UUID, *, lock: bool = False
+) -> AIPolicyEvaluation | None:
+    q = select(AIPolicyEvaluation).where(AIPolicyEvaluation.run_id == run_id)
+    if lock:
+        q = q.with_for_update().execution_options(populate_existing=True)
+    return (await db.execute(q)).scalar_one_or_none()
 
 
 async def run_is_ai_policy_blocked(db: AsyncSession, run_id: uuid.UUID) -> bool:
@@ -442,9 +445,21 @@ async def override(
     `overridden`, no verdict, and an `error` saying no ruling was ever
     reached. An auditor can tell it apart from a gate that actually ran.
     """
+    row, _ = await claim_override(
+        db, run_id=run_id, actor=actor, enforcement_level=enforcement_level
+    )
+    return row
+
+
+async def claim_override(
+    db: AsyncSession, *, run_id: uuid.UUID, actor: str, enforcement_level: str = ""
+) -> tuple[AIPolicyEvaluation, bool]:
+    """`override` under a row lock: `(row, whether this call recorded the override)`.
+
+    An override already recorded is kept, never re-stamped with a second actor."""
     from terrapod.db.models import now_utc
 
-    row = await get_evaluation(db, run_id)
+    row = await get_evaluation(db, run_id, lock=True)
     if row is None:
         row = await record_evaluation(
             db,
@@ -456,6 +471,11 @@ async def override(
                 "gate never ruled on this run."
             ),
         )
+        # Having lost the insert race, the row may already carry the winner's override.
+        await db.flush()
+        await db.refresh(row, with_for_update=True)
+    if row.overridden_by:
+        return row, False
     row.overridden_by = actor
     row.overridden_at = now_utc()
     await db.flush()
@@ -465,7 +485,7 @@ async def override(
         actor=actor,
         outcome=row.outcome,
     )
-    return row
+    return row, True
 
 
 __all__ = [
@@ -478,6 +498,7 @@ __all__ = [
     "effective_enforcement",
     "evaluate_post_plan",
     "gate_applies_to",
+    "claim_override",
     "get_evaluation",
     "is_configured",
     "override",

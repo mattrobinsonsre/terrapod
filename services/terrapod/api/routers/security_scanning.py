@@ -4,7 +4,7 @@ The deterministic security-scan stage, the structural twin of the OPA policy
 endpoints (``policy_sets.py``). Per-workspace config lives on the workspace
 (managed via the workspace PATCH); this router exposes the run-lifecycle surface:
 the runner pulls its scan config and posts results, operators read the result,
-and a workspace admin can override a blocking scan.
+and a holder of `run:override` can override a blocking scan.
 
 UX CONTRACT: consumed by the run-detail Security panel. Response shapes /
 attribute names / status codes here MUST be matched by that page.
@@ -36,10 +36,17 @@ from terrapod.auth.capabilities import has_capability
 from terrapod.db.models import Run, Workspace
 from terrapod.db.session import get_db
 from terrapod.logging_config import get_logger
-from terrapod.services import run_service, security_scan_service, workspace_settings
+from terrapod.services import (
+    gate_override_service,
+    run_service,
+    security_scan_service,
+    workspace_settings,
+)
 from terrapod.services.workspace_rbac_service import resolve_workspace_capabilities_for
 
 router = APIRouter(tags=["security-scanning"])
+# `run_service` is exported because the route tests patch the re-drive through it.
+__all__ = ["router", "run_service"]
 logger = get_logger(__name__)
 
 
@@ -142,12 +149,10 @@ async def override_run_security_scan(
     caps = await resolve_workspace_capabilities_for(db, user, ws)
     require_override(caps)
 
-    count = await security_scan_service.override_run_scan(db, run.id, user.email)
-    await db.commit()
-
-    if run.status == "planning":
-        run = await run_service.complete_plan(db, run)
-        await db.commit()
+    result = await gate_override_service.override_gates(
+        db, run, ws, user, (gate_override_service.SECURITY_SCAN,), caps=caps, origin="api"
+    )
+    count = result.records[gate_override_service.SECURITY_SCAN]
 
     logger.info(
         "Security scan overridden",
@@ -159,7 +164,7 @@ async def override_run_security_scan(
     return JSONResponse(
         content={
             "data": _scan_json(scan) if scan is not None else None,
-            "meta": {"overridden": count, "run-status": run.status},
+            "meta": {"overridden": count, "run-status": result.run_status},
         }
     )
 

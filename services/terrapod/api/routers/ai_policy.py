@@ -1,8 +1,8 @@
 """AI policy gate run endpoints (#1766).
 
 The judgement-call sibling of `security_scanning.py` and `policy_sets.py`, and
-deliberately the same shape: read the run's verdict, and let a workspace admin
-override one that is holding a run.
+deliberately the same shape: read the run's verdict, and let a holder of
+`run:override` override one that is holding a run.
 
 There is **no runner protocol here**, and that is the one structural difference
 from the other two gates. Their evidence is produced by the runner and POSTed
@@ -31,10 +31,16 @@ from terrapod.db.models import Run, Workspace
 from terrapod.db.session import get_db
 from terrapod.engines import evaluates_ai_policy
 from terrapod.logging_config import get_logger
-from terrapod.services import ai_policy_service, run_service
+from terrapod.services import (
+    ai_policy_service,
+    gate_override_service,
+    run_service,
+)
 from terrapod.services.workspace_rbac_service import resolve_workspace_capabilities_for
 
 router = APIRouter(tags=["ai-policy"])
+# `run_service` is exported because the route tests patch the re-drive through it.
+__all__ = ["router", "run_service"]
 logger = get_logger(__name__)
 
 
@@ -160,17 +166,10 @@ async def override_run_ai_policy(
     # release, and the advice to wait was advice to wait for something that was
     # never coming. The service writes an honest row for that case rather than
     # a forged pass.
-    row = await ai_policy_service.override(
-        db,
-        run_id=run.id,
-        actor=user.email,
-        enforcement_level=ai_policy_service.effective_enforcement(ws),
+    result = await gate_override_service.override_gates(
+        db, run, ws, user, (gate_override_service.AI_POLICY,), caps=caps, origin="api"
     )
-    await db.commit()
-
-    if run.status == "planning":
-        run = await run_service.complete_plan(db, run)
-        await db.commit()
+    row = result.records[gate_override_service.AI_POLICY]
 
     logger.info(
         "AI policy verdict overridden",
@@ -181,6 +180,6 @@ async def override_run_ai_policy(
     return JSONResponse(
         content={
             "data": _evaluation_json(row),
-            "meta": {"run-status": run.status},
+            "meta": {"run-status": result.run_status},
         }
     )

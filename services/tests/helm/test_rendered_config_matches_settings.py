@@ -208,6 +208,11 @@ class TestTheKeysOperatorsSetActuallyReachThePod:
             "an operator who required a linked identity still lets anyone with push command",
         ),
         (
+            "api.config.vcs.allow_author_override",
+            True,
+            "an operator who let PR authors override their own gates is refused anyway",
+        ),
+        (
             "api.config.vcs.commit_statuses.enabled",
             False,
             "the explicit false is discarded and the aggregate statuses stay on",
