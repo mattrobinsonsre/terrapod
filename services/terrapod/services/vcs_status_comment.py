@@ -796,15 +796,19 @@ def render_comment(rows: list[_Row], gates: list[str] | None = None) -> str:
     if len(held) == 1:
         tail = [
             "",
-            "Comment `terrapod override` to override the soft-failed gates holding "
-            f"`{_escape(held[0])}`, from a linked account allowed to.",
+            (
+                "Comment `terrapod override` to override the soft-failed gates holding "
+                f"`{_escape(held[0])}`, from a linked account allowed to."
+            ),
         ]
     elif held:
         tail = [
             "",
-            "Comment `terrapod override` to override the soft-failed gates holding every "
-            "held workspace, or `terrapod override -W <workspace>` for one, from a linked "
-            "account allowed to.",
+            (
+                "Comment `terrapod override` to override the soft-failed gates holding every "
+                "held workspace, or `terrapod override -W <workspace>` for one, from a linked "
+                "account allowed to."
+            ),
         ]
     if len(pending_apply) == 1:
         tail += ["", f"Comment `terrapod apply` to apply `{_escape(pending_apply[0])}`."]

@@ -711,8 +711,10 @@ class TestTheSharedStrayFlagRuleCoversOverride:
     @pytest.mark.parametrize(
         "below",
         [
-            "> This command was not run: Terrapod could not read `\u2014W`.\n"
-            "> Retype the command, for example `terrapod apply -W prod`.",
+            (
+                "> This command was not run: Terrapod could not read `\u2014W`.\n"
+                "> Retype the command, for example `terrapod apply -W prod`."
+            ),
             "terrapod apply -W prod",
             "```\nterraform plan -var x=1\n-W prod\n```",
             "> - `prod`: `policy` needs `run:override`\n> Comment `terrapod override -W prod`",
