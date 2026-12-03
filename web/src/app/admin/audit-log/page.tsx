@@ -20,9 +20,9 @@ interface AuditEntry {
   attributes: {
     'timestamp': string
     'actor-email': string
-    // A vcs_user entry carries a login and an id and an empty email, by design
-    // (#2669). Without these the actor column rendered '-' for every action
-    // driven from a pull-request comment.
+    // A vcs_user entry carries a login and an id, and an email only when the VCS
+    // account is linked to a Terrapod user (#2669). Without these the actor column
+    // rendered '-' for every action driven from a pull-request comment.
     'actor-type': string
     'actor-login': string
     'actor-id': string

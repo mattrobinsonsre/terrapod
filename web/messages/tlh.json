@@ -442,7 +442,6 @@
       "title": "VCS ngu''meH pongmey",
       "description": "pull request QInmey bIngDaq SoH rur vumlaHbogh VCS De''wI''mey, patlhmey DawIvbogh neH lo''laH. DaleghHa''bogh Dalo''be''bogh je yIchIl.",
       "whatItIs": "pull request QIn ra''meyDaq neH SoH rur vumlaH GitHub pagh GitLab De''wI'' wa'' rar: ''el''meH mIw ghaH net Qo'', ''ej rar laj API, HaSta''vam, CLI je ghobe''.",
-      "notHonouredYet": "pull request QIn ra''mey rar qImchugh neH rar lo''lu''. qaStaHvIS poHvam, repository ''elmeH push chaw'' wuq ''Iv QIn ra'' ruchlaH.",
       "noHosts": "VCS rarwI'' tu''lu''be'', vaj De''wI'' rarmeH Duj tu''lu''be''. VCS rarwI''mey Daq rarwI'' chel loHwI''.",
       "empty": "VCS De''wI'' Darar''be''.",
       "declared": "{host} Daq {login} rarlu''ta''.",

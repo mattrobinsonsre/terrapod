@@ -273,9 +273,6 @@ export default function VcsIdentitiesPage() {
 
         <div className="mb-6 p-4 rounded-lg border border-amber-800/50 bg-amber-900/20 text-sm space-y-2">
           <p className="text-slate-300">{t('whatItIs')}</p>
-          <p className="text-amber-300" data-testid="vcs-link-not-honoured">
-            {t('notHonouredYet')}
-          </p>
         </div>
 
         {notice && (

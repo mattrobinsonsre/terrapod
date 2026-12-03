@@ -442,7 +442,6 @@
       "title": "VCS identities",
       "description": "VCS accounts you have said may act as you on pull-request comments, each held to the roles you pinned. Revoke any you no longer use or do not recognize.",
       "whatItIs": "A link lets one GitHub or GitLab account act as you on pull-request comment commands, and nowhere else: it is never a way to sign in, and the API, this UI and the CLI never accept it.",
-      "notHonouredYet": "Nothing acts through a link until the pull-request comment commands honor it. Until then, who may run a comment command is still decided by push access to the repository.",
       "noHosts": "No VCS connection is configured, so there is no host to link an account on yet. An administrator can add one under VCS connections.",
       "empty": "You have not linked any VCS account.",
       "declared": "Linked {login} on {host}.",

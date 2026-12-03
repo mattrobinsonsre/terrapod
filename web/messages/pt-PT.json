@@ -442,7 +442,6 @@
       "title": "Identidades VCS",
       "description": "As contas VCS que declarou poderem agir em seu nome nos comentários de pull request, cada uma limitada às funções fixadas. Revogue as que já não usa ou não reconhece.",
       "whatItIs": "Uma ligação permite que uma conta do GitHub ou do GitLab aja em seu nome nos comandos de comentário de pull requests, e em mais nenhum lado: nunca é uma forma de iniciar sessão, e nem a API, nem esta interface, nem a CLI a aceitam.",
-      "notHonouredYet": "Nada age através de uma ligação até que os comandos de comentário de pull requests a respeitem. Até lá, quem pode executar um comando de comentário continua a ser decidido pelo acesso de push ao repositório.",
       "noHosts": "Não está configurada nenhuma ligação VCS, pelo que ainda não há nenhum anfitrião onde ligar uma conta. Um administrador pode adicionar uma em Ligações VCS.",
       "empty": "Não ligou nenhuma conta VCS.",
       "declared": "{login} ligado em {host}.",

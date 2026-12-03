@@ -442,7 +442,6 @@
       "title": "VCS hands",
       "description": "VCS hands ye''ve said may sail under yer colours on pull-request comments, each held t'' the roles ye pinned. Cut loose any ye no longer use or don''t know, matey.",
       "whatItIs": "A line lets one GitHub or GitLab hand sail under yer colours on pull-request comment commands, an'' nowhere else: it be never a way t'' come aboard, an'' th'' API, this deck an'' th'' CLI never take it.",
-      "notHonouredYet": "Nothin'' sails through a line till th'' pull-request comment commands heed it. Till then, who may run a comment command be still settled by push access t'' th'' repository, arr.",
       "noHosts": "No VCS connection be rigged, so there be no port t'' tie a hand on yet. A captain can add one under VCS connections.",
       "empty": "Ye''ve tied no VCS hand.",
       "declared": "Tied {login} on {host}, arr.",

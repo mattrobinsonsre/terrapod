@@ -442,7 +442,6 @@
       "title": "VCS idenitiez",
       "description": "VCS akkountz U sed can be U on pull-request komments, each stuk 2 teh rolez U pinnd. Yeet any U dont use no moar or dont recognise.",
       "whatItIs": "A link letz 1 GitHub or GitLab akkount be U on pull-request komment kommandz, an nowhere else: it iz nevr a way 2 sign in, an teh API, dis UI an teh CLI nevr acceptz it. srsly.",
-      "notHonouredYet": "Nuthin actz thru a link til teh pull-request komment kommandz honor it. Til den, hoo can run a komment kommand iz still desided by push akses 2 teh repo.",
       "noHosts": "No VCS konnekshun iz set up, so dere iz no host 2 link a akkount on yet. A admin can add 1 undr VCS konnekshunz.",
       "empty": "U haz not linkd any VCS akkount.",
       "declared": "Linkd {login} on {host}. yay!",

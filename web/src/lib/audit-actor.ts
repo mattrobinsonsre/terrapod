@@ -64,9 +64,9 @@ export type ActorFilterKind = 'email' | 'login'
  * Both server filters are exact-match and they are ANDed
  * (`audit_service.query_audit_log`), so sending the same value as both would
  * ask for a row whose `actor_email` AND `actor_login` are that value -- and no
- * row has both, by design: a `vcs_user` entry carries a login and an empty
- * email. The pair would therefore match NOTHING, which reads as "that actor did
- * nothing" rather than as a bad request.
+ * value is both, since an email has an `@` and a VCS login cannot. The pair
+ * would therefore match NOTHING, which reads as "that actor did nothing" rather
+ * than as a bad request.
  *
  * That is why this returns a single key rather than a pair, and why the UI asks
  * which field the value means instead of guessing: a guess from the value's

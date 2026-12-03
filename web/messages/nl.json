@@ -442,7 +442,6 @@
       "title": "VCS-identiteiten",
       "description": "VCS-accounts waarvan u hebt aangegeven dat ze in pull-requestopmerkingen namens u mogen handelen, elk beperkt tot de vastgezette rollen. Trek in wat u niet meer gebruikt of niet herkent.",
       "whatItIs": "Met een koppeling mag één GitHub- of GitLab-account namens u handelen bij opmerkingsopdrachten in pull requests, en nergens anders: het is nooit een manier om in te loggen, en de API, deze interface en de CLI accepteren het nooit.",
-      "notHonouredYet": "Niets handelt via een koppeling totdat de opmerkingsopdrachten in pull requests er rekening mee houden. Tot die tijd bepaalt pushtoegang tot de repository nog steeds wie een opmerkingsopdracht mag uitvoeren.",
       "noHosts": "Er is geen VCS-verbinding geconfigureerd, dus er is nog geen host om een account op te koppelen. Een beheerder kan er een toevoegen onder VCS-verbindingen.",
       "empty": "U hebt geen VCS-account gekoppeld.",
       "declared": "{login} gekoppeld op {host}.",

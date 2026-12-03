@@ -25,7 +25,7 @@ Each audit entry captures:
 | `actor-login` | VCS-side display login (e.g. GitHub username) when `actor-type=vcs_user`; empty otherwise |
 | `actor-id` | Provider-side immutable user id (e.g. GitHub user id) when `actor-type=vcs_user`; empty otherwise |
 | `origin` | How the request entered the system: `api` (default), `terrapod_ui`, `pr_comment`, `system` |
-| `action` | HTTP method (GET, POST, PATCH, DELETE) or comment verb (e.g. `vcs_apply`, `vcs_plan`, `vcs_unlock`) for `actor-type=vcs_user` |
+| `action` | HTTP method (GET, POST, PATCH, DELETE), or the comment verb (`plan`, `apply`, `unlock`) for `actor-type=vcs_user` |
 | `resource-type` | Extracted from URL (e.g. `workspaces`, `runs`) |
 | `resource-id` | Resource identifier from URL (empty for collection endpoints) |
 | `status-code` | HTTP response status code |
@@ -37,7 +37,7 @@ Logging is asynchronous — it does not block the API response.
 
 ### Dual-actor model
 
-Apply-then-merge workflows delegate authorization to the VCS provider (see [VCS Workflows](vcs-workflows.md#authorization-model-for-apply-then-merge--read-this-carefully)). Comment-driven actions (`terrapod plan`, `terrapod apply`, `terrapod unlock`) are recorded with `actor-type=vcs_user` and the **VCS user's login and numeric id**, not a Terrapod identity. Only a commenter with push access to the repository can produce one of these rows. There is no mapping from VCS users to Terrapod users — the audit row is the authoritative trail of who acted, even if that person has no Terrapod account.
+Apply-then-merge workflows delegate authorization to the VCS provider (see [VCS Workflows](vcs-workflows.md#authorization-model-for-apply-then-merge--read-this-carefully)). Comment-driven actions (`terrapod plan`, `terrapod apply`, `terrapod unlock`) are recorded with `actor-type=vcs_user` and the **VCS user's login and numeric id**. Only a commenter with push access to the repository can produce one of these rows. When that VCS account is [linked](vcs-workflows.md#linking-your-vcs-identity) to a Terrapod user, the row also carries that user's email as `actor-email`, so `filter[actor]` finds it; an unlinked commenter's row has an empty `actor-email`, and the audit row is the authoritative trail of who acted even if that person has no Terrapod account. A command refused for want of a link is recorded with status `401`, and a workspace refused for a missing capability with `403`. A command refused because the linked Terrapod user is deactivated or idle is `403` on every affected workspace, with no `actor-email`.
 
 ---
 
@@ -56,7 +56,7 @@ All filters are optional and use JSON:API query parameter syntax:
 | Parameter | Description |
 |---|---|
 | `filter[actor]` | Filter by actor email (exact match) |
-| `filter[actor-login]` | Filter by VCS login (exact match). A `vcs_user` entry carries a login and an **empty** `actor-email` by design, so `filter[actor]` can never reach one |
+| `filter[actor-login]` | Filter by VCS login (exact match). A `vcs_user` entry from an unlinked account carries a login and an **empty** `actor-email`, so only this filter reaches it; a linked account's entry also carries the linked user's `actor-email` |
 | `filter[resource-type]` | Filter by resource type (exact match) |
 | `filter[action]` | Filter by HTTP method (exact match) |
 | `filter[since]` | Entries after this timestamp (ISO 8601) |
@@ -89,8 +89,8 @@ page[size]=50" \
 ```
 
 The two actor filters are **ANDed**, like every other pair here, so sending both
-with the same value matches nothing: no entry carries both an `actor-email` and
-an `actor-login`. Pick the one the value belongs to — which is what the audit
+with the same value matches nothing: an `actor-email` is an address and an
+`actor-login` is a VCS login, so no value is both. Pick the one the value belongs to — which is what the audit
 log's own **Actor Kind** selector does.
 
 ### Response

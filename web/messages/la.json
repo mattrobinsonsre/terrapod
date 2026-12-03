@@ -442,7 +442,6 @@
       "title": "Identitates VCS",
       "description": "Rationes VCS quas pro te agere in commentariis pull request permisisti, quaeque intra munera fixa. Revoca quas non iam adhibes aut non agnoscis.",
       "whatItIs": "Nexus unam rationem GitHub aut GitLab pro te agere sinit in mandatis commentariorum pull request, nec usquam alibi: numquam via ad intrandum est, neque API neque haec interfacies neque CLI eum accipit.",
-      "notHonouredYet": "Nihil per nexum agit donec mandata commentariorum pull request eum observent. Interea quis mandatum commentarii exsequi possit adhuc aditus push ad repositorium decernit.",
       "noHosts": "Nulla conexio VCS constituta est, ergo nondum hospes est in quo rationem nectas. Administrator unam addere potest sub Conexionibus VCS.",
       "empty": "Nullam rationem VCS nexuisti.",
       "declared": "{login} in {host} nexum.",

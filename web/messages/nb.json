@@ -442,7 +442,6 @@
       "title": "VCS-identiteter",
       "description": "VCS-kontoer du har oppgitt at kan handle som deg i pull request-kommentarer, hver begrenset til rollene du har festet. Tilbakekall dem du ikke lenger bruker eller ikke kjenner igjen.",
       "whatItIs": "En kobling lar én GitHub- eller GitLab-konto handle som deg i kommentarkommandoer på pull requests, og ingen andre steder: Den er aldri en måte å logge inn på, og verken API-et, dette grensesnittet eller CLI-en godtar den.",
-      "notHonouredYet": "Ingenting handler gjennom en kobling før kommentarkommandoene på pull requests tar hensyn til den. Inntil da er det fortsatt push-tilgang til repositoriet som avgjør hvem som kan kjøre en kommentarkommando.",
       "noHosts": "Ingen VCS-tilkobling er konfigurert, så det finnes ennå ingen vert å koble en konto på. En administrator kan legge til en under VCS-tilkoblinger.",
       "empty": "Du har ikke koblet noen VCS-konto.",
       "declared": "Koblet {login} på {host}.",

@@ -94,7 +94,6 @@ test.describe('VCS identity links: declare and revoke', () => {
     await page.goto('/settings/vcs-identities');
 
     await expect(page.getByRole('heading', { name: 'VCS identities' })).toBeVisible();
-    await expect(page.getByTestId('vcs-link-not-honoured')).toContainText('push access');
     await expect(page.getByText('You have not linked any VCS account.')).toBeVisible();
 
     await lookUp(page, 'octocat');

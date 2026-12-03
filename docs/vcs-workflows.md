@@ -54,11 +54,12 @@ a speculative plan; the run is dispatched when the pull request is pushed.
 
 > If you can merge the PR, you can apply it.
 
-In `apply_then_merge` mode, **Terrapod's role-based and label-based RBAC do not apply to comment-driven actions.** Authorization is delegated to your VCS provider:
+In `apply_then_merge` mode a comment command is authorised in two layers: by your VCS provider always, and by Terrapod's RBAC when the commenter's VCS account is [linked](#linking-your-vcs-identity) to a Terrapod user.
 
 - **Issuing a `terrapod ...` command requires push access to the repository.** On GitHub that is the collaborator permission API; on GitLab, Developer (access level 30) or above, including access inherited from the parent group. Being able to comment is not on its own enough — on a public repository that would be everyone.
+- **A linked commenter also needs the Terrapod capability for the verb**, on each workspace, checked at the time of the command against the linked user's roles within the link's pin (see [Who may run which command](#who-may-run-which-command)).
 - The apply only proceeds when the PR's mergeability state is clean — branch protection (required reviews, status checks, code owner approval) becomes the gate.
-- Audit log entries for comment-driven actions reference the **VCS user id and login** directly; there is no Terrapod identity in the chain.
+- Audit log entries for comment-driven actions reference the **VCS user id and login**; for a linked commenter they also carry the linked user's email as `actor-email`, so `filter[actor]` finds them beside that user's other actions.
 
 The two gates answer different questions and you want both. Branch protection governs *what may land*; the push check governs *who may ask Terrapod to act*. Branch protection says nothing at all about `terrapod unlock`, which releases a workspace lock and never touches the merge API — so without the push check that command had no gate whatsoever.
 
@@ -66,7 +67,38 @@ A command from someone without push access is refused with a reply on the pull r
 
 Set `api.config.vcs.require_push_permission_for_commands: false` to restore the older behaviour, where anyone who could comment could command. It is on by default, and there is no good reason to turn it off on a repository anyone outside your organisation can see.
 
-Delegating to the provider is deliberate, and follows Atlantis. It sidesteps a brittle mapping between VCS identities and Terrapod identities, and means there's a single source of truth for who can change infra: the repository's own permissions and branch-protection settings.
+### Who may run which command
+
+| commenter | `plan` / `apply` / `unlock` |
+|---|---|
+| linked | push access, **and** the capability below on each workspace |
+| not linked, `vcs.require_identity_mapping_for_commands: false` (the default) | push access alone, as before |
+| not linked, `vcs.require_identity_mapping_for_commands: true` | refused, with a reply naming the VCS account that was not recognised |
+
+| command | capability a linked commenter needs | the same check the API makes for |
+|---|---|---|
+| `terrapod apply` | `run:apply`, or `run:apply-destroy` for a destroy run | confirming the run |
+| `terrapod plan` | `run:apply`, because the run it creates in this mode can be applied; plus `run:cancel` when it cancels a live run | creating that run |
+| `terrapod unlock` | `workspace:lock` to release your own lock (lock id `lock-<your email>`); `workspace:force-unlock` as well for anyone else's, including a CLI state lock | `POST /workspaces/{id}/actions/unlock` |
+| `terrapod help` | none | — |
+
+A refusal is per workspace: the command acts where it may, and one reply lists each workspace it did not act on with the capabilities that were missing. A reply names the VCS account and never a Terrapod email, because the pull request may be public. The link is found by the account's numeric id alone; nothing falls back to matching a login or an email. If Terrapod cannot establish who a commenter acts as, or read that user's capabilities, the command does nothing, on any workspace, whatever the key says. A linked account whose Terrapod user is deactivated, or has not signed in within `auth.bound_token_idle_days`, is refused with a reply saying so, whatever the key says: it does not fall back to push access the way an unlinked account does. If your session idled out, signing in to Terrapod again restores it; if your Terrapod account was deactivated, an administrator must reactivate it, or you can revoke the link.
+
+**Set `api.config.vcs.require_identity_mapping_for_commands: true` if Terrapod's RBAC is meant to bind on this surface.** It is off by default because commenting with push access is documented behaviour that existing deployments rely on. While it is off:
+
+- an unlinked commenter with push access can still `terrapod unlock` any workspace the pull request affects, breaking a lock held by anyone;
+- a linked user refused by RBAC can revoke their link and run the same command on push access alone.
+
+So with the key off, a link narrows what its own account may do and no more. Turning it on requires every commenter to be linked, so link first.
+
+**Do not edit a command; post a new comment.** Someone with write access can edit another person's comment, and the edit would then act as the author, so Terrapod refuses to act on an edited comment wherever it cannot tell who edited it:
+
+- **Polling** (always on GitLab, and on GitHub whenever a webhook did not arrive first) sees only the comment's current text and its author. A comment whose update time differs from its creation time, or whose times cannot be read, is skipped **silently**: no reply and no reaction beyond a warning in the API log naming the comment id. That includes the author fixing their own typo, and on GitLab it includes **a reaction (any emoji, by anyone) on the comment before the poll reads it**, because GitLab bumps a note's update time when it is reacted to and sends no note webhook to run it first. If a command seems ignored, post a new comment.
+- **The GitHub webhook** names who sent an `edited` event. Terrapod ignores it when that is not the comment's author, and acts on it when it is.
+
+Three things here are the providers' behaviour, not Terrapod's. Not verified against every provider version: that GitHub's `sender` on an edit made by an App or through the API is the account that made it. Taken from GitLab's source rather than observed: that a reaction, an edit, and possibly resolving a thread each move a note's `updated_at`, so each skips the command (the safe direction). Not known: whether a reaction changes a GitHub comment's `updated_at`; we found no statement that it does, so on GitHub a reaction is assumed not to skip a command.
+
+Delegating to the provider by default follows Atlantis: the repository's own permissions and branch-protection settings stay the source of truth for who can change infra, and a link adds Terrapod's RBAC on top for the accounts that have one.
 
 **Recommended**: configure branch protection to **require a linear history** (rebase or squash before merge). Apply-then-merge applies against the PR head commit; if the PR is behind the default branch, the apply outcome may diverge from what eventually merges. With required-linear-history, the PR head is what gets merged, so the commit you applied is the commit that lands.
 
@@ -89,8 +121,8 @@ forks](vcs-integration.md#pull-requests-from-forks).
 A VCS identity link records that one VCS account may act as you on the
 pull-request comment surface. You declare it in Terrapod; the VCS claims nothing.
 
-**In this release a link changes nothing about who may run a command.**
-Comment commands are still authorised by push access alone, as described above.
+A linked commenter's commands are checked against your Terrapod capabilities as
+well as push access; see [Who may run which command](#who-may-run-which-command).
 
 What a link is:
 
@@ -352,10 +384,10 @@ Commands must start with `terrapod` (or the configured mention prefix — e.g. `
 | `terrapod plan -W <workspace>` | Same, scoped to one workspace (monorepo) |
 | `terrapod apply` | Apply the current `planned` run for all PR-affected workspaces |
 | `terrapod apply -W <workspace>` | Apply a single workspace |
-| `terrapod unlock` | Release the workspace lock if stuck — the *force* variant, see below |
+| `terrapod unlock` | Release the workspace lock if stuck — see below for whose lock it may break |
 | `terrapod help` | List commands |
 
-`terrapod unlock` releases the lock on every affected workspace without testing whose lock it is. Through the API that same operation needs `workspace:lock` at minimum, and `workspace:force-unlock` — an admin-tier capability — to break a lock held by another user; by comment it needs push access to the repository. The asymmetry is deliberate for now: closing it requires a Terrapod identity for the commenter, and authorization on this surface is delegated to the VCS instead (#2670). Keeping `vcs.require_push_permission_for_commands` at its default of `true` is what ensures a comment alone cannot do it.
+`terrapod unlock` releases the lock on every affected workspace. For a linked commenter that takes `workspace:lock`, and `workspace:force-unlock` to break a lock held by someone else, exactly as the API does. For an unlinked commenter, with `vcs.require_identity_mapping_for_commands` at its default of `false`, it is still the *force* variant on push access alone: it does not test whose lock it is. Keeping `vcs.require_push_permission_for_commands` at its default of `true` is what ensures a comment alone cannot do it, and setting `vcs.require_identity_mapping_for_commands: true` is what makes it need the capability.
 
 Every one of them **except `help`** requires the commenter to have push access to the repository — `help` only prints the table above, so gating it would refuse to tell someone why they were refused — see [Authorization model](#authorization-model-for-apply-then-merge--read-this-carefully).
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from dataclasses import dataclass
 
 import httpx
 from sqlalchemy import select
@@ -278,14 +279,28 @@ async def delete_all_for_email(db: AsyncSession, email: str) -> int:
     return len(rows)
 
 
+@dataclass(frozen=True)
+class Commenter:
+    """Who a commenter acts as: `principal` None with `linked` True is a link whose
+    owner is deactivated or idle, which is not the same as no link at all."""
+
+    principal: AuthenticatedUser | None
+    linked: bool
+
+
 async def resolve_principal(
     db: AsyncSession, conn: VCSConnection, vcs_user_id: str
 ) -> AuthenticatedUser | None:
     """The `service_bound` principal a commenter acts as, keyed on (provider, host, id)
     only; live roles capped by the pin. None when nobody linked that account."""
+    return (await resolve_commenter(db, conn, vcs_user_id)).principal
+
+
+async def resolve_commenter(db: AsyncSession, conn: VCSConnection, vcs_user_id: str) -> Commenter:
+    """`resolve_principal`, saying whether a link exists when it yields nobody."""
     host = identity_host(conn)
     if not vcs_user_id or not host or conn.provider not in SUPPORTED_PROVIDERS:
-        return None
+        return Commenter(principal=None, linked=False)
     link = (
         await db.execute(
             select(VCSIdentityLink).where(
@@ -295,13 +310,15 @@ async def resolve_principal(
             )
         )
     ).scalar_one_or_none()
+    if link is None:
+        return Commenter(principal=None, linked=False)
     # Fails closed for a deactivated or idle owner, as every bound token does.
-    if link is None or not await _bound_token_owner_active(db, link.terrapod_email):
-        return None
+    if not await _bound_token_owner_active(db, link.terrapod_email):
+        return Commenter(principal=None, linked=True)
     roles = await _resolve_user_roles(
         db, link.terrapod_email, link.identity_provider, link.identity_subject
     )
-    return AuthenticatedUser(
+    principal = AuthenticatedUser(
         email=link.terrapod_email,
         display_name=None,
         roles=roles,
@@ -312,3 +329,4 @@ async def resolve_principal(
         identity_provider=link.identity_provider,
         identity_subject=link.identity_subject,
     )
+    return Commenter(principal=principal, linked=True)

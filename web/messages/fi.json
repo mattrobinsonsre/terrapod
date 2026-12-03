@@ -442,7 +442,6 @@
       "title": "VCS-identiteetit",
       "description": "VCS-tilit, joiden olet ilmoittanut saavan toimia puolestasi pull request -kommenteissa, kukin rajattuna kiinnitettyihin rooleihin. Poista linkitys tileiltä, joita et enää käytä tai joita et tunnista.",
       "whatItIs": "Linkki antaa yhden GitHub- tai GitLab-tilin toimia puolestasi pull requestien kommenttikomennoissa, eikä missään muualla: se ei ole koskaan tapa kirjautua, eivätkä API, tämä käyttöliittymä tai CLI hyväksy sitä.",
-      "notHonouredYet": "Mikään ei toimi linkin kautta ennen kuin pull requestien kommenttikomennot ottavat sen huomioon. Siihen asti sen, kuka saa ajaa kommenttikomennon, ratkaisee yhä push-oikeus repositorioon.",
       "noHosts": "VCS-yhteyttä ei ole määritetty, joten tiliä ei vielä voi linkittää millekään palvelimelle. Ylläpitäjä voi lisätä yhteyden kohdassa VCS-yhteydet.",
       "empty": "Et ole linkittänyt yhtään VCS-tiliä.",
       "declared": "{login} linkitetty palvelimella {host}.",
