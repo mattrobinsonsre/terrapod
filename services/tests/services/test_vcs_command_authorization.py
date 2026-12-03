@@ -288,8 +288,6 @@ class TestTerrapodMergeIsGone:
         """Source-introspection, because the routing is a chain of
         `cmd.verb == "..."` that no list is consulted for: a branch added back
         to the chain alone would be routed, undocumented, and green."""
-        import inspect
-        import re
 
         routed = set(re.findall(r'cmd\.verb\s*==\s*"([a-z-]+)"', inspect.getsource(disp)))
         assert routed, "found no `cmd.verb == ...` comparisons; the routing shape changed"
@@ -298,7 +296,6 @@ class TestTerrapodMergeIsGone:
     def test_nothing_offers_a_comment_driven_merge(self):
         """The dispatcher has no path to a provider merge, and the auto-merge
         module no longer exports one to it."""
-        import inspect
 
         from terrapod.services import vcs_auto_merge
 
@@ -319,7 +316,6 @@ class TestTerrapodMergeIsGone:
         workspace whose own `auto_merge` setting asked for it, and only once
         every affected workspace has met its gate. Removing the comment command
         must not have taken it with it."""
-        import inspect
 
         from terrapod.services import vcs_auto_merge
 

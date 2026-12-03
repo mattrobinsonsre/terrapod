@@ -1100,9 +1100,14 @@ async def _replan_pr(
     parse_repo_url,
     canceled_any: bool,
     paths_unions: dict | None = None,
-) -> bool | None:
-    """Create the replacement plan for `terrapod plan` on one workspace; False when the
-    create failed and the caller must roll this workspace back.
+) -> bool:
+    """Create the replacement plan for `terrapod plan` on one workspace.
+
+    Returns True where the caller should commit its savepoint -- a run was
+    created, or there was nothing to create -- and False only where a partial
+    create must be rolled back. Every path says which rather than falling off
+    the end: `None` meant both "created it" and "declined", for four separate
+    reasons, which is a refusal that cannot be told from success.
 
     Separate from `_route_plan` so the cancel loop stays readable and so a
     failure here cannot stop the remaining candidates being re-planned: a
@@ -1127,12 +1132,12 @@ async def _replan_pr(
             pr_number=sess.pr_number,
             canceled_any=canceled_any,
         )
-        return
+        return True
 
     conn = await db.get(VCSConnection, ws.vcs_connection_id)
     if conn is None:
         logger.warning("plan: workspace has no VCS connection", workspace=ws.name)
-        return
+        return True
     parsed = parse_repo_url(conn, ws.vcs_repo_url)
     if parsed is None:
         logger.warning(
@@ -1140,7 +1145,7 @@ async def _replan_pr(
             workspace=ws.name,
             repo_url=ws.vcs_repo_url,
         )
-        return
+        return True
     owner, repo_name = parsed
 
     sha = sess.head_sha or previous.vcs_commit_sha
@@ -1184,7 +1189,7 @@ async def _replan_pr(
             workspace=ws.name,
             pr_number=sess.pr_number,
         )
-        return
+        return True
 
     run.vcs_actor_login = actor_login
     run.vcs_actor_user_id = actor_user_id
@@ -1194,6 +1199,7 @@ async def _replan_pr(
         run_id=str(run.id),
         pr_number=sess.pr_number,
     )
+    return True
 
 
 async def _route_unlock(
