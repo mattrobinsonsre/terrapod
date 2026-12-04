@@ -68,9 +68,16 @@ OUTSTANDING: frozenset[str] = frozenset({"failed", "unreachable", "not-reached"}
 # derives the server's status set from `host_status`'s own `return` literals and
 # from `OUTSTANDING` above, not from a list. A constant read only by a gate that
 # asserts the constant is circular, and this is the shape recorded repeatedly in
-# this codebase as a flag nothing reads. Contrast `_ROUTABLE_VERBS`, which looks
-# unused to CodeQL and must be KEPT, because two gates genuinely read it: there
-# the alert is dismissed, here the code goes.
+# this codebase as a flag nothing reads.
+#
+# This used to end by contrasting the dispatcher's `_ROUTABLE_VERBS`, which two
+# gates read, as a case where the alert is dismissed and the constant KEPT. That
+# contrast is withdrawn: the alert there was raised five times and dismissed four
+# (#2751), because the constant was a second producer of a rule the parser
+# already owned, and the answer was to delete it and point the gates at the
+# parser's set -- which made the surviving gate stronger. So there is no "keep it
+# and dismiss" half any more. A constant only a gate reads is one to remove or to
+# make load-bearing; deciding which is the work, and a dismissal is neither.
 
 #: What separates hosts in a `--limit`. The same convention
 #: `inventory_narrowing` emits, for the same measured reason: `--limit` has no
