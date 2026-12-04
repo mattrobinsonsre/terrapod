@@ -281,8 +281,10 @@ class TestTerrapodMergeIsGone:
     def test_the_verb_is_not_recognised(self):
         from terrapod.services.vcs_command_parser import _KNOWN_VERBS
 
+        # One set, so one assertion: the dispatcher no longer carries a second
+        # copy for this to check (#2751). The chain is covered by the test
+        # below, and by test_vcs_command_help's parser-vs-chain gate.
         assert "merge" not in _KNOWN_VERBS
-        assert "merge" not in disp._ROUTABLE_VERBS
 
     def test_the_dispatcher_routes_no_merge_verb(self):
         """Source-introspection, because the routing is a chain of
@@ -669,6 +671,7 @@ _BUILDER_ARGS = {
     "_refused_body": ("github", "octocat", "4242", ["`prod` needs `run:apply`"]),
     "_usage_error_body": ("\u2014W",),
     "_override_not_linked_body": ("github", "octocat", "4242"),
+    "_override_no_reason_body": ("github", "octocat", "4242"),
     "_override_author_body": ("gitlab", "octocat", "4242"),
     "_override_body": (
         "github",

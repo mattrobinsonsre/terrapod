@@ -193,7 +193,11 @@ class TestAHeldRunInTheTfeVocabulary:
         await _hold_at_scan_gate(run["id"])
         check_id = f"polchk-scan-{_uuid(run['id'])}"
 
-        resp = await client.post(f"/api/v2/policy-checks/{check_id}/actions/override", headers=AUTH)
+        resp = await client.post(
+            f"/api/v2/policy-checks/{check_id}/actions/override",
+            headers=AUTH,
+            json={"reason": "accepted for this test"},
+        )
         assert resp.status_code == 200, resp.text
         assert resp.json()["data"]["attributes"]["status"] == "overridden"
 
@@ -203,7 +207,9 @@ class TestAHeldRunInTheTfeVocabulary:
         assert doc["attributes"]["blocked-by"] is None
 
         again = await client.post(
-            f"/api/v2/policy-checks/{check_id}/actions/override", headers=AUTH
+            f"/api/v2/policy-checks/{check_id}/actions/override",
+            headers=AUTH,
+            json={"reason": "accepted for this test"},
         )
         assert again.status_code == 409
 
