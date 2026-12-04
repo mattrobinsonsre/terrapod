@@ -16,7 +16,7 @@ import { ResourceUsage, parseMemoryToBytes, humanBytes } from '@/components/reso
 import { SecurityPanel } from '@/components/security-panel'
 import { HostsPanel } from '@/components/hosts-panel'
 import { AIPolicyPanel } from '@/components/ai-policy-panel'
-import { getAuthState, isAdmin } from '@/lib/auth'
+import { getAuthState } from '@/lib/auth'
 import { useConfirm } from '@/lib/use-confirm'
 import { apiFetch } from '@/lib/api'
 import { useRunEvents } from '@/lib/use-run-events'
@@ -2850,6 +2850,20 @@ interface PolicySummary {
   failed: number
 }
 
+/**
+ * The run-level `meta` of the policy-evaluations document.
+ *
+ * `can-override` is `run:override`, resolved by the server per workspace. The
+ * control used to be gated on platform `isAdmin()`, which hides it from a
+ * reviewer the API would allow: that capability is in the admin WORKSPACE tier
+ * and grantable on its own, precisely so it can go to someone who should not
+ * have the workspace's settings. Optional because a server one minor behind does
+ * not send it; absent reads as not-permitted, which fails closed.
+ */
+interface PolicyMeta {
+  permissions?: { 'can-override'?: boolean }
+}
+
 function outcomeBadge(outcome: string): string {
   if (outcome === 'passed') return 'bg-green-900/50 text-green-300'
   if (outcome === 'failed') return 'bg-red-900/50 text-red-300'
@@ -2872,6 +2886,7 @@ function PolicyPanel({
   const tRoot = useTranslations()
   const [evals, setEvals] = useState<PolicyEval[]>([])
   const [summary, setSummary] = useState<PolicySummary | null>(null)
+  const [meta, setMeta] = useState<PolicyMeta | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [overriding, setOverriding] = useState(false)
   const [err, setErr] = useState('')
@@ -2883,6 +2898,7 @@ function PolicyPanel({
         const data = await res.json()
         setEvals(data.data || [])
         setSummary(data.meta?.summary || null)
+        setMeta(data.meta || null)
       }
     } catch {
       /* policy checks are non-critical chrome — stay quiet on failure */
@@ -2954,7 +2970,7 @@ function PolicyPanel({
               strong: (chunks) => <strong>{chunks}</strong>,
             })}
           </p>
-          {isAdmin() && (
+          {meta?.permissions?.['can-override'] && (
             <button
               onClick={override}
               disabled={overriding}

@@ -22,7 +22,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { apiFetch } from '@/lib/api'
-import { isAdmin } from '@/lib/auth'
 import { useConfirm } from '@/lib/use-confirm'
 import { engineWord } from '@/lib/phase-vocabulary'
 
@@ -45,6 +44,17 @@ interface AIPolicyAttrs {
   error?: string | null
   'overridden-by': string | null
   'overridden-at'?: string
+  /**
+   * Whether THIS caller may release the gate -- `run:override`, resolved by the
+   * server per workspace.
+   *
+   * The control used to be gated on platform `isAdmin()`, which hides it from a
+   * reviewer the API would allow: `run:override` is in the admin WORKSPACE tier
+   * and grantable on its own, precisely so it can go to someone who should not
+   * have the workspace's settings. Optional because a server one minor behind
+   * does not send it; absent reads as not-permitted, which fails closed.
+   */
+  permissions?: { 'can-override'?: boolean }
 }
 
 interface AIPolicyMeta {
@@ -221,7 +231,7 @@ export function AIPolicyPanel({
                     strong: (chunks) => <strong>{chunks}</strong>,
                   })}
           </p>
-          {isAdmin() && (
+          {attrs.permissions?.['can-override'] && (
             <button
               onClick={override}
               disabled={overriding}

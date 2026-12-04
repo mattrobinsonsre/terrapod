@@ -809,6 +809,8 @@
   ],
   "policy_sets.list_run_policy_evaluations:meta": [
     "not-evaluated-reason",
+    "permissions",
+    "permissions.can-override",
     "summary"
   ],
   "policy_sets.override_run_policy:meta": [

@@ -651,6 +651,16 @@ async def list_run_policy_evaluations(
     summary = await policy_set_service.run_policy_summary(db, run.id)
     meta: dict = {"summary": summary}
     ws = await db.get(Workspace, run.workspace_id)
+    # Whether this caller may release a soft-failed set. In `meta` rather than on
+    # each evaluation because the answer is per-run, not per-evaluation.
+    #
+    # Without it the only thing a client could gate an override control on was
+    # platform admin, which HIDES a control the API would allow -- the mirror of
+    # the defect `lib/run-kinds.ts` was written against, and the reason a reviewer
+    # granted `run:override` could not see the button. `policy_checks` has emitted
+    # the same permission since the capability existed.
+    caps = await resolve_workspace_capabilities_for(db, user, ws) if ws else set()
+    meta["permissions"] = {"can-override": cap.can_override(caps)}
     reason = policy_set_service.policy_sets_not_evaluated_reason(ws, run) if ws else None
     if reason:
         # Why a run in a mandatory set's scope has no evaluation (#1567).
