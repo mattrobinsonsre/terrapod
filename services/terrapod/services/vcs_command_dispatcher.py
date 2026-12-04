@@ -61,16 +61,26 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 
-# Verbs we route. Pinned against the dispatcher's own `cmd.verb == "..."`
-# chain by a source-introspection test, so a verb cannot be routed without
-# appearing in the help table.
+# There is deliberately NO `_ROUTABLE_VERBS` here. It used to be a frozenset of
+# the same five verbs as `vcs_command_parser._KNOWN_VERBS`, declared again in
+# this module -- two producers of one rule, with nothing asserting they agreed.
+# The parser's copy is the real one: it GATES on it, so a verb absent from it
+# gets the usage table rather than being routed. This module's copy was read by
+# nothing but its own tests, which is why CodeQL flagged it as unused four times
+# over (#131, #459, #481, #686) and why four dismissals did not make it stop:
+# each was bound to a line number the next edit moved, and the finding was
+# correct every time.
+#
+# The gate that mattered now pins this module's `cmd.verb == "..."` chain
+# against the PARSER's set, which is strictly stronger -- it closes the gap
+# where a verb added to the parser alone was accepted and then silently
+# dropped here, which no gate caught (#2751).
 #
 # `merge` is gone and must not return -- see `vcs_command_parser._KNOWN_VERBS`
 # for why. Workspace-configured auto-merge is a different thing and is
 # untouched: it fires from `vcs_auto_merge.handle_vcs_apply_completed` after a
 # successful apply, only when a workspace sets `auto_merge`, and only when
 # every affected workspace has met its gate.
-_ROUTABLE_VERBS = frozenset({"plan", "apply", "unlock", "override", "help"})
 
 #: Verbs the push-access gate does not apply to: `help` acts on nothing, and
 #: `override` is authorized by the linked user's capabilities alone.

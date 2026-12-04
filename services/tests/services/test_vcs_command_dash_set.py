@@ -25,7 +25,7 @@ from __future__ import annotations
 import sys
 import unicodedata
 
-from terrapod.services.vcs_command_parser import _EXTRA_DASHES, DASHES
+from terrapod.services.vcs_command_parser import _EXTRA_DASHES, _PD_DASHES, DASHES
 
 #: Unicode category Pd, derived the way the parser used to at import.
 _PD = frozenset(chr(c) for c in range(sys.maxunicode + 1) if unicodedata.category(chr(c)) == "Pd")
@@ -37,6 +37,19 @@ _DERIVED = "".join(sorted(_PD | set(_EXTRA_DASHES)))
 #: difference. 27 are category Pd, 22 more come from `_EXTRA_DASHES`, and three
 #: of the extras are themselves Pd, which is why 27 + 25 is not 52 here.
 _EXPECTED_COUNT = 49
+
+
+def test_the_pinned_pd_literal_is_exactly_category_pd():
+    """The assertion below compares UNIONS, so it cannot see a category Pd
+    character missing from `_PD_DASHES` when `_EXTRA_DASHES` happens to carry it
+    too -- and three characters are in both (U+FE58, U+FE63, U+FF0D), so that is
+    not a hypothetical shape. Pin the pinned literal directly: this is the
+    assertion a future CPython adding a Pd character has to fail.
+    """
+    assert set(_PD_DASHES) == _PD, {
+        "pinned only": sorted(hex(ord(c)) for c in set(_PD_DASHES) - _PD),
+        "category Pd only": sorted(hex(ord(c)) for c in _PD - set(_PD_DASHES)),
+    }
 
 
 def test_the_literal_equals_the_derivation():
