@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
 
 def default_engine_version(engine: str) -> str:
@@ -20,6 +20,36 @@ def default_engine_version(engine: str) -> str:
     if engine == "pulumi":
         return settings.default_pulumi_version
     return settings.default_terraform_version
+
+
+async def override_reason(request: Request) -> str:
+    """The reason an override request carries, from either body shape (#2749).
+
+    JSON:API (`data.attributes.reason`) is the house form and what the UI sends.
+    A flat `{"reason": ...}` is accepted too: this is a one-field action body, a
+    `curl` caller writes it flat, and there is nothing for the envelope to
+    disambiguate.
+
+    It reads the body itself so each route is one call rather than a body read
+    plus a parse. Returns `""` for no body, unparseable JSON, the wrong shape or
+    a non-string -- it does NOT refuse. The requirement lives in `gate_override_service`, which every path
+    goes through, so a missing reason is refused in one place rather than four;
+    a reader that also enforced would be a second producer of the same rule.
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        # No body, or not JSON. Not an error here: the requirement is enforced
+        # downstream, so this returns "" and the service refuses it.
+        return ""
+    if not isinstance(body, dict):
+        return ""
+    data = body.get("data")
+    if isinstance(data, dict):
+        attrs = data.get("attributes")
+        if isinstance(attrs, dict) and isinstance(attrs.get("reason"), str):
+            return attrs["reason"]
+    return body["reason"] if isinstance(body.get("reason"), str) else ""
 
 
 def engine_version_attr(attrs: dict[str, Any], default: str) -> str:

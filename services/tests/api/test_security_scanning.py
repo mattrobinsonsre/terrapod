@@ -27,6 +27,17 @@ from terrapod.api.routers import security_scanning as router
 from terrapod.auth import capabilities as cap
 
 
+def _override_request(reason: str = "accepted for this test"):
+    """A stand-in Request for the override handlers, which read a reason from the
+    body (#2749). A reason is required, so a `MagicMock` -- whose `json()` is not
+    awaitable -- would make every override refuse 422 for a reason the test is not
+    about. `reason=""` gives a body with none, for a test of the refusal itself."""
+    req = MagicMock()
+    req.query_params = {}
+    req.json = AsyncMock(return_value={"data": {"attributes": {"reason": reason}}})
+    return req
+
+
 def _user(*, method: str = "session", run_id: str | None = None) -> AuthenticatedUser:
     return AuthenticatedUser(
         email="user@terrapod",
@@ -159,7 +170,9 @@ async def test_override_requires_settings_capability() -> None:
         router, "resolve_workspace_capabilities_for", new=AsyncMock(return_value={cap.RUN_READ})
     ):
         with pytest.raises(HTTPException) as exc:
-            await router.override_run_security_scan(run_id=f"run-{run.id}", user=_user(), db=db)
+            await router.override_run_security_scan(
+                request=_override_request(), run_id=f"run-{run.id}", user=_user(), db=db
+            )
     assert exc.value.status_code == 403
 
 
@@ -187,7 +200,9 @@ async def test_override_redrives_planning_run() -> None:
             router.security_scan_service, "get_run_scan", new=AsyncMock(return_value=None)
         ),
     ):
-        resp = await router.override_run_security_scan(run_id=f"run-{run.id}", user=_user(), db=db)
+        resp = await router.override_run_security_scan(
+            request=_override_request(), run_id=f"run-{run.id}", user=_user(), db=db
+        )
     body = json.loads(resp.body)
     assert body["meta"]["overridden"] == 1
     assert body["meta"]["run-status"] == "applied"  # re-driven past the gate

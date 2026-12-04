@@ -19,7 +19,10 @@ from terrapod.services import policy_check_service
 from terrapod.services.policy_check_service import PolicyCheck
 
 
-def _tfe_request(path: str = "/api/tfe/v2/runs/run-x/policy-checks"):
+def _tfe_request(
+    path: str = "/api/tfe/v2/runs/run-x/policy-checks",
+    reason: str = "accepted for this test",
+):
     """A stand-in Request carrying only what the handlers read: its path.
 
     They are called directly here rather than over HTTP, so nothing injects one
@@ -32,6 +35,12 @@ def _tfe_request(path: str = "/api/tfe/v2/runs/run-x/policy-checks"):
     # A real dict: the list handler iterates its query params, and a MagicMock
     # attribute would be an object that quietly is not empty.
     req.query_params = {}
+    # An async `json()` returning a real body. The override handlers read a reason
+    # from it (#2749) and a reason is required, so a MagicMock here -- whose
+    # `json()` is not awaitable -- makes every override refuse 422 for a reason
+    # the test is not about. `reason=""` gives a body with none, which is how a
+    # test exercises the refusal itself.
+    req.json = AsyncMock(return_value={"data": {"attributes": {"reason": reason}}})
     return req
 
 

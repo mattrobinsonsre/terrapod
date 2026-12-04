@@ -47,6 +47,7 @@ from terrapod.api.dependencies import (
     require_runner_for_run,
 )
 from terrapod.api.pagination import paginate
+from terrapod.api.serialization import override_reason
 from terrapod.auth import capabilities as cap
 from terrapod.auth.capabilities import has_capability
 from terrapod.db.models import (
@@ -670,6 +671,7 @@ async def list_run_policy_evaluations(
 
 @router.post("/runs/{run_id}/actions/override-policy")
 async def override_run_policy(
+    request: Request,
     run_id: str = Path(...),
     user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -694,7 +696,14 @@ async def override_run_policy(
     require_override(caps)
 
     result = await gate_override_service.override_gates(
-        db, run, ws, user, (gate_override_service.POLICY,), caps=caps, origin="api"
+        db,
+        run,
+        ws,
+        user,
+        (gate_override_service.POLICY,),
+        caps=caps,
+        origin="api",
+        reason=await override_reason(request),
     )
     count = result.records[gate_override_service.POLICY]
 

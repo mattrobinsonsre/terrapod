@@ -131,7 +131,14 @@ async def _override_by_route(rid: uuid.UUID, gate: str, email: str) -> svc.Overr
         run = await db.get(Run, rid)
         ws = await db.get(Workspace, run.workspace_id)
         return await svc.override_gates(
-            db, run, ws, admin_user(email), (gate,), caps=EVERYTHING, origin="api"
+            db,
+            run,
+            ws,
+            admin_user(email),
+            (gate,),
+            caps=EVERYTHING,
+            origin="api",
+            reason="accepted for this test",
         )
 
 
@@ -224,13 +231,34 @@ class TestAHeldRunIsReleased:
         set_auth(app, admin_user())
         rid, _ = await _held()
 
-        resp = await client.post(f"/api/v1/runs/run-{rid}/actions/override-policy", headers=AUTH)
+        resp = await client.post(
+            f"/api/v1/runs/run-{rid}/actions/override-policy",
+            headers=AUTH,
+            json={"data": {"attributes": {"reason": "reviewed for this test"}}},
+        )
 
         assert resp.status_code == 200, resp.text
         assert resp.json()["meta"] == {"overridden": 1, "run-status": "planned"}
         assert len(_planned_statuses(enqueue, rid)) == 1
         # The request itself is audited by the middleware; no second row.
         assert await _audit_rows(rid) == []
+
+    async def test_a_request_with_no_reason_is_refused_over_http(self, app, client, enqueue):
+        """The requirement through the whole chain, not just the service (#2749).
+
+        The handler is registered on the app rather than caught per route, so this
+        is the only test that proves an override with no reason reaches a caller
+        as a 422 rather than a 500 -- and that nothing was released on the way.
+        """
+        set_auth(app, admin_user())
+        rid, _ = await _held()
+
+        resp = await client.post(f"/api/v1/runs/run-{rid}/actions/override-policy", headers=AUTH)
+
+        assert resp.status_code == 422, resp.text
+        assert "reason" in resp.json()["detail"].lower()
+        # Refused BEFORE anything was released: the run is still held.
+        assert _planned_statuses(enqueue, rid) == []
 
 
 class TestNothingHappensTwice:
@@ -277,7 +305,9 @@ class TestNothingHappensTwice:
                 await other.commit()
             assert stale.status == "planning"
 
-            result = await svc.override(db, stale, ws, ALICE, origin="pr_comment")
+            result = await svc.override(
+                db, stale, ws, ALICE, origin="pr_comment", reason="accepted for this test"
+            )
 
         assert result == svc.OverrideResult((), (), (), "discarded")
         async with get_db_session() as db:

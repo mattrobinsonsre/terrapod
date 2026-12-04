@@ -147,7 +147,15 @@ class _Gates:
 
 
 async def _bare(run, db=None, ws=None, user=None, **kw):
+    """`svc.override` with the arguments these tests have no opinion about.
+
+    `reason` is defaulted for the same reason `origin` is: it is required (#2749)
+    and these tests are about which gates are held, who may release them and what
+    is recorded -- not about the requirement itself, which
+    `TestAReasonIsRequired` owns. A test that cares passes `reason=""`.
+    """
     kw.setdefault("origin", "pr_comment")
+    kw.setdefault("reason", "accepted for this test")
     return await svc.override(db or _db(run), run, ws or MagicMock(), user or _user(), **kw)
 
 
@@ -185,7 +193,14 @@ class TestNamedGates:
         db = _db(run)
         with _Gates() as g:
             result = await svc.override_gates(
-                db, run, None, _user(), ("policy",), caps=OVERRIDE, origin="api"
+                db,
+                run,
+                None,
+                _user(),
+                ("policy",),
+                caps=OVERRIDE,
+                origin="api",
+                reason="accepted for this test",
             )
         g.check.assert_awaited_once_with(db, run, policy_check_service.OPA, "alice@example.com")
         g.complete.assert_awaited_once_with(db, run)
@@ -215,7 +230,14 @@ class TestNamedGates:
         run = _run()
         with _Gates() as g:
             await svc.override_gates(
-                _db(run), run, None, _user(), ("security-scan",), caps=OVERRIDE, origin="api"
+                _db(run),
+                run,
+                None,
+                _user(),
+                ("security-scan",),
+                caps=OVERRIDE,
+                origin="api",
+                reason="accepted for this test",
             )
         assert g.check.await_args.args[2] == policy_check_service.SCAN
 
@@ -223,7 +245,14 @@ class TestNamedGates:
         run = _run()
         with _Gates() as g:
             result = await svc.override_gates(
-                _db(run), run, MagicMock(), _user(), ("ai-policy",), caps=OVERRIDE, origin="api"
+                _db(run),
+                run,
+                MagicMock(),
+                _user(),
+                ("ai-policy",),
+                caps=OVERRIDE,
+                origin="api",
+                reason="accepted for this test",
             )
         kw = g.ai_override.await_args.kwargs
         assert (kw["actor"], kw["enforcement_level"], kw["run_id"]) == (
@@ -237,7 +266,14 @@ class TestNamedGates:
         run = _run(status="discarded")
         with _Gates() as g:
             result = await svc.override_gates(
-                _db(run), run, None, _user(), ("policy",), caps=OVERRIDE, origin="api"
+                _db(run),
+                run,
+                None,
+                _user(),
+                ("policy",),
+                caps=OVERRIDE,
+                origin="api",
+                reason="accepted for this test",
             )
         g.complete.assert_not_awaited()
         assert result.run_status == "discarded"
@@ -246,7 +282,14 @@ class TestNamedGates:
         run = _run()
         with _Gates() as g, pytest.raises(ValueError):
             await svc.override_gates(
-                _db(run), run, None, _user(), ("sentinel",), caps=OVERRIDE, origin="api"
+                _db(run),
+                run,
+                None,
+                _user(),
+                ("sentinel",),
+                caps=OVERRIDE,
+                origin="api",
+                reason="accepted for this test",
             )
         g.check.assert_not_awaited()
 
@@ -254,7 +297,14 @@ class TestNamedGates:
         run = _run()
         with _Gates() as g, pytest.raises(RuntimeError, match="run:override"):
             await svc.override_gates(
-                _db(run), run, None, _user(), ("policy",), caps={cap.RUN_READ}, origin="api"
+                _db(run),
+                run,
+                None,
+                _user(),
+                ("policy",),
+                caps={cap.RUN_READ},
+                origin="api",
+                reason="accepted for this test",
             )
         g.check.assert_not_awaited()
 
@@ -453,7 +503,14 @@ class TestWhoAndWhy:
         run = _run()
         with _Gates() as g:
             await svc.override_gates(
-                _db(run), run, None, _user(), ("policy",), caps=OVERRIDE, origin="api"
+                _db(run),
+                run,
+                None,
+                _user(),
+                ("policy",),
+                caps=OVERRIDE,
+                origin="api",
+                reason="accepted for this test",
             )
         g.audit.assert_not_called()
 
@@ -462,3 +519,47 @@ class TestWhoAndWhy:
         with _Gates(policy=True) as g:
             await _bare(run, user=_user("bob@example.com"))
         assert g.check.await_args.args[3] == "bob@example.com"
+
+
+class TestAReasonIsRequired:
+    """The requirement every other test in this file defaults away (#2749).
+
+    `_bare` and the route helpers supply a reason so each test keeps its own
+    subject, which means nothing else here would notice if the requirement were
+    removed. These are the tests that would.
+    """
+
+    @pytest.mark.parametrize("reason", ["", "   ", "\n", "\x00\x01"])
+    async def test_an_empty_reason_is_refused(self, reason):
+        """Empty, whitespace-only, and control characters only -- which
+        `_stored_reason` collapses to nothing, so they are the same case."""
+        run = _run()
+        with pytest.raises(svc.OverrideReasonRequired):
+            await _bare(run, reason=reason)
+
+    async def test_the_route_form_is_refused_too(self):
+        """Both public entry points, because they are separate functions and a
+        requirement on one is not a requirement on the other."""
+        run = _run()
+        with pytest.raises(svc.OverrideReasonRequired):
+            await svc.override_gates(
+                _db(run), run, None, _user(), ("policy",), caps=OVERRIDE, origin="api", reason=""
+            )
+
+    async def test_nothing_is_released_when_it_is_refused(self):
+        """The refusal is before the lock and before any gate is touched, so a
+        caller cannot end up with a released gate and no reason recorded."""
+        run = _run()
+        db = _db(run)
+        with pytest.raises(svc.OverrideReasonRequired):
+            await _bare(run, db=db, reason="")
+        db.commit.assert_not_awaited()
+
+    async def test_a_real_reason_is_accepted_and_stored_normalised(self):
+        """The control: the refusal must not be refusing everything. Also pins
+        that the stored form is `_stored_reason`'s, not the raw text."""
+        # It strips and removes control characters; it does NOT collapse internal
+        # whitespace -- that is the dispatcher's `_override_reason`, which also
+        # has a reply and a status comment to keep on one line.
+        assert svc._stored_reason("  keep   this\x07 ") == "keep   this"
+        assert svc._stored_reason("x" * (svc.MAX_REASON + 50)) == "x" * svc.MAX_REASON

@@ -62,10 +62,16 @@ def _db(status="planning"):
     return db, run, ws
 
 
-def _req(path="/api/v1/policy-checks/x"):
+def _req(path="/api/v1/policy-checks/x", reason="accepted for this test"):
     req = MagicMock()
     req.url.path = path
     req.query_params = {}
+    # An async `json()` returning a real body. The override handlers read a reason
+    # from it (#2749) and a reason is required, so a MagicMock here -- whose
+    # `json()` is not awaitable -- makes every override refuse 422 for a reason
+    # the test is not about. `reason=""` gives a body with none, which is how a
+    # test exercises the refusal itself.
+    req.json = AsyncMock(return_value={"data": {"attributes": {"reason": reason}}})
     return req
 
 
@@ -106,7 +112,9 @@ async def _call_policy_sets(caps):
         ),
         patch.object(policy_sets.run_service, "complete_plan", new=AsyncMock(return_value=run)),
     ):
-        return await policy_sets.override_run_policy(run_id=f"run-{run.id}", user=_user(), db=db)
+        return await policy_sets.override_run_policy(
+            request=_req(), run_id=f"run-{run.id}", user=_user(), db=db
+        )
 
 
 async def _call_security_scanning(caps):
@@ -132,7 +140,7 @@ async def _call_security_scanning(caps):
         ),
     ):
         return await security_scanning.override_run_security_scan(
-            run_id=f"run-{run.id}", user=_user(), db=db
+            request=_req(), run_id=f"run-{run.id}", user=_user(), db=db
         )
 
 
@@ -154,7 +162,9 @@ async def _call_ai_policy(caps):
         ),
         patch.object(ai_policy.run_service, "complete_plan", new=AsyncMock(return_value=run)),
     ):
-        return await ai_policy.override_run_ai_policy(run_id=f"run-{run.id}", user=_user(), db=db)
+        return await ai_policy.override_run_ai_policy(
+            request=_req(), run_id=f"run-{run.id}", user=_user(), db=db
+        )
 
 
 ROUTES = {
