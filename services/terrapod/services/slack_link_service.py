@@ -34,7 +34,7 @@ import time
 import uuid
 
 import structlog
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from terrapod.db.models import SlackIdentityLink
@@ -293,12 +293,19 @@ async def get_link(db: AsyncSession, team_id: str, user_id: str) -> SlackIdentit
 
 
 async def unlink(db: AsyncSession, team_id: str, user_id: str) -> int:
-    """Remove a binding. Returns the number of rows deleted (0 or 1)."""
-    result = await db.execute(
-        delete(SlackIdentityLink).where(
-            SlackIdentityLink.slack_team_id == team_id,
-            SlackIdentityLink.slack_user_id == user_id,
-        )
-    )
+    """Remove a binding. Returns the number of rows deleted (0 or 1).
+
+    Through the ORM rather than a bulk Core `delete()`, so `session.deleted` sees
+    it and the replication outbox carries the revocation. With the class
+    registered (#2746) a bulk statement would mean a link CREATE replicates and
+    its REVOKE does not -- so a standby would go on honouring a link its owner
+    has withdrawn. That is a widening, which is the one direction replication
+    must never take, and it is why `test_replication_bulk_write_gate` refuses a
+    bulk write against a replicated model.
+    """
+    link = await get_link(db, team_id, user_id)
+    if link is None:
+        return 0
+    await db.delete(link)
     await db.commit()
-    return result.rowcount or 0
+    return 1
