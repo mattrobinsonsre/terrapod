@@ -519,7 +519,10 @@ characters. It is shown in the reply and in the [status comment](#status-comment
 and written to the `run.override` [audit row](audit-logging.md) with the gates, the
 run, the commit, the pull request and the four actor fields (`actor-type`
 `vcs_user`, `actor-login`, `actor-id`, and the linked user's `actor-email`). It is
-not stored anywhere else. The gate itself records the linked user's email as
+also recorded on the run itself (`runs.gate_overrides`), which is what the status
+comment reads -- so the attribution outlives [`audit.retention_days`](audit-logging.md)
+purging that audit row. No Terrapod email is recorded there. The gate itself records
+the linked user's email as
 `overridden-by`, as an override from the run page does. The audit log gets an
 `override` row for each workspace that was overridden or refused; a workspace with
 nothing to override, or no run for the pull request, gets none.

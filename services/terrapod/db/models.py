@@ -3571,9 +3571,16 @@ class Run(Base):
     # days. The audit row is unchanged and still the audit trail; this is state.
     #
     # Written for EVERY origin, not only `pr_comment`, so the column means what
-    # its name says. `comment_overriders` filters to the comment path to keep its
-    # own contract, and an API or UI override is now recorded too, which it was
-    # nowhere before.
+    # its name says and `comment_overriders` filters rather than the writer.
+    #
+    # Be precise about what the other origins get, because the obvious reading
+    # overclaims it: the four HTTP routes pass no reason and `override_gates`
+    # builds its actor as `(email, "", "")`, so an API or UI override records its
+    # ORIGIN and the TIME and nothing else -- no login, no user id (the email is
+    # deliberately excluded, below) and no reason, since no route can supply one.
+    # That is a marker, not attribution. The audit row is where an API override's
+    # actor lives, and it already carried `actor_email`; the attribution this
+    # column exists to serve is the pull-request comment's.
     #
     # NO Terrapod email. `login` and `user_id` are the VCS account's, and the
     # status comment is forbidden from showing an email -- so this column cannot

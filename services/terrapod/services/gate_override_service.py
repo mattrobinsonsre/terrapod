@@ -49,7 +49,9 @@ CHECK_GATE: dict[str, str] = {
     policy_check_service.SCAN: SECURITY_SCAN,
 }
 
-#: The longest reason the audit row keeps.
+#: The longest reason that is STORED, by both writers: `_stored_reason` applies it
+#: to the audit row's prose and to `runs.gate_overrides` alike (#2744). The pull
+#: request surface truncates further for display, which is its own concern.
 MAX_REASON = 500
 
 _REQUEST_ORIGIN = "api"
