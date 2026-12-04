@@ -56,7 +56,7 @@ a speculative plan; the run is dispatched when the pull request is pushed.
 
 In `apply_then_merge` mode a comment command is authorised in two layers: by your VCS provider always, and by Terrapod's RBAC when the commenter's VCS account is [linked](#linking-your-vcs-identity) to a Terrapod user.
 
-- **Issuing a `terrapod ...` command requires push access to the repository.** On GitHub that is the collaborator permission API; on GitLab, Developer (access level 30) or above, including access inherited from the parent group. Being able to comment is not on its own enough — on a public repository that would be everyone.
+- **Issuing a `terrapod ...` command requires push access to the repository**, except `terrapod override`, which needs a linked account instead (see [Overriding a gate from the pull request](#overriding-a-gate-from-the-pull-request)). On GitHub that is the collaborator permission API; on GitLab, Developer (access level 30) or above, including access inherited from the parent group. Being able to comment is not on its own enough — on a public repository that would be everyone.
 - **A linked commenter also needs the Terrapod capability for the verb**, on each workspace, checked at the time of the command against the linked user's roles within the link's pin (see [Who may run which command](#who-may-run-which-command)).
 - The apply only proceeds when the PR's mergeability state is clean — branch protection (required reviews, status checks, code owner approval) becomes the gate.
 - Audit log entries for comment-driven actions reference the **VCS user id and login**; for a linked commenter they also carry the linked user's email as `actor-email`, so `filter[actor]` finds them beside that user's other actions.
@@ -69,17 +69,18 @@ Set `api.config.vcs.require_push_permission_for_commands: false` to restore the 
 
 ### Who may run which command
 
-| commenter | `plan` / `apply` / `unlock` |
-|---|---|
-| linked | push access, **and** the capability below on each workspace |
-| not linked, `vcs.require_identity_mapping_for_commands: false` (the default) | push access alone, as before |
-| not linked, `vcs.require_identity_mapping_for_commands: true` | refused, with a reply naming the VCS account that was not recognised |
+| commenter | `plan` / `apply` / `unlock` | `override` |
+|---|---|---|
+| linked | push access, **and** the capability below on each workspace | the capability below on each workspace; push access is **not** needed |
+| not linked, `vcs.require_identity_mapping_for_commands: false` (the default) | push access alone, as before | refused, with a reply naming the VCS account that was not recognised |
+| not linked, `vcs.require_identity_mapping_for_commands: true` | refused, with a reply naming the VCS account that was not recognised | refused, the same |
 
 | command | capability a linked commenter needs | the same check the API makes for |
 |---|---|---|
 | `terrapod apply` | `run:apply`, or `run:apply-destroy` for a destroy run | confirming the run |
 | `terrapod plan` | `run:apply`, because the run it creates in this mode can be applied; plus `run:cancel` when it cancels a live run | creating that run |
 | `terrapod unlock` | `workspace:lock` to release your own lock (lock id `lock-<your email>`); `workspace:force-unlock` as well for anyone else's, including a CLI state lock | `POST /workspaces/{id}/actions/unlock` |
+| `terrapod override` | `run:override` for a policy set, the security scan or the AI policy gate; `run-task:manage` for failed post-plan run tasks | the matching `override` route |
 | `terrapod help` | none | — |
 
 A refusal is per workspace: the command acts where it may, and one reply lists each workspace it did not act on with the capabilities that were missing. A reply names the VCS account and never a Terrapod email, because the pull request may be public. The link is found by the account's numeric id alone; nothing falls back to matching a login or an email. If Terrapod cannot establish who a commenter acts as, or read that user's capabilities, the command does nothing, on any workspace, whatever the key says. A linked account whose Terrapod user is deactivated, or has not signed in within `auth.bound_token_idle_days`, is refused with a reply saying so, whatever the key says: it does not fall back to push access the way an unlinked account does. If your session idled out, signing in to Terrapod again restores it; if your Terrapod account was deactivated, an administrator must reactivate it, or you can revoke the link.
@@ -94,7 +95,7 @@ So with the key off, a link narrows what its own account may do and no more. Tur
 **Do not edit a command; post a new comment.** Someone with write access can edit another person's comment, and the edit would then act as the author, so Terrapod refuses to act on an edited comment wherever it cannot tell who edited it:
 
 - **Polling** (always on GitLab, and on GitHub whenever a webhook did not arrive first) sees only the comment's current text and its author. A comment whose update time differs from its creation time, or whose times cannot be read, is skipped **silently**: no reply and no reaction beyond a warning in the API log naming the comment id. That includes the author fixing their own typo, and on GitLab it includes **a reaction (any emoji, by anyone) on the comment before the poll reads it**, because GitLab bumps a note's update time when it is reacted to and sends no note webhook to run it first. If a command seems ignored, post a new comment.
-- **The GitHub webhook** names who sent an `edited` event. Terrapod ignores it when that is not the comment's author, and acts on it when it is.
+- **The GitHub webhook** names who sent an `edited` event. Terrapod ignores it when that is not the comment's author, and acts on it when it is, **except `terrapod override`**, which is never acted on once edited, by anyone.
 
 Three things here are the providers' behaviour, not Terrapod's. Not verified against every provider version: that GitHub's `sender` on an edit made by an App or through the API is the account that made it. Taken from GitLab's source rather than observed: that a reaction, an edit, and possibly resolving a thread each move a note's `updated_at`, so each skips the command (the safe direction). Not known: whether a reaction changes a GitHub comment's `updated_at`; we found no statement that it does, so on GitHub a reaction is assumed not to skip a command.
 
@@ -274,11 +275,23 @@ Below the table, each workspace with gates that can actually block gets a collap
     🟢 AI policy gate — ai-policy, mandatory
 ```
 
-Gates appear in the order the run evaluates them — run tasks, then policy sets, then the security scan, then the [AI policy gate](ai-plan-summary.md#policy-gate) — so the first failing one is the same gate the run's `blocked-by` attribute names. Passing gates are listed too: the comment is an attestation of what was checked, not only an alarm. Advisory policy sets and advisory scans are left out, because they cannot hold a run; read their findings on the run page. A gate that was **overridden** shows as passed, with its name still listed so the override stays visible in the PR.
+and, once a reviewer has overridden the policy set from the pull request:
+
+```
+▸ prod-network — gates passed, 1 overridden
+    🟢 post-plan tasks — run-task, mandatory
+    🟡 prod-guardrails — policy, mandatory, overridden by @octocat
+    🟢 security scan — security-scan, enforced
+    🟢 AI policy gate — ai-policy, mandatory
+
+    Override reason from @octocat: false positive, see ticket 42
+```
+
+Gates appear in the order the run evaluates them — run tasks, then policy sets, then the security scan, then the [AI policy gate](ai-plan-summary.md#policy-gate) — so the first failing one is the same gate the run's `blocked-by` attribute names. Passing gates are listed too: the comment is an attestation of what was checked, not only an alarm. Advisory policy sets and advisory scans are left out, because they cannot hold a run; read their findings on the run page. A gate that was **overridden** shows as `overridden`, not as passed. When the override came from a [`terrapod override`](#overriding-a-gate-from-the-pull-request) comment, the line names the VCS account that made it, and the reason it gave is shown once below the workspace's gates (the first 80 characters; the reply and the audit row carry it whole). An override made in the UI or through the API names nobody there, because it records only the Terrapod user's email, which never appears on a pull request. The account and reason are read back from the `run.override` audit row, so once [`audit.retention_days`](audit-logging.md) purges that row the gate still shows as overridden but no longer says by whom or why; the reply in the thread keeps both.
 
 The AI policy gate is the one that can hold a run **without having ruled**: its verdict is produced after the plan, so a mandatory gate holds the run while the summariser is still ruling, and indefinitely if it never does. That shows as `AI policy gate (awaiting verdict)`, so a run waiting on a verdict that is not coming is visible rather than silent.
 
-A workspace whose mandatory gate failed is **not** offered an apply — `terrapod apply` would be refused while the gate holds the run. Override the gate (or fix the finding and push), and the next comment update offers it.
+A workspace whose mandatory gate failed is **not** offered an apply — `terrapod apply` would be refused while the gate holds the run. While a gate that can be overridden holds an apply-then-merge workspace, the comment instead invites `terrapod override`. A pre-plan or pre-apply run task failure is final and never draws it. Of the gates still ruling, only the AI policy gate awaiting its verdict can be overridden, and only when no other gate has failed and the post-plan run tasks are not still running, which is the same rule the override itself applies; running run tasks cannot be overridden. Override the gate (or fix the finding and push), and the next comment update offers the apply.
 
 **Which resources change.** Each workspace's block also lists the resources its plan changes, so a reviewer typing `terrapod apply` can see which three resources the `+3` is about without leaving the pull request:
 
@@ -385,15 +398,17 @@ Commands must start with `terrapod` (or the configured mention prefix — e.g. `
 | `terrapod apply` | Apply the current `planned` run for all PR-affected workspaces |
 | `terrapod apply -W <workspace>` | Apply a single workspace |
 | `terrapod unlock` | Release the workspace lock if stuck — see below for whose lock it may break |
+| `terrapod override [reason]` | Override every soft-failed gate holding each PR-affected workspace — see [Overriding a gate from the pull request](#overriding-a-gate-from-the-pull-request) |
+| `terrapod override -W <workspace> [reason]` | Same, for one workspace |
 | `terrapod help` | List commands |
 
 `terrapod unlock` releases the lock on every affected workspace. For a linked commenter that takes `workspace:lock`, and `workspace:force-unlock` to break a lock held by someone else, exactly as the API does. For an unlinked commenter, with `vcs.require_identity_mapping_for_commands` at its default of `false`, it is still the *force* variant on push access alone: it does not test whose lock it is. Keeping `vcs.require_push_permission_for_commands` at its default of `true` is what ensures a comment alone cannot do it, and setting `vcs.require_identity_mapping_for_commands: true` is what makes it need the capability.
 
-Every one of them **except `help`** requires the commenter to have push access to the repository — `help` only prints the table above, so gating it would refuse to tell someone why they were refused — see [Authorization model](#authorization-model-for-apply-then-merge--read-this-carefully).
+Every one of them **except `help` and `override`** requires the commenter to have push access to the repository — `help` only prints the table above, so gating it would refuse to tell someone why they were refused, and `override` is authorized by the linked user's Terrapod capabilities instead — see [Authorization model](#authorization-model-for-apply-then-merge--read-this-carefully).
 
 Code-fenced blocks don't match — discussing the bot in a code sample never accidentally triggers a command.
 
-**A flag Terrapod cannot read is refused, never ignored.** For `plan`, `apply` and `unlock`, a command with no `-W` runs on every affected workspace, so a mistyped `-W` must not quietly become one. The only scope flag is the ASCII `-W <workspace>` / `-W=<workspace>` / `--workspace <workspace>` / `--workspace=<workspace>` on the command line, once, separated by spaces or tabs, with a name of ASCII letters, digits, `_`, `.` and `-` starting with a letter or digit, optionally followed by a comma and a space. Anything else that looks like a flag is refused with a reply naming it, and nothing runs and no lock changes. This is checked after push access and before the commenter's link or capabilities are read, so a linked commenter gets the same reply.
+**A flag Terrapod cannot read is refused, never ignored.** For `plan`, `apply`, `unlock` and `override`, a command with no `-W` runs on every affected workspace, so a mistyped `-W` must not quietly become one. The only scope flag is the ASCII `-W <workspace>` / `-W=<workspace>` / `--workspace <workspace>` / `--workspace=<workspace>` on the command line, once, separated by spaces or tabs, with a name of ASCII letters, digits, `_`, `.` and `-` starting with a letter or digit, optionally followed by a comma and a space. Anything else that looks like a flag is refused with a reply naming it, and nothing runs and no lock changes. This is checked after push access, for the verbs that need it, and before the commenter's link or capabilities are read, so a linked commenter gets the same reply.
 
 To decide what looks like a flag, Terrapod first reads the text the way it renders: compatibility forms are folded (`Ｗ`, `Ⓦ`, `🅦`, `𝐖` read as `W`), invisible characters (zero-width and bidi controls, combining marks, Hangul fillers) are dropped, every Unicode space or line separator reads as a space, and every dash reads as a dash. "Dash" means every Unicode dash (category Pd: hyphen, en and em dash, the fullwidth, small and vertical forms...) plus the soft hyphen, the minus signs (`−`, `⁻`, `₋`, `➖`, `˗`), horizontal bars and lines (`─`, `━`, `⎯`, `╴`, `¯`, `‾`, `ˉ`, `⁃`) and the Japanese prolonged-sound marks `ー` / `ｰ`. The CJK characters `一` and `ㅡ` count only when directly followed by `W` or `workspace`, because they are ordinary letters in Chinese and Korean text. Then:
 
@@ -428,6 +443,102 @@ Only comments written **after** Terrapod starts tracking a PR are acted on. A
 command posted before then — while the App was still missing the Issues
 permission, say, or before the workspace was `apply_then_merge` — is not
 replayed when tracking begins.
+
+### Overriding a gate from the pull request
+
+`terrapod override` releases the soft-failed gates holding a pull request's runs,
+so a reviewer can accept a finding without leaving the pull request. Typed alone it
+acts on **every** apply-then-merge workspace the PR affects, the same scope as
+`terrapod apply`; `-W <workspace>` scopes it to one. Anything after the command and
+its flag is an optional reason:
+
+```
+terrapod override false positive, see ticket 42
+terrapod override -W prod-network accepted for this release
+```
+
+On each workspace it acts on the workspace's latest run for the pull request, and
+only when that run is at the pull request's current head commit as the provider
+reports it. It overrides every gate holding the run that the commenter may
+override, through the same code as the run page's override buttons, and the run
+moves on at once. The `policy` commit status turns green on the next status post
+once no affected workspace is still held, so a partial override leaves it red:
+
+- a mandatory **policy set**, an enforced **security scan** or a mandatory **AI
+  policy gate** needs `run:override` on the workspace;
+- failed **post-plan run tasks** need `run-task:manage`;
+- a failed **pre-plan or pre-apply run task** is final and is never overridden; the
+  reply says so.
+
+Who may use it:
+
+- **Only a [linked](#linking-your-vcs-identity) account, always.** It is checked
+  against the linked Terrapod user's capabilities at the time of the command, within
+  the link's pin, whatever `vcs.require_identity_mapping_for_commands` says. An
+  unlinked account is refused with a reply naming the account.
+- **Push access is not needed.** Whoever reviews a policy finding often has no write
+  access to the repository, and the capability check is the authorization here. A
+  link is a delegation its owner declared, so an account can only ever do what its
+  Terrapod user may.
+- **Not the pull request's author**, unless `api.config.vcs.allow_author_override`
+  is `true` (default `false`). The author is the account that opened the pull
+  request, by its numeric id, **or any other account linked to the same Terrapod
+  user**, so a second linked account does not get round it. That is all it checks.
+  It does not look at who pushed the commits, so someone who pushes to a colleague's
+  pull request can override it; and an account nobody has linked cannot be tied to
+  anyone, so a pull request opened from an unlinked second account can be overridden
+  from a linked one. Required reviews in branch protection are the control for
+  those. If the provider cannot say who opened the pull request, or at which commit
+  it stands, nothing is overridden; with `allow_author_override: true` only the
+  commit is needed, since the opener no longer matters. The rule covers this
+  command only; an override in the UI or through the API is unchanged.
+- **Anyone who can comment can try it.** `vcs.require_push_permission_for_commands`
+  does not apply to this command, so on a public repository any account can draw
+  the refusal reply and a 👎, as any refused command can. A refusal before the
+  commenter is known to be a linked account writes nothing to the audit log.
+
+What you get back: 👍 when at least one gate was overridden, 👎 otherwise, and one
+reply naming, per workspace, what was overridden on which run and commit, and why
+anything else was not (a capability that is missing, a final failure, a newer
+commit, or nothing to override). If a gate was released but the run could not be
+moved on, the reply says so ("released …, but the run did not move on") rather
+than reporting that nothing happened. The reason is shown on a line of its own:
+
+```
+**Terrapod** override by the GitHub account `@octocat` (id `583231`), acting as its linked Terrapod user within the link's pinned roles:
+
+- `prod-network`: overrode `policy` on run `run-0192f3…` at `2c91f4e`; the run is now `planned`
+- `prod-data`: `policy` needs `run:override`
+
+Reason: `false positive, see ticket 42`
+```
+
+The reason is cleaned before it is used: backticks, `@` (so it cannot mention
+anyone), line breaks and control characters are removed, and it is cut at 200
+characters. It is shown in the reply and in the [status comment](#status-comment),
+and written to the `run.override` [audit row](audit-logging.md) with the gates, the
+run, the commit, the pull request and the four actor fields (`actor-type`
+`vcs_user`, `actor-login`, `actor-id`, and the linked user's `actor-email`). It is
+not stored anywhere else. The gate itself records the linked user's email as
+`overridden-by`, as an override from the run page does. The audit log gets an
+`override` row for each workspace that was overridden or refused; a workspace with
+nothing to override, or no run for the pull request, gets none.
+
+The `-W` flag, the reason and every line below the command are read by the same
+rule as `plan`, `apply` and `unlock` (see
+[A flag Terrapod cannot read is refused](#pr-comment-vocabulary)): a `-W` Terrapod
+cannot read is refused with a usage reply rather than read as "every workspace", and
+so is any word in the reason that starts with a dash (`ok -ish`). A dash inside a word
+(`pre-prod`) or with spaces around it (`reviewed — fine`, `- fine`) is just text. The
+refusal writes no audit row.
+
+**Give the command its own comment, with the reason on the same line.** The reason
+is the rest of the command line only; lines below it are never part of the reason,
+but they are read for flags to the end of the comment, fenced code blocks included.
+So a reason continued on a second line is dropped, and a comment that also quotes a
+Terrapod reply (which shows `-W <workspace>`), the status comment's hint, or a
+`terrapod apply -W prod` line below the command is refused as a whole. An edited
+`terrapod override` comment is never acted on; post a new one.
 
 ## Command acknowledgement
 
@@ -825,7 +936,21 @@ Project / Group access tokens need `api` scope (the existing requirement covers 
 
 **Stale plan after a sibling apply** — `terrapod plan` to replan against the new state, then `terrapod apply`.
 
-**A commit status that stays "Blocked by …"** — the plan finished and a post-plan gate is holding the run: a mandatory run task, a mandatory policy set, an enforced security scan, or the AI policy gate. The status names which. Override it from the run's matching tab, or discard the run. The check stays unmet meanwhile, so the PR cannot merge past it.
+**A commit status that stays "Blocked by …"** — the plan finished and a post-plan gate is holding the run: a mandatory run task, a mandatory policy set, an enforced security scan, or the AI policy gate. The status names which. Override it from the run's matching tab, comment [`terrapod override`](#overriding-a-gate-from-the-pull-request) from a linked account, or discard the run. The check stays unmet meanwhile, so the PR cannot merge past it.
+
+**`terrapod override` answers "… is not linked to a Terrapod user"** — the command acts only for a [linked](#linking-your-vcs-identity) account. Link the VCS account it names, then comment again.
+
+**`terrapod override` answers "… needs `run:override`"** (or `run-task:manage`) — the linked user's roles, within the link's pin, do not include that capability on the named workspace. Ask for a role that does, or have someone who holds one comment.
+
+**`terrapod override` answers "… opened this pull request"** — the commenter's account, or another account linked to the same Terrapod user, opened the pull request, and `api.config.vcs.allow_author_override` is `false`. Ask a reviewer.
+
+**`terrapod override` answers "a newer commit is being evaluated"** — the workspace's latest run is for an older commit than the pull request's head. The new commit's run evaluates its gates afresh; override that one once it is held.
+
+**`terrapod override` answers "released …, but the run did not move on"** — the gate was overridden and recorded, and moving the run on failed afterwards. Check the run; the reconciler normally picks a released run up on its next pass.
+
+**`terrapod override` answers "This command was not run: Terrapod could not read …"** — the `-W` flag, or a word in the reason, is flag-shaped and could not be read (a typographic or fullwidth dash, quotes or brackets around it, text glued to the name, a reason word such as `-ish`, or a `-W` anywhere below the command, including a quoted Terrapod reply or a code block). Retype the flag with a plain `-`, write the reason on the command line without a dash starting a word, and post the command in a comment of its own. See [PR comment vocabulary](#pr-comment-vocabulary).
+
+**`terrapod override` answers "nothing to override"** — no gate holds the run: it was already overridden, it never failed one, or it is still running. Read the workspace's block in the status comment.
 
 **"No changes — nothing to apply"** — the plan found nothing to do, so no apply was launched. The run still reaches `applied` because it is complete, not because anything was applied.
 

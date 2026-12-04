@@ -661,7 +661,8 @@ class TestApplyPromptRespectsGates:
             ]
         )
         assert "Comment `terrapod apply` to apply `clean`." in out
-        assert "`blocked`" not in out.split("</details>")[-1]
+        apply_lines = [ln for ln in out.splitlines() if "terrapod apply" in ln]
+        assert apply_lines and all("`blocked`" not in ln for ln in apply_lines)
 
 
 class TestRefreshForRun:

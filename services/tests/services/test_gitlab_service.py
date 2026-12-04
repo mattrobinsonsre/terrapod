@@ -724,3 +724,47 @@ class TestGetUserByUsername:
             await get_user_by_username(_mock_conn(), "alice")
 
         assert client.request.await_count == 1
+
+
+class TestMergeRequestAuthor:
+    """The author's immutable numeric id, which the override path compares."""
+
+    @staticmethod
+    def _mr(author):
+        r = MagicMock()
+        r.status_code = 200
+        r.raise_for_status = MagicMock()
+        r.json = MagicMock(
+            return_value={
+                "iid": 7,
+                "sha": "a" * 40,
+                "source_branch": "feat",
+                "target_branch": "main",
+                "title": "t",
+                "source_project_id": 1,
+                "target_project_id": 1,
+                "author": author,
+            }
+        )
+        return r
+
+    @pytest.mark.asyncio
+    @patch("terrapod.services.gitlab_service._gitlab_request")
+    async def test_the_author_id_is_read_as_a_string(self, req):
+        from terrapod.services.gitlab_service import get_pull_request
+
+        req.return_value = self._mr({"username": "octocat", "id": 77})
+
+        mr = await get_pull_request(_mock_conn(), "grp", "proj", 7)
+
+        assert (mr.author_login, mr.author_user_id) == ("octocat", "77")
+        assert req.await_args.args[1].endswith("/merge_requests/7")
+
+    @pytest.mark.asyncio
+    @patch("terrapod.services.gitlab_service._gitlab_request")
+    async def test_a_missing_author_is_empty_not_invented(self, req):
+        from terrapod.services.gitlab_service import get_pull_request
+
+        req.return_value = self._mr(None)
+
+        assert (await get_pull_request(_mock_conn(), "grp", "proj", 7)).author_user_id == ""

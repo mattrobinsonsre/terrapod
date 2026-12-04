@@ -182,6 +182,7 @@ async def github_webhook(request: Request) -> Response:
                 "actor_user_id": str((comment.get("user") or {}).get("id", "")),
                 # The editor on an `edited` event, which may not be the author.
                 "sender_user_id": str((body.get("sender") or {}).get("id", "")),
+                "edited": action == "edited",
                 "body": comment.get("body") or "",
             },
             dedup_key=f"vcs_cmd:{conn.id}:{full_name}:{pr_number}:{comment.get('id')}",

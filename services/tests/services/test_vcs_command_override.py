@@ -1,0 +1,748 @@
+"""`terrapod override` from a pull-request comment.
+
+The real `gate_override_service.override` runs, with its row lock, gate reads and
+per-gate writes mocked, so its capability filter is the one under test here. The
+provider is faked at the dispatcher's `_pull_request` seam; the integration file
+drives the real rows.
+"""
+
+import re
+import uuid
+from contextlib import ExitStack, asynccontextmanager
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
+from terrapod.auth import capabilities as cap
+from terrapod.services import gate_override_service as gos
+from terrapod.services import vcs_command_dispatcher as disp
+from terrapod.services import vcs_command_parser
+from terrapod.services.vcs_command_parser import parse
+from terrapod.services.vcs_identity_service import Commenter
+from tests.services.test_vcs_command_flag_refusal import (
+    _GENERATED,
+    _MALFORMED_TAILS,
+    _MORE_MALFORMED,
+)
+from tests.services.test_vcs_command_stray_flag import (
+    _ALLOWED_BODIES,
+    _ALLOWED_TAILS,
+    _NEXT_LINE_BODIES,
+    _REFUSED_TAILS,
+)
+from tests.services.test_vcs_command_stray_flag_canonical import (
+    _NO_DASH,
+    _NOW_REFUSED,
+    _POSITIONS,
+    _PROSE,
+    _PROSE_BELOW,
+    _SEPARATORS,
+    _W_FORMS,
+    _WRAPPERS,
+    _is_the_valid_ascii_form,
+)
+
+HEAD = "a" * 40
+OLD = "b" * 40
+CONN_ID = uuid.uuid4()
+ALICE = SimpleNamespace(email="alice@example.com")
+OVERRIDE = frozenset({cap.RUN_READ, cap.RUN_OVERRIDE})
+POLICY_HELD = (("policy",), ())
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+
+
+def _conn():
+    return SimpleNamespace(id=CONN_ID, provider="github", server_url="")
+
+
+def _sess():
+    return SimpleNamespace(
+        id=uuid.uuid4(),
+        vcs_connection_id=CONN_ID,
+        repo="org/repo",
+        pr_number=7,
+        state="open",
+        head_sha=HEAD,
+    )
+
+
+def _ws(name="prod"):
+    return SimpleNamespace(
+        id=uuid.uuid4(),
+        name=name,
+        vcs_repo_url="https://github.com/org/repo",
+        vcs_workflow="apply_then_merge",
+    )
+
+
+def _run(sha=HEAD, status="planning"):
+    return SimpleNamespace(
+        id=uuid.uuid4(), vcs_commit_sha=sha, status=status, vcs_pull_request_number=7
+    )
+
+
+def _pr(author="9999", head=HEAD):
+    return SimpleNamespace(author_user_id=author, head_sha=head, from_fork=False)
+
+
+def _db():
+    db = AsyncMock()
+    nested = MagicMock()
+    nested.__aenter__ = AsyncMock(return_value=nested)
+    nested.__aexit__ = AsyncMock(return_value=False)
+    db.begin_nested = MagicMock(return_value=nested)
+    return db
+
+
+async def _override(
+    body,
+    names=("prod",),
+    *,
+    principal=ALICE,
+    linked=None,
+    caps=None,
+    runs=None,
+    holding=None,
+    pr="default",
+    author_email=None,
+    allow_author=False,
+    require_mapping=False,
+    uid="4242",
+):
+    """`_route` for `body` over workspaces `names`; per-name `caps`, `runs`, `holding`."""
+    candidates = [_ws(n) for n in names]
+    caps = caps if caps is not None else dict.fromkeys(names, OVERRIDE)
+    runs = runs if runs is not None else {n: _run() for n in names}
+    holding = holding if holding is not None else dict.fromkeys(names, POLICY_HELD)
+    by_id = {runs[n].id: n for n in runs if runs[n] is not None}
+
+    async def _complete(db, run):
+        run.status = "planned"
+        return run
+
+    with ExitStack() as stack:
+        enter = stack.enter_context
+        enter(
+            patch.object(
+                disp,
+                "_commenter_for",
+                AsyncMock(
+                    return_value=Commenter(
+                        principal=principal,
+                        linked=principal is not None if linked is None else linked,
+                    )
+                ),
+            )
+        )
+        live = AsyncMock(side_effect=lambda db, p, ws: frozenset(caps[ws.name]))
+        enter(
+            patch(
+                "terrapod.services.workspace_rbac_service.resolve_workspace_capabilities_for", live
+            )
+        )
+        enter(patch.object(gos, "resolve_workspace_capabilities_for", live))
+        enter(
+            patch.object(
+                disp,
+                "_latest_pr_run",
+                AsyncMock(side_effect=lambda db, ws, number: runs.get(ws.name)),
+            )
+        )
+        pull = enter(
+            patch.object(
+                disp, "_pull_request", AsyncMock(return_value=_pr() if pr == "default" else pr)
+            )
+        )
+        enter(patch.object(disp, "_linked_email", AsyncMock(return_value=author_email)))
+        lock = enter(patch.object(gos, "_lock", AsyncMock(side_effect=lambda db, run: run)))
+        enter(
+            patch.object(
+                gos, "_holding", AsyncMock(side_effect=lambda db, run: holding[by_id[run.id]])
+            )
+        )
+        one = enter(patch.object(gos, "_override_one", AsyncMock(return_value=(object(), True))))
+        enter(patch.object(gos.run_service, "complete_plan", AsyncMock(side_effect=_complete)))
+        added = enter(patch.object(gos.audit_service, "add_audit_events", MagicMock()))
+        reply = enter(patch.object(disp, "_post_reply", AsyncMock()))
+        audit = enter(patch.object(disp, "log_vcs_action", AsyncMock()))
+        enter(patch.object(disp, "enqueue_trigger", AsyncMock()))
+        enter(patch("terrapod.config.settings.vcs.allow_author_override", allow_author))
+        enter(
+            patch(
+                "terrapod.config.settings.vcs.require_identity_mapping_for_commands",
+                require_mapping,
+            )
+        )
+        accepted = await disp._route(
+            _db(), parse(body), _conn(), _sess(), candidates, "octocat", uid
+        )
+    return SimpleNamespace(
+        accepted=accepted,
+        replies=[c.args[2] for c in reply.await_args_list],
+        audit={c.kwargs["workspace_id"]: c.kwargs for c in audit.await_args_list},
+        statuses=sorted(c.kwargs["status_code"] for c in audit.await_args_list),
+        overridden=[(by_id[c.args[1].id], c.args[3]) for c in one.await_args_list],
+        locked=lock.await_count,
+        audit_rows=[e for c in added.call_args_list for e in c.args[1]],
+        pull=pull,
+        runs=runs,
+    )
+
+
+def _assert_usage(out):
+    """The shared refusal: one usage reply, nothing locked or overridden, no audit row."""
+    (body,) = out.replies
+    assert body.startswith("This command was not run"), body
+    assert out.locked == 0 and out.overridden == [] and out.statuses == []
+    assert out.accepted is False
+
+
+def _no_leak(replies):
+    for body in replies:
+        assert not _EMAIL.search(body), body
+        assert parse(body) is None, body
+        for line in body.splitlines():
+            assert not line.lstrip().lower().startswith("terrapod"), line
+
+
+class TestBareOverrideCoversEveryWorkspace:
+    async def test_every_held_workspace_is_released_and_the_reply_says_what_was_done(self):
+        out = await _override("terrapod override", ("net", "app"))
+
+        assert out.overridden == [("net", "policy"), ("app", "policy")]
+        assert out.accepted is True
+        (body,) = out.replies
+        assert "`@octocat`" in body and "`4242`" in body
+        assert "`net`" in body and "`app`" in body and "`policy`" in body
+        assert f"`{HEAD[:7]}`" in body
+        assert f"run-{out.runs['net'].id}" in body
+        assert "Reason" not in body
+        assert out.statuses == [200, 200]
+        _no_leak(out.replies)
+
+    async def test_the_service_is_told_who_and_from_where(self):
+        out = await _override("terrapod override -W prod looks fine")
+
+        (row,) = out.audit_rows
+        assert (row["actor_email"], row["actor_type"], row["origin"]) == (
+            "alice@example.com",
+            "vcs_user",
+            "pr_comment",
+        )
+        assert (row["actor_login"], row["actor_id"]) == ("octocat", "4242")
+        assert "looks fine" in row["detail"]
+        assert "Reason: `looks fine`" in out.replies[0]
+
+    async def test_a_workspace_flag_scopes_the_command_to_one(self):
+        workspaces = [_ws("prod"), _ws("dev")]
+        sess_res = MagicMock(scalar_one_or_none=MagicMock(return_value=_sess()))
+        ws_res = MagicMock(scalars=MagicMock(return_value=MagicMock(all=lambda: workspaces)))
+        db = AsyncMock()
+        db.get = AsyncMock(return_value=_conn())
+        db.execute = AsyncMock(side_effect=[sess_res, ws_res])
+
+        @asynccontextmanager
+        async def _cm():
+            yield db
+
+        with patch.multiple(
+            disp,
+            get_db_session=MagicMock(return_value=_cm()),
+            _react=AsyncMock(return_value=1),
+            _unreact=AsyncMock(),
+            _route=AsyncMock(return_value=True),
+            _actor_push_access=AsyncMock(return_value=False),
+        ):
+            await disp.handle_vcs_comment_dispatch(
+                {
+                    "connection_id": str(CONN_ID),
+                    "repo": "org/repo",
+                    "pr_number": 7,
+                    "comment_id": "99",
+                    "actor_login": "octocat",
+                    "actor_user_id": "4242",
+                    "body": "terrapod override -W prod",
+                }
+            )
+            routed = disp._route.await_args
+            push = disp._actor_push_access.await_count
+
+        assert [ws.name for ws in routed.args[4]] == ["prod"]
+        assert push == 0, "a linked reviewer does not also need push access to override"
+
+
+class TestWhoMayOverride:
+    @pytest.mark.parametrize("key", [False, True])
+    async def test_an_unlinked_commenter_is_refused_whatever_the_key(self, key):
+        out = await _override("terrapod override", principal=None, require_mapping=key)
+
+        assert out.locked == 0 and out.overridden == []
+        assert out.accepted is False
+        (body,) = out.replies
+        assert "`@octocat`" in body and "`4242`" in body and "not linked" in body
+        assert "settings" in body and "#linking-your-vcs-identity" in body
+        assert "/settings/vcs-identities" not in body, "that page may not exist yet"
+        # Anyone can comment and override needs no push access, so no audit rows.
+        assert out.statuses == []
+        _no_leak(out.replies)
+
+    async def test_an_unlinked_commenter_writes_no_row_however_many_workspaces(self):
+        out = await _override("terrapod override", ("a", "b", "c"), principal=None)
+
+        assert out.statuses == [] and len(out.replies) == 1
+
+    async def test_an_unattributable_commenter_writes_no_row_either(self):
+        with patch.object(disp, "_commenter_for", AsyncMock(side_effect=RuntimeError("db"))):
+            with (
+                patch.object(disp, "_post_reply", AsyncMock()) as reply,
+                patch.object(disp, "log_vcs_action", AsyncMock()) as audit,
+                patch.object(disp, "enqueue_trigger", AsyncMock()),
+            ):
+                accepted = await disp._route(
+                    _db(),
+                    parse("terrapod override"),
+                    _conn(),
+                    _sess(),
+                    [_ws(), _ws("b")],
+                    "octocat",
+                    "4242",
+                )
+        assert accepted is False
+        assert "could not" in reply.await_args.args[2]
+        audit.assert_not_awaited()
+
+    async def test_a_link_whose_owner_is_inactive_is_refused(self):
+        out = await _override("terrapod override", principal=None, linked=True)
+
+        assert out.overridden == [] and out.accepted is False
+        assert "not active" in out.replies[0]
+
+    async def test_linked_without_run_override_is_refused_with_the_capability_named(self):
+        out = await _override("terrapod override", caps={"prod": {cap.RUN_READ}})
+
+        assert out.overridden == []
+        assert out.accepted is False
+        assert "`run:override`" in out.replies[0]
+        assert out.statuses == [403]
+        _no_leak(out.replies)
+
+    async def test_a_post_plan_task_needs_run_task_manage(self):
+        held = {"prod": (("run-task",), ())}
+        refused = await _override("terrapod override", holding=held)
+        allowed = await _override(
+            "terrapod override",
+            holding=held,
+            caps={"prod": OVERRIDE | {cap.RUN_TASK_MANAGE}},
+        )
+
+        assert refused.overridden == [] and "`run-task:manage`" in refused.replies[0]
+        assert allowed.overridden == [("prod", "run-task")]
+
+    async def test_a_partial_refusal_releases_only_what_the_actor_may_release(self):
+        out = await _override(
+            "terrapod override",
+            ("mine", "theirs"),
+            caps={"mine": OVERRIDE, "theirs": {cap.RUN_READ}},
+        )
+
+        assert out.overridden == [("mine", "policy")]
+        assert out.accepted is True
+        (body,) = out.replies
+        assert "`theirs`" in body and "`run:override`" in body
+        assert out.statuses == [200, 403]
+
+    async def test_a_gate_held_alongside_one_the_actor_lacks_is_overridden_and_the_rest_named(
+        self,
+    ):
+        out = await _override("terrapod override", holding={"prod": (("run-task", "policy"), ())})
+
+        assert out.overridden == [("prod", "policy")]
+        assert "`run-task:manage`" in out.replies[0]
+
+
+class TestWhichRunIsOverridden:
+    async def test_a_run_at_an_older_commit_is_refused_as_stale(self):
+        out = await _override("terrapod override", runs={"prod": _run(sha=OLD)})
+
+        assert out.locked == 0 and out.overridden == []
+        assert out.accepted is False
+        assert "newer commit" in out.replies[0]
+        assert out.statuses == [403]
+
+    async def test_the_providers_head_decides_staleness_not_the_session(self):
+        out = await _override("terrapod override", pr=_pr(head=OLD))
+
+        assert out.overridden == []
+        assert "newer commit" in out.replies[0]
+
+    async def test_a_run_not_held_at_a_gate_has_nothing_to_override(self):
+        out = await _override("terrapod override", holding={"prod": ((), ())})
+
+        assert out.overridden == []
+        assert out.accepted is False
+        assert "nothing to override" in out.replies[0]
+        assert out.statuses == [], "doing nothing is not audited as a 200"
+
+    async def test_already_overridden_is_a_no_op(self):
+        # `_lock` re-reads; an overridden run is no longer held, so `_holding` finds nothing.
+        out = await _override(
+            "terrapod override", runs={"prod": _run(status="planned")}, holding={"prod": ((), ())}
+        )
+
+        assert out.overridden == [] and out.audit_rows == []
+        assert "nothing to override" in out.replies[0]
+
+    async def test_a_workspace_with_no_run_for_the_pr_has_nothing_to_override(self):
+        out = await _override("terrapod override", runs={"prod": None})
+
+        assert out.locked == 0
+        assert "nothing to override" in out.replies[0]
+        assert out.statuses == []
+
+    async def test_only_workspaces_acted_on_or_refused_are_audited(self):
+        out = await _override(
+            "terrapod override",
+            ("held", "idle", "stale", "none"),
+            runs={"held": _run(), "idle": _run(), "stale": _run(sha=OLD), "none": None},
+            holding={"held": POLICY_HELD, "idle": ((), ()), "stale": POLICY_HELD},
+        )
+
+        assert out.statuses == [200, 403]
+
+    async def test_a_provider_that_names_no_head_commit_refuses(self):
+        out = await _override("terrapod override", pr=_pr(head=""))
+
+        assert out.locked == 0 and out.overridden == []
+        assert out.accepted is False
+        assert "could not" in out.replies[0]
+
+    async def test_a_final_failure_is_reported_and_never_overridden(self):
+        out = await _override(
+            "terrapod override",
+            runs={"prod": _run(status="planned")},
+            holding={"prod": ((), ("run-task",))},
+            caps={"prod": OVERRIDE | {cap.RUN_TASK_MANAGE}},
+        )
+
+        assert out.overridden == []
+        assert out.accepted is False
+        assert "final" in out.replies[0]
+        assert out.statuses == [403]
+
+
+class TestThePullRequestsAuthor:
+    async def test_the_author_may_not_override_their_own_pr(self):
+        out = await _override("terrapod override", pr=_pr(author="4242"))
+
+        assert out.locked == 0 and out.overridden == []
+        assert out.accepted is False
+        assert "opened this pull request" in out.replies[0]
+        assert out.statuses == [403]
+        _no_leak(out.replies)
+
+    async def test_a_second_account_linked_to_the_same_user_is_the_author_too(self):
+        out = await _override(
+            "terrapod override", pr=_pr(author="9999"), author_email="Alice@Example.com"
+        )
+
+        assert out.overridden == []
+        assert "opened this pull request" in out.replies[0]
+        assert out.pull.await_count == 1
+
+    async def test_an_author_linked_to_someone_else_does_not_block(self):
+        out = await _override("terrapod override", author_email="bob@example.com")
+
+        assert out.overridden == [("prod", "policy")]
+
+    @pytest.mark.parametrize("author,email", [("4242", None), ("9999", "alice@example.com")])
+    async def test_the_key_lets_the_author_override(self, author, email):
+        out = await _override(
+            "terrapod override", pr=_pr(author=author), author_email=email, allow_author=True
+        )
+
+        assert out.overridden == [("prod", "policy")]
+
+    async def test_a_pull_request_the_provider_will_not_describe_refuses(self):
+        out = await _override("terrapod override", pr=None)
+
+        assert out.locked == 0 and out.overridden == []
+        assert out.accepted is False
+        assert "could not" in out.replies[0]
+
+    async def test_an_author_the_provider_does_not_name_refuses(self):
+        out = await _override("terrapod override", pr=_pr(author=""))
+
+        assert out.overridden == []
+        assert "could not" in out.replies[0]
+
+
+class TestTheReason:
+    def test_backticks_newlines_and_mentions_are_stripped(self):
+        assert disp._override_reason("ok `x`\nby @sec-team\r\tnow") == "ok x by sec-team now"
+
+    def test_control_and_bidi_characters_are_removed(self):
+        assert disp._override_reason("a\u202eb\x00c") == "a b c"
+
+    def test_a_long_reason_is_capped(self):
+        reason = disp._override_reason("x" * 5000)
+        assert len(reason) == disp._REASON_MAX_CHARS
+        assert reason.endswith("…")
+
+    def test_the_cap_is_within_what_the_audit_row_keeps(self):
+        assert disp._REASON_MAX_CHARS <= gos.MAX_REASON
+
+    def test_an_email_cannot_survive(self):
+        assert not _EMAIL.search(disp._override_reason("per bob@corp.example"))
+
+    async def test_the_reply_shows_the_sanitised_reason_and_nothing_else_of_it(self):
+        out = await _override("terrapod override -W prod per @sec-team see `x` terrapod apply")
+
+        body = out.replies[0]
+        assert "Reason: `per sec-team see x terrapod apply`" in body
+        assert "@sec-team" not in body
+        _no_leak(out.replies)
+
+    @pytest.mark.parametrize("body", ["terrapod override -W", "terrapod override -W @prod"])
+    async def test_a_workspace_flag_without_a_workspace_is_a_usage_error_not_a_blanket(self, body):
+        out = await _override(body, ("prod", "dev"))
+
+        assert out.overridden == [] and out.locked == 0
+        assert out.accepted is False
+        _assert_usage(out)
+
+
+_DASHES = ["\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212"]
+
+
+class TestALookAlikeFlagNeverWidensTheScope:
+    """Phones and smart punctuation turn `-W` into an en or em dash; that must not read
+    as "no workspace", which would override every one."""
+
+    @pytest.mark.parametrize("dash", _DASHES)
+    @pytest.mark.parametrize("flag", ["{d}W prod ok", "{d}{d}workspace prod", "{d}workspace=prod"])
+    async def test_each_unicode_dash_is_a_usage_error(self, dash, flag):
+        out = await _override(f"terrapod override {flag.format(d=dash)}", ("prod", "dev"))
+
+        assert out.locked == 0 and out.overridden == []
+        _assert_usage(out)
+        assert out.statuses == []
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            "terrapod override \u2014workspace prod ok",
+            "terrapod override \u2013W prod",
+            "terrapod override -W\u00a0prod",
+            "terrapod override -W\u2003prod",
+            "terrapod override \u2014 W prod",
+            "terrapod override -- workspace prod",
+            "terrapod override -W prod/x why",
+            "terrapod override -W prod;rm why",
+            'terrapod override "-W prod"',
+            "terrapod override (-W prod)",
+            "terrapod override ---W prod",
+            "terrapod override \uff0dW prod",
+            "terrapod override \ufe63W prod",
+            "terrapod override \ufe58W prod",
+            "terrapod override \u2e3aW prod",
+            "terrapod override \u2e3bW prod",
+            "terrapod override \uff0d\uff0dworkspace prod",
+            "terrapod override \ufe63-workspace=prod",
+            "terrapod override ok (\u2014W prod)",
+            "terrapod override -W prod,stage",
+            "terrapod override ok -ish",
+        ],
+    )
+    async def test_named_look_alikes_are_usage_errors(self, body):
+        out = await _override(body, ("prod", "dev"))
+
+        assert out.locked == 0 and out.overridden == []
+        _assert_usage(out)
+
+    async def test_a_dash_in_prose_is_still_a_reason(self):
+        out = await _override("terrapod override reviewed \u2014 looks fine")
+
+        assert out.overridden == [("prod", "policy")]
+        assert "Reason: `reviewed \u2014 looks fine`" in out.replies[0]
+
+    @pytest.mark.parametrize(
+        "reason", ["pre-prod is ready", "- fine", "reviewed \u2014 ok", "re-run, ok", "a - b"]
+    )
+    async def test_ordinary_prose_with_dashes_is_allowed(self, reason):
+        out = await _override(f"terrapod override {reason}")
+
+        assert out.overridden == [("prod", "policy")], reason
+
+    def test_override_uses_the_shared_rule_and_its_dash_set(self):
+        """One rule for every verb: the parser's, not a copy in the dispatcher."""
+        for ch in ("-", "\u2010", "\u2014", "\u2212", "\ufe58", "\ufe63", "\uff0d", "\u2e3a"):
+            assert ch in vcs_command_parser.DASHES, hex(ord(ch))
+        assert vcs_command_parser.find_stray_flag("pre-prod is ready") is None
+        assert vcs_command_parser.find_stray_flag('"-W prod"') == '"-W'
+        for name in ("_has_stray_flag", "_STRAY_FLAG", "_dash_chars", "_OVERRIDE_USAGE_BODY"):
+            assert not hasattr(disp, name), name
+
+    async def test_a_trailing_comma_at_the_end_is_allowed(self):
+        out = await _override("terrapod override -W prod,")
+
+        assert out.overridden == [("prod", "policy")]
+
+    async def test_a_comma_may_follow_the_workspace(self):
+        out = await _override("terrapod override -W prod, reviewed")
+
+        assert out.overridden == [("prod", "policy")]
+        assert "Reason: `reviewed`" in out.replies[0]
+
+
+class TestAnEditedOverrideIsNotActedOn:
+    async def test_an_edited_webhook_event_is_dropped_before_anything_happens(self):
+        with patch.multiple(
+            disp,
+            get_db_session=MagicMock(),
+            _react=AsyncMock(),
+            _route=AsyncMock(),
+        ):
+            await disp.handle_vcs_comment_dispatch(
+                {
+                    "connection_id": str(CONN_ID),
+                    "repo": "org/repo",
+                    "pr_number": 7,
+                    "comment_id": "99",
+                    "actor_login": "octocat",
+                    "actor_user_id": "4242",
+                    "sender_user_id": "4242",
+                    "edited": True,
+                    "body": "terrapod override",
+                }
+            )
+            assert disp._route.await_count == 0
+            assert disp._react.await_count == 0
+            assert disp.get_db_session.call_count == 0
+
+
+#: The shared rule's allowed prose (its flag-refusal test), with the workspace it scopes to.
+_PROSE_ALLOWED = [
+    ("-W prod please", "prod"),
+    ("-W prod, thanks", "prod"),
+    ("now -- thanks", None),
+    ("- looks good", None),
+    ("when pre-prod is ready", None),
+    ("after the non-breaking change lands", None),
+    ("it costs -5% and -1 point", None),
+    ("(-) (--) ---", None),
+    ("# please", None),
+    ("e-mail me: a-b@example.com", None),
+    ("--workspace=prod then wait", "prod"),
+    ("because reasons --workspace prod", "prod"),
+    ("-W prod.v2_x-1", "prod.v2_x-1"),
+    ("-W prod, then wait", "prod"),
+    ("-W prod,", "prod"),
+    ("reviewed \u2014 ok", None),
+    ("reviewed \u2013 ok -W prod", "prod"),
+    ("it works now\u2014thanks", None),
+    ("\u2014 thanks", None),
+    ("-- thanks -W prod", "prod"),
+    ("(see the pre-prod notes)", None),
+    ('"pre-prod" is ready', None),
+    ("-- \u2014 -", None),
+    ("reviewed \u2014 looks fine", None),
+    ("re-run, ok", None),
+    ("a - b", None),
+    ("- fine", None),
+    ("-W prod, reviewed", "prod"),
+    ("-1 or -5% or (-)", None),
+]
+
+_SHARED_REFUSED = sorted(
+    {f"terrapod override {t}" for t in _REFUSED_TAILS + _GENERATED + _MORE_MALFORMED}
+    | {f"terrapod override {t}" for t, _ in _MALFORMED_TAILS}
+    | {b.format(verb="override") for b in _NEXT_LINE_BODIES}
+    | {f"terrapod override{t}" for t in _NOW_REFUSED}
+)
+_SHARED_ALLOWED = sorted(
+    {(f"terrapod override {t}", ws) for t, ws in _ALLOWED_TAILS + _PROSE_ALLOWED}
+    | {
+        (b.format(verb="override"), "prod" if b.startswith("terrapod {verb} -W prod") else None)
+        for b in _ALLOWED_BODIES
+    }
+    | {(f"terrapod override {t}", None) for t in _PROSE}
+    | {(f"terrapod override\n{t}", None) for t in _PROSE + _PROSE_BELOW}
+    # No dash at all is prose (documented): it overrides every workspace.
+    | {(f"terrapod override{t}", None) for t in _NO_DASH}
+)
+
+
+class TestTheSharedStrayFlagRuleCoversOverride:
+    """Every input the shared rule refuses for plan/apply/unlock is refused for override
+    too, through the real parser and dispatcher, and nothing is released or audited."""
+
+    @pytest.mark.parametrize("body", _SHARED_REFUSED)
+    async def test_refused_with_the_usage_reply(self, body):
+        assert parse(body).usage_error is not None, body
+        _assert_usage(await _override(body, ("prod", "staging")))
+
+    @pytest.mark.parametrize(("body", "workspace"), _SHARED_ALLOWED)
+    async def test_allowed_prose_still_overrides(self, body, workspace):
+        cmd = parse(body)
+        assert (cmd.usage_error, cmd.workspace) == (None, workspace), body
+        out = await _override(body, (workspace or "prod",))
+        assert out.overridden == [(workspace or "prod", "policy")], body
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            "terrapod override reviewed\n-W prod",
+            "terrapod override\n-W prod",
+            "terrapod override ok -ish",
+        ],
+    )
+    async def test_a_flag_on_the_next_line_never_widens_an_override(self, body):
+        _assert_usage(await _override(body, ("prod", "staging")))
+
+    async def test_a_reason_is_the_command_line_only(self):
+        """Lines below are read for flags, never as reason, so a reason must fit on the line."""
+        out = await _override("terrapod override reviewed\nwith the security team")
+
+        assert out.overridden == [("prod", "policy")]
+        assert "Reason: `reviewed`" in out.replies[0]
+        assert "security team" not in out.replies[0]
+
+    @pytest.mark.parametrize(
+        "below",
+        [
+            (
+                "> This command was not run: Terrapod could not read `\u2014W`.\n"
+                "> Retype the command, for example `terrapod apply -W prod`."
+            ),
+            "terrapod apply -W prod",
+            "```\nterraform plan -var x=1\n-W prod\n```",
+            "> - `prod`: `policy` needs `run:override`\n> Comment `terrapod override -W prod`",
+        ],
+        ids=["quoted-usage-reply", "later-command", "fenced-flag", "quoted-status-hint"],
+    )
+    async def test_anything_flag_like_below_the_command_refuses_it(self, below):
+        _assert_usage(await _override(f"terrapod override looks fine\n{below}", ("prod", "dev")))
+
+
+def test_no_combinatorial_variant_widens_an_override():
+    """The shared rule's sweep (positions x wrappers x dashes x W forms x separators),
+    for `override`, at the parser: only the ASCII `-W prod` on the command line scopes."""
+    import itertools
+
+    from terrapod.services.vcs_command_parser import DASHES, WEAK_DASHES
+
+    dashes = sorted(set(DASHES) | set(WEAK_DASHES))
+    checked, widened = 0, []
+    for (position, template), (opener, closer), dash, w, (sep, zw) in itertools.product(
+        _POSITIONS.items(), _WRAPPERS, dashes, _W_FORMS, _SEPARATORS
+    ):
+        x = f"{opener}{dash}{zw}{w}{sep}prod{closer}"
+        c = parse(template.format(verb="override", x=x))
+        checked += 1
+        if _is_the_valid_ascii_form(position, opener, closer, dash, w, sep, zw):
+            assert (c.workspace, c.usage_error) == ("prod", None), ascii(x)
+        elif not (c.usage_error and c.workspace is None):
+            widened.append((position, ascii(x)))
+    assert not widened, widened[:20]
+    assert checked == len(_POSITIONS) * len(_WRAPPERS) * len(dashes) * len(_W_FORMS) * 5

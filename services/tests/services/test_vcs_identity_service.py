@@ -493,6 +493,31 @@ class TestResolvePrincipal:
         db.execute.assert_not_awaited()
 
 
+class TestLinkedEmail:
+    """Who an account is linked to, for the self-override rule: an inactive owner still
+    counts, so a second account cannot get round it by going idle."""
+
+    async def test_it_names_the_linked_user_whether_or_not_they_are_active(self):
+        db = AsyncMock()
+        db.execute.return_value.scalar_one_or_none = MagicMock(return_value=_link())
+        inactive = AsyncMock(return_value=False)
+        with patch(_OWNER_ACTIVE, new=inactive):
+            assert await svc.linked_email(db, _conn(), "583231") == "alice@example.com"
+        inactive.assert_not_awaited()
+
+    async def test_the_same_key_as_the_resolver(self):
+        db = AsyncMock()
+        db.execute.return_value.scalar_one_or_none = MagicMock(return_value=None)
+        assert await svc.linked_email(db, _conn(server_url="https://GHE.example.com"), "42") is None
+        sql = str(db.execute.await_args.args[0].compile(compile_kwargs={"literal_binds": True}))
+        assert "host = 'ghe.example.com'" in sql and "vcs_user_id = '42'" in sql
+
+    async def test_no_id_is_nobody(self):
+        db = AsyncMock()
+        assert await svc.linked_email(db, _conn(), "") is None
+        db.execute.assert_not_awaited()
+
+
 class TestThePinIsACeilingOnCapabilities:
     """Through the real resolver: live roles intersected with the pin."""
 

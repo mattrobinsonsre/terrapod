@@ -1265,8 +1265,8 @@ api:
       # Let a PR's author override the soft-failed gates on their own PR from a
       # `terrapod override` comment. Off refuses: a gate the author can wave
       # through for their own change is not a review. PR-comment path only; API
-      # and UI overrides are unaffected. Not read yet: it takes effect with the
-      # `terrapod override` comment command.
+      # and UI overrides are unaffected. The author is the PR's account, or any
+      # account linked to the same Terrapod user.
       allow_author_override: false
       # Aggregate statuses on every open PR, so branch protection can require a stable
       # name. Require `plan` and `policy` freely; requiring `apply` needs

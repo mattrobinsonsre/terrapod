@@ -668,6 +668,15 @@ _BUILDER_ARGS = {
     "_link_inactive_body": ("github", "octocat", "4242"),
     "_refused_body": ("github", "octocat", "4242", ["`prod` needs `run:apply`"]),
     "_usage_error_body": ("\u2014W",),
+    "_override_not_linked_body": ("github", "octocat", "4242"),
+    "_override_author_body": ("gitlab", "octocat", "4242"),
+    "_override_body": (
+        "github",
+        "octocat",
+        "4242",
+        ["`prod`: overrode `policy` on run `run-1` at `abc1234`"],
+        "terrapod apply now",
+    ),
 }
 
 
