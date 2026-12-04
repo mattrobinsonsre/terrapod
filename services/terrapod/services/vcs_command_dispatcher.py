@@ -50,7 +50,7 @@ from terrapod.auth import capabilities as cap
 from terrapod.db.models import PRSession, Run, VCSConnection, Workspace, now_utc
 from terrapod.db.session import get_db_session
 from terrapod.logging_config import get_logger
-from terrapod.services import run_service
+from terrapod.services import run_service, vcs_provider
 from terrapod.services.audit_service import log_vcs_action
 from terrapod.services.scheduler import enqueue_trigger
 from terrapod.services.vcs_command_parser import Command, parse
@@ -647,10 +647,28 @@ async def handle_vcs_comment_dispatch(payload: dict[str, Any]) -> None:
                 Workspace.vcs_workflow == "apply_then_merge",
             )
         )
+        # `repo_path` equality, not a suffix match. The `endswith` form this
+        # replaces is the defect that helper was written for (#2199), and its
+        # own docstring names both halves: a URL ending `/group/sub/proj`
+        # suffix-matches `sub/proj` AND `group/sub/proj`, so it can select a
+        # workspace in a DIFFERENT repository -- `evilorg/repo` ends with
+        # `org/repo` -- and a workspace configured with the clone URL a
+        # provider hands out, `https://host/acme/infra.git`, does not end with
+        # `acme/infra` at all, so it matched NOTHING and a `terrapod` comment
+        # silently did nothing on it. Four queries were fixed when the helper
+        # landed; this was a fifth, and the one that decides which workspaces a
+        # comment command acts on.
+        #
+        # `repo_path(conn, ...)` rather than `workspace_repo_is(ws, ...)`, which is
+        # the same comparison but reads the connection off `ws.vcs_connection` -- a
+        # relationship this query does not eager-load, so it would answer False for
+        # every candidate and match nothing. The query already constrains to
+        # `conn.id`, so every candidate's connection IS `conn` and there is nothing
+        # to load.
         candidates = [
             ws
             for ws in ws_result.scalars().all()
-            if (ws.vcs_repo_url or "").rstrip("/").endswith(repo)
+            if vcs_provider.repo_path(conn, ws.vcs_repo_url or "") == repo
         ]
         if cmd.workspace:
             candidates = [ws for ws in candidates if ws.name == cmd.workspace]
