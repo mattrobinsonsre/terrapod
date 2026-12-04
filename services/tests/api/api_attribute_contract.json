@@ -57,6 +57,8 @@
     "outcome",
     "overridden-at",
     "overridden-by",
+    "permissions",
+    "permissions.can-override",
     "risk-level",
     "risk-threshold",
     "verdict"
@@ -1263,6 +1265,8 @@
     "outcome",
     "overridden-at",
     "overridden-by",
+    "permissions",
+    "permissions.can-override",
     "severity-threshold",
     "summary"
   ],

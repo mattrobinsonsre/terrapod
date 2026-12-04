@@ -197,7 +197,7 @@ three results are visible without any configuration:
 | if you | then |
 |---|---|
 | do nothing | Terrapod requires nothing on your behalf: only a branch-protection rule you add makes a status block a merge (but see the three visible results above). The per-workspace `terrapod/<workspace>` statuses and the PR comment are unchanged (the comment gains a **Gates** block) |
-| want to gate merges on Terrapod | require `terrapod/plan` and `terrapod/policy`, **never** `terrapod/apply` (it deadlocks `apply_then_merge`). See [Branch protection](vcs-workflows.md#branch-protection) |
+| want to gate merges on Terrapod | require `terrapod/plan` and `terrapod/policy` freely. Requiring `terrapod/apply` needs `api.config.vcs.commit_statuses.apply_is_required_check: true` (GitHub only); without it, requiring that status deadlocks `apply_then_merge`. See [Branch protection](vcs-workflows.md#branch-protection) |
 | want none of this | set `api.config.vcs.commit_statuses.enabled: false`. No aggregate status is posted and nothing that serves them runs (no recording, no Gates block); with `per_workspace` left `true` that is the behaviour before the aggregates existed. Statuses already posted stay on their commits |
 | have a status check list that is long or noisy | set `api.config.vcs.commit_statuses.per_workspace: false` to stop the per-workspace statuses on pull-request runs. Branch-push and module-impact statuses are not affected |
 | use different names | set `api.config.vcs.commit_statuses.plan_name`, `policy_name` and `apply_name`; renaming later leaves the old contexts on old commits |

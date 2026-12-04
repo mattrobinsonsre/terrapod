@@ -57,7 +57,7 @@ def _rfc3339(dt) -> str:
     return serialization.rfc3339_or_empty(dt)
 
 
-def _scan_json(scan) -> dict:
+def _scan_json(scan, *, can_override: bool) -> dict:
     """JSON:API attributes for a SecurityScanResult (kebab-case)."""
     return {
         "id": f"ss-{scan.id}",
@@ -73,6 +73,14 @@ def _scan_json(scan) -> dict:
             "overridden-by": scan.overridden_by,
             "overridden-at": _rfc3339(scan.overridden_at),
             "created-at": _rfc3339(scan.created_at),
+            # `cap.can_override`'s own docstring covers "a policy, scan or
+            # AI-policy gate", and `policy_checks` has emitted this since the
+            # capability existed -- this document did not, so the only thing a
+            # client could gate an override control on was platform admin. That
+            # HIDES a button the API would allow, which is the mirror of the
+            # #1634 defect `lib/run-kinds.ts` was written against: derive from the
+            # caller's own capabilities, and show exactly what the API permits.
+            "permissions": {"can-override": can_override},
         },
     }
 
@@ -116,13 +124,20 @@ async def get_run_security_scan(
     summary = await security_scan_service.run_scan_summary(db, run.id)
     meta: dict = {"summary": summary}
     ws = await db.get(Workspace, run.workspace_id)
+    # `_get_run_for_read` resolves capabilities to check `run:read` and returns only
+    # the run, so they are resolved again here for the override permission -- the
+    # same shape the AI-policy read route uses. One workspace, so this is one query
+    # rather than the per-workspace resolution #1056 forbids.
+    caps = await resolve_workspace_capabilities_for(db, user, ws) if ws else set()
     reason = security_scan_service.scan_not_available_reason(ws) if ws else None
     if reason:
         # Why there is no result, rather than an unexplained null (#1567).
         meta["not-evaluated-reason"] = reason
     return JSONResponse(
         content={
-            "data": _scan_json(scan) if scan is not None else None,
+            "data": (
+                _scan_json(scan, can_override=cap.can_override(caps)) if scan is not None else None
+            ),
             "meta": meta,
         }
     )
@@ -163,7 +178,8 @@ async def override_run_security_scan(
     scan = await security_scan_service.get_run_scan(db, run.id)
     return JSONResponse(
         content={
-            "data": _scan_json(scan) if scan is not None else None,
+            # Reached only past `require_override(caps)`, so the answer is known.
+            "data": _scan_json(scan, can_override=True) if scan is not None else None,
             "meta": {"overridden": count, "run-status": result.run_status},
         }
     )

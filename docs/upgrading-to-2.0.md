@@ -11,7 +11,54 @@ permission is high: a break earns its place only where carrying the old shape
 forward would mean shipping a design we know to be wrong for the rest of the
 major. Everything else stays additive, exactly as in a minor.
 
-If a surface is not listed here, it did not change.
+If a surface is not listed here, it did not change. Behaviour changes that need no
+edit from you live in [deprecations.md](deprecations.md) instead, which that page's
+own opening explains -- so if something behaves differently and is not here, look
+there before concluding nothing moved.
+
+## Overriding a failed gate needs `run:override`
+
+`workspace:settings` no longer grants the override of a soft-failed policy set,
+security scan or AI-policy gate. That is now its own capability, `run:override`, so it
+can be granted to a security reviewer without handing them the workspace's settings.
+
+**Nobody loses access on upgrade.** `run:override` is in the `admin` workspace level,
+so every built-in and every level-authored role has it, and a migration grants it to
+every stored custom role that already held `workspace:settings`.
+
+**But if you manage roles as code and author `capabilities` explicitly, add it, or
+your next apply takes it away again.** The provider sends an authored `capabilities`
+list as a full replacement and the server treats it as the stored truth, so the
+migration's grant shows up in your next plan as `run:override` being removed:
+
+```hcl
+resource "terrapod_role" "security" {
+  name = "security"
+  capabilities = [
+    "workspace:settings",
+    "run:override", # add this
+  ]
+}
+```
+
+A role authored by *level* rather than by capability needs no edit. With Pulumi the
+same diff appears after a `pulumi refresh`.
+
+During the rolling upgrade itself, a role edit that goes to a replica still running
+the old code is refused `422 Unknown or non-grantable capabilities: ['run:override']`,
+because that code does not know the token yet. It resolves as the last old replica
+retires; retry the edit then.
+
+## The built-in `audit` role now carries `inventory:read`
+
+`audit`'s capability set is now derived from every resource kind's read floor rather
+than hand-kept, which fixed a drift: it was missing the inventory kind. So every
+`audit` principal gains read access to inventory hosts, groups and variables on
+upgrade, with no action from you. It remains read-only, and `state:read` is still
+deliberately excluded.
+
+If that is wider than you want for an auditor, grant a custom role with the read
+capabilities you do want instead of the built-in.
 
 ## Policy sets now evaluate on a configure
 
