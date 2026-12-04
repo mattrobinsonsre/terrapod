@@ -41,6 +41,7 @@ from __future__ import annotations
 import re
 import unicodedata
 import uuid
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
@@ -1551,18 +1552,27 @@ async def _route_override(
 
 
 async def _released_since(db, run_id, actor_user_id: str, since) -> bool:
-    """Whether this commenter's override of `run_id` committed at or after `since`."""
-    from terrapod.db.models import AuditLog
+    """Whether this commenter's override of `run_id` committed at or after `since`.
 
-    row = await db.execute(
-        select(AuditLog.id)
-        .where(
-            AuditLog.resource_type == "run",
-            AuditLog.resource_id == f"run-{run_id}",
-            AuditLog.action == "run.override",
-            AuditLog.actor_id == actor_user_id,
-            AuditLog.timestamp >= since,
-        )
-        .limit(1)
-    )
-    return row.first() is not None
+    Reads `runs.gate_overrides`, which the override service writes in the SAME
+    commit as the release -- so after a rollback this is the release's own
+    recorded state rather than an inference from the audit trail, and it does not
+    expire with `audit.retention_days` (#2744).
+
+    `since` bounds it because the same commenter may have overridden an earlier
+    gate on this run: without it, any prior override would read as this one
+    having landed.
+    """
+    recorded = (
+        await db.execute(select(Run.gate_overrides).where(Run.id == run_id))
+    ).scalar_one_or_none() or {}
+    for rec in recorded.values():
+        if not isinstance(rec, dict) or rec.get("user_id") != actor_user_id:
+            continue
+        try:
+            at = datetime.fromisoformat(rec.get("at") or "")
+        except ValueError:
+            continue  # an unreadable stamp is not evidence that the release landed
+        if at >= since:
+            return True
+    return False

@@ -70,6 +70,13 @@ def _setup(status="planning"):
     db = MagicMock()
     db.get = AsyncMock(side_effect=_get)
     db.commit = AsyncMock()
+    # `gate_override_service._apply` locks the run row before any gate row
+    # (#2744), so the fake has to serve that query the way production does --
+    # the lock returns the run. Without it `db.execute` is a bare MagicMock and
+    # the await fails with a TypeError naming the mock rather than this fixture.
+    lock = MagicMock()
+    lock.scalar_one_or_none = MagicMock(return_value=run)
+    db.execute = AsyncMock(return_value=lock)
     return db, run
 
 

@@ -132,12 +132,10 @@ def test_the_line_after_a_fenced_command_is_not_a_command():
     assert parse("```\nterrapod apply\n```\n-W prod") is None
 
 
-class TestTheDashSet:
-    def test_it_holds_the_look_alikes_outside_pd(self):
-        from terrapod.services.vcs_command_parser import DASHES
-
-        for ch in "\u00ad\u02d7\u2043\u2212\u2796\u30fc\ufe58\ufe63\uff0d\uff70":
-            assert ch in DASHES, hex(ord(ch))
+# `TestTheDashSet` lived here and in the sibling flag file, each bounding the
+# dash set from one side without pinning it. Both are replaced by
+# `test_vcs_command_dash_set.py`, which asserts the parser's pinned literal
+# EQUALS the derivation (#2744).
 
 
 class TestFindStrayFlag:

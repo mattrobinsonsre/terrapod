@@ -376,3 +376,111 @@ async def test_the_status_comment_shows_who_overrode_and_why_never_an_email(app)
         (gate,) = await _read_gates(db, await db.get(Run, ids.runs["net"]))
     assert (gate.passed, gate.overridden) == (True, True)
     assert (gate.overridden_by_login, gate.override_reason) == ("octocat", "false positive")
+
+
+async def test_the_override_is_recorded_on_the_run_not_only_in_the_audit_prose(app):
+    """`runs.gate_overrides` carries the attribution, so nothing parses `detail` (#2744)."""
+    ids = await _seed()
+    await _comment(ids, "terrapod override false positive")
+
+    run = await _run(ids.runs["net"])
+    assert set(run.gate_overrides) == {"policy"}
+    rec = run.gate_overrides["policy"]
+    assert (rec["login"], rec["user_id"], rec["reason"]) == ("octocat", "4242", "false positive")
+    assert rec["origin"] == "pr_comment"
+    datetime.fromisoformat(rec["at"])  # a parseable stamp, which `_released_since` needs
+    assert "example.com" not in str(run.gate_overrides), "a Terrapod email reached the column"
+
+
+async def test_the_attribution_outlives_the_audit_rows(app):
+    """The point of the change: retention purges the audit trail, not the attribution.
+
+    Before this, the status comment's `by @login` and the reason were parsed out of
+    the `run.override` audit row, so `audit.retention_days` (90 by default) silently
+    took them off a long-lived pull request's own comment.
+    """
+    from sqlalchemy import delete
+
+    from terrapod.services.vcs_status_comment import _read_gates
+
+    ids = await _seed()
+    await _comment(ids, "terrapod override still needed")
+
+    async with get_db_session() as db:
+        await db.execute(delete(AuditLog))
+        await db.commit()
+        remaining = (await db.execute(select(AuditLog))).scalars().all()
+        assert remaining == [], "the audit table was not actually emptied"
+        (gate,) = await _read_gates(db, await db.get(Run, ids.runs["net"]))
+
+    assert gate.overridden is True
+    assert (gate.overridden_by_login, gate.override_reason) == ("octocat", "still needed")
+
+
+class TestReleasedSince:
+    """The rollback-recovery read, which used to query the audit log."""
+
+    async def test_it_sees_this_commenter_s_release(self, app):
+        ids = await _seed()
+        before = datetime.now(UTC)
+        await _comment(ids, "terrapod override ok")
+        rid = ids.runs["net"]
+        async with get_db_session() as db:
+            assert await disp._released_since(db, rid, "4242", before) is True
+
+    async def test_an_earlier_release_does_not_count(self, app):
+        """Without the `since` bound, a prior override would read as this one landing."""
+        ids = await _seed()
+        await _comment(ids, "terrapod override ok")
+        after = datetime.now(UTC)
+        rid = ids.runs["net"]
+        async with get_db_session() as db:
+            assert await disp._released_since(db, rid, "4242", after) is False
+
+    async def test_another_account_s_release_does_not_count(self, app):
+        ids = await _seed()
+        before = datetime.now(UTC)
+        await _comment(ids, "terrapod override ok")
+        rid = ids.runs["net"]
+        async with get_db_session() as db:
+            assert await disp._released_since(db, rid, "9999", before) is False
+
+    async def test_a_run_never_overridden_is_false(self, app):
+        ids = await _seed()
+        async with get_db_session() as db:
+            assert (
+                await disp._released_since(db, ids.runs["net"], "4242", datetime.now(UTC)) is False
+            )
+
+
+async def test_two_overrides_of_different_gates_both_survive(app):
+    """The column is merged with jsonb `||`, so neither writer loses the other.
+
+    `override_gates` -- the four HTTP routes -- does not hold the run under
+    `FOR UPDATE`, so a read-modify-write here would drop one of two concurrent
+    overrides of different gates. Keying on the gate makes `||` a merge.
+    """
+    from terrapod.services import gate_override_service as gos
+
+    ids = await _seed()
+    rid = ids.runs["net"]
+    actor = ("alice@example.com", "octocat", "4242")
+    async with get_db_session() as db:
+        run = await db.get(Run, rid)
+        await gos._record_overrides(db, run, ("policy",), actor, "pr_comment", "first")
+        await gos._record_overrides(db, run, ("security-scan",), actor, "api", "second")
+        await db.commit()
+
+    run = await _run(rid)
+    assert set(run.gate_overrides) == {"policy", "security-scan"}
+    assert run.gate_overrides["policy"]["reason"] == "first"
+    assert run.gate_overrides["security-scan"]["origin"] == "api"
+
+    # a repeat override of one gate replaces its entry and leaves the other alone
+    async with get_db_session() as db:
+        await gos._record_overrides(db, await db.get(Run, rid), ("policy",), actor, "api", "third")
+        await db.commit()
+    run = await _run(rid)
+    assert set(run.gate_overrides) == {"policy", "security-scan"}
+    assert run.gate_overrides["policy"]["reason"] == "third"
+    assert run.gate_overrides["security-scan"]["reason"] == "second"
