@@ -291,9 +291,32 @@ semantics would only be needed in an active-active design, which this is not.
 | Variables and variable sets | Replicated |
 | Policy sets, notifications, run tasks, execution hooks, run triggers, remote-state consumers | Replicated |
 | Object-store content (state, registry, caches, logs) | Per-class policy — see [Choosing verify or copy](#choosing-verify-or-copy-per-class) |
+| **VCS and Slack identity links** | **Replicated — they decide WHO MAY ACT, see below** |
 | The OIDC issuer signing keys | Replicated — including the private half, see [below](#private-keys-and-the-one-that-does-travel) |
 | **The artifact ledger** | **Replicated — completely, or it means nothing (see below)** |
 | The CA, the encryption keys | **Never** — node-local by design (see below) |
+
+> **The identity links decide who may act, so losing them NARROWS authorization
+> silently.** A VCS identity link is what lets a pull-request comment be checked
+> against the commenter's own Terrapod capabilities as well as their push access.
+> Without the row a promoted node finds no link, and because
+> `vcs.require_identity_mapping_for_commands` defaults to `false` -- so an
+> unlinked estate still works -- `terrapod plan`, `apply` and `unlock` fall
+> through to push access alone. That is the authorization model from before
+> v1.9.0, restored by a failover, with nothing to say so.
+>
+> `terrapod override` is the visible case: it is authorized by Terrapod RBAC
+> alone and always requires a linked account, so it refuses everyone on a node
+> that has lost the links.
+>
+> The converse matters as much, which is why the delete path and backfill
+> reconciliation both carry: without them a **revoked** link comes back to life
+> at a failover, after the revocation was performed and confirmed. The Slack link
+> is the same class and is replicated with it.
+>
+> Both carry identity and never entitlement -- RBAC is re-checked live on every
+> action, and a link's `pinned_roles` is a ceiling -- so replicating them grants a
+> promoted node nothing the leader did not already honour.
 
 **Settings replication is now complete**: everything a workspace's runs depend on
 carries. What remains is *run* history — a separate phase. Artifact history is no
