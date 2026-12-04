@@ -3559,6 +3559,42 @@ class Run(Base):
     # expand-only.
     phase_profiles: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
 
+    # Who overrode which gate on this run, and why: `{gate: {...}}` keyed on the
+    # four gate kinds (`run-task`, `policy`, `security-scan`, `ai-policy`), so a
+    # repeat override of one gate replaces its entry and the others stand.
+    #
+    # It exists because the reason had nowhere else to live (#2744). The pull
+    # request status comment's attribution was recovered by PARSING the
+    # `run.override` audit row's human-readable `detail`, which made an
+    # operator-facing message's wording a wire contract and tied the attribution
+    # to `audit.retention_days` -- so a long-lived pull request lost it after 90
+    # days. The audit row is unchanged and still the audit trail; this is state.
+    #
+    # Written for EVERY origin, not only `pr_comment`, so the column means what
+    # its name says. `comment_overriders` filters to the comment path to keep its
+    # own contract, and an API or UI override is now recorded too, which it was
+    # nowhere before.
+    #
+    # NO Terrapod email. `login` and `user_id` are the VCS account's, and the
+    # status comment is forbidden from showing an email -- so this column cannot
+    # leak one into a pull request by construction, rather than by a comment
+    # asking it not to. The audit row keeps `actor_email`; that is its job.
+    #
+    # Merged with jsonb `||` in one statement, never read-modify-write: keying on
+    # the gate lets `||` MERGE rather than concatenate, so two writers recording
+    # DIFFERENT gates cannot lose each other's entry. That is the hazard
+    # `oidc_minted_targets` above documents and defends with a row lock instead,
+    # because a list append has no merge to reach for.
+    #
+    # `gate_override_service._apply` does still lock the run, for a different
+    # reason that is easy to conflate with this one: recording here happens at the
+    # END of an override, so without that lock the HTTP routes would take `runs`
+    # and the gate rows in the opposite order from the pull-request verb and
+    # deadlock. The lock is about ORDER; the `||` is about not losing an update.
+    gate_overrides: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default="{}"
+    )
+
     # Run options (CLI flags)
     target_addrs: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
     replace_addrs: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)

@@ -5,6 +5,7 @@ Handler-tier mocks at the per-gate services; Postgres-only behaviour is in
 """
 
 import inspect
+import re
 import uuid
 from contextlib import ExitStack
 from types import SimpleNamespace
@@ -188,7 +189,23 @@ class TestNamedGates:
             )
         g.check.assert_awaited_once_with(db, run, policy_check_service.OPA, "alice@example.com")
         g.complete.assert_awaited_once_with(db, run)
-        db.execute.assert_not_awaited()
+        # Two queries of its own, IN THIS ORDER, and the order is the point: the run
+        # row is locked BEFORE any gate row, then the release is recorded. Reversed,
+        # this path and the PR verb take `runs` and the gate rows in opposite orders
+        # and deadlock -- see `TestAnUnruledAIGateRacedByTheRoute` (#2744).
+        #
+        # It also shows the record is written on the API path, not only for a PR
+        # comment. It must still look NOTHING up: `override_gates` trusts the route's
+        # capability check, which is what `g.resolve.assert_not_awaited()` pins.
+        assert db.execute.await_count == 2
+        first, second = (str(c.args[0]) for c in db.execute.await_args_list)
+        # `key_share=True` renders as `FOR NO KEY UPDATE` only under the postgres
+        # dialect; `str()` compiles generically, so match both.
+        assert re.search(r"FOR (NO KEY )?UPDATE\s*$", first), first
+        # `startswith`, because the lock's SELECT names `gate_overrides` among its
+        # columns too -- a bare substring test would pass on the wrong statement.
+        assert second.startswith("UPDATE runs"), second
+        assert "gate_overrides" in second, second
         g.resolve.assert_not_awaited()
         assert result.overridden == ("policy",)
         assert result.records["policy"] == 1

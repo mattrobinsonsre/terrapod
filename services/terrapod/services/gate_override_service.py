@@ -1,20 +1,23 @@
 """Override the gates holding one run and move it on: one path for the routes and the PR verb.
 
-Each gate's own service claims its row under a lock; a reason is kept only in the audit row.
+Each gate's own service claims its row under a lock. Who released each gate, and why, is
+recorded on `runs.gate_overrides`; the audit row carries the same reason as prose (#2744).
 """
 
+import json
 import re
 import uuid
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import cast, literal, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from terrapod.api.dependencies import AuthenticatedUser
 from terrapod.auth import capabilities as cap
-from terrapod.db.models import AuditLog, Run, TaskStage, Workspace
+from terrapod.db.models import Run, TaskStage, Workspace, now_utc
 from terrapod.services import (
     ai_policy_service,
     audit_service,
@@ -51,11 +54,17 @@ MAX_REASON = 500
 
 _REQUEST_ORIGIN = "api"
 _COMMENT_ORIGIN = "pr_comment"
-# What `_read_detail` parses out of `_audit_entry`'s detail; a round-trip test pins both.
-_GATES_PREFIX = "gates: "
-_REASON_PART = "; reason: "
 _FINAL_BOUNDARY = {"queued": "pre_plan", "planned": "pre_apply"}
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
+
+
+def _stored_reason(reason: str) -> str:
+    """The reason as it is STORED, by both writers, so they cannot disagree.
+
+    The pull request surface sanitises further before showing it (backticks and
+    mentions removed, 80 characters); that is a display concern and stays there.
+    """
+    return _CONTROL.sub(" ", reason).strip()[:MAX_REASON]
 
 
 @dataclass(frozen=True)
@@ -130,6 +139,19 @@ async def _apply(
     final: tuple[str, ...] = (),
     named: bool = False,
 ) -> OverrideResult:
+    # Take the run row BEFORE any gate row, on BOTH paths. `override` already holds
+    # it; `override_gates` -- the four HTTP routes -- did not, and recording the
+    # release writes to `runs` at the end. Without this the two paths acquire `runs`
+    # and the gate rows in OPPOSITE orders, which deadlocks: the verb holds the run
+    # and waits for the AI policy row while the route holds that row and waits for
+    # the run. `TestAnUnruledAIGateRacedByTheRoute` is that race, and it caught this.
+    #
+    # Re-locking inside `override`'s transaction is a no-op, so the cost falls only
+    # on the routes, which now serialise against a concurrent override of the same
+    # run -- the behaviour the verb already had.
+    if (await db.execute(_lock_statement(run.id))).scalar_one_or_none() is None:
+        await db.rollback()
+        return OverrideResult((), (), (), run.status)
     records: dict[str, Any] = {}
     released: list[str] = []
     for gate in allowed:
@@ -138,6 +160,10 @@ async def _apply(
             released.append(gate)
     overridden = tuple(released)
 
+    if overridden:
+        # Same commit as the release, so a failure to move the run on afterwards
+        # cannot leave a released gate with no record of who released it.
+        await _record_overrides(db, run, overridden, actor, origin, reason)
     if overridden and origin != _REQUEST_ORIGIN:
         audit_service.add_audit_events(
             db, [_audit_entry(run, actor, overridden, refused, reason, origin)]
@@ -240,7 +266,7 @@ def _audit_entry(
         parts.append(f"sha {run.vcs_commit_sha[:7]}")
     if run.vcs_pull_request_number:
         parts.append(f"PR #{run.vcs_pull_request_number}")
-    parts.append(f"reason: {_CONTROL.sub(' ', reason).strip()[:MAX_REASON]}")
+    parts.append(f"reason: {_stored_reason(reason)}")
     return {
         "actor_email": email,
         "action": "run.override",
@@ -255,35 +281,75 @@ def _audit_entry(
     }
 
 
-def _read_detail(detail: str) -> tuple[tuple[str, ...], str]:
-    """`(gates, reason)` back out of `_audit_entry`'s detail; the reason is last."""
-    head, _, reason = detail.partition(_REASON_PART)
-    first = head.split("; ", 1)[0]
-    if not first.startswith(_GATES_PREFIX):
-        return (), ""
-    gates = tuple(g for g in first[len(_GATES_PREFIX) :].split(", ") if g in GATE_CAPABILITY)
-    return gates, reason.strip()
+async def _record_overrides(
+    db: AsyncSession,
+    run: Run,
+    gates: tuple[str, ...],
+    actor: tuple[str, str, str],
+    origin: str,
+    reason: str,
+) -> None:
+    """Record who released each of `gates` on `run.gate_overrides`, and why.
+
+    One statement, merging with jsonb `||` rather than reading the column and
+    writing it back. `override` holds the run `FOR UPDATE`, but `override_gates`
+    -- the four HTTP routes -- does not, so two concurrent overrides of DIFFERENT
+    gates would lose one under a read-modify-write. Keying on the gate makes `||`
+    a merge, so the atomicity is the statement's own.
+
+    Written for every origin. No Terrapod email reaches the column -- see its own
+    comment on the model for why that is structural rather than a convention.
+
+    `run.gate_overrides` on the caller's instance is deliberately left stale:
+    nothing reads it there, and assigning to it would make the attribute dirty
+    and race this statement at the next flush.
+    """
+    _, login, user_id = actor
+    at = now_utc().isoformat()
+    stored = _stored_reason(reason)
+    payload = {
+        gate: {
+            "login": login,
+            "user_id": user_id,
+            "reason": stored,
+            "origin": origin,
+            "at": at,
+        }
+        for gate in gates
+    }
+    await db.execute(
+        update(Run)
+        .where(Run.id == run.id)
+        .values(
+            gate_overrides=Run.gate_overrides.op("||", return_type=JSONB)(
+                cast(literal(json.dumps(payload)), JSONB)
+            )
+        )
+    )
 
 
 async def comment_overriders(db: AsyncSession, run_id) -> dict[str, tuple[str, str]]:
     """Gate -> `(VCS login, reason)` of the PR-comment override that released it.
 
-    Read from the audit rows this module writes, so nothing else stores a reason;
-    an API or UI override has none and is absent.
+    Read from `runs.gate_overrides`. This used to parse the `run.override` audit
+    row's human-readable `detail` back out, which made an operator-facing
+    message's wording a wire contract and expired the attribution with
+    `audit.retention_days` (#2744).
+
+    Every origin is recorded on the column, so this filters to the comment path:
+    an API or UI override carries no VCS login, and the status comment has never
+    claimed to attribute those. A gate this module does not know is ignored, so a
+    retired gate name in an old row cannot reach the pull request.
     """
-    rows = await db.execute(
-        select(AuditLog.actor_login, AuditLog.detail)
-        .where(
-            AuditLog.resource_type == "run",
-            AuditLog.resource_id == f"run-{run_id}",
-            AuditLog.action == "run.override",
-            AuditLog.origin == _COMMENT_ORIGIN,
-        )
-        .order_by(AuditLog.timestamp.asc(), AuditLog.id.asc())
-    )
+    recorded = (
+        await db.execute(select(Run.gate_overrides).where(Run.id == run_id))
+    ).scalar_one_or_none() or {}
     out: dict[str, tuple[str, str]] = {}
-    for login, detail in rows.all():
-        gates, reason = _read_detail(detail or "")
-        for gate in gates:
-            out[gate] = (login or "", reason)
+    for gate, rec in recorded.items():
+        if (
+            gate in GATE_CAPABILITY
+            and isinstance(rec, dict)
+            and rec.get("origin") == _COMMENT_ORIGIN
+        ):
+            out[gate] = (rec.get("login") or "", rec.get("reason") or "")
     return out

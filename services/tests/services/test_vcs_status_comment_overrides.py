@@ -243,22 +243,89 @@ class TestTheBudgetStillHolds:
             assert "overridden" in section, f"workspace {i} lost its gate line"
 
 
-class TestTheRecordIsReadBackFromTheAuditRow:
-    def test_the_detail_round_trips_gates_and_reason(self):
-        run = SimpleNamespace(id="r", vcs_commit_sha="a" * 40, vcs_pull_request_number=7)
-        who = ("a@example.com", "octocat", "42")
-        entry = gos._audit_entry(
-            run,
-            who,
-            ("run-task", "policy"),
-            (("ai-policy", "run:override"),),
-            "ok; reason: x",
-            "pr_comment",
-        )
-        assert gos._read_detail(entry["detail"]) == (("run-task", "policy"), "ok; reason: x")
+class TestTheRecordIsReadBackFromTheRunColumn:
+    """`comment_overriders` reads `runs.gate_overrides`, not the audit row's prose.
 
-    def test_no_reason_reads_back_empty(self):
+    It used to parse `_audit_entry`'s `detail` back out on two string literals,
+    which made an operator-facing message's wording a wire contract and expired
+    the attribution with `audit.retention_days` (#2744). The audit row still
+    carries the reason as prose; nothing parses it any more, which is what lets
+    that wording change freely.
+    """
+
+    @staticmethod
+    def _db(recorded):
+        """A db whose single scalar read answers with `recorded`."""
+
+        class _Result:
+            def scalar_one_or_none(self):
+                return recorded
+
+        class _DB:
+            async def execute(self, *_a, **_k):
+                return _Result()
+
+        return _DB()
+
+    async def test_it_returns_the_login_and_reason_per_gate(self):
+        out = await gos.comment_overriders(
+            self._db(
+                {
+                    "policy": {
+                        "login": "octocat",
+                        "reason": "waved for the outage",
+                        "origin": "pr_comment",
+                    },
+                    "run-task": {"login": "hubot", "reason": "", "origin": "pr_comment"},
+                }
+            ),
+            "r",
+        )
+        assert out == {"policy": ("octocat", "waved for the outage"), "run-task": ("hubot", "")}
+
+    async def test_an_api_override_is_absent(self):
+        """The status comment has never attributed an API or UI override."""
+        out = await gos.comment_overriders(
+            self._db({"policy": {"login": "", "reason": "via the API", "origin": "api"}}), "r"
+        )
+        assert out == {}
+
+    async def test_an_unknown_gate_is_ignored(self):
+        """A retired gate name in an old row must not reach the pull request."""
+        out = await gos.comment_overriders(
+            self._db(
+                {"a-gate-we-retired": {"login": "octocat", "reason": "x", "origin": "pr_comment"}}
+            ),
+            "r",
+        )
+        assert out == {}
+
+    async def test_a_run_with_no_record_is_empty(self):
+        for recorded in ({}, None):
+            assert await gos.comment_overriders(self._db(recorded), "r") == {}
+
+    async def test_a_malformed_entry_is_ignored_rather_than_raising(self):
+        out = await gos.comment_overriders(
+            self._db({"policy": "not a mapping", "run-task": None}), "r"
+        )
+        assert out == {}
+
+    async def test_a_missing_login_reads_as_empty_not_none(self):
+        """`_gate_line` renders the `by` clause only when the login is truthy."""
+        out = await gos.comment_overriders(self._db({"policy": {"origin": "pr_comment"}}), "r")
+        assert out == {"policy": ("", "")}
+
+
+class TestTheStoredReasonHasOneProducer:
+    """The audit row and the run column must not disagree about the reason."""
+
+    def test_both_writers_store_the_same_text(self):
+        reason = "line one\nline two\x07 " + "z" * 600
         run = SimpleNamespace(id="r", vcs_commit_sha=None, vcs_pull_request_number=None)
-        who = ("a@example.com", "", "")
-        entry = gos._audit_entry(run, who, ("policy",), (), "", "pr_comment")
-        assert gos._read_detail(entry["detail"]) == (("policy",), "")
+        entry = gos._audit_entry(
+            run, ("a@example.com", "octocat", "42"), ("policy",), (), reason, "pr_comment"
+        )
+        stored = gos._stored_reason(reason)
+        assert f"reason: {stored}" in entry["detail"]
+        assert len(stored) <= gos.MAX_REASON
+        assert "\n" not in stored and "\x07" not in stored
