@@ -38,6 +38,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from terrapod.api.credentials import extract_credential
 from terrapod.api.dependencies import AuthenticatedUser
 from terrapod.api.prefixes import prefix_of
+from terrapod.api.serialization import rfc3339_or_empty
 from terrapod.auth import capabilities as cap
 from terrapod.auth.capabilities import has_capability
 from terrapod.config import settings
@@ -1149,7 +1150,7 @@ async def galaxy_import_status(
     return JSONResponse(
         content={
             "state": "completed",
-            "finished_at": row.created_at.isoformat().replace("+00:00", "Z"),
+            "finished_at": rfc3339_or_empty(row.created_at),
         }
     )
 

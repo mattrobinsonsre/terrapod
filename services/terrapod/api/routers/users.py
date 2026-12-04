@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from terrapod.api.dependencies import AuthenticatedUser, require_admin, require_admin_or_audit
 from terrapod.api.pagination import build_meta
+from terrapod.api.serialization import rfc3339
 from terrapod.auth.passwords import hash_password, validate_password_strength
 from terrapod.auth.sessions import revoke_all_user_sessions
 from terrapod.db.models import (
@@ -30,10 +31,8 @@ router = APIRouter(tags=["users"])
 
 
 def _format_timestamp(dt) -> str | None:  # type: ignore[no-untyped-def]
-    """Format datetime as RFC3339 with Z suffix."""
-    if dt is None:
-        return None
-    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    """Delegates to the one canonical producer (rule 10); keeps the `None` convention."""
+    return rfc3339(dt)
 
 
 def _user_to_jsonapi(user: User) -> dict:

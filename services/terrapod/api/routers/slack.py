@@ -8,7 +8,6 @@ binding is attributed to the acting user.
 """
 
 import uuid
-from datetime import UTC
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Path
 from fastapi.responses import JSONResponse
@@ -16,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from terrapod.api.dependencies import AuthenticatedUser, get_current_user
+from terrapod.api.serialization import rfc3339_or_empty
 from terrapod.db.models import SlackIdentityLink
 from terrapod.db.session import get_db
 from terrapod.services import slack_link_service
@@ -31,7 +31,7 @@ def _link_json(link: SlackIdentityLink) -> dict:
         "slack-user-id": link.slack_user_id,
         "email": link.terrapod_email,
         "linked-via": link.linked_via,
-        "linked-at": link.linked_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "linked-at": rfc3339_or_empty(link.linked_at),
     }
 
 

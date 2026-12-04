@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from terrapod.api.dependencies import AuthenticatedUser, require_admin_or_audit
 from terrapod.api.pagination import build_meta
+from terrapod.api.serialization import rfc3339_or_empty
 from terrapod.db.session import get_db
 from terrapod.services.audit_service import query_audit_log
 
@@ -20,8 +21,14 @@ router = APIRouter(prefix="/admin", tags=["audit"])
 
 
 def _format_timestamp(dt: datetime) -> str:
-    """Format datetime as RFC3339 with Z suffix."""
-    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    """Delegates to the one canonical producer (rule 10).
+
+    The format was already right; what was missing is `astimezone`, so a naive or
+    non-UTC value emitted an offset with no `Z` at all -- the exact shape rule 10
+    exists to prevent and `go-tfe` rejects. Invisible to the gate because it is
+    not spelled `_rfc3339`.
+    """
+    return rfc3339_or_empty(dt)
 
 
 @router.get("/audit-log")

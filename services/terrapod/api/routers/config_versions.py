@@ -35,6 +35,7 @@ from terrapod.api.engine_scope import load_workspace_scoped
 from terrapod.api.ids import parse_id
 from terrapod.api.pagination import build_meta
 from terrapod.api.prefixes import TFE_PREFIX
+from terrapod.api.serialization import rfc3339_or_empty
 from terrapod.auth import capabilities as cap
 from terrapod.auth import capability_urls, download_tickets
 from terrapod.auth.capabilities import has_capability
@@ -415,7 +416,7 @@ async def mint_download_ticket(
     # expiry rather than re-deriving it from the requested TTL.
     payload = download_tickets.verify_ticket(ticket)
     assert payload is not None  # we just minted it
-    expires_iso = datetime.fromtimestamp(payload.expires_at, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    expires_iso = rfc3339_or_empty(datetime.fromtimestamp(payload.expires_at, tz=UTC))
 
     logger.info(
         "Download ticket minted",
