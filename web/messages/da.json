@@ -2335,7 +2335,8 @@
       "failed": "Mislykkedes",
       "failedAria": "Kopiering mislykkedes — markér værdien og kopiér den manuelt",
       "failedTitle": "Browseren nægtede adgang til udklipsholderen. Markér værdien, og kopiér den manuelt."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nHvorfor? Begrundelsen registreres på kørslen og i revisionsloggen."
   },
   "planSummary": {
     "aiGenerated": "AI-genereret",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Anbefalet:</strong> kræv lineær historik (rebase/squash før merge), så den commit, du anvender, er den commit, der lander.",
         "slackDescription": "Tilmeld dette arbejdsområde Slack-kørselsnotifikationer — godkendelsesanmodninger, applies, fejl og afdrift. Lad kanalen stå tom, og dette arbejdsområde forbliver tavst (der er ingen deployment-dækkende udsendelse). Kræver, at Slack-appen er aktiveret af en administrator.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Apply"
+        "phaseLabelApply": "Apply",
+        "policyOverrideConfirm": "Tilsidesæt det obligatoriske politiksæt og lad denne kørsel blive anvendt på trods af fejlene?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Anbefalet:</strong> kræv lineær historik (rebase/squash før merge), så den commit, du opdaterer fra, er den commit, der lander.",
         "slackDescription": "Tilmeld dette arbejdsområde Slack-kørselsnotifikationer — godkendelsesanmodninger, opdateringer, fejl og afdrift. Lad kanalen stå tom, og dette arbejdsområde forbliver tavst (der er ingen deployment-dækkende udsendelse). Kræver, at Slack-appen er aktiveret af en administrator.",
         "phaseLabelPlan": "Preview",
-        "phaseLabelApply": "Opdatering"
+        "phaseLabelApply": "Opdatering",
+        "policyOverrideConfirm": "Tilsidesæt det obligatoriske politiksæt og lad denne kørsel opdatere på trods af fejlene?"
       }
     }
   },

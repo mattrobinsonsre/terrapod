@@ -20,7 +20,7 @@ Endpoints (all under /api/terrapod/v1):
 
 import uuid
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Path
+from fastapi import APIRouter, Body, Depends, HTTPException, Path, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +31,7 @@ from terrapod.api.dependencies import (
     require_override,
     require_runner_for_run,
 )
+from terrapod.api.serialization import override_reason
 from terrapod.auth import capabilities as cap
 from terrapod.auth.capabilities import has_capability
 from terrapod.db.models import Run, Workspace
@@ -145,6 +146,7 @@ async def get_run_security_scan(
 
 @router.post("/runs/{run_id}/actions/override-security-scan")
 async def override_run_security_scan(
+    request: Request,
     run_id: str = Path(...),
     user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -165,7 +167,14 @@ async def override_run_security_scan(
     require_override(caps)
 
     result = await gate_override_service.override_gates(
-        db, run, ws, user, (gate_override_service.SECURITY_SCAN,), caps=caps, origin="api"
+        db,
+        run,
+        ws,
+        user,
+        (gate_override_service.SECURITY_SCAN,),
+        caps=caps,
+        origin="api",
+        reason=await override_reason(request),
     )
     count = result.records[gate_override_service.SECURITY_SCAN]
 

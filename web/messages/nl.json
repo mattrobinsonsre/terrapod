@@ -2335,7 +2335,8 @@
       "failed": "Mislukt",
       "failedAria": "Kopiëren mislukt — selecteer de waarde en kopieer deze handmatig",
       "failedTitle": "De browser heeft toegang tot het klembord geweigerd. Selecteer de waarde en kopieer deze handmatig."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nWaarom? De reden wordt bij de uitvoering en in het auditlogboek vastgelegd."
   },
   "planSummary": {
     "aiGenerated": "Door AI gegenereerd",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Aanbevolen:</strong> vereis lineaire geschiedenis (rebase/squash vóór samenvoegen) zodat de commit die u toepast de commit is die landt.",
         "slackDescription": "Meld deze workspace aan voor Slack-uitvoeringsnotificaties — goedkeuringsverzoeken, applies, fouten en drift. Laat het kanaal leeg en deze workspace blijft stil (er is geen deployment-brede fan-out). Vereist dat de Slack-app door een beheerder is ingeschakeld.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Apply"
+        "phaseLabelApply": "Apply",
+        "policyOverrideConfirm": "De verplichte beleidsset overschrijven en deze uitvoering laten toepassen ondanks de fouten?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Aanbevolen:</strong> vereis lineaire geschiedenis (rebase/squash vóór samenvoegen) zodat de commit van waaruit u bijwerkt de commit is die landt.",
         "slackDescription": "Meld deze workspace aan voor Slack-uitvoeringsnotificaties — goedkeuringsverzoeken, updates, fouten en drift. Laat het kanaal leeg en deze workspace blijft stil (er is geen deployment-brede fan-out). Vereist dat de Slack-app door een beheerder is ingeschakeld.",
         "phaseLabelPlan": "Preview",
-        "phaseLabelApply": "Update"
+        "phaseLabelApply": "Update",
+        "policyOverrideConfirm": "De verplichte beleidsset overschrijven en deze uitvoering laten bijwerken ondanks de fouten?"
       }
     }
   },

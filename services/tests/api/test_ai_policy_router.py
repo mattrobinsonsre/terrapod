@@ -24,6 +24,17 @@ from terrapod.api.routers import ai_policy as router
 from terrapod.auth import capabilities as cap
 
 
+def _override_request(reason: str = "accepted for this test"):
+    """A stand-in Request for the override handlers, which read a reason from the
+    body (#2749). A reason is required, so a `MagicMock` -- whose `json()` is not
+    awaitable -- would make every override refuse 422 for a reason the test is not
+    about. `reason=""` gives a body with none, for a test of the refusal itself."""
+    req = MagicMock()
+    req.query_params = {}
+    req.json = AsyncMock(return_value={"data": {"attributes": {"reason": reason}}})
+    return req
+
+
 def _user(email: str = "user@terrapod") -> AuthenticatedUser:
     return AuthenticatedUser(
         email=email,
@@ -252,7 +263,10 @@ async def test_overriding_requires_admin_not_merely_read() -> None:
     ):
         with pytest.raises(HTTPException) as exc:
             await router.override_run_ai_policy(
-                run_id=f"run-{run.id}", user=_user(), db=_mock_db(run, ws)
+                request=_override_request(),
+                run_id=f"run-{run.id}",
+                user=_user(),
+                db=_mock_db(run, ws),
             )
     assert exc.value.status_code == 403
 
@@ -286,7 +300,10 @@ async def test_overriding_releases_a_run_held_with_no_verdict_at_all() -> None:
         patch.object(router.run_service, "complete_plan", new=AsyncMock(return_value=run)),
     ):
         resp = await router.override_run_ai_policy(
-            run_id=f"run-{run.id}", user=_user(), db=_mock_db(run, ws)
+            request=_override_request(),
+            run_id=f"run-{run.id}",
+            user=_user(),
+            db=_mock_db(run, ws),
         )
 
     assert resp.status_code == 200
@@ -317,7 +334,10 @@ async def test_an_override_re_drives_a_run_still_held_in_planning() -> None:
         ) as complete,
     ):
         await router.override_run_ai_policy(
-            run_id=f"run-{run.id}", user=_user(), db=_mock_db(run, ws)
+            request=_override_request(),
+            run_id=f"run-{run.id}",
+            user=_user(),
+            db=_mock_db(run, ws),
         )
 
     complete.assert_awaited_once()
@@ -342,7 +362,10 @@ async def test_an_override_on_a_finished_run_does_not_re_drive_it() -> None:
         patch.object(router.run_service, "complete_plan", new=AsyncMock()) as complete,
     ):
         await router.override_run_ai_policy(
-            run_id=f"run-{run.id}", user=_user(), db=_mock_db(run, ws)
+            request=_override_request(),
+            run_id=f"run-{run.id}",
+            user=_user(),
+            db=_mock_db(run, ws),
         )
 
     complete.assert_not_awaited()
@@ -368,7 +391,10 @@ async def test_the_override_records_who_did_it() -> None:
         patch.object(router.run_service, "complete_plan", new=AsyncMock()),
     ):
         await router.override_run_ai_policy(
-            run_id=f"run-{run.id}", user=_user(actor := "alice@terrapod"), db=_mock_db(run, ws)
+            request=_override_request(),
+            run_id=f"run-{run.id}",
+            user=_user(actor := "alice@terrapod"),
+            db=_mock_db(run, ws),
         )
 
     assert override.await_args.kwargs["actor"] == actor

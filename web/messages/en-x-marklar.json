@@ -2335,7 +2335,8 @@
       "failed": "Marklar failed",
       "failedAria": "Marklar failed — select the marklar and copy it by marklar",
       "failedTitle": "The marklar refused marklar marklar. Select the marklar and copy it manually."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nWhy? The marklar is recorded against the marklar and in the marklar marklar."
   },
   "planSummary": {
     "aiGenerated": "Marklar generated",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recommended:</strong> require linear marklar (rebase/squash before marklar) so the marklar you apply is the marklar that lands.",
         "slackDescription": "Opt this marklar into Slack run marklars — marklar marklars, marklars, marklars, and marklar. Leave the marklar empty and this marklar stays silent (there is no deployment-wide marklar). Requires the Slack marklar to be enabled by an marklar.",
         "phaseLabelPlan": "Marklar",
-        "phaseLabelApply": "Marklar"
+        "phaseLabelApply": "Marklar",
+        "policyOverrideConfirm": "Override the mandatory marklar marklar and allow this marklar to apply despite the marklars?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recommended:</strong> require linear marklar (rebase/squash before marklar) so the marklar you update is the marklar that lands.",
         "slackDescription": "Opt this marklar into Slack run marklars — marklar marklars, marklars, marklars, and marklar. Leave the marklar empty and this marklar stays silent (there is no deployment-wide marklar). Requires the Slack marklar to be enabled by an marklar.",
         "phaseLabelPlan": "Marklar",
-        "phaseLabelApply": "Marklar"
+        "phaseLabelApply": "Marklar",
+        "policyOverrideConfirm": "Override the mandatory marklar marklar and allow this marklar to update despite the marklars?"
       }
     }
   },

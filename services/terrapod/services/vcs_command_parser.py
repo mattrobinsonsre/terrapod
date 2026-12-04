@@ -85,26 +85,37 @@ _WORKSPACE_FLAG_RE = re.compile(r"(?:-W|--workspace)(?:=(?P<inline>.*))?", re.DO
 # A trailing comma is prose (`-W prod, thanks`); anything else glued on is not.
 _WORKSPACE_NAME_RE = re.compile(r"(?P<name>[A-Za-z0-9][A-Za-z0-9_.-]*),?")
 
-# Dash look-alikes outside Unicode category Pd: soft hyphen, minus signs,
-# horizontal bars, box-drawing lines, macrons and IME prolonged-sound marks.
+# Dash look-alikes Unicode category Pd does not cover on its own: soft hyphen,
+# minus signs, horizontal bars, box-drawing lines, macrons and IME
+# prolonged-sound marks. THREE of these are themselves Pd (U+FE58, U+FE63,
+# U+FF0D), so this is "what Pd misses, plus three it does not miss" rather than
+# a disjoint set -- which is why 27 + 25 is 49 and not 52.
 _EXTRA_DASHES = (
     "\u00ad\u00af\u02c9\u02d7\u1428\u203e\u2043\u207b\u208b\u2212\u23af\u2500"
     "\u2501\u2574\u2796\u30fc\ufe49\ufe4a\ufe4b\ufe4c\ufe58\ufe63\uff0d\uff70\uffe3"
 )
-# PINNED, not derived. Computing this cost ~100 ms at import -- 1.1M
-# `unicodedata.category(chr(c))` calls over every code point -- to produce 49
+# PINNED, not derived. Deriving category Pd cost ~100 ms at import -- 1.1M
+# `unicodedata.category(chr(c))` calls over every code point -- to produce 27
 # characters that cannot change within a release (#2744). The derivation is the
 # whole of `tests/services/test_vcs_command_dash_set.py`, which asserts this
-# literal equals it, so a future CPython adding a category Pd character fails
-# there and names the character instead of changing what the parser refuses in
-# silence. 27 are category Pd; the other 22 come from `_EXTRA_DASHES` above.
-DASHES = (
-    "\u002d\u00ad\u00af\u02c9\u02d7\u058a\u05be\u1400\u1428\u1806"
-    "\u2010\u2011\u2012\u2013\u2014\u2015\u203e\u2043\u207b\u208b"
-    "\u2212\u23af\u2500\u2501\u2574\u2796\u2e17\u2e1a\u2e3a\u2e3b"
-    "\u2e40\u2e5d\u301c\u3030\u30a0\u30fc\ufe31\ufe32\ufe49\ufe4a"
-    "\ufe4b\ufe4c\ufe58\ufe63\uff0d\uff70\uffe3\U00010d6e\U00010ead"
+# literal equals the real Pd set, so a future CPython adding a category Pd
+# character fails there and names the character instead of changing what the
+# parser refuses in silence.
+_PD_DASHES = (
+    "\u002d\u058a\u05be\u1400\u1806\u2010\u2011\u2012\u2013\u2014"
+    "\u2015\u2e17\u2e1a\u2e3a\u2e3b\u2e40\u2e5d\u301c\u3030\u30a0"
+    "\ufe31\ufe32\ufe58\ufe63\uff0d\U00010d6e\U00010ead"
 )
+
+# COMPOSED rather than pinned a third time. The 49-character set used to be its
+# own literal beside the two above, which meant three literals that had to agree
+# and a test assertion as the only thing making them: a character added to
+# `_EXTRA_DASHES` and not to the full set changed nothing about what the parser
+# refused. Composing costs 5 us at import -- a set union over 52 characters, not
+# a walk of every code point -- and makes that drift impossible to write rather
+# than merely caught. It also means `_EXTRA_DASHES` is read by the module that
+# declares it, which is what it had always claimed to be (#2751).
+DASHES = "".join(sorted(set(_PD_DASHES) | set(_EXTRA_DASHES)))
 # Ordinary letters in CJK text (一, ㅡ), so they count only directly before W/workspace.
 WEAK_DASHES = "\u1173\u2f00\u3161\u4e00\uffda"
 _HYPHEN_MINUS = "-\ufe63\uff0d"

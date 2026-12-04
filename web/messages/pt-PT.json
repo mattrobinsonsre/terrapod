@@ -2335,7 +2335,8 @@
       "failed": "Falha ao copiar",
       "failedAria": "Falha ao copiar — selecione o valor e copie-o manualmente",
       "failedTitle": "O navegador recusou o acesso à área de transferência. Selecione o valor e copie-o manualmente."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nPorquê? O motivo é registado na execução e no registo de auditoria."
   },
   "planSummary": {
     "aiGenerated": "Gerado por IA",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recomendado:</strong> exija histórico linear (rebase/squash antes do merge) para que o commit que aplica seja o commit que fica.",
         "slackDescription": "Inscreva este workspace nas notificações de execução do Slack — pedidos de aprovação, applies, erros e drift. Deixe o canal vazio e este workspace fica silencioso (não há distribuição a toda a implementação). Requer que a app do Slack seja ativada por um administrador.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Apply"
+        "phaseLabelApply": "Apply",
+        "policyOverrideConfirm": "Ignorar o conjunto de políticas obrigatório e permitir que esta execução seja aplicada apesar das falhas?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recomendado:</strong> exija histórico linear (rebase/squash antes do merge) para que o commit a partir do qual atualiza seja o commit que fica.",
         "slackDescription": "Inscreva este workspace nas notificações de execução do Slack — pedidos de aprovação, updates, erros e drift. Deixe o canal vazio e este workspace fica silencioso (não há distribuição a toda a implementação). Requer que a app do Slack seja ativada por um administrador.",
         "phaseLabelPlan": "Preview",
-        "phaseLabelApply": "Update"
+        "phaseLabelApply": "Update",
+        "policyOverrideConfirm": "Ignorar o conjunto de políticas obrigatório e permitir que esta execução atualize apesar das falhas?"
       }
     }
   },

@@ -2335,7 +2335,8 @@
       "failed": "Kopírování selhalo",
       "failedAria": "Kopírování selhalo — vyberte hodnotu a zkopírujte ji ručně",
       "failedTitle": "Prohlížeč odepřel přístup ke schránce. Vyberte hodnotu a zkopírujte ji ručně."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nProč? Důvod se zaznamená do záznamu běhu a do auditního logu."
   },
   "planSummary": {
     "aiGenerated": "Vygenerováno AI",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Doporučeno:</strong> vyžadujte lineární historii (rebase/squash před sloučením), aby commit, který aplikujete, byl commitem, který přistane.",
         "slackDescription": "Přihlaste tento pracovní prostor k Slack oznámením o bězích — žádosti o schválení, aplikace, chyby a odchýlení. Ponechte kanál prázdný a tento pracovní prostor zůstane tichý (neexistuje žádné rozeslání pro celé nasazení). Vyžaduje, aby Slack aplikace byla povolena administrátorem.",
         "phaseLabelPlan": "Plán",
-        "phaseLabelApply": "Apply"
+        "phaseLabelApply": "Apply",
+        "policyOverrideConfirm": "Přepsat povinnou sadu zásad a povolit v tomto běhu aplikaci navzdory selháním?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Doporučeno:</strong> vyžadujte lineární historii (rebase/squash před sloučením), aby commit, ze kterého aktualizujete, byl commitem, který přistane.",
         "slackDescription": "Přihlaste tento pracovní prostor k Slack oznámením o bězích — žádosti o schválení, aktualizace, chyby a odchýlení. Ponechte kanál prázdný a tento pracovní prostor zůstane tichý (neexistuje žádné rozeslání pro celé nasazení). Vyžaduje, aby Slack aplikace byla povolena administrátorem.",
         "phaseLabelPlan": "Náhled",
-        "phaseLabelApply": "Update"
+        "phaseLabelApply": "Update",
+        "policyOverrideConfirm": "Přepsat povinnou sadu zásad a povolit v tomto běhu aktualizaci navzdory selháním?"
       }
     }
   },

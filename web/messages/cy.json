@@ -2335,7 +2335,8 @@
       "failed": "Methodd y copïo",
       "failedAria": "Methodd y copïo — dewiswch y gwerth a'i gopïo â llaw",
       "failedTitle": "Gwrthododd y porwr fynediad i'r clipfwrdd. Dewiswch y gwerth a'i gopïo â llaw."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nPam? Mae''r rheswm yn cael ei gofnodi ar y rhediad ac yn y cofnod archwilio."
   },
   "planSummary": {
     "aiGenerated": "Cynhyrchwyd gan AI",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Argymhellir:</strong> mynnu hanes llinol (rebase/squash cyn cyfuno) fel mai'r ymrwymiad a weithredwch yw'r ymrwymiad sy'n glanio.",
         "slackDescription": "Optiwch y weithfan hon i mewn i hysbysiadau rhediad Slack — ceisiadau cymeradwyo, gweithrediadau, gwallau a drifft. Gadewch y sianel yn wag ac mae'r weithfan hon yn aros yn dawel (nid oes lledaenu ledled y defnydd). Angen i'r ap Slack gael ei alluogi gan weinyddwr.",
         "phaseLabelPlan": "Cynllun",
-        "phaseLabelApply": "Gweithredu"
+        "phaseLabelApply": "Gweithredu",
+        "policyOverrideConfirm": "Diystyru''r set polisi orfodol a chaniatáu i''r rhediad hwn gael ei gymhwyso er gwaethaf y methiannau?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Argymhellir:</strong> mynnu hanes llinol (rebase/squash cyn cyfuno) fel mai''r ymrwymiad y diweddarwch ohono yw''r ymrwymiad sy''n glanio.",
         "slackDescription": "Optiwch y weithfan hon i mewn i hysbysiadau rhediad Slack — ceisiadau cymeradwyo, diweddariadau, gwallau a drifft. Gadewch y sianel yn wag ac mae''r weithfan hon yn aros yn dawel (nid oes lledaenu ledled y defnydd). Angen i''r ap Slack gael ei alluogi gan weinyddwr.",
         "phaseLabelPlan": "Rhagolwg",
-        "phaseLabelApply": "Diweddaru"
+        "phaseLabelApply": "Diweddaru",
+        "policyOverrideConfirm": "Diystyru''r set polisi orfodol a chaniatáu i''r rhediad hwn ddiweddaru er gwaethaf y methiannau?"
       }
     }
   },

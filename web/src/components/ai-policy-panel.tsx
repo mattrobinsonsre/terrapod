@@ -95,7 +95,7 @@ export function AIPolicyPanel({
 }) {
   const t = useTranslations('runDetail')
   const tRoot = useTranslations()
-  const { confirmTouchMutation } = useConfirm()
+  const { promptReason } = useConfirm()
   const [attrs, setAttrs] = useState<AIPolicyAttrs | null>(null)
   const [meta, setMeta] = useState<AIPolicyMeta | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -176,12 +176,22 @@ export function AIPolicyPanel({
   const riskLevel = attrs['risk-level']
 
   async function override() {
-    if (!confirmTouchMutation(engineWord(tRoot, engine, 'aiPolicyOverrideConfirm'))) return
+    // The prompt replaces the touch-only confirm: a reason is required, so the
+    // answer is part of the request rather than a guard against a mis-tap, and
+    // it is asked for in both pointer modes. `null` is cancel OR blank.
+    const reason = promptReason(
+      tRoot('common.overrideReasonPrompt', {
+        consequence: engineWord(tRoot, engine, 'aiPolicyOverrideConfirm'),
+      })
+    )
+    if (reason === null) return
     setOverriding(true)
     setErr('')
     try {
       const res = await apiFetch(`/api/terrapod/v1/runs/${runId}/actions/override-ai-policy`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/vnd.api+json' },
+        body: JSON.stringify({ data: { attributes: { reason } } }),
       })
       if (!res.ok) {
         const d = await res.json().catch(() => ({}))

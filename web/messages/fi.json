@@ -2335,7 +2335,8 @@
       "failed": "Kopiointi epäonnistui",
       "failedAria": "Kopiointi epäonnistui — valitse arvo ja kopioi se käsin",
       "failedTitle": "Selain esti leikepöydän käytön. Valitse arvo ja kopioi se manuaalisesti."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nMiksi? Syy kirjataan ajolle ja tarkastuslokiin."
   },
   "planSummary": {
     "aiGenerated": "Tekoälyn luoma",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Suositeltu:</strong> vaadi lineaarinen historia (rebase/squash ennen yhdistämistä), jotta käyttöönotettava commit on se commit, joka päätyy kohteeseen.",
         "slackDescription": "Ota tämä työtila mukaan Slack-ajoilmoituksiin — hyväksyntäpyynnöt, käyttöönotot, virheet ja ajautuma. Jätä kanava tyhjäksi, niin tämä työtila pysyy hiljaa (ei ole käyttöönottolaajuista jakelua). Vaatii, että järjestelmänvalvoja on ottanut Slack-sovelluksen käyttöön.",
         "phaseLabelPlan": "Suunnitelma",
-        "phaseLabelApply": "Käyttöönotto"
+        "phaseLabelApply": "Käyttöönotto",
+        "policyOverrideConfirm": "Ohitetaanko pakollinen käytäntöjoukko ja sallitaanko tämän ajon soveltaminen virheistä huolimatta?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Suositeltu:</strong> vaadi lineaarinen historia (rebase/squash ennen yhdistämistä), jotta commit, josta päivität, on se commit, joka päätyy kohteeseen.",
         "slackDescription": "Ota tämä työtila mukaan Slack-ajoilmoituksiin — hyväksyntäpyynnöt, päivitykset, virheet ja ajautuma. Jätä kanava tyhjäksi, niin tämä työtila pysyy hiljaa (ei ole käyttöönottolaajuista jakelua). Vaatii, että järjestelmänvalvoja on ottanut Slack-sovelluksen käyttöön.",
         "phaseLabelPlan": "Esikatselu",
-        "phaseLabelApply": "Päivitys"
+        "phaseLabelApply": "Päivitys",
+        "policyOverrideConfirm": "Ohitetaanko pakollinen käytäntöjoukko ja sallitaanko tämän ajon päivitys virheistä huolimatta?"
       }
     }
   },

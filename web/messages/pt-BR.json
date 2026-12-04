@@ -2335,7 +2335,8 @@
       "failed": "Falha ao copiar",
       "failedAria": "Falha ao copiar — selecione o valor e copie-o manualmente",
       "failedTitle": "O navegador negou o acesso à área de transferência. Selecione o valor e copie-o manualmente."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nPor quê? O motivo é registrado na execução e no log de auditoria."
   },
   "planSummary": {
     "aiGenerated": "Gerado por IA",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recomendado:</strong> exija histórico linear (rebase/squash antes do merge) para que o commit que você aplica seja o commit que efetivamente entra.",
         "slackDescription": "Habilite este workspace para notificações de execução no Slack — solicitações de aprovação, applies, erros e drift. Deixe o canal vazio e este workspace permanece em silêncio (não há distribuição para toda a implantação). Requer que o app do Slack seja ativado por um administrador.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Apply"
+        "phaseLabelApply": "Apply",
+        "policyOverrideConfirm": "Substituir o conjunto de políticas obrigatório e permitir que esta execução seja aplicada apesar das falhas?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recomendado:</strong> exija histórico linear (rebase/squash antes do merge) para que o commit a partir do qual você atualiza seja o commit que efetivamente entra.",
         "slackDescription": "Habilite este workspace para notificações de execução no Slack — solicitações de aprovação, updates, erros e drift. Deixe o canal vazio e este workspace permanece em silêncio (não há distribuição para toda a implantação). Requer que o app do Slack seja ativado por um administrador.",
         "phaseLabelPlan": "Preview",
-        "phaseLabelApply": "Update"
+        "phaseLabelApply": "Update",
+        "policyOverrideConfirm": "Substituir o conjunto de políticas obrigatório e permitir que esta execução atualize apesar das falhas?"
       }
     }
   },

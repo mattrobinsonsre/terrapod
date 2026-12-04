@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from terrapod.services import vcs_command_dispatcher as disp
+from terrapod.services.vcs_command_parser import _KNOWN_VERBS
 
 
 def _sess(provider="github"):
@@ -82,7 +83,7 @@ async def test_a_session_with_no_connection_is_skipped():
 def test_the_help_text_lists_every_routable_verb():
     """If a verb is added to the dispatcher and not to this table, the command
     exists but nobody is told about it."""
-    for verb in disp._ROUTABLE_VERBS:
+    for verb in _KNOWN_VERBS:
         assert f"terrapod {verb}" in disp._HELP_BODY, verb
 
 
@@ -90,21 +91,28 @@ def test_the_routable_verbs_are_the_verbs_the_dispatcher_actually_routes():
     """The test above pins the help against a HAND-WRITTEN list, so it can only
     catch a verb someone remembered to add to that list -- which is not the
     failure it describes. The dispatcher routes with a chain of
-    `cmd.verb == "..."` and never reads `_ROUTABLE_VERBS`, so a verb added to
-    the chain alone is routed, undocumented, and green.
+    `cmd.verb == "..."` and reads no verb set of its own, so a verb added to the
+    chain alone is routed, undocumented, and green.
 
     Enumerate from the source instead, the way the wire-completeness gate does,
-    so the list cannot drift from the routing it claims to describe.
+    so the routing cannot drift from the set it claims to implement.
+
+    Pinned against the PARSER's `_KNOWN_VERBS` rather than a set in the
+    dispatcher. The dispatcher used to carry its own copy, which made this
+    assertion compare two things that could drift from the parser together --
+    so a verb the parser accepted and this module did not route was silently
+    dropped and nothing failed (#2751).
     """
     import inspect
     import re
 
     routed = set(re.findall(r'cmd\.verb\s*==\s*"([a-z-]+)"', inspect.getsource(disp)))
     assert routed, "found no `cmd.verb == ...` comparisons; the routing shape changed"
-    assert routed == set(disp._ROUTABLE_VERBS), (
-        "_ROUTABLE_VERBS and the dispatcher disagree about what is routable. "
-        f"routed only: {sorted(routed - set(disp._ROUTABLE_VERBS))}; "
-        f"listed only: {sorted(set(disp._ROUTABLE_VERBS) - routed)}"
+    assert routed == set(_KNOWN_VERBS), (
+        "the parser accepts a different set of verbs from the ones the dispatcher "
+        "routes, so one of them is accepted and silently dropped. "
+        f"routed but not accepted: {sorted(routed - set(_KNOWN_VERBS))}; "
+        f"accepted but not routed: {sorted(set(_KNOWN_VERBS) - routed)}"
     )
 
 

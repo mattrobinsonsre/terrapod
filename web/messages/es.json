@@ -2335,7 +2335,8 @@
       "failed": "Error al copiar",
       "failedAria": "Error al copiar — seleccione el valor y cópielo a mano",
       "failedTitle": "El navegador denegó el acceso al portapapeles. Seleccione el valor y cópielo manualmente."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\n¿Por qué? El motivo se registra en la ejecución y en el registro de auditoría."
   },
   "planSummary": {
     "aiGenerated": "Generado por IA",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recomendado:</strong> exija un historial lineal (rebase/squash antes de fusionar) para que el commit que aplica sea el commit que llega.",
         "slackDescription": "Active para este espacio de trabajo las notificaciones de ejecución en Slack — solicitudes de aprobación, applies, errores y desviación. Deje el canal vacío y este espacio de trabajo permanecerá en silencio (no hay difusión para todo el despliegue). Requiere que un administrador haya habilitado la app de Slack.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Apply"
+        "phaseLabelApply": "Apply",
+        "policyOverrideConfirm": "¿Anular el conjunto de políticas obligatorio y permitir que esta ejecución se aplique a pesar de los fallos?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recomendado:</strong> exija un historial lineal (rebase/squash antes de fusionar) para que el commit desde el que actualiza sea el commit que llega.",
         "slackDescription": "Active para este espacio de trabajo las notificaciones de ejecución en Slack — solicitudes de aprobación, updates, errores y desviación. Deje el canal vacío y este espacio de trabajo permanecerá en silencio (no hay difusión para todo el despliegue). Requiere que un administrador haya habilitado la app de Slack.",
         "phaseLabelPlan": "Preview",
-        "phaseLabelApply": "Update"
+        "phaseLabelApply": "Update",
+        "policyOverrideConfirm": "¿Anular el conjunto de políticas obligatorio y permitir que esta ejecución actualice a pesar de los fallos?"
       }
     }
   },

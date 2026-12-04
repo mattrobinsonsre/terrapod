@@ -19,12 +19,13 @@ Endpoints (all under the native prefix):
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from terrapod.api import serialization
 from terrapod.api.dependencies import AuthenticatedUser, get_current_user, require_override
+from terrapod.api.serialization import override_reason
 from terrapod.auth import capabilities as cap
 from terrapod.auth.capabilities import has_capability
 from terrapod.db.models import Run, Workspace
@@ -153,6 +154,7 @@ async def get_run_ai_policy(
 
 @router.post("/runs/{run_id}/actions/override-ai-policy")
 async def override_run_ai_policy(
+    request: Request,
     run_id: str = Path(...),
     user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -179,7 +181,14 @@ async def override_run_ai_policy(
     # never coming. The service writes an honest row for that case rather than
     # a forged pass.
     result = await gate_override_service.override_gates(
-        db, run, ws, user, (gate_override_service.AI_POLICY,), caps=caps, origin="api"
+        db,
+        run,
+        ws,
+        user,
+        (gate_override_service.AI_POLICY,),
+        caps=caps,
+        origin="api",
+        reason=await override_reason(request),
     )
     row = result.records[gate_override_service.AI_POLICY]
 

@@ -2890,6 +2890,7 @@ function PolicyPanel({
   const [loaded, setLoaded] = useState(false)
   const [overriding, setOverriding] = useState(false)
   const [err, setErr] = useState('')
+  const { promptReason } = useConfirm()
 
   const load = useCallback(async () => {
     try {
@@ -2933,11 +2934,22 @@ function PolicyPanel({
   const blocked = summary?.status === 'blocked'
 
   async function override() {
+    // This control had NO guard at all, where its two siblings had a
+    // touch-only confirm. The reason prompt gives all three the same
+    // treatment, and it is required, so it runs in both pointer modes.
+    const reason = promptReason(
+      tRoot('common.overrideReasonPrompt', {
+        consequence: tRoot(phaseKey(engine, 'words', 'policyOverrideConfirm')),
+      })
+    )
+    if (reason === null) return
     setOverriding(true)
     setErr('')
     try {
       const res = await apiFetch(`/api/terrapod/v1/runs/${runId}/actions/override-policy`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/vnd.api+json' },
+        body: JSON.stringify({ data: { attributes: { reason } } }),
       })
       if (!res.ok) {
         const d = await res.json().catch(() => ({}))

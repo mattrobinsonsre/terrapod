@@ -2246,6 +2246,7 @@
     "connection": {
       "reconnecting": "Reconnecting…"
     },
+    "overrideReasonPrompt": "{consequence}\n\nWhy? The reason is recorded against the run and in the audit log.",
     "sessionExpiry": {
       "banner": "Session expires in {minutes, plural, one {# minute} other {# minutes}} — <link>re-authenticate</link>"
     },
@@ -4244,6 +4245,7 @@
         "planSummaryRegenerateTooltip": "Re-run the AI summary against the same plan inputs",
         "planSummarySummarising": "Summarizing plan…",
         "policyBlockedMessage": "This run is <strong>blocked by a mandatory policy set</strong>. It will not apply until the failure is resolved or an admin overrides it.",
+        "policyOverrideConfirm": "Override the mandatory policy set and allow this run to apply despite the failures?",
         "queueApplyConfirm": "Queue a plan + apply run? This can change infrastructure.",
         "queueApplyRefBlocked": "Apply is unavailable while a branch, tag or commit is selected — those runs are always plan-only",
         "queueApplyTitle": "Queue a plan + apply run",
@@ -4332,6 +4334,7 @@
         "planSummaryRegenerateTooltip": "Re-run the AI summary against the same preview inputs",
         "planSummarySummarising": "Summarizing preview…",
         "policyBlockedMessage": "This run is <strong>blocked by a mandatory policy set</strong>. It will not update until the failure is resolved or an admin overrides it.",
+        "policyOverrideConfirm": "Override the mandatory policy set and allow this run to update despite the failures?",
         "queueApplyConfirm": "Queue a preview + update run? This can change infrastructure.",
         "queueApplyRefBlocked": "Update is unavailable while a branch, tag or commit is selected — those runs are always preview-only",
         "queueApplyTitle": "Queue a preview + update run",

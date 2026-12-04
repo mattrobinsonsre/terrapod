@@ -2335,7 +2335,8 @@
       "failed": "vel lujpu'",
       "failedAria": "vel lujpu' — nap yIwIv 'ej ghop yIvel",
       "failedTitle": "velHaq chaw' lajQo' browser. nap yIwIv 'ej ghop yIvel."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nqatlh? Sar teywI''Daq ''ej nItebHa'' teywI''Daq meq qonlu''."
   },
   "planSummary": {
     "aiGenerated": "AI chenmoHlu'pu'",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>qeSlu':</strong> tlhegh nIH poQ (merge pa' rebase/squash) vaj lo'lu'bogh chum 'oH pumbogh chum'e'.",
         "slackDescription": "Slack Sar QInmeyDaq Qumwo'vam 'el — chaw' tlhobmey, lo'mey, Qaghmey, je tlhotlh. HIvjeH chImmoH 'ej Qumwo'vam tammoHqa' (nISwI'-naQ ghommey Hutlh). che'wI' Slack app chu' poQ.",
         "phaseLabelPlan": "nab",
-        "phaseLabelApply": "lo''"
+        "phaseLabelApply": "lo''",
+        "policyOverrideConfirm": "poQlu''bogh chut Segh DIvI''moH ''ej lujmey pIH wanI''vam lo''lu''nIS''a''?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>qeSlu':</strong> tlhegh nIH poQ (merge pa' rebase/squash) vaj choHlu'bogh chum 'oH pumbogh chum'e'.",
         "slackDescription": "Slack Sar QInmeyDaq Qumwo'vam 'el — chaw' tlhobmey, choHmey, Qaghmey, je tlhotlh. HIvjeH chImmoH 'ej Qumwo'vam tammoHqa' (nISwI'-naQ ghommey Hutlh). che'wI' Slack app chu' poQ.",
         "phaseLabelPlan": "tI''ang",
-        "phaseLabelApply": "choH"
+        "phaseLabelApply": "choH",
+        "policyOverrideConfirm": "poQlu''bogh chut Segh DIvI''moH ''ej lujmey pIH wanI''vam choHlu''nIS''a''?"
       }
     }
   },

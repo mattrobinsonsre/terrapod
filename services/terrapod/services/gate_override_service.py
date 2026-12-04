@@ -54,6 +54,28 @@ CHECK_GATE: dict[str, str] = {
 #: request surface truncates further for display, which is its own concern.
 MAX_REASON = 500
 
+
+class OverrideReasonRequired(ValueError):
+    """No reason was given for releasing a gate (#2749).
+
+    A dedicated type rather than a bare `ValueError`, so a router can answer 422
+    naming the field and the comment path can reply in its own words, while
+    neither restates the rule.
+
+    Raised from `_apply`, which every path goes through, rather than at the five
+    call sites -- and `reason` is a REQUIRED keyword on both public entry points
+    with no default, because a default makes the bypass the default and every
+    test takes it.
+
+    Why required at all: an override is the deliberate release of a failed
+    policy, scan or AI-policy gate, so "why" is the most audit-relevant fact
+    about it. It used to be optional, and the asymmetry that followed was the
+    defect: the comment path passed one and the four routes could not, so the
+    same act through the browser and through a pull-request comment produced
+    different records -- and the better record came from the less obvious door.
+    """
+
+
 _REQUEST_ORIGIN = "api"
 _COMMENT_ORIGIN = "pr_comment"
 _FINAL_BOUNDARY = {"queued": "pre_plan", "planned": "pre_apply"}
@@ -80,6 +102,22 @@ class OverrideResult:
     records: Mapping[str, Any] = field(default_factory=dict, compare=False)
 
 
+def _require_reason(reason: str) -> None:
+    """Refuse an override with no reason, before any work (#2749).
+
+    Called at the top of BOTH public entry points rather than only in `_apply`,
+    which is where it started: `override` takes the run lock and runs `_holding`
+    -- a query per gate service -- before it reaches `_apply`, so a reason-less
+    comment paid for all of that before being refused. `_apply` keeps the check
+    as a backstop so a future third entry point cannot miss it.
+    """
+    if not _stored_reason(reason):
+        raise OverrideReasonRequired(
+            "An override needs a reason: it is the deliberate release of a failed "
+            "gate, and the reason is what the audit record is for."
+        )
+
+
 async def override(
     db: AsyncSession,
     run: Run,
@@ -87,11 +125,12 @@ async def override(
     principal: AuthenticatedUser,
     *,
     origin: str,
-    reason: str = "",
+    reason: str,
     vcs_login: str = "",
     vcs_user_id: str = "",
 ) -> OverrideResult:
     """Override every gate holding the run that `principal`'s live capabilities on `ws` allow."""
+    _require_reason(reason)
     locked = await _lock(db, run)
     if locked is None:
         await db.rollback()
@@ -115,9 +154,10 @@ async def override_gates(
     *,
     caps: Collection[str],
     origin: str,
-    reason: str = "",
+    reason: str,
 ) -> OverrideResult:
     """A route's form: the named `gates`, whose capability the route has already enforced."""
+    _require_reason(reason)
     unknown = set(gates) - GATE_CAPABILITY.keys()
     if unknown:
         raise ValueError(f"unknown gate(s): {', '.join(sorted(unknown))}")
@@ -141,6 +181,10 @@ async def _apply(
     final: tuple[str, ...] = (),
     named: bool = False,
 ) -> OverrideResult:
+    # The backstop. Both public entry points check first, so this fires only for a
+    # caller that reached `_apply` another way -- which is what makes it worth
+    # keeping rather than trusting the two above.
+    _require_reason(reason)
     # Take the run row BEFORE any gate row, on BOTH paths. `override` already holds
     # it; `override_gates` -- the four HTTP routes -- did not, and recording the
     # release writes to `runs` at the end. Without this the two paths acquire `runs`

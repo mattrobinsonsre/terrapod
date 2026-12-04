@@ -99,6 +99,7 @@ async def _override(
     body,
     names=("prod",),
     *,
+    reason="accepted for this test",
     principal=ALICE,
     linked=None,
     caps=None,
@@ -110,7 +111,25 @@ async def _override(
     require_mapping=False,
     uid="4242",
 ):
-    """`_route` for `body` over workspaces `names`; per-name `caps`, `runs`, `holding`."""
+    """`_route` for `body` over workspaces `names`; per-name `caps`, `runs`, `holding`.
+
+    `reason` is APPENDED to the command line when the body carries none. A reason
+    is required (#2749), and these tests are about authorization, stray flags and
+    workspace scoping rather than about that requirement -- spelling one into all
+    sixty-nine bodies would bury each test's own subject in boilerplate.
+
+    It is appended only when the command line genuinely has none, decided by the
+    real parser rather than by a string test, so a body that already carries one
+    is untouched and a body whose reason the parser cannot see is treated as
+    having none -- which is the behaviour under test.
+
+    Pass `reason=""` to exercise the refusal itself; `TestAReasonIsRequired` does.
+    """
+    if reason:
+        head, _, tail = body.partition("\n")
+        parsed = parse(head)
+        if parsed is not None and not (parsed.rest or "").strip():
+            body = f"{head} {reason}" + (f"\n{tail}" if tail else "")
     candidates = [_ws(n) for n in names]
     caps = caps if caps is not None else dict.fromkeys(names, OVERRIDE)
     runs = runs if runs is not None else {n: _run() for n in names}
@@ -217,7 +236,11 @@ class TestBareOverrideCoversEveryWorkspace:
         assert "`net`" in body and "`app`" in body and "`policy`" in body
         assert f"`{HEAD[:7]}`" in body
         assert f"run-{out.runs['net'].id}" in body
-        assert "Reason" not in body
+        # The reply carries the reason. It used to assert the opposite -- that a
+        # BARE override produced no `Reason` line -- and that premise is gone with
+        # #2749: there is no bare override to produce one, so the stronger
+        # assertion is that the reason reaches the reply the commenter reads.
+        assert "Reason: `accepted for this test`" in body
         assert out.statuses == [200, 200]
         _no_leak(out.replies)
 
@@ -746,3 +769,48 @@ def test_no_combinatorial_variant_widens_an_override():
             widened.append((position, ascii(x)))
     assert not widened, widened[:20]
     assert checked == len(_POSITIONS) * len(_WRAPPERS) * len(dashes) * len(_W_FORMS) * 5
+
+
+class TestAReasonIsRequired:
+    """A bare `terrapod override` is refused, with an instruction (#2749).
+
+    Every other test here gets a reason appended by `_override`, so nothing else
+    would notice the requirement going away. `reason=""` is how a test opts out
+    of that and exercises the real thing.
+    """
+
+    async def test_a_bare_override_is_refused(self):
+        out = await _override("terrapod override", ("prod",), reason="")
+
+        assert out.overridden == []
+        assert out.accepted is False
+
+    async def test_the_reply_shows_the_form_rather_than_scolding(self):
+        """An instruction, not an error: the commenter did the right thing and
+        left out the one part the audit record needs."""
+        out = await _override("terrapod override", ("prod",), reason="")
+
+        (body,) = out.replies
+        assert "reason is required" in body.lower()
+        # The same-line form, which is the only one the parser can read: `rest`
+        # is the text after the verb on ONE logical line, so a reason on the
+        # next line is not a reason at all and the reply must not imply it is.
+        assert "terrapod override accepted" in body
+        _no_leak(out.replies)
+
+    async def test_it_is_refused_before_the_provider_is_asked(self):
+        """Cheap refusal: no pull request is fetched for a comment that cannot
+        proceed, so a malformed command costs one reply rather than a round trip."""
+        out = await _override("terrapod override", ("prod",), reason="", pr=None)
+
+        assert out.overridden == []
+        assert out.accepted is False
+
+    async def test_a_reason_on_the_next_line_does_not_count(self):
+        """The consequence of the parser's one-logical-line contract, pinned so
+        it is a decision rather than a surprise: this is refused, and the reply
+        is what teaches the same-line form."""
+        out = await _override("terrapod override\naccepted for this release", ("prod",), reason="")
+
+        assert out.overridden == []
+        assert out.accepted is False

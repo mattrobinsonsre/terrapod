@@ -2335,7 +2335,8 @@
       "failed": "Fehlgeschlagen",
       "failedAria": "Kopieren fehlgeschlagen — markieren Sie den Wert und kopieren Sie ihn von Hand",
       "failedTitle": "Der Browser hat den Zugriff auf die Zwischenablage verweigert. Markieren Sie den Wert und kopieren Sie ihn manuell."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nWarum? Der Grund wird beim Lauf und im Audit-Log festgehalten."
   },
   "planSummary": {
     "aiGenerated": "KI-generiert",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Empfohlen:</strong> Erzwingen Sie eine lineare Historie (rebase/squash vor dem Zusammenführen), damit der Commit, den Sie anwenden, auch der Commit ist, der landet.",
         "slackDescription": "Aktivieren Sie für diesen Arbeitsbereich Slack-Benachrichtigungen zu Ausführungen — Freigabeanfragen, Applies, Fehler und Drift. Lassen Sie den Kanal leer, bleibt dieser Arbeitsbereich stumm (es gibt keine bereitstellungsweite Verteilung). Erfordert, dass die Slack-App von einem Administrator aktiviert wurde.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Anwenden"
+        "phaseLabelApply": "Anwenden",
+        "policyOverrideConfirm": "Das verbindliche Policy-Set übergehen und diesen Lauf trotz der Fehlschläge anwenden lassen?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Empfohlen:</strong> Erzwingen Sie eine lineare Historie (rebase/squash vor dem Zusammenführen), damit der Commit, von dem aus Sie aktualisieren, auch der Commit ist, der landet.",
         "slackDescription": "Aktivieren Sie für diesen Arbeitsbereich Slack-Benachrichtigungen zu Ausführungen — Freigabeanfragen, Aktualisierungen, Fehler und Drift. Lassen Sie den Kanal leer, bleibt dieser Arbeitsbereich stumm (es gibt keine bereitstellungsweite Verteilung). Erfordert, dass die Slack-App von einem Administrator aktiviert wurde.",
         "phaseLabelPlan": "Preview",
-        "phaseLabelApply": "Aktualisierung"
+        "phaseLabelApply": "Aktualisierung",
+        "policyOverrideConfirm": "Das verbindliche Policy-Set übergehen und diesen Lauf trotz der Fehlschläge aktualisieren lassen?"
       }
     }
   },

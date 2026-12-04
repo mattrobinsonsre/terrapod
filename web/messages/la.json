@@ -2335,7 +2335,8 @@
       "failed": "Exscriptio defecit",
       "failedAria": "Exscriptio defecit — valorem elige et manu exscribe",
       "failedTitle": "Navigatrum accessum ad tabellam negavit. Valorem elige et manu exscribe."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nCur? Causa in exsecutione et in diario recognitionis inscribitur."
   },
   "planSummary": {
     "aiGenerated": "AI generatum",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Commendatum:</strong> historiam linearem require (rebase/squash ante conflationem) ut commissio quam applicas sit commissio quae terram tangit.",
         "slackDescription": "Adscribe hoc locus operis ad nuntiationes exsecutionis Slack — petitiones approbationis, applicationes, errores et aberrationes. Relinque canalem vacuum et hoc locus operis silet (nulla per totam instructionem dispersio). Requirit ut app Slack ab administratore activetur.",
         "phaseLabelPlan": "Consilium",
-        "phaseLabelApply": "Applicatio"
+        "phaseLabelApply": "Applicatio",
+        "policyOverrideConfirm": "Copiam regularum obligatoriam supersedere et hanc exsecutionem contra defectus applicari sinere?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Commendatum:</strong> historiam linearem require (rebase/squash ante conflationem) ut commissio ex qua renovas sit commissio quae terram tangit.",
         "slackDescription": "Adscribe hoc locus operis ad nuntiationes exsecutionis Slack — petitiones approbationis, renovationes, errores et aberrationes. Relinque canalem vacuum et hoc locus operis silet (nulla per totam instructionem dispersio). Requirit ut app Slack ab administratore activetur.",
         "phaseLabelPlan": "Praevisio",
-        "phaseLabelApply": "Renovatio"
+        "phaseLabelApply": "Renovatio",
+        "policyOverrideConfirm": "Copiam regularum obligatoriam supersedere et hanc exsecutionem contra defectus renovare sinere?"
       }
     }
   },

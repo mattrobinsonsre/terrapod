@@ -27,6 +27,7 @@ from terrapod.api.dependencies import AuthenticatedUser, get_current_user, requi
 from terrapod.api.ids import parse_id
 from terrapod.api.pagination import paginate
 from terrapod.api.prefixes import is_tfe_path
+from terrapod.api.serialization import override_reason
 from terrapod.auth import capabilities as cap
 from terrapod.auth.capabilities import has_capability
 from terrapod.db.models import Run, Workspace
@@ -210,7 +211,14 @@ async def override_policy_check(
 
     gate = gate_override_service.CHECK_GATE[check.kind]
     result = await gate_override_service.override_gates(
-        db, run, None, user, (gate,), caps=caps, origin="api"
+        db,
+        run,
+        None,
+        user,
+        (gate,),
+        caps=caps,
+        origin="api",
+        reason=await override_reason(request),
     )
 
     logger.info(

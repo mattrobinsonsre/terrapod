@@ -2335,7 +2335,8 @@
       "failed": "Copia non riuscita",
       "failedAria": "Copia non riuscita — seleziona il valore e copialo a mano",
       "failedTitle": "Accesso agli appunti negato dal browser. Seleziona il valore e copialo manualmente."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nPerché? Il motivo viene registrato sull''esecuzione e nel log di audit."
   },
   "planSummary": {
     "aiGenerated": "Generato dall''IA",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Consigliato:</strong> richiedi una cronologia lineare (rebase/squash prima del merge) in modo che il commit che applichi sia il commit che finisce nel branch.",
         "slackDescription": "Iscrivi questo workspace alle notifiche Slack delle esecuzioni — richieste di approvazione, apply, errori e deriva. Lascia il canale vuoto e questo workspace rimane silenzioso (non esiste un fan-out a livello di deployment). Richiede che l''app Slack sia attivata da un amministratore.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Apply"
+        "phaseLabelApply": "Apply",
+        "policyOverrideConfirm": "Sovrascrivere il set di criteri obbligatorio e permettere l'applicazione di questa esecuzione nonostante i fallimenti?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Consigliato:</strong> richiedi una cronologia lineare (rebase/squash prima del merge) in modo che il commit da cui aggiorni sia il commit che finisce nel branch.",
         "slackDescription": "Iscrivi questo workspace alle notifiche Slack delle esecuzioni — richieste di approvazione, aggiornamenti, errori e deriva. Lascia il canale vuoto e questo workspace rimane silenzioso (non esiste un fan-out a livello di deployment). Richiede che l''app Slack sia attivata da un amministratore.",
         "phaseLabelPlan": "Anteprima",
-        "phaseLabelApply": "Aggiornamento"
+        "phaseLabelApply": "Aggiornamento",
+        "policyOverrideConfirm": "Sovrascrivere il set di criteri obbligatorio e permettere l'aggiornamento di questa esecuzione nonostante i fallimenti?"
       }
     }
   },

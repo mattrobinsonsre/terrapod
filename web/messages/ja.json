@@ -2335,7 +2335,8 @@
       "failed": "コピー失敗",
       "failedAria": "コピー失敗 — 値を選択して手動でコピーしてください",
       "failedTitle": "ブラウザがクリップボードへのアクセスを拒否しました。値を選択して手動でコピーしてください。"
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\n理由は何ですか？ 入力した理由はこの実行と監査ログに記録されます。"
   },
   "planSummary": {
     "aiGenerated": "AI生成",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>推奨:</strong> 線形履歴を要求してください（マージ前にrebase/squash）。これにより、適用するコミットが実際に取り込まれるコミットになります。",
         "slackDescription": "このワークスペースをSlackの実行通知（承認リクエスト、適用、エラー、ドリフト）にオプトインします。チャンネルを空欄のままにすると、このワークスペースは通知しません（デプロイメント全体への一斉配信はありません）。管理者によるSlackアプリの有効化が必要です。",
         "phaseLabelPlan": "プラン",
-        "phaseLabelApply": "適用"
+        "phaseLabelApply": "適用",
+        "policyOverrideConfirm": "必須ポリシーセットをオーバーライドし、失敗にかかわらずこの実行の適用を許可しますか？"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>推奨:</strong> 線形履歴を要求してください（マージ前にrebase/squash）。これにより、アップデートの元になるコミットが実際に取り込まれるコミットになります。",
         "slackDescription": "このワークスペースをSlackの実行通知（承認リクエスト、アップデート、エラー、ドリフト）にオプトインします。チャンネルを空欄のままにすると、このワークスペースは通知しません（デプロイメント全体への一斉配信はありません）。管理者によるSlackアプリの有効化が必要です。",
         "phaseLabelPlan": "プレビュー",
-        "phaseLabelApply": "アップデート"
+        "phaseLabelApply": "アップデート",
+        "policyOverrideConfirm": "必須ポリシーセットをオーバーライドし、失敗にかかわらずこの実行のアップデートを許可しますか？"
       }
     }
   },

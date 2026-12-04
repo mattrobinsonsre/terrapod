@@ -108,7 +108,9 @@ class TestARunHeldWithNoVerdictAtAll:
         assert await _evaluation(rid) is None, "precondition: nothing has ruled"
 
         resp = await client.post(
-            f"/api/terrapod/v1/runs/run-{rid}/actions/override-ai-policy", headers=AUTH
+            f"/api/terrapod/v1/runs/run-{rid}/actions/override-ai-policy",
+            headers=AUTH,
+            json={"reason": "accepted for this test"},
         )
         assert resp.status_code == 200, resp.text
 
@@ -126,7 +128,9 @@ class TestARunHeldWithNoVerdictAtAll:
         rid = await _hold_at_ai_gate(run["id"], with_verdict=False)
 
         await client.post(
-            f"/api/terrapod/v1/runs/run-{rid}/actions/override-ai-policy", headers=AUTH
+            f"/api/terrapod/v1/runs/run-{rid}/actions/override-ai-policy",
+            headers=AUTH,
+            json={"reason": "accepted for this test"},
         )
 
         row = await _evaluation(rid)
@@ -150,7 +154,9 @@ class TestARunHeldWithNoVerdictAtAll:
             assert await ai_policy_service.evaluate_post_plan(db, run_row) is not None
 
         await client.post(
-            f"/api/terrapod/v1/runs/run-{rid}/actions/override-ai-policy", headers=AUTH
+            f"/api/terrapod/v1/runs/run-{rid}/actions/override-ai-policy",
+            headers=AUTH,
+            json={"reason": "accepted for this test"},
         )
 
         async with get_db_session() as db:
@@ -171,7 +177,9 @@ class TestARunHeldByARealDeny:
         assert before.outcome == "denied"
 
         resp = await client.post(
-            f"/api/terrapod/v1/runs/run-{rid}/actions/override-ai-policy", headers=AUTH
+            f"/api/terrapod/v1/runs/run-{rid}/actions/override-ai-policy",
+            headers=AUTH,
+            json={"reason": "accepted for this test"},
         )
         assert resp.status_code == 200, resp.text
 
@@ -192,7 +200,9 @@ class TestARunHeldByARealDeny:
 
         for _ in range(3):
             resp = await client.post(
-                f"/api/terrapod/v1/runs/run-{rid}/actions/override-ai-policy", headers=AUTH
+                f"/api/terrapod/v1/runs/run-{rid}/actions/override-ai-policy",
+                headers=AUTH,
+                json={"reason": "accepted for this test"},
             )
             assert resp.status_code == 200, resp.text
 
@@ -222,7 +232,9 @@ class TestTheOverrideIsAdminOnly:
 
         set_auth(app, regular_user())
         resp = await client.post(
-            f"/api/terrapod/v1/runs/run-{rid}/actions/override-ai-policy", headers=AUTH
+            f"/api/terrapod/v1/runs/run-{rid}/actions/override-ai-policy",
+            headers=AUTH,
+            json={"reason": "accepted for this test"},
         )
         assert resp.status_code == 403, resp.text
         assert (await _evaluation(rid)).overridden_by is None

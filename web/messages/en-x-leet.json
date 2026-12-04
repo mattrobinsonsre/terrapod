@@ -2335,7 +2335,8 @@
       "failed": "C0py f41l3d",
       "failedAria": "C0py f41l3d — 53l3c7 7h3 v4lu3 4nd c0py 17 by h4nd",
       "failedTitle": "7h3 br0w53r r3fu53d cl1pb04rd 4cc355. 53l3c7 7h3 v4lu3 4nd c0py 17 m4nu4lly."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nWhy? 7h3 r3450n 15 r3c0rd3d 4g41n57 7h3 run 4nd 1n 7h3 4ud17 l0g."
   },
   "planSummary": {
     "aiGenerated": "41 g3n3r473d",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>R3c0mm3nd3d:</strong> r3qu1r3 l1n34r h1570ry (r3b453/5qu45h b3f0r3 m3rg3) 50 7h3 c0mm17 y0u 4pply 15 7h3 c0mm17 7h47 l4nd5.",
         "slackDescription": "0p7 7h15 w0rk5p4c3 1n70 5l4ck run n071f1c4710n5 — 4ppr0v4l r3qu3575, 4ppl135, 3rr0r5, 4nd dr1f7. L34v3 7h3 ch4nn3l 3mp7y 4nd 7h15 w0rk5p4c3 574y5 51l3n7 (7h3r3 15 n0 d3pl0ym3n7-w1d3 f4n-0u7). R3qu1r35 7h3 5l4ck 4pp 70 b3 3n4bl3d by 4n 4dm1n157r470r.",
         "phaseLabelPlan": "Pl4n",
-        "phaseLabelApply": "4pply"
+        "phaseLabelApply": "4pply",
+        "policyOverrideConfirm": "0v3rr1d3 7h3 m4nd470ry p0l1cy 537 4nd 4ll0w 7h15 run 70 4pply d35p173 7h3 f41lur35?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>R3c0mm3nd3d:</strong> r3qu1r3 l1n34r h1570ry (r3b453/5qu45h b3f0r3 m3rg3) 50 7h3 c0mm17 y0u upd473 fr0m 15 7h3 c0mm17 7h47 l4nd5.",
         "slackDescription": "0p7 7h15 w0rk5p4c3 1n70 5l4ck run n071f1c4710n5 — 4ppr0v4l r3qu3575, upd4735, 3rr0r5, 4nd dr1f7. L34v3 7h3 ch4nn3l 3mp7y 4nd 7h15 w0rk5p4c3 574y5 51l3n7 (7h3r3 15 n0 d3pl0ym3n7-w1d3 f4n-0u7). R3qu1r35 7h3 5l4ck 4pp 70 b3 3n4bl3d by 4n 4dm1n157r470r.",
         "phaseLabelPlan": "Pr3v13w",
-        "phaseLabelApply": "Upd473"
+        "phaseLabelApply": "Upd473",
+        "policyOverrideConfirm": "0v3rr1d3 7h3 m4nd470ry p0l1cy 537 4nd 4ll0w 7h15 run 70 upd473 d35p173 7h3 f41lur35?"
       }
     }
   },

@@ -1149,6 +1149,7 @@ def create_application() -> FastAPI:
     from starlette.exceptions import HTTPException as StarletteHTTPException
 
     from terrapod.api.errors import jsonapi_error_response
+    from terrapod.services.gate_override_service import OverrideReasonRequired
     from terrapod.services.ha_role import NotLeaderError
     from terrapod.services.package_cache.substrate import UploadedArtifactUnavailable
     from terrapod.services.role_reach_service import ViewerNotPermitted
@@ -1202,6 +1203,19 @@ def create_application() -> FastAPI:
         """
         logger.info("Write refused: not the leader", action=exc.action, path=request.url.path)
         return jsonapi_error_response(str(exc), 503)
+
+    @app.exception_handler(OverrideReasonRequired)
+    async def override_reason_required_handler(
+        request: Request, exc: OverrideReasonRequired
+    ) -> JSONResponse:
+        """An override with no reason is a bad request, not a fault (#2749).
+
+        Registered here rather than caught in each of the four override routes,
+        so the rule has one producer and a fifth route cannot forget it. 422
+        rather than 400 because it is a missing field in a well-formed request,
+        which is what every other field-level refusal on this surface answers.
+        """
+        return jsonapi_error_response(str(exc), 422)
 
     @app.exception_handler(ViewerNotPermitted)
     async def viewer_not_permitted_handler(

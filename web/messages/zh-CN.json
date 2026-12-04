@@ -2335,7 +2335,8 @@
       "failed": "复制失败",
       "failedAria": "复制失败 — 请选择该值并手动复制",
       "failedTitle": "浏览器拒绝了剪贴板访问权限。请选择该值并手动复制。"
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\n原因是什么？填写的原因将记录在此运行和审计日志中。"
   },
   "planSummary": {
     "aiGenerated": "AI 生成",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>建议：</strong>要求线性历史（合并前进行 rebase/squash），以便您应用的提交就是最终落地的提交。",
         "slackDescription": "让此工作区选择接收 Slack 运行通知 — 审批请求、应用、错误和漂移。将频道留空则此工作区保持静默（没有部署级扇出）。需要管理员启用 Slack 应用。",
         "phaseLabelPlan": "计划",
-        "phaseLabelApply": "应用"
+        "phaseLabelApply": "应用",
+        "policyOverrideConfirm": "覆盖强制策略集并允许此运行在存在失败的情况下应用？"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>建议：</strong>要求线性历史（合并前进行 rebase/squash），以便您据以更新的提交就是最终落地的提交。",
         "slackDescription": "让此工作区选择接收 Slack 运行通知 — 审批请求、更新、错误和漂移。将频道留空则此工作区保持静默（没有部署级扇出）。需要管理员启用 Slack 应用。",
         "phaseLabelPlan": "预览",
-        "phaseLabelApply": "更新"
+        "phaseLabelApply": "更新",
+        "policyOverrideConfirm": "覆盖强制策略集并允许此运行在存在失败的情况下更新？"
       }
     }
   },
