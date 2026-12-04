@@ -35,6 +35,7 @@ Payload shape:
 from __future__ import annotations
 
 import re
+import unicodedata
 import uuid
 from typing import TYPE_CHECKING, Any
 
@@ -138,6 +139,21 @@ def _no_workspace_body(name: str) -> str:
         "Check the spelling, and that the workspace is in **apply-then-merge** "
         "mode with a working directory this pull request touches. Omit "
         "`-W` to act on every affected workspace."
+    )
+
+
+def _usage_error_body(token: str) -> str:
+    # `@` and format controls are dropped and every line separator becomes one
+    # space, so the token can neither mention anyone nor reshape the reply.
+    token = "".join(c for c in token if c != "@" and unicodedata.category(c) != "Cf")
+    token = " ".join(token.split())
+    shown = _inline_code(token[:60])
+    return (
+        f"This command was not run: Terrapod could not read `{shown}`.\n\n"
+        "A workspace is selected with an ASCII `-W <workspace>` or "
+        "`--workspace <workspace>`. A flag that cannot be read is refused "
+        "rather than ignored, so a typo can never apply every workspace.\n\n"
+        "Retype the command, for example `terrapod apply -W prod`."
     )
 
 
@@ -605,6 +621,15 @@ async def _route(
         "actor_user_id": actor_user_id,
         "candidate_count": len(candidates),
     }
+
+    if cmd.usage_error is not None:
+        logger.info(
+            "vcs_comment_dispatch: refused — unreadable flag",
+            token=cmd.usage_error[:60],
+            **audit_ctx,
+        )
+        await _post_reply(db, sess, _usage_error_body(cmd.usage_error))
+        return False
 
     if cmd.verb == "help":
         # This used to audit-log and return, pending a "phase 6" that never

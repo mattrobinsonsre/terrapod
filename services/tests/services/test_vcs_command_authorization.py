@@ -667,6 +667,7 @@ _BUILDER_ARGS = {
     "_identity_unknown_body": ("gitlab", "octocat", "4242"),
     "_link_inactive_body": ("github", "octocat", "4242"),
     "_refused_body": ("github", "octocat", "4242", ["`prod` needs `run:apply`"]),
+    "_usage_error_body": ("\u2014W",),
 }
 
 

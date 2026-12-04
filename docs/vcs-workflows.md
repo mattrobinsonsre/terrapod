@@ -393,6 +393,32 @@ Every one of them **except `help`** requires the commenter to have push access t
 
 Code-fenced blocks don't match — discussing the bot in a code sample never accidentally triggers a command.
 
+**A flag Terrapod cannot read is refused, never ignored.** For `plan`, `apply` and `unlock`, a command with no `-W` runs on every affected workspace, so a mistyped `-W` must not quietly become one. The only scope flag is the ASCII `-W <workspace>` / `-W=<workspace>` / `--workspace <workspace>` / `--workspace=<workspace>` on the command line, once, separated by spaces or tabs, with a name of ASCII letters, digits, `_`, `.` and `-` starting with a letter or digit, optionally followed by a comma and a space. Anything else that looks like a flag is refused with a reply naming it, and nothing runs and no lock changes. This is checked after push access and before the commenter's link or capabilities are read, so a linked commenter gets the same reply.
+
+To decide what looks like a flag, Terrapod first reads the text the way it renders: compatibility forms are folded (`Ｗ`, `Ⓦ`, `🅦`, `𝐖` read as `W`), invisible characters (zero-width and bidi controls, combining marks, Hangul fillers) are dropped, every Unicode space or line separator reads as a space, and every dash reads as a dash. "Dash" means every Unicode dash (category Pd: hyphen, en and em dash, the fullwidth, small and vertical forms...) plus the soft hyphen, the minus signs (`−`, `⁻`, `₋`, `➖`, `˗`), horizontal bars and lines (`─`, `━`, `⎯`, `╴`, `¯`, `‾`, `ˉ`, `⁃`) and the Japanese prolonged-sound marks `ー` / `ｰ`. The CJK characters `一` and `ㅡ` count only when directly followed by `W` or `workspace`, because they are ordinary letters in Chinese and Korean text. Then:
+
+- **on the command line**, a dash run directly before `W` or `workspace` (any case) followed by a space, `=`, `:` or the end is refused anywhere, even glued to a word (`please-W prod`); so is a dash run that starts a word (after any quotes, brackets or emphasis) and is followed by a letter (`-Wprod`, `-ish`, `--force`), a double dash before a letter that is not inside a word, and a dash that stands alone before `W`, `WORKSPACE` or `workspace=` (`— W prod`, `- W:prod`), or a double dash alone before `W` or `workspace`;
+- **on every line below the command, to the end of the comment, fenced code blocks included**, the same "directly before `W` / `workspace`" and "standing alone" checks apply anywhere on the line, and at the start of a line (after list markers and quotes) a dash before `W` or `w` that is not followed by a lowercase letter, a lowercase `w` word, a double dash before a letter, or an ASCII `-W` glued to a name (`-Wprod`) is refused. A `—Alex` or `—Wendy` signature is not.
+
+| Comment | Why it is refused |
+|---|---|
+| `terrapod apply —W prod` / `–W prod` / `－W prod` / `ーW prod` / `─W prod` / `—workspace prod` | typographic, fullwidth, IME or line-drawing dash (phones and word processors substitute them for `-` / `--`) |
+| `terrapod apply -Ｗ prod` / `-Ⓦ prod` / `-W prod` with a zero-width space after the dash | look-alike letter or an invisible character inside the flag |
+| `terrapod apply "-W prod"` / `(-W prod)` / `_-W prod_` / `---W prod` / `please-W prod` | quoted, bracketed, emphasised, over-long or glued flag |
+| `terrapod apply — W prod` / `- W:prod` / `-- workspace prod` | a dash standing alone before `W` or `workspace` |
+| `terrapod apply` then `-W prod`, `> -W prod` or `1. -W prod` on any later line, or inside a code block below it | the flag is not on the command line |
+| `terrapod apply -w prod` | lowercase |
+| `terrapod apply -Wprod` / `-W prod/x` / `-W prod,stage` / `-W prod!` | no space, or text glued to the name (only a comma then a space may follow it) |
+| `terrapod apply -W _prod` / `-W` | missing or invalid name |
+| `terrapod apply -W prod -W staging` | repeated |
+| `terrapod apply --help` / `-h` / `https://example.com/-W` | not a flag Terrapod has |
+
+A pasted code block below a command that contains a flag such as `grep -w` or `-W` is therefore refused as well; put the command in its own comment.
+
+Prose is still fine on the command line and below it: `terrapod apply -W prod, please`, `terrapod apply now -- thanks`, `terrapod plan - looks good`, `when pre-prod is ready`, `reviewed — ok`, `— workspace looks fine`, `- workspace changes ok`, `:-)`, `;-p`, `-5%`, `2026-12-01`, `see https://github.com/a/b-c`, `https://example.com/-x`, and a `—Alex` or `-- ` signature below the command are not flags. Text above the command line is not read. `terrapod help` is unaffected.
+
+**What is not recognised as a flag, and so runs on every affected workspace:** a scope with no dash at all (`terrapod apply workspace=prod`, `terrapod apply W=prod`, `terrapod apply /W prod`, `terrapod apply prod`), and a single dash standing alone before a lowercase `workspace` followed by a space (`terrapod apply — workspace prod`), which reads the same as the prose `— workspace looks fine`. Always use `-W`.
+
 `terrapod help` replies with this table as a new comment, next to the one you
 wrote rather than in the status comment further up the thread. An unrecognised
 verb gets the same reply, so a typo tells you it was received and misread
@@ -414,9 +440,11 @@ tell a command Terrapod never saw from one it saw and had nothing to do with:
 | 👍 | Acted on. For `plan` and `apply` that means queued, not finished — watch the status comment for the outcome. |
 | 👎 | Not acted on. A reply on the PR says why. |
 
-A command that is dropped gets a short reply explaining which of the three
+A command that is dropped gets a short reply explaining which of the
 reasons applies: Terrapod is not tracking this PR, no apply-then-merge
-workspace is affected by it, or the named workspace is not among them. An
+workspace is affected by it, the named workspace is not among them, or the
+command carried a flag Terrapod could not read (see
+[PR comment vocabulary](#pr-comment-vocabulary)). An
 unrecognised verb is named back to you (`Terrapod does not recognise
 \`plna\``) with the command list, so a typo reads as a typo.
 
@@ -726,7 +754,7 @@ naming such workspaces.
 
 ## Monorepo behaviour
 
-A PR can touch multiple workspaces. `terrapod apply` (no `-W`) operates on all apply-then-merge workspaces ready to apply, in the order their plans finish. `-W <name>` scopes to one.
+A PR can touch multiple workspaces. `terrapod apply` (no `-W`) operates on all apply-then-merge workspaces ready to apply, in the order their plans finish. `-W <name>` scopes to one; a `-W` Terrapod cannot read (an en dash, a lowercase `-w`, no space) is refused rather than widened to all.
 
 **Auto-merge** fires only when every PR-affected workspace meets its per-mode required state:
 
