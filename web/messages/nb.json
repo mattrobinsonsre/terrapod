@@ -2335,7 +2335,8 @@
       "failed": "Feilet",
       "failedAria": "Kopiering feilet – merk verdien og kopier den manuelt",
       "failedTitle": "Nettleseren nektet tilgang til utklippstavlen. Merk verdien og kopier den manuelt."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nHvorfor? Begrunnelsen registreres på kjøringen og i revisjonsloggen."
   },
   "planSummary": {
     "aiGenerated": "AI-generert",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Anbefalt:</strong> krev lineær historikk (rebase/squash før sammenslåing) slik at kommitteringen du anvender er den kommitteringen som lander.",
         "slackDescription": "Meld dette arbeidsområdet på Slack-kjøringsvarsler – godkjenningsforespørsler, anvendelser, feil og avdrift. La kanalen stå tom, så forblir dette arbeidsområdet stille (det finnes ingen utrullingsdekkende utsending). Krever at Slack-appen er aktivert av en administrator.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Anvend"
+        "phaseLabelApply": "Anvend",
+        "policyOverrideConfirm": "Overstyre det obligatoriske regelsettet og la denne kjøringen bli anvendt til tross for feilene?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Anbefalt:</strong> krev lineær historikk (rebase/squash før sammenslåing) slik at kommitteringen du oppdaterer fra er den kommitteringen som lander.",
         "slackDescription": "Meld dette arbeidsområdet på Slack-kjøringsvarsler – godkjenningsforespørsler, oppdateringer, feil og avdrift. La kanalen stå tom, så forblir dette arbeidsområdet stille (det finnes ingen utrullingsdekkende utsending). Krever at Slack-appen er aktivert av en administrator.",
         "phaseLabelPlan": "Preview",
-        "phaseLabelApply": "Oppdatering"
+        "phaseLabelApply": "Oppdatering",
+        "policyOverrideConfirm": "Overstyre det obligatoriske regelsettet og la denne kjøringen oppdatere til tross for feilene?"
       }
     }
   },

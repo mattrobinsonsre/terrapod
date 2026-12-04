@@ -2335,7 +2335,8 @@
       "failed": "Kopyalanamadı",
       "failedAria": "Kopyalanamadı — değeri seçip elle kopyalayın",
       "failedTitle": "Tarayıcı pano erişimini reddetti. Değeri seçip elle kopyalayın."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nNeden? Gerekçe, çalıştırma kaydına ve denetim günlüğüne yazılır."
   },
   "planSummary": {
     "aiGenerated": "AI üretti",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Önerilir:</strong> uyguladığınız commit''in yerleşen commit olması için doğrusal geçmiş gerektirin (birleştirmeden önce rebase/squash yapın).",
         "slackDescription": "Bu çalışma alanını Slack çalıştırma bildirimlerine dahil edin — onay istekleri, uygulamalar, hatalar ve sürüklenme. Kanalı boş bırakın ve bu çalışma alanı sessiz kalır (dağıtım genelinde bir dağıtım yoktur). Slack uygulamasının bir yönetici tarafından etkinleştirilmesini gerektirir.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Uygulama"
+        "phaseLabelApply": "Uygulama",
+        "policyOverrideConfirm": "Zorunlu politika seti geçersiz kılınsın ve başarısızlıklara rağmen bu çalıştırmada uygulama yapılmasına izin verilsin mi?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Önerilir:</strong> güncellemeyi yaptığınız commit''in yerleşen commit olması için doğrusal geçmiş gerektirin (birleştirmeden önce rebase/squash yapın).",
         "slackDescription": "Bu çalışma alanını Slack çalıştırma bildirimlerine dahil edin — onay istekleri, güncellemeler, hatalar ve sürüklenme. Kanalı boş bırakın ve bu çalışma alanı sessiz kalır (dağıtım genelinde bir dağıtım yoktur). Slack uygulamasının bir yönetici tarafından etkinleştirilmesini gerektirir.",
         "phaseLabelPlan": "Preview",
-        "phaseLabelApply": "Güncelleme"
+        "phaseLabelApply": "Güncelleme",
+        "policyOverrideConfirm": "Zorunlu politika seti geçersiz kılınsın ve başarısızlıklara rağmen bu çalıştırmada güncelleme yapılmasına izin verilsin mi?"
       }
     }
   },

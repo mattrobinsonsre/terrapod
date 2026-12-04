@@ -2335,7 +2335,8 @@
       "failed": "복사 실패",
       "failedAria": "복사 실패 — 값을 선택하여 직접 복사하세요",
       "failedTitle": "브라우저가 클립보드 접근을 거부했습니다. 값을 선택하여 직접 복사하세요."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\n이유는 무엇입니까? 입력한 이유는 이 실행과 감사 로그에 기록됩니다."
   },
   "planSummary": {
     "aiGenerated": "AI 생성",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>권장:</strong> 선형 히스토리(병합 전 rebase/squash)를 요구하여 적용하는 커밋이 실제로 반영되는 커밋이 되도록 하세요.",
         "slackDescription": "이 워크스페이스를 Slack 실행 알림(승인 요청, 적용, 오류, 드리프트)에 등록합니다. 채널을 비워두면 이 워크스페이스는 알림을 보내지 않습니다(배포 전체 팬아웃은 없습니다). 관리자가 Slack 앱을 활성화해야 합니다.",
         "phaseLabelPlan": "계획",
-        "phaseLabelApply": "적용"
+        "phaseLabelApply": "적용",
+        "policyOverrideConfirm": "필수 정책 집합을 재정의하고 실패와 관계없이 이 실행의 적용을 허용하시겠습니까?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>권장:</strong> 선형 히스토리(병합 전 rebase/squash)를 요구하여 업데이트의 기준이 되는 커밋이 실제로 반영되는 커밋이 되도록 하세요.",
         "slackDescription": "이 워크스페이스를 Slack 실행 알림(승인 요청, 업데이트, 오류, 드리프트)에 등록합니다. 채널을 비워두면 이 워크스페이스는 알림을 보내지 않습니다(배포 전체 팬아웃은 없습니다). 관리자가 Slack 앱을 활성화해야 합니다.",
         "phaseLabelPlan": "미리보기",
-        "phaseLabelApply": "업데이트"
+        "phaseLabelApply": "업데이트",
+        "policyOverrideConfirm": "필수 정책 집합을 재정의하고 실패와 관계없이 이 실행의 업데이트를 허용하시겠습니까?"
       }
     }
   },

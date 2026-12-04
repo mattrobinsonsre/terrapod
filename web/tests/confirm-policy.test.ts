@@ -21,6 +21,21 @@ import { fileURLToPath } from 'node:url'
 
 const SRC = fileURLToPath(new URL('../src', import.meta.url))
 
+/**
+ * The dialog primitives only `use-confirm.ts` may call.
+ *
+ * ONE constant, because it was three identical copies and they have to agree:
+ * a regex restated per test is the shape this whole file exists to prevent, one
+ * level up.
+ *
+ * `prompt` joined `confirm` with #2749, when releasing a gate started requiring
+ * a reason and the hook grew `promptReason`. Both arms match the bare global as
+ * well as the `window.` form -- a bare `confirm(...)` passed for a while and
+ * four callers used it (#2425 §2.3), so the same hole is closed for `prompt`
+ * before anyone can fall into it.
+ */
+const PRIMITIVE = /\bwindow\.(confirm|prompt)\s*\(|(?<![.\w])(confirm|prompt)\s*\(/
+
 /** The hook itself, which is the one place allowed to call the primitive. */
 const HOOK = join('lib', 'use-confirm.ts')
 
@@ -80,7 +95,6 @@ test('only the hook calls the confirm primitive, qualified OR bare', () => {
   // `\bconfirm\s*\(` does not match `confirmDelete(`, `confirmIrreversible(`,
   // `confirmTouchMutation(` or `useConfirm(`: the regex needs the open paren
   // immediately after `confirm`, and the word boundary is case-sensitive.
-  const PRIMITIVE = /\bwindow\.confirm\s*\(|(?<![.\w])confirm\s*\(/
   const offenders = files
     .filter((f) => f.rel !== HOOK)
     .flatMap((f) =>
@@ -102,7 +116,6 @@ test('prose is blanked and line numbers survive it', () => {
   const src = ["const a = 1", "// confirm(x)", "/* confirm(y)", "   confirm(z) */", "const s = 'confirm(w)'", "if (!confirm(real)) return"].join('\n')
   const out = blankProse(src)
   assert.equal(out.split('\n').length, 6, 'line count changed, so reported numbers would be wrong')
-  const PRIMITIVE = /\bwindow\.confirm\s*\(|(?<![.\w])confirm\s*\(/
   const hits = out.split('\n').map((l, i) => (PRIMITIVE.test(l) ? i + 1 : 0)).filter(Boolean)
   assert.deepEqual(hits, [6], 'only the real call on line 6 should survive')
 })
@@ -111,7 +124,6 @@ test('the primitive matcher discriminates — fixtures, not a count', () => {
   // The recorded lesson from §2.4: a matcher that silently narrows shrinks what
   // is checked and nothing says so. A count over the tree cannot tell a removed
   // call from a broken pattern, so each form is pinned by a literal.
-  const PRIMITIVE = /\bwindow\.confirm\s*\(|(?<![.\w])confirm\s*\(/
   for (const bad of [
     'if (!confirm(t("x"))) return',
     'if (!window.confirm(t("x"))) return',

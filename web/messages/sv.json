@@ -2335,7 +2335,8 @@
       "failed": "Misslyckades",
       "failedAria": "Kopieringen misslyckades — markera värdet och kopiera det manuellt",
       "failedTitle": "Webbläsaren nekade åtkomst till urklipp. Markera värdet och kopiera det manuellt."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nVarför? Skälet registreras på körningen och i granskningsloggen."
   },
   "planSummary": {
     "aiGenerated": "AI-genererad",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Rekommenderat:</strong> kräv linjär historik (rebase/squash före merge) så att den commit du applicerar är den commit som landar.",
         "slackDescription": "Anmäl denna arbetsyta till Slack-körningsaviseringar — godkännandeförfrågningar, appliceringar, fel och drift. Lämna kanalen tom så förblir denna arbetsyta tyst (det finns ingen deploymentomfattande utsändning). Kräver att Slack-appen aktiverats av en administratör.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Apply"
+        "phaseLabelApply": "Apply",
+        "policyOverrideConfirm": "Åsidosätt den obligatoriska policyuppsättningen och låt körningen tillämpas trots felen?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Rekommenderat:</strong> kräv linjär historik (rebase/squash före merge) så att den commit du uppdaterar från är den commit som landar.",
         "slackDescription": "Anmäl denna arbetsyta till Slack-körningsaviseringar — godkännandeförfrågningar, uppdateringar, fel och drift. Lämna kanalen tom så förblir denna arbetsyta tyst (det finns ingen deploymentomfattande utsändning). Kräver att Slack-appen aktiverats av en administratör.",
         "phaseLabelPlan": "Preview",
-        "phaseLabelApply": "Uppdatering"
+        "phaseLabelApply": "Uppdatering",
+        "policyOverrideConfirm": "Åsidosätt den obligatoriska policyuppsättningen och låt körningen uppdatera trots felen?"
       }
     }
   },

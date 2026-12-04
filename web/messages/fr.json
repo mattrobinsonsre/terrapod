@@ -2335,7 +2335,8 @@
       "failed": "Échec de la copie",
       "failedAria": "Échec de la copie — sélectionnez la valeur et copiez-la à la main",
       "failedTitle": "Accès au presse-papiers refusé par le navigateur. Sélectionnez la valeur et copiez-la manuellement."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nPourquoi ? La raison est consignée sur l''exécution et dans le journal d''audit."
   },
   "planSummary": {
     "aiGenerated": "Généré par IA",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recommandé :</strong> exigez un historique linéaire (rebase/squash avant fusion) pour que le commit appliqué soit le commit qui arrive.",
         "slackDescription": "Abonnez cet espace de travail aux notifications d'exécution Slack — demandes d'approbation, applications, erreurs et dérives. Laissez le canal vide et cet espace de travail reste silencieux (il n'y a pas de diffusion à l'échelle du déploiement). Requiert que l'application Slack soit activée par un administrateur.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Apply"
+        "phaseLabelApply": "Apply",
+        "policyOverrideConfirm": "Contourner l'ensemble de politiques obligatoire et autoriser l'application de cette exécution malgré les échecs ?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recommandé :</strong> exigez un historique linéaire (rebase/squash avant fusion) pour que le commit depuis lequel vous mettez à jour soit le commit qui arrive.",
         "slackDescription": "Abonnez cet espace de travail aux notifications d''exécution Slack — demandes d''approbation, mises à jour, erreurs et dérives. Laissez le canal vide et cet espace de travail reste silencieux (il n''y a pas de diffusion à l''échelle du déploiement). Requiert que l''application Slack soit activée par un administrateur.",
         "phaseLabelPlan": "Preview",
-        "phaseLabelApply": "Update"
+        "phaseLabelApply": "Update",
+        "policyOverrideConfirm": "Contourner l'ensemble de politiques obligatoire et autoriser cette exécution à mettre à jour malgré les échecs ?"
       }
     }
   },

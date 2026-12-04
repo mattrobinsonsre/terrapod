@@ -2335,7 +2335,8 @@
       "failed": "Failed, the copy did",
       "failedAria": "Failed, the copy did — the value select, and by hand copy it",
       "failedTitle": "Clipboard access, the browser refused. The value select, and manually copy it."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nWhy? Against the run and in the audit log, recorded the reason is."
   },
   "planSummary": {
     "aiGenerated": "generated, AI",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recommended:</strong> linear history require (before merge, rebase/squash) so the commit you apply, the commit that lands it is.",
         "slackDescription": "Into Slack run notifications, this workspace opt — approval requests, applies, errors, and drift. The channel empty leave, and silent this workspace stays (no deployment-wide fan-out, there is). By an administrator, the Slack app to be enabled, requires it.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Apply"
+        "phaseLabelApply": "Apply",
+        "policyOverrideConfirm": "Override the mandatory policy set, and despite the failures let this run apply, you would?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recommended:</strong> linear history require (before merge, rebase/squash) so the commit you update, the commit that lands it is.",
         "slackDescription": "Into Slack run notifications, this workspace opt — approval requests, updates, errors, and drift. The channel empty leave, and silent this workspace stays (no deployment-wide fan-out, there is). By an administrator, the Slack app to be enabled, requires it.",
         "phaseLabelPlan": "Preview",
-        "phaseLabelApply": "Update"
+        "phaseLabelApply": "Update",
+        "policyOverrideConfirm": "Override the mandatory policy set, and despite the failures let this run update, you would?"
       }
     }
   },

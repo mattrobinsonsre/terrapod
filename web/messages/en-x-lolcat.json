@@ -2335,7 +2335,8 @@
       "failed": "Copee faild",
       "failedAria": "Copee faild — selekt teh valyoo an kopy it wif ur own pawz",
       "failedTitle": "Teh browsr sez no to clipbord akcess. Selekt teh valyoo an kopy it manueelee."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nWhy? Teh reezun gets rekorded on da run an in teh audit log."
   },
   "planSummary": {
     "aiGenerated": "AI generated",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recommendd:</strong> requir linear histry (rebase/squash befor merge) so teh commit u apply iz teh commit dat landz.",
         "slackDescription": "Opt dis workspace into Slack run notificashunz — approvul requestz, appliez, errorz, an drift. Leev teh channul empty an dis workspace stayz silent (dere iz noes deployment-wide fan-out). Requirez teh Slack app ta be enabuld by an administraytor.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Apply"
+        "phaseLabelApply": "Apply",
+        "policyOverrideConfirm": "Overryd teh mandatry polisy set an let dis run apply anywayz despite da failyoorz?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Recommendd:</strong> requir linear histry (rebase/squash befor merge) so teh commit u updayt iz teh commit dat landz.",
         "slackDescription": "Opt dis workspace into Slack run notificashunz — approvul requestz, updaytz, errorz, an drift. Leev teh channul empty an dis workspace stayz silent (dere iz noes deployment-wide fan-out). Requirez teh Slack app ta be enabuld by an administraytor.",
         "phaseLabelPlan": "Previu",
-        "phaseLabelApply": "Updayt"
+        "phaseLabelApply": "Updayt",
+        "policyOverrideConfirm": "Overryd teh mandatry polisy set an let dis run updayt anywayz despite da failyoorz?"
       }
     }
   },

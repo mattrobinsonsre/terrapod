@@ -2335,7 +2335,8 @@
       "failed": "Błąd kopiowania",
       "failedAria": "Błąd kopiowania — zaznacz wartość i skopiuj ją ręcznie",
       "failedTitle": "Przeglądarka odmówiła dostępu do schowka. Zaznacz wartość i skopiuj ją ręcznie."
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\nDlaczego? Powód zostaje zapisany w rekordzie przebiegu i w dzienniku audytu."
   },
   "planSummary": {
     "aiGenerated": "Wygenerowano przez AI",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Zalecane:</strong> wymagaj liniowej historii (rebase/squash przed scaleniem), aby commit, który stosujesz, był commitem, który trafia do gałęzi.",
         "slackDescription": "Włącz dla tego obszaru roboczego powiadomienia Slack o przebiegach — prośby o zatwierdzenie, zastosowania, błędy i dryf. Pozostaw kanał pusty, a ten obszar roboczy pozostanie cichy (nie ma rozgłaszania obejmującego całe wdrożenie). Wymaga włączenia aplikacji Slack przez administratora.",
         "phaseLabelPlan": "Plan",
-        "phaseLabelApply": "Zastosuj"
+        "phaseLabelApply": "Zastosuj",
+        "policyOverrideConfirm": "Nadpisać obowiązkowy zestaw zasad i pozwolić na zastosowanie w tym przebiegu, mimo niepowodzeń?"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>Zalecane:</strong> wymagaj liniowej historii (rebase/squash przed scaleniem), aby commit, z którego aktualizujesz, był commitem, który trafia do gałęzi.",
         "slackDescription": "Włącz dla tego obszaru roboczego powiadomienia Slack o przebiegach — prośby o zatwierdzenie, aktualizacje, błędy i dryf. Pozostaw kanał pusty, a ten obszar roboczy pozostanie cichy (nie ma rozgłaszania obejmującego całe wdrożenie). Wymaga włączenia aplikacji Slack przez administratora.",
         "phaseLabelPlan": "Preview",
-        "phaseLabelApply": "Zaktualizuj"
+        "phaseLabelApply": "Zaktualizuj",
+        "policyOverrideConfirm": "Nadpisać obowiązkowy zestaw zasad i pozwolić na aktualizację w tym przebiegu, mimo niepowodzeń?"
       }
     }
   },

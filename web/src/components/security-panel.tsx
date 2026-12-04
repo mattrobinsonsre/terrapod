@@ -86,7 +86,8 @@ export function SecurityPanel({
   onChanged: () => void
 }) {
   const t = useTranslations('runDetail')
-  const { confirmTouchMutation } = useConfirm()
+  const tRoot = useTranslations()
+  const { promptReason } = useConfirm()
   const [attrs, setAttrs] = useState<SecurityScanAttrs | null>(null)
   const [summary, setSummary] = useState<SecuritySummaryMeta | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -139,15 +140,23 @@ export function SecurityPanel({
   const errored = attrs.outcome === 'errored'
 
   async function override() {
-    // Overriding lets a blocking run apply anyway — irreversible enough to
-    // guard. Native confirm() in touch mode (mis-tap hazard); precise pointer
-    // proceeds (an explicit admin-only button click).
-    if (!confirmTouchMutation(t('securityPanel.overrideConfirm'))) return
+    // Overriding lets a blocking run apply anyway. The reason prompt is now the
+    // guard AND part of the request (#2749): a reason is required, so it is asked
+    // for in both pointer modes rather than on touch alone -- skipping it on a
+    // precise pointer would mean sending a request the server refuses.
+    const reason = promptReason(
+      tRoot('common.overrideReasonPrompt', {
+        consequence: t('securityPanel.overrideConfirm'),
+      })
+    )
+    if (reason === null) return
     setOverriding(true)
     setErr('')
     try {
       const res = await apiFetch(`/api/terrapod/v1/runs/${runId}/actions/override-security-scan`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/vnd.api+json' },
+        body: JSON.stringify({ data: { attributes: { reason } } }),
       })
       if (!res.ok) {
         const d = await res.json().catch(() => ({}))

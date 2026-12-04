@@ -2335,7 +2335,8 @@
       "failed": "複製失敗",
       "failedAria": "複製失敗 — 請選取該值並手動複製",
       "failedTitle": "瀏覽器拒絕了剪貼簿存取權限。請選取該值並手動複製。"
-    }
+    },
+    "overrideReasonPrompt": "{consequence}\n\n原因是什麼？填寫的原因將記錄在此執行與稽核日誌中。"
   },
   "planSummary": {
     "aiGenerated": "AI 生成",
@@ -4267,7 +4268,8 @@
         "vcsWorkflowWarningRecommended": "<strong>建議：</strong>要求線性歷史（合併前進行 rebase/squash），以便您應用的提交就是最終落地的提交。",
         "slackDescription": "讓此工作區選擇接收 Slack 執行通知 — 審批請求、應用、錯誤和漂移。將頻道留空則此工作區保持靜默（沒有部署級扇出）。需要管理員啟用 Slack 應用。",
         "phaseLabelPlan": "計畫",
-        "phaseLabelApply": "應用"
+        "phaseLabelApply": "應用",
+        "policyOverrideConfirm": "覆寫強制策略集並允許此執行在存在失敗的情況下套用？"
       }
     },
     "pulumi": {
@@ -4355,7 +4357,8 @@
         "vcsWorkflowWarningRecommended": "<strong>建議：</strong>要求線性歷史（合併前進行 rebase/squash），以便您據以更新的提交就是最終落地的提交。",
         "slackDescription": "讓此工作區選擇接收 Slack 執行通知 — 審批請求、更新、錯誤和漂移。將頻道留空則此工作區保持靜默（沒有部署級扇出）。需要管理員啟用 Slack 應用。",
         "phaseLabelPlan": "預覽",
-        "phaseLabelApply": "更新"
+        "phaseLabelApply": "更新",
+        "policyOverrideConfirm": "覆寫強制策略集並允許此執行在存在失敗的情況下更新？"
       }
     }
   },
