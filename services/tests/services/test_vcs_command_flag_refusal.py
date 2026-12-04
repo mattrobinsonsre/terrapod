@@ -57,37 +57,10 @@ _MALFORMED_TAILS = [
 ]
 
 
-class TestTheDashSet:
-    def test_it_holds_every_category_pd_character_and_the_extras(self):
-        import sys
-        import unicodedata
-
-        from terrapod.services.vcs_command_parser import DASHES as _DASHES
-
-        pd = {chr(c) for c in range(sys.maxunicode + 1) if unicodedata.category(chr(c)) == "Pd"}
-        assert pd <= set(_DASHES)
-        for ch in (
-            "-",
-            "\u2010",
-            "\u2013",
-            "\u2014",
-            "\u2015",
-            "\u2212",
-            "\ufe58",
-            "\ufe63",
-            "\uff0d",
-        ):
-            assert ch in _DASHES, hex(ord(ch))
-
-    def test_every_member_is_a_dash(self):
-        import unicodedata
-
-        from terrapod.services.vcs_command_parser import _EXTRA_DASHES
-        from terrapod.services.vcs_command_parser import DASHES as _DASHES
-
-        for ch in _DASHES:
-            assert unicodedata.category(ch) == "Pd" or ch in _EXTRA_DASHES, hex(ord(ch))
-
+# `TestTheDashSet` lived here and in the sibling flag file, each bounding the
+# dash set from one side without pinning it. Both are replaced by
+# `test_vcs_command_dash_set.py`, which asserts the parser's pinned literal
+# EQUALS the derivation (#2744).
 
 _DASH_FORMS = ("\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212")
 _GENERATED = [

@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import functools
 import re
-import sys
 import unicodedata
 from dataclasses import dataclass
 
@@ -92,11 +91,19 @@ _EXTRA_DASHES = (
     "\u00ad\u00af\u02c9\u02d7\u1428\u203e\u2043\u207b\u208b\u2212\u23af\u2500"
     "\u2501\u2574\u2796\u30fc\ufe49\ufe4a\ufe4b\ufe4c\ufe58\ufe63\uff0d\uff70\uffe3"
 )
-DASHES = "".join(
-    sorted(
-        {chr(c) for c in range(sys.maxunicode + 1) if unicodedata.category(chr(c)) == "Pd"}
-        | set(_EXTRA_DASHES)
-    )
+# PINNED, not derived. Computing this cost ~100 ms at import -- 1.1M
+# `unicodedata.category(chr(c))` calls over every code point -- to produce 49
+# characters that cannot change within a release (#2744). The derivation is the
+# whole of `tests/services/test_vcs_command_dash_set.py`, which asserts this
+# literal equals it, so a future CPython adding a category Pd character fails
+# there and names the character instead of changing what the parser refuses in
+# silence. 27 are category Pd; the other 22 come from `_EXTRA_DASHES` above.
+DASHES = (
+    "\u002d\u00ad\u00af\u02c9\u02d7\u058a\u05be\u1400\u1428\u1806"
+    "\u2010\u2011\u2012\u2013\u2014\u2015\u203e\u2043\u207b\u208b"
+    "\u2212\u23af\u2500\u2501\u2574\u2796\u2e17\u2e1a\u2e3a\u2e3b"
+    "\u2e40\u2e5d\u301c\u3030\u30a0\u30fc\ufe31\ufe32\ufe49\ufe4a"
+    "\ufe4b\ufe4c\ufe58\ufe63\uff0d\uff70\uffe3\U00010d6e\U00010ead"
 )
 # Ordinary letters in CJK text (一, ㅡ), so they count only directly before W/workspace.
 WEAK_DASHES = "\u1173\u2f00\u3161\u4e00\uffda"
