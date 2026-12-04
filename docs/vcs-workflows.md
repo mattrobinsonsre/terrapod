@@ -398,8 +398,8 @@ Commands must start with `terrapod` (or the configured mention prefix — e.g. `
 | `terrapod apply` | Apply the current `planned` run for all PR-affected workspaces |
 | `terrapod apply -W <workspace>` | Apply a single workspace |
 | `terrapod unlock` | Release the workspace lock if stuck — see below for whose lock it may break |
-| `terrapod override [reason]` | Override every soft-failed gate holding each PR-affected workspace — see [Overriding a gate from the pull request](#overriding-a-gate-from-the-pull-request) |
-| `terrapod override -W <workspace> [reason]` | Same, for one workspace |
+| `terrapod override <reason>` | Override every soft-failed gate holding each PR-affected workspace. **The reason is required, and must be on the same line** — see [Overriding a gate from the pull request](#overriding-a-gate-from-the-pull-request) |
+| `terrapod override -W <workspace> <reason>` | Same, for one workspace |
 | `terrapod help` | List commands |
 
 `terrapod unlock` releases the lock on every affected workspace. For a linked commenter that takes `workspace:lock`, and `workspace:force-unlock` to break a lock held by someone else, exactly as the API does. For an unlinked commenter, with `vcs.require_identity_mapping_for_commands` at its default of `false`, it is still the *force* variant on push access alone: it does not test whose lock it is. Keeping `vcs.require_push_permission_for_commands` at its default of `true` is what ensures a comment alone cannot do it, and setting `vcs.require_identity_mapping_for_commands: true` is what makes it need the capability.
@@ -449,13 +449,22 @@ replayed when tracking begins.
 `terrapod override` releases the soft-failed gates holding a pull request's runs,
 so a reviewer can accept a finding without leaving the pull request. Typed alone it
 acts on **every** apply-then-merge workspace the PR affects, the same scope as
-`terrapod apply`; `-W <workspace>` scopes it to one. Anything after the command and
-its flag is an optional reason:
+`terrapod apply`; `-W <workspace>` scopes it to one. Everything after the command and
+its flag is the reason, **and a reason is required**:
 
 ```
 terrapod override false positive, see ticket 42
 terrapod override -W prod-network accepted for this release
 ```
+
+**The reason has to be on the command's own line.** A comment command is parsed
+as one logical line, so the text after the verb is the reason and a following
+line is not read — `terrapod override` with the reason underneath it is refused,
+with a reply showing the form above. Releasing a failed gate is a deliberate act
+and the reason is what the audit record is for, so it is required on every path
+rather than only here: the API routes and the run page's buttons ask for one too,
+and none of them will release a gate without it. It is recorded on the run and in
+the audit log either way, so the record cannot depend on which door was used.
 
 On each workspace it acts on the workspace's latest run for the pull request, and
 only when that run is at the pull request's current head commit as the provider

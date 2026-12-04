@@ -16,6 +16,37 @@ edit from you live in [deprecations.md](deprecations.md) instead, which that pag
 own opening explains -- so if something behaves differently and is not here, look
 there before concluding nothing moved.
 
+## Overriding a failed gate needs a reason
+
+Every override now records why, and refuses without one. That covers all four
+API routes (`actions/override-policy`, `override-security-scan`,
+`override-ai-policy` and the TFE `policy-checks/{id}/actions/override`), the run
+page's buttons, and a `terrapod override` pull-request comment.
+
+**If you drive an override from a script, add a reason to the body**, or the call
+starts answering `422`:
+
+```sh
+curl -X POST ".../api/v1/runs/$RUN/actions/override-policy" \
+  -H 'Content-Type: application/vnd.api+json' \
+  -d '{"data": {"attributes": {"reason": "accepted for this release; ISSUE-123"}}}'
+```
+
+A flat `{"reason": "..."}` is accepted as well, since this is a one-field action
+body.
+
+**From a pull request the reason must be on the command's own line.** A comment
+command is parsed as one logical line, so `terrapod override` with the reason
+underneath it is refused with a reply showing the right form:
+
+```
+terrapod override accepted for this release; ISSUE-123
+```
+
+Why it changed: the reason had a home on the run but only the comment path filled
+it, so the same act through the browser and through a pull request produced
+different audit records -- and the better record came from the less obvious door.
+
 ## Overriding a failed gate needs `run:override`
 
 `workspace:settings` no longer grants the override of a soft-failed policy set,

@@ -2232,7 +2232,7 @@ POST /api/v1/runs/{run_id}/actions/override-security-scan    # override a blocki
 
 **GET** returns `{"data": <resource>|null, "meta": {"summary": {...}}}`. `data` is `null` when the workspace has scanning off or the run wasn't scanned; for a run whose engine is never scanned (Pulumi, until #1569), `meta.not-evaluated-reason` says why. The resource `attributes` are: `engine`, `enforcement-level`, `severity-threshold`, `outcome` (`passed`/`failed`/`errored`), `findings` (list of `{engine, rule_id, severity, title, resource, file, line, guideline}`), `summary` (`{total, blocking, by_severity, …}`), `error`, `overridden-by`, `overridden-at`, `created-at`. `meta.summary` carries a compact `{status, outcome, engine, total, blocking}` for the badge (`status` = `blocked` | `advisory-failed` | `passed`). Requires `read` on the workspace.
 
-**POST override** marks a failed/errored result overridden and, when the run is still held in `planning` by an enforced scan, re-drives it immediately (mirrors the policy override). Requires the **`run:override`** capability on the workspace; audit-logged. Prefer fixing the finding or adding a skip rule.
+**POST override** requires a reason in the body — a `reason` attribute, inside the usual `data.attributes` envelope or flat; `422` without one. It marks a failed/errored result overridden and, when the run is still held in `planning` by an enforced scan, re-drives it immediately (mirrors the policy override). Requires the **`run:override`** capability on the workspace; audit-logged. Prefer fixing the finding or adding a skip rule.
 
 The runner protocol (runner-token, run_id-scoped) — `GET .../security-scan-config` and `POST .../security-scan-results` — is internal to the runner and mirrors the OPA `policy-bundle`/`policy-results` pair; the enforcement level and severity threshold are re-resolved **server-side from the workspace** on results POST, never trusted from the runner body.
 
@@ -6674,6 +6674,8 @@ Returns the policy evaluations recorded for a run, plus a `meta.summary` (`statu
 ```
 POST /api/v1/runs/{run_id}/actions/override-policy
 ```
+
+**Requires a reason.** The body carries a `reason` attribute, either inside the usual envelope (`{"data": {"attributes": {"reason": "..."}}}`) or flat (`{"reason": "..."}`), and a request without one is refused `422`. It is recorded on `runs.gate_overrides` beside which gate was released and by whom. The same requirement applies to the scan, AI-policy and policy-check override routes, and to a `terrapod override` comment.
 
 Overrides every failed/errored policy evaluation of a run and immediately re-drives a run held at the post-plan policy gate. **Required permission:** the `run:override` capability on the run's workspace.
 

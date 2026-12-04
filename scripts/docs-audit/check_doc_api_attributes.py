@@ -56,6 +56,20 @@ STDLIB ONLY: `scripts/docs-audit/` runs in a job with no Terrapod dependencies
 installed, so this reads the snapshot as JSON and the docs as text. Importing the
 test module that GENERATES the snapshot would import `terrapod.api.routers`, and
 therefore SQLAlchemy, which passes locally and fails in CI.
+
+What it does NOT distinguish: a REQUEST attribute from a RESPONSE one. Its
+subject is what a reader is told to READ, and the snapshot holds what the
+serialisers EMIT -- so a request body written in accessor spelling
+(`data.attributes.reason`) is flagged although it is correct, because no
+serialiser emits it. #2749 hit exactly that: the override routes gained a
+required `reason` in the body, and the first wording described it that way.
+
+The fix there was the WORDING, not an exemption, and that is the right order --
+a request body is not an accessor path, so writing it as one misleads on its own
+terms. If a doc ever genuinely needs the accessor spelling for a request, teach
+this script the difference (the prose says "body", "send" or "POST" for a
+request and "returns" or "read" for a response) rather than adding an exemption,
+which would put a case in the ledger that the matcher could have decided.
 """
 
 from __future__ import annotations
