@@ -57,6 +57,8 @@
     "outcome",
     "overridden-at",
     "overridden-by",
+    "permissions",
+    "permissions.can-override",
     "risk-level",
     "risk-threshold",
     "verdict"
@@ -807,6 +809,8 @@
   ],
   "policy_sets.list_run_policy_evaluations:meta": [
     "not-evaluated-reason",
+    "permissions",
+    "permissions.can-override",
     "summary"
   ],
   "policy_sets.override_run_policy:meta": [
@@ -1263,6 +1267,8 @@
     "outcome",
     "overridden-at",
     "overridden-by",
+    "permissions",
+    "permissions.can-override",
     "severity-threshold",
     "summary"
   ],

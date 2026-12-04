@@ -709,7 +709,7 @@ On every open pull request or merge request of a repository Terrapod polls, it p
 | `terrapod/policy` | No gate has stopped the PR. In `apply_then_merge` workspaces the real post-plan gates ruled (mandatory policy sets, enforced security scans, pre-plan and post-plan run tasks, a mandatory AI policy gate). In `merge_then_apply` workspaces it means only that **no recorded mandatory failure** exists on the speculative plan, see [below](#what-policy-means-in-each-mode). An overridden failure counts as passed. Also `success` for a PR that touches no workspace | Always |
 | `terrapod/apply` | Every apply-then-merge workspace has applied (a zero-change plan counts as applied). `pre_apply` run tasks count here, not in `policy` | Only when a workspace that evaluated the PR uses `apply_then_merge`. A PR touching no workspace then gets `success` ("Nothing to apply") |
 
-**Require `terrapod/plan` and `terrapod/policy`, never `terrapod/apply`.** See [Branch protection](vcs-workflows.md#branch-protection) for why, and for what each status means in each workflow mode.
+**Require `terrapod/plan` and `terrapod/policy` freely; require `terrapod/apply` only with [`apply_is_required_check`](vcs-workflows.md#branch-protection), and on GitHub only.** Without that switch it deadlocks `apply_then_merge`, because the gate refuses on a block its own pending status caused. See [Branch protection](vcs-workflows.md#branch-protection) for what each status means in each workflow mode.
 
 #### What `policy` means in each mode
 

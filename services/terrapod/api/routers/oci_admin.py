@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from terrapod.api.dependencies import AuthenticatedUser, get_current_user, require_admin
+from terrapod.api.serialization import rfc3339_or_empty
 from terrapod.auth import capabilities as cap
 from terrapod.auth.capabilities import has_capability
 from terrapod.db.session import get_db
@@ -77,7 +78,7 @@ async def list_untagged(
                     "size": m.size,
                     "artifact-type": m.artifact_type,
                     "subject-digest": m.subject_digest,
-                    "created-at": m.created_at.isoformat().replace("+00:00", "Z"),
+                    "created-at": rfc3339_or_empty(m.created_at),
                 },
             }
             for m in manifests

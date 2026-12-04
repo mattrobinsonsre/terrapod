@@ -127,3 +127,68 @@ def test_the_canonical_form_is_whole_seconds_with_a_z():
     assert serialization.rfc3339(dt.datetime(2026, 11, 25, 17, 30, 0, tzinfo=ist)) == (
         "2026-11-25T12:00:00Z"
     )
+
+
+#: Modules allowed to format a timestamp themselves. Exactly one: the canonical
+#: producer. Not a ledger that can grow -- an entry here is a second producer by
+#: definition, which is the thing this file exists to prevent.
+FORMATTERS_ALLOWED = {"serialization.py"}
+
+#: The calls that format a datetime. `strftime` and `isoformat` are the only two
+#: ways this tree has ever done it, in all twenty-seven copies #2715 found.
+_FORMATTING_CALLS = ("strftime", "isoformat")
+
+
+def _api_formatting_sites() -> list[tuple[str, int, str]]:
+    """Every site in `api/` that formats a datetime, outside the canonical module.
+
+    Derived from the call, not from a helper's name. The name-keyed tests above
+    found nine such sites invisible to them: two `_iso` helpers emitting
+    MICROSECONDS where the canonical emits whole seconds, two `_format_timestamp`
+    helpers with the right format and no `astimezone` (so a naive value emits an
+    offset and no `Z` at all -- the exact thing rule 10 forbids), and five bare
+    inline sites, one of them on the frozen TFE surface.
+    """
+    out = []
+    api_root = ROOT / "api"
+    for path in sorted(api_root.rglob("*.py")):
+        if path.name in FORMATTERS_ALLOWED:
+            continue
+        src = path.read_text()
+        if not any(c in src for c in _FORMATTING_CALLS):
+            continue
+        for node in ast.walk(ast.parse(src)):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in _FORMATTING_CALLS
+            ):
+                out.append((str(path.relative_to(ROOT)), node.lineno, node.func.attr))
+    return out
+
+
+class TestNothingInTheApiFormatsItsOwnTimestamp:
+    """The behaviour-derived half, which is what the name-keyed tests cannot see."""
+
+    def test_the_detector_sees_the_canonical_producer(self):
+        """A control: the one legitimate formatter must be findable, or a matcher
+        that has stopped matching reads as a clean tree."""
+        src = (ROOT / "api" / "serialization.py").read_text()
+        found = [
+            n
+            for n in ast.walk(ast.parse(src))
+            if isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Attribute)
+            and n.func.attr in _FORMATTING_CALLS
+        ]
+        assert found, "the detector finds no formatting call in serialization.py"
+
+    def test_no_other_module_formats_one(self):
+        sites = _api_formatting_sites()
+        assert sites == [], (
+            "these format a datetime themselves instead of delegating to "
+            "`rfc3339` / `rfc3339_or_empty`:\n"
+            + "\n".join(f"  {p}:{n} .{a}()" for p, n, a in sites)
+            + "\n\nRule 10 is one producer. A local helper may EXIST, but its body "
+            "must delegate -- see the `_rfc3339` tests above."
+        )

@@ -47,6 +47,7 @@ from terrapod.db.models import (
     RoleAssignment,
     RunTask,
     RunTrigger,
+    SlackIdentityLink,
     StateVersion,
     User,
     Variable,
@@ -54,6 +55,7 @@ from terrapod.db.models import (
     VariableSetVariable,
     VariableSetWorkspace,
     VCSConnection,
+    VCSIdentityLink,
     Workspace,
     WorkspaceAgentPool,
     WorkspaceRemoteStateConsumer,
@@ -609,6 +611,45 @@ STATE_VERSIONS = register(
 # lists them as healthy.
 CONFIGURATION_VERSIONS = register(
     ReplicatedClass(name="configuration_versions", model=ConfigurationVersion)
+)
+
+
+# ---------------------------------------------------------------------------
+# Identity links (#2746)
+#
+# What a failover loses here is not a feature, it is WHO MAY ACT -- and it is
+# lost silently, in the narrowing direction, which is the shape this registry
+# exists to prevent.
+#
+# A VCS link is what lets `terrapod plan`/`apply`/`unlock` from a pull-request
+# comment be checked against the commenter's live Terrapod capabilities as well
+# as their push access. Without the row, a promoted node finds no link and falls
+# back to push access alone -- so the second authorization layer disappears and
+# nothing says so, because `require_identity_mapping_for_commands` defaults
+# false precisely so an unlinked estate still works.
+#
+# `terrapod override` is worse, and is why this is a bug rather than a
+# degradation: it is authorized by Terrapod RBAC ALONE and always requires a
+# linked account, so on a promoted node it stops working outright for everyone
+# -- the one command a security reviewer needs, and the one whose absence looks
+# like a permissions problem with their own role.
+#
+# The Slack link is the same class of thing (#556) and is registered here for
+# the same reason: a Slack-initiated action resolves roles through
+# (provider, email) off this row, so losing it does not deny the action, it
+# resolves a DIFFERENT and smaller set of roles.
+#
+# Both carry identity, never entitlement -- RBAC is re-checked live on every
+# action -- so replicating them grants a promoted node nothing the leader did
+# not already honour. `pinned_roles` is a ceiling, so it cannot widen either.
+#
+# Registered after `users` and `roles`, which they key into by email and by
+# name. Neither has an `EncryptedText` column: a login, an email and a role
+# ceiling are not secrets, and the pinned list has to be readable to be a cap.
+VCS_IDENTITY_LINKS = register(ReplicatedClass(name="vcs_identity_links", model=VCSIdentityLink))
+
+SLACK_IDENTITY_LINKS = register(
+    ReplicatedClass(name="slack_identity_links", model=SlackIdentityLink)
 )
 
 

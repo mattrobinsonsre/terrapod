@@ -135,6 +135,24 @@ def install_hooks() -> None:
 
     @event.listens_for(Session, "after_commit")
     def _drain(session: Session) -> None:
+        if session.in_nested_transaction():
+            # A SAVEPOINT RELEASE, not the commit. SQLAlchemy dispatches
+            # `after_commit` whenever `SessionTransaction.commit()` runs with
+            # `self.nested` true (orm/session.py: `if self._parent is None or
+            # self.nested`), so without this guard releasing a savepoint puts the
+            # events on the wire while the transaction that justifies them is still
+            # open -- and if the outer commit then fails, they are never corrected.
+            # That is the race this module exists to close (#2720), reintroduced by
+            # the hook it was closed with.
+            #
+            # Measured rather than reasoned: on a savepoint release this reports
+            # True and on the real commit False, because the dispatch happens
+            # before the nested transaction is closed.
+            #
+            # Live on every `terrapod plan` comment: the dispatcher opens a
+            # savepoint, queues a cancel and a replacement run inside it, releases
+            # it, and only then commits.
+            return
         pending = session.info.pop(_STASH, None)
         if not pending:
             return
@@ -174,5 +192,21 @@ def install_hooks() -> None:
 
     @event.listens_for(Session, "after_rollback")
     def _discard(session: Session) -> None:
+        if session.in_nested_transaction():
+            # A SAVEPOINT ROLLBACK, which `after_rollback` also reports. The OUTER
+            # transaction may still commit, so dropping the stash here loses events
+            # for transitions that do commit -- the reconciler's AI-evaluation retry
+            # is exactly that shape: its savepoint rolls back on a unique violation,
+            # retries, and commits, while an earlier run's terminal transition sat
+            # on the stash and was announced by nothing.
+            #
+            # The residual, stated rather than implied: an entry queued INSIDE the
+            # rolled-back savepoint also survives. At every live site that is a
+            # duplicate rather than a lie, because the only queuing savepoint retries
+            # and re-queues, and a duplicate `run_status_change` costs a consumer one
+            # refetch. Scoping entries per savepoint would need the transaction
+            # object, which this hook is not given; `after_transaction_end` is where
+            # that would go if a site ever queues inside a savepoint it abandons.
+            return
         # A transition that did not commit must not announce itself.
         session.info.pop(_STASH, None)

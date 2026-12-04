@@ -73,7 +73,7 @@ from terrapod.api.ids import parse_id, strip_id_prefix
 from terrapod.api.labels import validate_labels
 from terrapod.api.pagination import MAX_PAGE_SIZE, build_meta, paginate, parse_page_params
 from terrapod.api.prefixes import TFE_PREFIX, is_tfe_path
-from terrapod.api.serialization import default_engine_version
+from terrapod.api.serialization import default_engine_version, rfc3339
 from terrapod.api.serialization import engine_version_attr as _engine_version_attr
 from terrapod.auth import capabilities as cap
 from terrapod.auth import capability_urls
@@ -1164,11 +1164,7 @@ def _workspace_json(
                 "scheduled-configure-enabled": ws.scheduled_configure_enabled,
                 "scheduled-configure-cron": ws.scheduled_configure_cron,
                 "scheduled-configure-timezone": ws.scheduled_configure_timezone,
-                "scheduled-configure-last-at": (
-                    ws.scheduled_configure_last_at.isoformat().replace("+00:00", "Z")
-                    if ws.scheduled_configure_last_at
-                    else None
-                ),
+                "scheduled-configure-last-at": rfc3339(ws.scheduled_configure_last_at),
                 # Security scanning (#1036): deterministic Checkov/Trivy scan stage.
                 "security-scan-enforcement": ws.security_scan_enforcement,
                 "security-scan-engine": ws.security_scan_engine,

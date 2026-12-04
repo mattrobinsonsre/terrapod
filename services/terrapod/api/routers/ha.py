@@ -25,6 +25,7 @@ from terrapod.api.dependencies import (
     require_admin_or_audit,
     require_non_runner,
 )
+from terrapod.api.serialization import rfc3339
 from terrapod.config import settings
 from terrapod.db.session import get_db
 from terrapod.services import blob_readiness as blob_readiness_service
@@ -51,7 +52,15 @@ async def whoami(response: Response) -> dict:
 
 
 def _iso(value: datetime | None) -> str | None:
-    return value.astimezone(UTC).isoformat().replace("+00:00", "Z") if value else None
+    """Delegates to the one canonical producer (rule 10).
+
+    This formatted its own value until v2.0.0-rc.1 and emitted MICROSECONDS where
+    the canonical emits whole seconds, so `/ha/*` served a different timestamp
+    shape from every other surface. #2715 consolidated twenty-seven such copies
+    and missed this one because `test_one_timestamp_producer` keyed on the name
+    `_rfc3339`; the gate now derives its subject from the behaviour instead.
+    """
+    return rfc3339(value)
 
 
 @router.get("/status")

@@ -898,9 +898,9 @@ api:
       # They are fetched lazily and only when needed: opa when a policy set
       # applies to a run, trivy only when it is the selected scan engine.
       platform_tools:
-        opa_version: "1.22.4"
-        trivy_version: "0.76.2"
-        checkov_version: "3.4.5"
+        opa_version: "1.23.0"
+        trivy_version: "0.77.0"
+        checkov_version: "3.4.14"
         # Syft inventories a cached artifact into an SBOM (#2589). Syft
         # GENERATES and Trivy CONSUMES it, which is why there is no third
         # tool here: `trivy sbom` matches a Syft CycloneDX document directly.

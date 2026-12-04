@@ -51,7 +51,7 @@ def _rfc3339(dt) -> str:
     return serialization.rfc3339_or_empty(dt)
 
 
-def _evaluation_json(row) -> dict:
+def _evaluation_json(row, *, can_override: bool) -> dict:
     """JSON:API attributes for an AIPolicyEvaluation (kebab-case)."""
     return {
         "id": f"aipol-{row.id}",
@@ -66,6 +66,14 @@ def _evaluation_json(row) -> dict:
             "overridden-by": row.overridden_by,
             "overridden-at": _rfc3339(row.overridden_at),
             "created-at": _rfc3339(row.created_at),
+            # `cap.can_override`'s own docstring covers "a policy, scan or
+            # AI-policy gate", and `policy_checks` has emitted this since the
+            # capability existed -- this document did not, so the only thing a
+            # client could gate an override control on was platform admin. That
+            # HIDES a button the API would allow, which is the mirror of the
+            # #1634 defect `lib/run-kinds.ts` was written against: derive from the
+            # caller's own capabilities, and show exactly what the API permits.
+            "permissions": {"can-override": can_override},
         },
     }
 
@@ -133,7 +141,11 @@ async def get_run_ai_policy(
             meta["not-evaluated-reason"] = reason
     return JSONResponse(
         content={
-            "data": _evaluation_json(row) if row is not None else None,
+            "data": (
+                _evaluation_json(row, can_override=cap.can_override(caps))
+                if row is not None
+                else None
+            ),
             "meta": meta,
         }
     )
@@ -179,7 +191,9 @@ async def override_run_ai_policy(
     )
     return JSONResponse(
         content={
-            "data": _evaluation_json(row),
+            # Reached only past `require_override(caps)`, so the answer is known --
+            # the `policy_checks` override route states it the same way.
+            "data": _evaluation_json(row, can_override=True),
             "meta": {"run-status": result.run_status},
         }
     )

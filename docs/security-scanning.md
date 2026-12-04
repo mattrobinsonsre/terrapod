@@ -134,8 +134,8 @@ api:
   config:
     registry:
       platform_tools:
-        checkov_version: "3.4.5"
-        trivy_version: "0.76.2"
+        checkov_version: "3.4.14"
+        trivy_version: "0.77.0"
 ```
 
 Only the engine a run actually selects is fetched — a Checkov workspace never

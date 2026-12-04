@@ -12,20 +12,26 @@ point: a peer can read entities an ordinary user could not, so the identity is
 deliberately not expressible as a set of roles somebody could be granted.
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from terrapod.api.dependencies import PeerIdentity, get_peer_identity
+from terrapod.api.serialization import rfc3339
 from terrapod.db.session import get_db
 from terrapod.services import blob_classes, replication
 
 
 def _iso(value: datetime | None) -> str | None:
-    """RFC3339 with a trailing Z, per the house rule — never `+00:00`."""
-    return value.astimezone(UTC).isoformat().replace("+00:00", "Z") if value else None
+    """Delegates to the one canonical producer (rule 10).
+
+    The docstring here used to claim the house rule while emitting microseconds,
+    which the canonical does not -- a correct-sounding reason over a divergent
+    body. See the sibling in `ha.py`.
+    """
+    return rfc3339(value)
 
 
 router = APIRouter(prefix="/ha/replication", tags=["ha"])
