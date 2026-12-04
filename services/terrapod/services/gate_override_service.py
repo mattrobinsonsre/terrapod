@@ -151,9 +151,16 @@ async def _apply(
     # Re-locking inside `override`'s transaction is a no-op, so the cost falls only
     # on the routes, which now serialise against a concurrent override of the same
     # run -- the behaviour the verb already had.
-    if (await db.execute(_lock_statement(run.id))).scalar_one_or_none() is None:
-        await db.rollback()
-        return OverrideResult((), (), (), run.status)
+    # The result is deliberately DISCARDED: this lock exists for acquisition order,
+    # not to decide anything. Returning an empty `OverrideResult` here instead would
+    # hand the four HTTP routes a `records` dict with no entry for the gate they
+    # named -- and each indexes it unguarded (`records[POLICY]`, `records[AI_POLICY]`
+    # ...), so a run deleted between the route's own load and this lock became a
+    # KeyError and an HTTP 500. `_apply` had no early return before this lock, so
+    # that shape would have been introduced by it rather than found. A vanished run
+    # now behaves exactly as it did before, which is the pre-existing question and
+    # not this change's to answer.
+    await db.execute(_lock_statement(run.id))
     records: dict[str, Any] = {}
     released: list[str] = []
     for gate in allowed:
