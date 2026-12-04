@@ -238,7 +238,7 @@ async def test_a_bare_override_releases_the_held_run_and_turns_policy_green(app)
 async def test_a_two_workspace_pr_releases_only_where_the_user_may_override(app):
     ids = await _seed(("net", "app"), allowed=("net",))
 
-    replies, reactions, _ = await _comment(ids, "terrapod override")
+    replies, reactions, _ = await _comment(ids, "terrapod override reviewed for this test")
 
     assert (await _run(ids.runs["net"])).status == "planned"
     assert (await _run(ids.runs["app"])).status == "planning"
@@ -254,7 +254,7 @@ async def test_a_two_workspace_pr_releases_only_where_the_user_may_override(app)
 async def test_a_workspace_flag_overrides_only_that_workspace(app):
     ids = await _seed(("net", "app"), allowed=("net", "app"))
 
-    await _comment(ids, f"terrapod override -W {ids.names['app']}")
+    await _comment(ids, f"terrapod override -W {ids.names['app']} reviewed for this test")
 
     assert (await _run(ids.runs["app"])).status == "planned"
     assert (await _run(ids.runs["net"])).status == "planning"
@@ -266,7 +266,9 @@ async def test_the_author_cannot_override_their_own_pr_even_from_a_second_accoun
 ):
     ids = await _seed(author_link=second)
 
-    replies, reactions, _ = await _comment(ids, "terrapod override", author=author)
+    replies, reactions, _ = await _comment(
+        ids, "terrapod override reviewed for this test", author=author
+    )
 
     assert (await _run(ids.runs["net"])).status == "planning"
     assert await _overridden_by(ids.runs["net"]) is None
@@ -279,7 +281,7 @@ async def test_an_unlinked_commenter_is_refused_and_nothing_changes(app):
     ids = await _seed()
 
     replies, reactions, _ = await _comment(
-        ids, "terrapod override", user_id="31337", login="mallory"
+        ids, "terrapod override reviewed for this test", user_id="31337", login="mallory"
     )
 
     assert (await _run(ids.runs["net"])).status == "planning"
@@ -303,7 +305,7 @@ async def test_a_release_whose_re_drive_fails_is_reported_as_released(app):
     ids = await _seed()
     rid = ids.runs["net"]
     with patch.object(gos.run_service, "complete_plan", AsyncMock(side_effect=RuntimeError("x"))):
-        replies, reactions, _ = await _comment(ids, "terrapod override")
+        replies, reactions, _ = await _comment(ids, "terrapod override reviewed for this test")
 
     assert await _overridden_by(rid) == ALICE
     assert len(await _override_rows(rid)) == 1
@@ -342,7 +344,7 @@ async def test_a_database_error_on_one_workspace_does_not_stop_the_next(app):
         return await real(db, run, ws, actor, **kw)
 
     with patch.object(gos, "override", _flaky):
-        replies, reactions, _ = await _comment(ids, "terrapod override")
+        replies, reactions, _ = await _comment(ids, "terrapod override reviewed for this test")
 
     first, second = calls
     by_name = {v: k for k, v in ids.names.items()}

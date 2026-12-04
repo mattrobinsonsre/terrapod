@@ -1460,6 +1460,30 @@ async def _override_refusal(
     return None
 
 
+def _override_no_reason_body(provider: str, login: str, user_id: str) -> str:
+    """The reply to `terrapod override` with nothing after it (#2749).
+
+    An instruction rather than an error: the commenter did the right thing and
+    left out the one part the audit record needs, so the reply shows the form
+    rather than telling them the request was bad.
+    """
+    return (
+        "**A reason is required.** Releasing a failed gate is a deliberate act, and the "
+        "reason is what the audit record is for — so `terrapod override` on its own is "
+        "not enough.\n\n"
+        # The example is INLINE rather than fenced on its own line: a reply whose
+        # line begins `terrapod` parses as a command, and `_no_leak` refuses one
+        # for that reason -- a reply that can be read back as an instruction is
+        # how a comment loop starts.
+        "Put the reason on the same line as the command, for example "
+        "`terrapod override accepted for this release; tracked in ISSUE-123`. "
+        "It has to be on that line: everything after the verb is the reason, and "
+        "a following line is not read.\n\n"
+        "It is recorded against the run and in the audit log, alongside who released "
+        "which gate."
+    )
+
+
 _FINAL_LABELS = {"run-task": "a pre-plan or pre-apply run task"}
 
 
@@ -1484,6 +1508,23 @@ async def _route_override(
     provider = conn.provider
     reason = _override_reason(raw_reason)
     every = [ws.name for ws in candidates]
+
+    # A reason is REQUIRED on every override path (#2749). Checked here, before the
+    # pull request is fetched and before any per-workspace work, so a comment with
+    # no reason costs one reply rather than a provider round trip.
+    #
+    # The same rule the four HTTP routes get from `gate_override_service`, stated
+    # once per path rather than once per gate: without it this path would be the
+    # way to release a gate without saying why, which is the asymmetry #2749 is
+    # about, inverted. The service would refuse it anyway -- this exists so the
+    # refusal reads as an instruction rather than as an error.
+    if not reason:
+        await _post_reply(
+            db,
+            sess,
+            _override_no_reason_body(provider, actor_login, actor_user_id),
+        )
+        return dict.fromkeys(every, "no reason was given"), False, set(every)
 
     pr = await _pull_request(conn, sess)
     refusal = await _override_refusal(db, conn, pr, principal, actor_login, actor_user_id)
