@@ -191,3 +191,101 @@ test('the hook still offers all three tiers, and both-modes is one function', ()
 // all three tiers present -- means a handler that does confirm cannot confirm
 // INCONSISTENTLY. Whether it confirms at all is reviewed, and the phone-width
 // suite drives the touch tier end to end.
+
+// ── A control that prompts for a reason must RETURN before it sends ───────────
+//
+// #2749 made a reason mandatory on every override path. The three controls that
+// release a gate -- the AI policy gate, the security scan, and the run page's
+// policy panel -- each ask for one and must do nothing when the operator
+// cancels. `promptReason` returns `null` for cancel-or-blank, so the property is
+// an ordering: the early return has to come BEFORE the request.
+//
+// Nothing covered that. The test above pins WHICH primitive may be called and
+// WHERE, and says nothing about what a caller does with the answer -- so a
+// control that prompted and then sent regardless would have passed it, and the
+// operator's cancel would have released a mandatory gate anyway. That is the
+// failure a dialog exists to prevent, arriving through the dialog.
+//
+// Derived from the callers rather than listed, so a fourth control is covered
+// the day it is written. The alternative was an e2e stubbing one panel, which
+// would have proven one path and left the other two to the next person.
+
+/** `promptReason(` — the hook's reason-asking arm, however it is destructured. */
+const PROMPT_REASON = /\bpromptReason\s*\(/
+/** Any outbound request a control could make with the answer. */
+const SENDS = /\b(apiFetch|fetch)\s*\(/
+
+/** Functions that call `promptReason`, with their source, derived from the tree. */
+function reasonCallers(): { file: string; name: string; body: string }[] {
+  const out: { file: string; name: string; body: string }[] = []
+  for (const f of files) {
+    const file = f.rel
+    const src = blankProse(f.src)
+    if (!PROMPT_REASON.test(src)) continue
+    // Slice each `async function <name>(` / `const <name> = async (` body by
+    // brace-matching from its opening `{`, so a nested function cannot smear two
+    // callers into one region.
+    const re = /(?:async\s+function\s+(\w+)\s*\([^)]*\)\s*\{|const\s+(\w+)\s*=\s*async\s*\([^)]*\)\s*=>\s*\{)/g
+    let m: RegExpExecArray | null
+    while ((m = re.exec(src)) !== null) {
+      let depth = 1
+      let i = src.indexOf('{', m.index + m[0].length - 1) + 1
+      const start = i
+      for (; i < src.length && depth > 0; i++) {
+        if (src[i] === '{') depth++
+        else if (src[i] === '}') depth--
+      }
+      const body = src.slice(start, i - 1)
+      if (PROMPT_REASON.test(body)) out.push({ file, name: m[1] || m[2], body })
+    }
+  }
+  return out
+}
+
+test('every control that prompts for a reason returns before it sends', () => {
+  const callers = reasonCallers()
+  // A floor, so a renamed hook or a moved directory fails here rather than
+  // passing on an empty set. Three controls today; raise it when a fourth lands.
+  assert.ok(
+    callers.length >= 3,
+    `expected at least 3 promptReason callers, found ${callers.length}: ` +
+      callers.map((c) => `${c.file}:${c.name}`).join(', ')
+  )
+  for (const { file, name, body } of callers) {
+    const prompt = body.search(PROMPT_REASON)
+    const guard = body.search(/if\s*\(\s*\w+\s*===\s*null\s*\)\s*return/)
+    const send = body.search(SENDS)
+    assert.ok(
+      guard !== -1,
+      `${file}:${name} asks for a reason and never checks for cancel. ` +
+        'promptReason returns null for cancel-or-blank, so without ' +
+        '`if (reason === null) return` a cancelled prompt releases the gate anyway.'
+    )
+    assert.ok(prompt < guard, `${file}:${name} checks for cancel before asking`)
+    if (send !== -1) {
+      assert.ok(
+        guard < send,
+        `${file}:${name} sends its request at ${send} but only returns on cancel at ` +
+          `${guard}. The guard has to come FIRST, or cancelling the prompt still ` +
+          'releases a mandatory gate.'
+      )
+    }
+  }
+})
+
+test('the ordering matcher discriminates — fixtures, not a count', () => {
+  // Asserted BEFORE the scan, per clause, so narrowing a pattern fails here by
+  // name rather than quietly shrinking what the test above examines.
+  const guarded = 'const r = promptReason(m)\nif (r === null) return\nawait apiFetch(u)'
+  const unguarded = 'const r = promptReason(m)\nawait apiFetch(u)'
+  const wrongOrder = 'const r = promptReason(m)\nawait apiFetch(u)\nif (r === null) return'
+  const G = /if\s*\(\s*\w+\s*===\s*null\s*\)\s*return/
+  assert.ok(G.test(guarded) && PROMPT_REASON.test(guarded) && SENDS.test(guarded))
+  assert.ok(!G.test(unguarded), 'the guard matcher must not match an unguarded body')
+  assert.ok(
+    wrongOrder.search(G) > wrongOrder.search(SENDS),
+    'the fixture for "sends first" must really have the send first, or the ' +
+      'ordering assertion above is vacuous'
+  )
+  assert.ok(guarded.search(G) < guarded.search(SENDS), 'and the guarded one must not')
+})
