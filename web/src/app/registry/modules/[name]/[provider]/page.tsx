@@ -592,7 +592,6 @@ export default function ModuleDetailPage() {
                     <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-slate-700 hover:bg-slate-600 text-slate-200 cursor-pointer transition-colors border border-slate-600">
                       <FolderOpen size={16} />
                       {selectedFiles.length > 0 ? t('moduleDetail.upload.fileCount', { count: selectedFiles.length }) : t('moduleDetail.upload.selectDirectory')}
-                      {/* @ts-expect-error webkitdirectory is not in standard types */}
                       <input type="file" webkitdirectory="" multiple className="hidden" onChange={handleDirectorySelect} />
                     </label>
                   </div>
