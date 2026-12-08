@@ -540,7 +540,7 @@ class TestApplyNeedsWhatTheApiConfirmNeeds:
     async def test_a_write_user_may_apply(self):
         run = _planned()
         with patch.object(disp.run_service, "confirm_run", AsyncMock()) as confirm:
-            refused = await disp._route_apply(
+            refused, _ = await disp._route_apply(
                 _apply_db(run), _sess(), [_ws()], "octocat", "4242", **_as(_preset("write"))
             )
 
@@ -550,7 +550,7 @@ class TestApplyNeedsWhatTheApiConfirmNeeds:
     async def test_a_destroy_needs_apply_destroy(self):
         run = _planned(is_destroy=True)
         with patch.object(disp.run_service, "confirm_run", AsyncMock()) as confirm:
-            refused = await disp._route_apply(
+            refused, _ = await disp._route_apply(
                 _apply_db(run), _sess(), [_ws()], "octocat", "4242", **_as({cap.RUN_APPLY})
             )
 
@@ -560,7 +560,7 @@ class TestApplyNeedsWhatTheApiConfirmNeeds:
 
     async def test_a_plan_tier_user_is_refused_apply(self):
         with patch.object(disp.run_service, "confirm_run", AsyncMock()) as confirm:
-            refused = await disp._route_apply(
+            refused, _ = await disp._route_apply(
                 _apply_db(_planned()), _sess(), [_ws()], "octocat", "4242", **_as(_preset("plan"))
             )
 
@@ -570,6 +570,130 @@ class TestApplyNeedsWhatTheApiConfirmNeeds:
     def test_apply_takes_its_rule_from_confirm_capability(self):
         src = inspect.getsource(disp._route_apply)
         assert "confirm_capability(" in src
+
+
+def _apply_route_db(runs):
+    """A session whose per-workspace planned-run lookup answers `runs` in order."""
+    results = []
+    for run in runs:
+        res = MagicMock()
+        res.scalar_one_or_none = MagicMock(return_value=run)
+        results.append(res)
+    db = _savepoint_db()
+    db.execute = AsyncMock(side_effect=results)
+    return db
+
+
+def _confirm(outcomes):
+    """`confirm_run` answering each call in turn: an exception is raised, else it succeeds."""
+    return patch.object(disp.run_service, "confirm_run", AsyncMock(side_effect=outcomes))
+
+
+class TestAnApplyTheMergeabilityGateBlocksIsAnsweredAndCountedAsRefused:
+    async def test_a_blocked_apply_replies_with_the_reason_and_reads_as_refused(self):
+        run = _planned()
+        gate = disp.run_service.ApplyBlocked("Required reviews are missing.")
+        with _key(False), _confirm([gate]):
+            out = await _route("terrapod apply", [_ws()], None, db=_apply_route_db([run]))
+
+        assert out.replies == ["Cannot apply `prod` yet — Required reviews are missing."]
+        assert out.accepted is False
+        assert [a["status_code"] for a in out.audit] == [403]
+
+    async def test_the_reason_is_redacted_and_stays_on_one_line_without_backticks(self):
+        run = _planned()
+        gate = disp.run_service.ApplyBlocked("Could not verify (ops@exa`mple.com `x`\nnext line)")
+        with _key(False), _confirm([gate]):
+            out = await _route("terrapod apply", [_ws()], None, db=_apply_route_db([run]))
+
+        (body,) = out.replies
+        assert not _EMAIL.search(body), body
+        assert body.count("`") == 2 and "\n" not in body
+        assert "(a Terrapod user)" in body
+        (detail,) = [a["detail"] for a in out.audit]
+        assert not _EMAIL.search(detail), detail
+        assert "`" not in detail and "\n" not in detail
+
+    async def test_a_workspace_with_no_planned_run_stays_silent(self):
+        with _key(False), _confirm([]) as confirm:
+            out = await _route("terrapod apply", [_ws()], None, db=_apply_route_db([None]))
+
+        confirm.assert_not_awaited()
+        assert out.replies == []
+        assert out.accepted is True
+        assert [a["status_code"] for a in out.audit] == [200]
+
+    async def test_a_blocked_workspace_beside_one_with_no_run_gets_the_only_reply(self):
+        gate = disp.run_service.ApplyBlocked("PR is not mergeable (blocked).")
+        db = _apply_route_db([None, _planned()])
+        with _key(False), _confirm([gate]):
+            out = await _route("terrapod apply", [_ws("idle"), _ws("prod")], None, db=db)
+
+        assert out.replies == ["Cannot apply `prod` yet — PR is not mergeable (blocked)."]
+
+    async def test_a_partly_blocked_apply_still_reads_as_acted(self):
+        gate = disp.run_service.ApplyBlocked("PR is not mergeable (blocked).")
+        db = _apply_route_db([_planned(), _planned()])
+        with _key(False), _confirm([None, gate]) as confirm:
+            out = await _route("terrapod apply", [_ws("one"), _ws("two")], None, db=db)
+
+        assert confirm.await_count == 2
+        assert out.accepted is True
+        assert out.replies == ["Cannot apply `two` yet — PR is not mergeable (blocked)."]
+        by_status = sorted(a["status_code"] for a in out.audit)
+        assert by_status == [200, 403]
+
+    async def test_when_every_workspace_is_blocked_each_is_named_and_the_command_is_refused(self):
+        gates = [disp.run_service.ApplyBlocked("behind"), disp.run_service.ApplyBlocked("dirty")]
+        db = _apply_route_db([_planned(), _planned()])
+        with _key(False), _confirm(gates):
+            out = await _route("terrapod apply", [_ws("one"), _ws("two")], None, db=db)
+
+        assert out.replies == [
+            "Cannot apply `one` yet — behind",
+            "Cannot apply `two` yet — dirty",
+        ]
+        assert out.accepted is False
+        assert [a["status_code"] for a in out.audit] == [403, 403]
+
+    async def test_a_blocked_apply_is_one_reply_not_also_the_capability_refusal(self):
+        run = _planned()
+        gate = disp.run_service.ApplyBlocked("PR is not mergeable (blocked).")
+        with _key(False), _caps(_preset("write")), _confirm([gate]):
+            out = await _route("terrapod apply", [_ws()], _ALICE, db=_apply_route_db([run]))
+
+        assert len(out.replies) == 1
+        assert "did not act on these workspaces" not in out.replies[0]
+
+    async def test_a_blocked_workspace_beside_a_capability_refused_one_gets_both_replies(self):
+        gate = disp.run_service.ApplyBlocked("PR is not mergeable (blocked).")
+
+        async def caps_for(db, user, ws):
+            return frozenset() if ws.name == "denied" else frozenset(_preset("write"))
+
+        resolve = "terrapod.services.workspace_rbac_service.resolve_workspace_capabilities_for"
+        db = _apply_route_db([_planned(), _planned()])
+        with (
+            _key(False),
+            patch(resolve, AsyncMock(side_effect=caps_for)),
+            _confirm([gate]),
+        ):
+            out = await _route("terrapod apply", [_ws("denied"), _ws("prod")], _ALICE, db=db)
+
+        assert len(out.replies) == 2
+        assert sum("did not act on these workspaces" in r for r in out.replies) == 1
+        assert "Cannot apply `prod` yet — PR is not mergeable (blocked)." in out.replies
+        assert out.accepted is False
+        assert [a["status_code"] for a in out.audit] == [403, 403]
+
+    async def test_a_gate_refusing_with_a_value_error_keeps_its_reply_and_its_reaction(self):
+        run = _planned()
+        with _key(False), _confirm([ValueError("workspace is locked")]):
+            out = await _route("terrapod apply", [_ws()], None, db=_apply_route_db([run]))
+
+        assert out.replies == ["Cannot apply `prod` yet — workspace is locked"]
+        assert out.accepted is True
+        assert [a["status_code"] for a in out.audit] == [200]
 
 
 class TestPlanNeedsWhatTheApiCreateNeeds:
@@ -669,6 +793,7 @@ _BUILDER_ARGS = {
     "_identity_unknown_body": ("gitlab", "octocat", "4242"),
     "_link_inactive_body": ("github", "octocat", "4242"),
     "_refused_body": ("github", "octocat", "4242", ["`prod` needs `run:apply`"]),
+    "_cannot_apply_body": ("prod", "PR is not mergeable (blocked)."),
     "_usage_error_body": ("\u2014W",),
     "_override_not_linked_body": ("github", "octocat", "4242"),
     "_override_no_reason_body": ("github", "octocat", "4242"),

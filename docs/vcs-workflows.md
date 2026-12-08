@@ -402,6 +402,8 @@ Commands must start with `terrapod` (or the configured mention prefix — e.g. `
 | `terrapod override -W <workspace> <reason>` | Same, for one workspace |
 | `terrapod help` | List commands |
 
+`terrapod apply` replies when a workspace's apply is refused, one reply per workspace, as `Cannot apply <workspace> yet — <reason>`: the reason is the one the mergeability check gave (a blocked or conflicting pull request, a check still being computed) or a pre-apply gate's. It never contains a Terrapod email. A workspace with no planned run is skipped without a reply. A workspace the mergeability check blocked counts as refused, the way one refused for a missing capability does: the comment gets the thumbs-down only when every affected workspace was refused, and keeps the thumbs-up when the command applied some workspace or another affected workspace had no planned run. A refusal from a pre-apply gate does not count, so it keeps the thumbs-up. A blocked workspace also writes a refused (`403`) audit row carrying the reason.
+
 `terrapod unlock` releases the lock on every affected workspace. For a linked commenter that takes `workspace:lock`, and `workspace:force-unlock` to break a lock held by someone else, exactly as the API does. For an unlinked commenter, with `vcs.require_identity_mapping_for_commands` at its default of `false`, it is still the *force* variant on push access alone: it does not test whose lock it is. Keeping `vcs.require_push_permission_for_commands` at its default of `true` is what ensures a comment alone cannot do it, and setting `vcs.require_identity_mapping_for_commands: true` is what makes it need the capability.
 
 Every one of them **except `help` and `override`** requires the commenter to have push access to the repository — `help` only prints the table above, so gating it would refuse to tell someone why they were refused, and `override` is authorized by the linked user's Terrapod capabilities instead — see [Authorization model](#authorization-model-for-apply-then-merge--read-this-carefully).
@@ -963,7 +965,7 @@ Project / Group access tokens need `api` scope (the existing requirement covers 
 
 ## Troubleshooting
 
-**"Apply blocked by mergeability"** — your branch protection rejected the apply. Read the reason on the PR status comment (or the run detail page). Fix on the VCS side (resolve conflicts / get approval / rerun status checks), then comment `terrapod apply` again.
+**"Apply blocked by mergeability"** — your branch protection rejected the apply. The reply to `terrapod apply` gives the reason (`Cannot apply <workspace> yet — <reason>`); the PR status comment shows it too, cut to 60 characters. Fix on the VCS side (resolve conflicts / get approval / rerun status checks), then comment `terrapod apply` again.
 
 **"PR #X currently holds the lock"** — another PR is mid-flight on the same workspace. Wait for it to merge/discard, or merge/discard it yourself, then push your PR to retrigger the plan.
 
