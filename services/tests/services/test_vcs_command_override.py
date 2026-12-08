@@ -49,6 +49,8 @@ CONN_ID = uuid.uuid4()
 ALICE = SimpleNamespace(email="alice@example.com")
 OVERRIDE = frozenset({cap.RUN_READ, cap.RUN_OVERRIDE})
 POLICY_HELD = (("policy",), ())
+_NO_RUN_ANYWHERE = "- no workspace on this pull request has a run to override\n"
+_NO_RUN_LINE = "no run for this pull request, so nothing to override"
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 
 
@@ -420,7 +422,7 @@ class TestWhichRunIsOverridden:
         out = await _override("terrapod override", runs={"prod": None})
 
         assert out.locked == 0
-        assert "nothing to override" in out.replies[0]
+        assert _NO_RUN_ANYWHERE in out.replies[0]
         assert out.statuses == []
 
     async def test_only_workspaces_acted_on_or_refused_are_audited(self):
@@ -536,6 +538,177 @@ class TestTheReason:
 
 
 _DASHES = ["\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212"]
+
+
+class TestWorkspacesWithNoRunAreLeftOutOfTheReply:
+    """A bare override considers every apply-then-merge workspace on the repository; the
+    reply names only those with a run on the pull request (#2752)."""
+
+    async def test_a_mixed_reply_lists_only_the_workspace_with_a_run(self):
+        out = await _override(
+            "terrapod override",
+            ("net", "app", "db"),
+            runs={"net": None, "app": _run(), "db": None},
+            holding={"app": POLICY_HELD},
+        )
+
+        (body,) = out.replies
+        assert "`app`" in body and f"run-{out.runs['app'].id}" in body
+        assert "`net`" not in body and "`db`" not in body
+        assert _NO_RUN_LINE not in body and "has a run to override" not in body
+        _no_leak(out.replies)
+
+    async def test_when_none_has_a_run_one_line_says_so(self):
+        out = await _override(
+            "terrapod override", ("net", "app", "db"), runs={"net": None, "app": None, "db": None}
+        )
+
+        (body,) = out.replies
+        assert body.count("\n- ") == 1
+        assert _NO_RUN_ANYWHERE in body
+        for name in ("net", "app", "db"):
+            assert f"`{name}`" not in body
+        assert _NO_RUN_LINE not in body
+        assert "Reason: `accepted for this test`" in body
+        assert out.locked == 0 and out.overridden == [] and out.statuses == []
+        _no_leak(out.replies)
+
+    async def test_a_named_workspace_with_no_run_keeps_its_own_line(self):
+        out = await _override("terrapod override -W prod looks fine", runs={"prod": None})
+
+        (body,) = out.replies
+        assert f"- `prod`: {_NO_RUN_LINE}\n" in body
+        assert "has a run to override" not in body
+        assert out.locked == 0 and out.overridden == [] and out.statuses == []
+
+    async def test_what_is_released_and_refused_does_not_change_with_the_skipped_ones(self):
+        out = await _override(
+            "terrapod override",
+            ("held", "idle", "stale", "none", "also-none"),
+            runs={
+                "held": _run(),
+                "idle": _run(),
+                "stale": _run(sha=OLD),
+                "none": None,
+                "also-none": None,
+            },
+            holding={"held": POLICY_HELD, "idle": ((), ()), "stale": POLICY_HELD},
+        )
+
+        assert out.overridden == [("held", "policy")]
+        assert out.statuses == [200, 403]
+        assert out.accepted is True
+        (body,) = out.replies
+        assert "`held`" in body and "`idle`" in body and "`stale`" in body
+        assert "newer commit" in body
+        assert "`none`" not in body and "`also-none`" not in body
+
+    async def test_when_none_has_a_run_the_comment_still_draws_the_rejected_outcome(self):
+        out = await _override("terrapod override", ("net", "app"), runs={"net": None, "app": None})
+
+        assert out.accepted is False
+
+
+class TestALongReplyFoldsItsList:
+    """More than one workspace line goes inside a collapsed `<details>` block under a
+    count summary; the header and the reason stay outside it (#2752)."""
+
+    async def test_the_list_is_folded_under_a_summary_and_the_reason_stays_outside(self):
+        out = await _override("terrapod override", ("net", "app"))
+
+        (body,) = out.replies
+        head, _, rest = body.partition("<details>")
+        assert head.endswith("pinned roles:\n\n"), head
+        want = "2 workspaces: 2 released"
+        assert rest.startswith(f"<summary>{want}</summary>\n\n- `net`: ")
+        inner, _, after = rest.partition("</details>")
+        assert "- `net`: " in inner and "- `app`: " in inner
+        assert inner.endswith("\n\n")
+        assert after == "\n\nReason: `accepted for this test`"
+        assert "<details open" not in body and "<details>" in body
+        assert body.count("<details>") == body.count("</details>") == 1
+        _no_leak(out.replies)
+
+    async def test_the_summary_counts_match_what_the_loop_did(self):
+        out = await _override(
+            "terrapod override",
+            ("held-a", "held-b", "idle", "stale", "none"),
+            runs={
+                "held-a": _run(),
+                "held-b": _run(),
+                "idle": _run(),
+                "stale": _run(sha=OLD),
+                "none": None,
+            },
+            holding={
+                "held-a": POLICY_HELD,
+                "held-b": POLICY_HELD,
+                "idle": ((), ()),
+                "stale": POLICY_HELD,
+            },
+        )
+
+        (body,) = out.replies
+        want = "4 workspaces: 2 released, 1 refused, 1 nothing to override"
+        assert f"<summary>{want}</summary>" in body
+        assert out.overridden == [("held-a", "policy"), ("held-b", "policy")]
+        assert out.statuses == [200, 200, 403]
+
+    async def test_a_zero_part_is_left_out_of_the_summary(self):
+        out = await _override(
+            "terrapod override",
+            ("held", "idle"),
+            runs={"held": _run(), "idle": _run()},
+            holding={"held": POLICY_HELD, "idle": ((), ())},
+        )
+
+        (body,) = out.replies
+        want = "2 workspaces: 1 released, 1 nothing to override"
+        assert f"<summary>{want}</summary>" in body
+
+    async def test_a_single_line_reply_has_no_details_block(self):
+        out = await _override("terrapod override", ("prod",))
+
+        (body,) = out.replies
+        assert "<details>" not in body and "</details>" not in body
+        assert "workspaces:" not in body
+        assert "\n\n- `prod`: overrode `policy`" in body
+
+    @pytest.mark.parametrize("name", ["</details><img src=x>", "a`b</details>", "`</details>`"])
+    async def test_a_hostile_workspace_name_cannot_close_the_block(self, name):
+        out = await _override("terrapod override", (name, "ok"))
+
+        (body,) = out.replies
+        outside = re.sub(r"`[^`]*`", "", body)
+        assert outside.count("</details>") == 1
+        assert outside.count("<details>") == 1
+        assert "<img" not in outside
+        assert "- `" + disp._inline_code(name) + "`: " in body
+
+    def test_the_builder_folds_only_with_several_lines_and_a_summary(self):
+        args = ("github", "octocat", "4242")
+        many = ["`a`: one", "`b`: two"]
+
+        folded = disp._override_body(*args, many, "why", "2 workspaces: 2 released")
+        assert folded.endswith(
+            "<details><summary>2 workspaces: 2 released</summary>\n\n"
+            "- `a`: one\n- `b`: two\n\n</details>\n\nReason: `why`"
+        )
+        assert disp._override_body(*args, many, "why") == disp._override_body(
+            *args, many, "why", ""
+        )
+        assert "<details>" not in disp._override_body(*args, many, "why")
+        assert "<details>" not in disp._override_body(*args, many[:1], "why", "1 workspaces: 1")
+        assert disp._override_body(*args, many[:1], "why", "x").endswith(
+            "pinned roles:\n\n- `a`: one\n\nReason: `why`"
+        )
+
+    async def test_the_refusal_reply_is_unchanged(self):
+        out = await _override("terrapod override", ("net", "app"), pr=None)
+
+        (body,) = out.replies
+        assert "<details>" not in body
+        assert "\n\n- Terrapod could not ask the provider" in body
 
 
 class TestALookAlikeFlagNeverWidensTheScope:

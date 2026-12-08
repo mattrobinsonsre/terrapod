@@ -327,8 +327,13 @@ def _override_author_body(provider: str, login: str, user_id: str) -> str:
     )
 
 
-def _override_body(provider: str, login: str, user_id: str, lines: list[str], reason: str) -> str:
+def _override_body(
+    provider: str, login: str, user_id: str, lines: list[str], reason: str, summary: str = ""
+) -> str:
     items = "\n".join(f"- {line}" for line in lines)
+    if summary and len(lines) > 1:
+        # The blank line after <summary> is what makes GitHub render the markdown inside.
+        items = f"<details><summary>{summary}</summary>\n\n{items}\n\n</details>"
     tail = f"\n\nReason: `{_inline_code(reason)}`" if reason else ""
     return (
         f"**Terrapod** override by {_account(provider, login, user_id)}, acting as its "
@@ -822,7 +827,15 @@ async def _route(
         )
     elif cmd.verb == "override":
         refused, acted, touched = await _route_override(
-            db, conn, sess, candidates, actor_login, actor_user_id, cmd.rest or "", principal
+            db,
+            conn,
+            sess,
+            candidates,
+            actor_login,
+            actor_user_id,
+            cmd.rest or "",
+            principal,
+            named=bool(cmd.workspace),
         )
         audited = [ws for ws in candidates if ws.name in touched]
     if refused and cmd.verb != "override":
@@ -1506,12 +1519,15 @@ async def _route_override(
     actor_user_id: str,
     raw_reason: str,
     principal: AuthenticatedUser,
+    *,
+    named: bool = False,
 ) -> tuple[dict[str, str], bool, set[str]]:
     """Override the soft-failed gates holding each candidate's current PR run.
 
     Returns `(refusals by workspace, whether any gate was overridden, the workspaces
     acted on or refused)` and posts one reply. Binds to the latest run of each
-    workspace at the PR's current head, as the provider reports it.
+    workspace at the PR's current head, as the provider reports it. A candidate with
+    no run is left out of the reply unless the commenter `named` it with `-W`.
     """
     from terrapod.services import gate_override_service as gos
 
@@ -1553,7 +1569,8 @@ async def _route_override(
         name = f"`{_inline_code(ws.name)}`"
         run = await _latest_pr_run(db, ws, sess.pr_number)
         if run is None:
-            lines.append(f"{name}: no run for this pull request, so nothing to override")
+            if named:
+                lines.append(f"{name}: no run for this pull request, so nothing to override")
             continue
         if run.vcs_commit_sha != head:
             refused[ws.name] = "a newer commit is being evaluated"
@@ -1616,7 +1633,19 @@ async def _route_override(
         elif not result.overridden:
             refused[ws.name] = "; ".join(parts)
         lines.append(f"{name}: " + "; ".join(parts))
-    await _post_reply(db, sess, _override_body(provider, actor_login, actor_user_id, lines, reason))
+    if not lines:
+        lines.append("no workspace on this pull request has a run to override")
+    # Counts only, so the summary needs no escaping; released and refused are disjoint.
+    nothing = len(lines) - len(released) - len(refused)
+    counts = (
+        (len(released), "released"),
+        (len(refused), "refused"),
+        (nothing, "nothing to override"),
+    )
+    summary = f"{len(lines)} workspaces: " + ", ".join(f"{n} {what}" for n, what in counts if n)
+    await _post_reply(
+        db, sess, _override_body(provider, actor_login, actor_user_id, lines, reason, summary)
+    )
     return refused, bool(released), released | set(refused)
 
 

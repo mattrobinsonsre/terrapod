@@ -511,13 +511,25 @@ reply naming, per workspace, what was overridden on which run and commit, and wh
 anything else was not (a capability that is missing, a final failure, a newer
 commit, or nothing to override). If a gate was released but the run could not be
 moved on, the reply says so ("released …, but the run did not move on") rather
-than reporting that nothing happened. The reason is shown on a line of its own:
+than reporting that nothing happened. Only workspaces with a run for the pull
+request are listed. If none has one, the reply is the single line "no workspace on
+this pull request has a run to override"; with `-W <workspace>` the named workspace
+is always answered, including "no run for this pull request, so nothing to
+override". When more than one workspace is listed, the list is folded into a
+collapsed block under a one-line count summary, so a pull request with many
+workspaces does not fill the thread; click the summary to read the lines. A
+single line is shown as it is. The reason is shown on a line of its own, outside
+the fold:
 
 ```
 **Terrapod** override by the GitHub account `@octocat` (id `583231`), acting as its linked Terrapod user within the link's pinned roles:
 
+<details><summary>2 workspaces: 1 released, 1 refused</summary>
+
 - `prod-network`: overrode `policy` on run `run-0192f3…` at `2c91f4e`; the run is now `planned`
 - `prod-data`: `policy` needs `run:override`
+
+</details>
 
 Reason: `false positive, see ticket 42`
 ```
@@ -963,6 +975,8 @@ Project / Group access tokens need `api` scope (the existing requirement covers 
 **`terrapod override` answers "This command was not run: Terrapod could not read …"** — the `-W` flag, or a word in the reason, is flag-shaped and could not be read (a typographic or fullwidth dash, quotes or brackets around it, text glued to the name, a reason word such as `-ish`, or a `-W` anywhere below the command, including a quoted Terrapod reply or a code block). Retype the flag with a plain `-`, write the reason on the command line without a dash starting a word, and post the command in a comment of its own. See [PR comment vocabulary](#pr-comment-vocabulary).
 
 **`terrapod override` answers "nothing to override"** — no gate holds the run: it was already overridden, it never failed one, or it is still running. Read the workspace's block in the status comment.
+
+**`terrapod override` answers "no workspace on this pull request has a run to override"** — none of the apply-then-merge workspaces on the repository has a run for this pull request yet: no plan has started, or the change touches none of them. Wait for the plan, or name a workspace with `-W <workspace>` to get a direct answer for it.
 
 **"No changes — nothing to apply"** — the plan found nothing to do, so no apply was launched. The run still reaches `applied` because it is complete, not because anything was applied.
 
