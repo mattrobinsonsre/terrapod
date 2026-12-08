@@ -515,19 +515,28 @@ than reporting that nothing happened. Only workspaces with a run for the pull
 request are listed. If none has one, the reply is the single line "no workspace on
 this pull request has a run to override"; with `-W <workspace>` the named workspace
 is always answered, including "no run for this pull request, so nothing to
-override". When more than one workspace is listed, the list is folded into a
-collapsed block under a one-line count summary, so a pull request with many
-workspaces does not fill the thread; click the summary to read the lines. A
-single line is shown as it is. The reason is shown on a line of its own, outside
-the fold:
+override".
+
+A reply listing more than five workspaces is folded into a collapsed block under a
+one-line count summary, so a pull request with many workspaces does not fill the
+thread; click the summary to read the lines. Five or fewer are shown as they are.
+The summary counts a workspace as **still held** rather than released when its
+gates were released and something is still holding its run: another gate the
+commenter cannot override, a final failure, or a release the run did not move on
+from. Those are the lines worth opening the fold for, so the count says so from
+outside it. The reason is shown on a line of its own, outside the fold too:
 
 ```
 **Terrapod** override by the GitHub account `@octocat` (id `583231`), acting as its linked Terrapod user within the link's pinned roles:
 
-<details><summary>2 workspaces: 1 released, 1 refused</summary>
+<details><summary>6 workspaces: 3 released, 1 still held, 1 refused, 1 nothing to override</summary>
 
 - `prod-network`: overrode `policy` on run `run-0192f3…` at `2c91f4e`; the run is now `planned`
+- `prod-compute`: overrode `policy` on run `run-0192f4…` at `2c91f4e`; the run is now `planned`
+- `prod-storage`: overrode `security-scan` on run `run-0192f5…` at `2c91f4e`; the run is now `planned`
+- `prod-edge`: overrode `policy` on run `run-0192f6…` at `2c91f4e`; the run is now `planned`; a pre-plan or pre-apply run task failed, and that verdict is final: no override can release it
 - `prod-data`: `policy` needs `run:override`
+- `prod-cache`: nothing to override: no gate holds its run (already overridden, or none failed)
 
 </details>
 
@@ -973,6 +982,12 @@ Project / Group access tokens need `api` scope (the existing requirement covers 
 **`terrapod override` answers "released …, but the run did not move on"** — the gate was overridden and recorded, and moving the run on failed afterwards. Check the run; the reconciler normally picks a released run up on its next pass.
 
 **`terrapod override` answers "This command was not run: Terrapod could not read …"** — the `-W` flag, or a word in the reason, is flag-shaped and could not be read (a typographic or fullwidth dash, quotes or brackets around it, text glued to the name, a reason word such as `-ish`, or a `-W` anywhere below the command, including a quoted Terrapod reply or a code block). Retype the flag with a plain `-`, write the reason on the command line without a dash starting a word, and post the command in a comment of its own. See [PR comment vocabulary](#pr-comment-vocabulary).
+
+**The override summary says "still held"** — those workspaces had gates released
+and something is still holding the run: a gate the commenter lacks the capability
+to override, a final failure no override can release, or a release the run did not
+move on from. They are counted apart from "released" because they are the ones
+needing a look; open the fold and read their lines.
 
 **`terrapod override` answers "nothing to override"** — no gate holds the run: it was already overridden, it never failed one, or it is still running. Read the workspace's block in the status comment.
 

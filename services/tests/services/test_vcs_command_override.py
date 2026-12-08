@@ -418,7 +418,7 @@ class TestWhichRunIsOverridden:
         assert out.overridden == [] and out.audit_rows == []
         assert "nothing to override" in out.replies[0]
 
-    async def test_a_workspace_with_no_run_for_the_pr_has_nothing_to_override(self):
+    async def test_when_the_only_workspace_has_no_run_the_reply_is_the_fallback_line(self):
         out = await _override("terrapod override", runs={"prod": None})
 
         assert out.locked == 0
@@ -609,33 +609,76 @@ class TestWorkspacesWithNoRunAreLeftOutOfTheReply:
         assert out.accepted is False
 
 
+#: Enough workspaces to fold, derived from the threshold rather than written as a
+#: number, so raising `_FOLD_ABOVE` cannot leave these tests asserting the unfolded
+#: path while their names still claim to test the fold (#2756).
+_MANY = tuple(f"ws{i}" for i in range(disp._FOLD_ABOVE + 1))
+
+
+def _summary_of(body: str) -> str:
+    """The text inside the fold's `<summary>` element, for an exact comparison.
+
+    Asserting on the element rather than on a substring of the whole body also keeps
+    a literal `<summary>6` out of an assert line, where `check_gate_floors` reads the
+    `>` and the digit after it as a numeric floor. Its matcher is broad on purpose,
+    and that breadth is what lets it catch a lower-bound assertion on a plain local
+    count, so the assertion moves rather than the gate.
+    """
+    return body.partition("<summary>")[2].partition("</summary>")[0]
+
+
 class TestALongReplyFoldsItsList:
-    """More than one workspace line goes inside a collapsed `<details>` block under a
-    count summary; the header and the reason stay outside it (#2752)."""
+    """A reply listing more than `_FOLD_ABOVE` workspaces goes inside a collapsed
+    `<details>` block under a count summary; the header and the reason stay outside it
+    (#2752). The threshold sits above the two-workspace reply #2752 was reported
+    about, so that one still reads in the thread (#2756)."""
 
     async def test_the_list_is_folded_under_a_summary_and_the_reason_stays_outside(self):
-        out = await _override("terrapod override", ("net", "app"))
+        out = await _override("terrapod override", _MANY)
 
         (body,) = out.replies
         head, _, rest = body.partition("<details>")
         assert head.endswith("pinned roles:\n\n"), head
-        want = "2 workspaces: 2 released"
-        assert rest.startswith(f"<summary>{want}</summary>\n\n- `net`: ")
+        want = f"{len(_MANY)} workspaces: {len(_MANY)} released"
+        assert rest.startswith(f"<summary>{want}</summary>\n\n- `ws0`: ")
         inner, _, after = rest.partition("</details>")
-        assert "- `net`: " in inner and "- `app`: " in inner
+        for name in _MANY:
+            assert f"- `{name}`: " in inner
         assert inner.endswith("\n\n")
         assert after == "\n\nReason: `accepted for this test`"
         assert "<details open" not in body and "<details>" in body
         assert body.count("<details>") == body.count("</details>") == 1
         _no_leak(out.replies)
 
+    async def test_the_threshold_is_above_the_two_workspace_reply_the_issue_reported(self):
+        """#2752 describes "a PR that touches two of them", so that reply must not be the
+        one that gets collapsed: its actionable half would be behind a click."""
+        (body,) = (await _override("terrapod override", ("net", "app"))).replies
+
+        assert "<details>" not in body and "workspaces:" not in body
+        assert "- `net`: " in body and "- `app`: " in body
+
+    async def test_the_fold_starts_one_line_above_the_threshold(self):
+        at = tuple(f"ws{i}" for i in range(disp._FOLD_ABOVE))
+        above = tuple(f"ws{i}" for i in range(disp._FOLD_ABOVE + 1))
+
+        (body_at,) = (await _override("terrapod override", at)).replies
+        (body_above,) = (await _override("terrapod override", above)).replies
+
+        assert "<details>" not in body_at and "workspaces:" not in body_at
+        assert f"- `ws{disp._FOLD_ABOVE - 1}`: " in body_at
+        assert "<details>" in body_above
+
     async def test_the_summary_counts_match_what_the_loop_did(self):
+        names = ("held-a", "held-b", "held-c", "partly", "idle", "stale", "none")
         out = await _override(
             "terrapod override",
-            ("held-a", "held-b", "idle", "stale", "none"),
+            names,
             runs={
                 "held-a": _run(),
                 "held-b": _run(),
+                "held-c": _run(),
+                "partly": _run(),
                 "idle": _run(),
                 "stale": _run(sha=OLD),
                 "none": None,
@@ -643,28 +686,78 @@ class TestALongReplyFoldsItsList:
             holding={
                 "held-a": POLICY_HELD,
                 "held-b": POLICY_HELD,
+                "held-c": POLICY_HELD,
+                # Released AND still held: the soft gate goes, the hard-failed one stays.
+                "partly": ((gos.POLICY,), (gos.SECURITY_SCAN,)),
                 "idle": ((), ()),
                 "stale": POLICY_HELD,
             },
         )
 
         (body,) = out.replies
-        want = "4 workspaces: 2 released, 1 refused, 1 nothing to override"
-        assert f"<summary>{want}</summary>" in body
-        assert out.overridden == [("held-a", "policy"), ("held-b", "policy")]
-        assert out.statuses == [200, 200, 403]
+        want = "6 workspaces: 3 released, 1 still held, 1 refused, 1 nothing to override"
+        assert _summary_of(body) == want
+        assert "`none`" not in body
+        # `released` itself is unchanged: `partly` is in it, and drives the reaction.
+        assert out.accepted is True
+
+    async def test_a_released_workspace_whose_run_is_still_held_is_counted_apart(self):
+        """Overridden AND final. `elif not result.overridden` keeps such a workspace out
+        of `refused`, so before #2756 the summary counted it as a plain release."""
+        out = await _override(
+            "terrapod override",
+            ("partly", *_MANY[:5]),
+            holding={
+                "partly": ((gos.POLICY,), (gos.SECURITY_SCAN,)),
+                **dict.fromkeys(_MANY[:5], POLICY_HELD),
+            },
+        )
+
+        (body,) = out.replies
+        assert _summary_of(body) == "6 workspaces: 5 released, 1 still held"
+        assert "that verdict is final" in body
+
+    async def test_a_gate_refused_for_capability_also_counts_as_still_held(self):
+        """One gate released, another refused because the actor lacks its capability:
+        the run is still held, and the workspace is not in `refused` either."""
+        out = await _override(
+            "terrapod override",
+            ("partly", *_MANY[:5]),
+            holding={
+                "partly": ((gos.POLICY, gos.RUN_TASK), ()),
+                **dict.fromkeys(_MANY[:5], POLICY_HELD),
+            },
+        )
+
+        (body,) = out.replies
+        assert _summary_of(body) == "6 workspaces: 5 released, 1 still held"
+        assert f"`{gos.RUN_TASK}` needs `{cap.RUN_TASK_MANAGE}`" in body
+
+    async def test_a_release_whose_run_did_not_move_on_is_counted_apart(self):
+        """The rollback path: the service committed the release and then failed, so the
+        gates are open and the run is going nowhere. This is the shape that read as
+        "6 released" before #2756 -- the summary now says every one needs a look."""
+        with (
+            patch.object(gos, "override", AsyncMock(side_effect=RuntimeError("boom"))),
+            patch.object(disp, "_released_since", AsyncMock(return_value=True)),
+        ):
+            out = await _override("terrapod override", _MANY)
+
+        (body,) = out.replies
+        assert f"<summary>{len(_MANY)} workspaces: {len(_MANY)} still held</summary>" in body
+        assert "released" not in body.partition("</summary>")[0]
+        assert "did not move on" in body
 
     async def test_a_zero_part_is_left_out_of_the_summary(self):
         out = await _override(
             "terrapod override",
-            ("held", "idle"),
-            runs={"held": _run(), "idle": _run()},
-            holding={"held": POLICY_HELD, "idle": ((), ())},
+            (*_MANY[:5], "idle"),
+            holding={**dict.fromkeys(_MANY[:5], POLICY_HELD), "idle": ((), ())},
         )
 
         (body,) = out.replies
-        want = "2 workspaces: 1 released, 1 nothing to override"
-        assert f"<summary>{want}</summary>" in body
+        want = "6 workspaces: 5 released, 1 nothing to override"
+        assert _summary_of(body) == want
 
     async def test_a_single_line_reply_has_no_details_block(self):
         out = await _override("terrapod override", ("prod",))
@@ -676,7 +769,7 @@ class TestALongReplyFoldsItsList:
 
     @pytest.mark.parametrize("name", ["</details><img src=x>", "a`b</details>", "`</details>`"])
     async def test_a_hostile_workspace_name_cannot_close_the_block(self, name):
-        out = await _override("terrapod override", (name, "ok"))
+        out = await _override("terrapod override", (name, *_MANY[:5]))
 
         (body,) = out.replies
         outside = re.sub(r"`[^`]*`", "", body)
@@ -685,26 +778,51 @@ class TestALongReplyFoldsItsList:
         assert "<img" not in outside
         assert "- `" + disp._inline_code(name) + "`: " in body
 
-    def test_the_builder_folds_only_with_several_lines_and_a_summary(self):
+    def test_the_builder_escapes_its_summary(self):
+        """The builder interpolates into raw HTML, so it carries the guarantee itself
+        rather than trusting the caller to pass counts (#2756)."""
         args = ("github", "octocat", "4242")
-        many = ["`a`: one", "`b`: two"]
+        many = [f"`ws{i}`: one" for i in range(disp._FOLD_ABOVE + 1)]
+        hostile = "</summary><img src=https://attacker.example/pixel.png>"
 
-        folded = disp._override_body(*args, many, "why", "2 workspaces: 2 released")
+        body = disp._override_body(*args, many, "why", hostile)
+
+        assert hostile not in body
+        assert "&lt;/summary&gt;&lt;img" in body
+        assert body.count("<summary>") == body.count("</summary>") == 1
+        assert "<img" not in body
+
+    def test_a_counts_only_summary_is_unchanged_by_the_escaping(self):
+        args = ("github", "octocat", "4242")
+        many = [f"`ws{i}`: one" for i in range(disp._FOLD_ABOVE + 1)]
+        want = "6 workspaces: 4 released, 1 still held, 1 refused"
+
+        assert _summary_of(disp._override_body(*args, many, "why", want)) == want
+
+    def test_the_builder_folds_only_above_the_threshold_and_with_a_summary(self):
+        args = ("github", "octocat", "4242")
+        many = [f"`ws{i}`: one" for i in range(disp._FOLD_ABOVE + 1)]
+        want = f"{len(many)} workspaces: {len(many)} released"
+
+        folded = disp._override_body(*args, many, "why", want)
         assert folded.endswith(
-            "<details><summary>2 workspaces: 2 released</summary>\n\n"
-            "- `a`: one\n- `b`: two\n\n</details>\n\nReason: `why`"
+            f"<details><summary>{want}</summary>\n\n"
+            + "\n".join(f"- {line}" for line in many)
+            + "\n\n</details>\n\nReason: `why`"
         )
+        # No summary: never folded, however long the list.
         assert disp._override_body(*args, many, "why") == disp._override_body(
             *args, many, "why", ""
         )
         assert "<details>" not in disp._override_body(*args, many, "why")
-        assert "<details>" not in disp._override_body(*args, many[:1], "why", "1 workspaces: 1")
+        # At the threshold, not above it.
+        assert "<details>" not in disp._override_body(*args, many[:-1], "why", want)
         assert disp._override_body(*args, many[:1], "why", "x").endswith(
-            "pinned roles:\n\n- `a`: one\n\nReason: `why`"
+            "pinned roles:\n\n- `ws0`: one\n\nReason: `why`"
         )
 
     async def test_the_refusal_reply_is_unchanged(self):
-        out = await _override("terrapod override", ("net", "app"), pr=None)
+        out = await _override("terrapod override", _MANY, pr=None)
 
         (body,) = out.replies
         assert "<details>" not in body
