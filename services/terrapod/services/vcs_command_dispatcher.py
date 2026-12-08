@@ -38,6 +38,7 @@ Payload shape:
 
 from __future__ import annotations
 
+import html
 import re
 import unicodedata
 import uuid
@@ -327,13 +328,30 @@ def _override_author_body(provider: str, login: str, user_id: str) -> str:
     )
 
 
+#: A reply listing more than this many workspaces is folded. #2752 -- the issue the
+#: fold came from -- describes a pull request touching two workspaces, so collapsing
+#: at two put that reply's actionable half behind a click, and in notification mail,
+#: where most clients render <details> collapsed, behind nothing at all. The noise
+#: #2752 reported was the SKIPPED workspaces, which are left out of the reply
+#: entirely; the long list is what the fold is for (#2756).
+_FOLD_ABOVE = 5
+
+
 def _override_body(
     provider: str, login: str, user_id: str, lines: list[str], reason: str, summary: str = ""
 ) -> str:
     items = "\n".join(f"- {line}" for line in lines)
-    if summary and len(lines) > 1:
+    if summary and len(lines) > _FOLD_ABOVE:
+        # Escaped HERE rather than trusted to the caller. This is raw HTML: a
+        # `</summary>` in the string closes the element early and what follows renders
+        # as markup, so a name in the summary would be an <img> callout to a third
+        # party from every reader's browser -- which is what `vcs_status_comment`
+        # defends the same <details> structure against. The caller passes counts, so
+        # this is a no-op on today's input; the guarantee belongs where the string is
+        # used rather than where it happens to be produced (#2756).
+        #
         # The blank line after <summary> is what makes GitHub render the markdown inside.
-        items = f"<details><summary>{summary}</summary>\n\n{items}\n\n</details>"
+        items = f"<details><summary>{html.escape(summary)}</summary>\n\n{items}\n\n</details>"
     tail = f"\n\nReason: `{_inline_code(reason)}`" if reason else ""
     return (
         f"**Terrapod** override by {_account(provider, login, user_id)}, acting as its "
@@ -1564,6 +1582,12 @@ async def _route_override(
     head = pr.head_sha
     refused: dict[str, str] = {}
     released: set[str] = set()
+    # A SUBSET of `released`: its gates were released and something still holds its
+    # run, so the reply tells the commenter to go and look. Counted apart in the
+    # summary only -- `released` itself drives the outcome reaction and the audit set,
+    # and neither moves. Without the split the summary read "3 released" while all
+    # three needed attention, and the fold hid the line that said so (#2756).
+    attention: set[str] = set()
     lines: list[str] = []
     for ws in candidates:
         name = f"`{_inline_code(ws.name)}`"
@@ -1601,6 +1625,7 @@ async def _route_override(
             # The service commits the release before it moves the run on.
             if await _released_since(db, run_id, actor_user_id, started):
                 released.add(ws.name)
+                attention.add(ws.name)
                 lines.append(
                     f"{name}: released on run `run-{run_id}` at `{head[:7]}`, but the run "
                     "did not move on; check the run"
@@ -1615,6 +1640,11 @@ async def _route_override(
         parts: list[str] = []
         if result.overridden:
             released.add(ws.name)
+            if result.refused or result.final:
+                # Something was released and something else still holds the run.
+                # `elif not result.overridden` below keeps this out of `refused`, so
+                # without this the summary would count it as a plain release.
+                attention.add(ws.name)
             gates = ", ".join(f"`{g}`" for g in result.overridden)
             parts.append(
                 f"overrode {gates} on run `run-{run.id}` at `{head[:7]}`; "
@@ -1635,10 +1665,13 @@ async def _route_override(
         lines.append(f"{name}: " + "; ".join(parts))
     if not lines:
         lines.append("no workspace on this pull request has a run to override")
-    # Counts only, so the summary needs no escaping; released and refused are disjoint.
+    # Every line lands in at most one of `released` and `refused`, which are disjoint,
+    # so the remainder is the count with nothing to override and cannot go negative.
+    # `attention` is a subset of `released`, so splitting it out leaves that sum alone.
     nothing = len(lines) - len(released) - len(refused)
     counts = (
-        (len(released), "released"),
+        (len(released) - len(attention), "released"),
+        (len(attention), "still held"),
         (len(refused), "refused"),
         (nothing, "nothing to override"),
     )
