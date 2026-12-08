@@ -49,6 +49,8 @@ CONN_ID = uuid.uuid4()
 ALICE = SimpleNamespace(email="alice@example.com")
 OVERRIDE = frozenset({cap.RUN_READ, cap.RUN_OVERRIDE})
 POLICY_HELD = (("policy",), ())
+_NO_RUN_ANYWHERE = "- no workspace on this pull request has a run to override\n"
+_NO_RUN_LINE = "no run for this pull request, so nothing to override"
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 
 
@@ -420,7 +422,7 @@ class TestWhichRunIsOverridden:
         out = await _override("terrapod override", runs={"prod": None})
 
         assert out.locked == 0
-        assert "nothing to override" in out.replies[0]
+        assert _NO_RUN_ANYWHERE in out.replies[0]
         assert out.statuses == []
 
     async def test_only_workspaces_acted_on_or_refused_are_audited(self):
@@ -536,6 +538,75 @@ class TestTheReason:
 
 
 _DASHES = ["\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212"]
+
+
+class TestWorkspacesWithNoRunAreLeftOutOfTheReply:
+    """A bare override considers every apply-then-merge workspace on the repository; the
+    reply names only those with a run on the pull request (#2752)."""
+
+    async def test_a_mixed_reply_lists_only_the_workspace_with_a_run(self):
+        out = await _override(
+            "terrapod override",
+            ("net", "app", "db"),
+            runs={"net": None, "app": _run(), "db": None},
+            holding={"app": POLICY_HELD},
+        )
+
+        (body,) = out.replies
+        assert "`app`" in body and f"run-{out.runs['app'].id}" in body
+        assert "`net`" not in body and "`db`" not in body
+        assert _NO_RUN_LINE not in body and "has a run to override" not in body
+        _no_leak(out.replies)
+
+    async def test_when_none_has_a_run_one_line_says_so(self):
+        out = await _override(
+            "terrapod override", ("net", "app", "db"), runs={"net": None, "app": None, "db": None}
+        )
+
+        (body,) = out.replies
+        assert body.count("\n- ") == 1
+        assert _NO_RUN_ANYWHERE in body
+        for name in ("net", "app", "db"):
+            assert f"`{name}`" not in body
+        assert _NO_RUN_LINE not in body
+        assert "Reason: `accepted for this test`" in body
+        assert out.locked == 0 and out.overridden == [] and out.statuses == []
+        _no_leak(out.replies)
+
+    async def test_a_named_workspace_with_no_run_keeps_its_own_line(self):
+        out = await _override("terrapod override -W prod looks fine", runs={"prod": None})
+
+        (body,) = out.replies
+        assert f"- `prod`: {_NO_RUN_LINE}\n" in body
+        assert "has a run to override" not in body
+        assert out.locked == 0 and out.overridden == [] and out.statuses == []
+
+    async def test_what_is_released_and_refused_does_not_change_with_the_skipped_ones(self):
+        out = await _override(
+            "terrapod override",
+            ("held", "idle", "stale", "none", "also-none"),
+            runs={
+                "held": _run(),
+                "idle": _run(),
+                "stale": _run(sha=OLD),
+                "none": None,
+                "also-none": None,
+            },
+            holding={"held": POLICY_HELD, "idle": ((), ()), "stale": POLICY_HELD},
+        )
+
+        assert out.overridden == [("held", "policy")]
+        assert out.statuses == [200, 403]
+        assert out.accepted is True
+        (body,) = out.replies
+        assert "`held`" in body and "`idle`" in body and "`stale`" in body
+        assert "newer commit" in body
+        assert "`none`" not in body and "`also-none`" not in body
+
+    async def test_when_none_has_a_run_the_comment_still_draws_the_rejected_outcome(self):
+        out = await _override("terrapod override", ("net", "app"), runs={"net": None, "app": None})
+
+        assert out.accepted is False
 
 
 class TestALookAlikeFlagNeverWidensTheScope:
