@@ -18,7 +18,7 @@ test.describe('Manual workspace lock (UI)', () => {
     const token = getStoredToken('admin.json');
     const wsId = await createWorkspace(token, uniqueName('e2e-lock'));
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
 
     // Starts unlocked: status text + a "Lock" button.
     await expect(page.getByText(/unlocked and ready for runs/i)).toBeVisible();
@@ -46,7 +46,7 @@ test.describe('Manual workspace lock (UI)', () => {
     const reason = `maintenance window ${uniqueName('note')}`;
     await lockWorkspace(token, wsId, reason);
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
 
     await expect(page.getByText(/this workspace is locked/i)).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('lock-reason')).toHaveText(`Reason: ${reason}`);

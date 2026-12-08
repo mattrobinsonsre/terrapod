@@ -83,10 +83,12 @@ test.describe('Workspace Inventory tab', () => {
     await expect(page.getByRole('button', { name: 'Inventory', exact: true })).toHaveCount(0)
 
     // A link someone kept from a workspace that DID have one must not land on a
-    // blank pane — it falls back to Configuration, the same way a Terraform-only
-    // tab does on a Pulumi workspace.
+    // blank pane — it falls back to the page's DEFAULT tab, the same way a
+    // Terraform-only tab does on a Pulumi workspace. By testid rather than by a
+    // heading: the assertion is "the default pane rendered", which must not
+    // break when the default moves or when the suite runs in another locale.
     await page.goto(`/workspaces/${wsId}?tab=inventory`)
-    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+    await expect(page.getByTestId('runs-tab')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Inventory', exact: true })).toHaveCount(0)
   })
 

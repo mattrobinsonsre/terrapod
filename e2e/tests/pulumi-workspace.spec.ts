@@ -34,7 +34,7 @@ test.describe('Pulumi workspace', () => {
       page.getByRole('link', { name: new RegExp(name.replace('::', ' / ')) }).first(),
     ).toBeVisible({ timeout: 20_000 });
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
 
     // Edit a setting every engine has, and save it.
@@ -96,7 +96,7 @@ test.describe('Pulumi workspace', () => {
     const token = getStoredToken();
     const wsId = await createPulumiWorkspace(token, `${uniqueName('e2e-pulumi-b')}::dev`);
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
     await expect(page.getByTestId('ws-engine')).toHaveText('Pulumi', { timeout: 20_000 });
     // Terraform-only settings are hidden rather than shown and ignored.
     await expect(page.getByText('Execution Backend', { exact: true })).toHaveCount(0);
@@ -114,7 +114,7 @@ test.describe('Pulumi workspace', () => {
 
   test('a Terraform workspace page is unchanged', async ({ page }) => {
     const wsId = await createWorkspace(getStoredToken(), uniqueName('e2e-tf-page'));
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
     await expect(page.getByText('Execution Backend', { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('ws-engine')).toHaveCount(0);
     await expect(page.getByTestId('ws-bind-plan-value')).toHaveCount(0);
@@ -142,7 +142,7 @@ test.describe('Pulumi workspace', () => {
   test('does not push the page sideways on a phone', async ({ page }) => {
     const wsId = await createPulumiWorkspace(getStoredToken(), `${uniqueName('e2e-pulumi-m')}::dev`);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
     await expect(page.getByTestId('ws-engine')).toBeVisible({ timeout: 20_000 });
     await expectNoHorizontalPageScroll(page);
     await page.goto('/workspaces?engine=pulumi');
@@ -168,7 +168,7 @@ test.describe('Pulumi run vocabulary and Terraform-only surfaces', () => {
     const tfId = await createWorkspace(token, uniqueName('e2e-tf-sec'));
 
     // Terraform: the block is there, and so are its three controls.
-    await page.goto(`/workspaces/${tfId}`);
+    await page.goto(`/workspaces/${tfId}?tab=configuration`);
     await expect(page.getByRole('heading', { name: 'Security Scanning' })).toBeVisible({
       timeout: 20_000,
     });
@@ -176,7 +176,7 @@ test.describe('Pulumi run vocabulary and Terraform-only surfaces', () => {
     // Pulumi: gone entirely, not rendered-and-disabled. The API refuses any
     // enforcement but `off` there (#1567), so a control whose only accepted
     // value is the one already shown is a control that can only 422.
-    await page.goto(`/workspaces/${pulumiId}`);
+    await page.goto(`/workspaces/${pulumiId}?tab=configuration`);
     await expect(page.getByTestId('ws-engine')).toHaveText('Pulumi', { timeout: 20_000 });
     await expect(page.getByRole('heading', { name: 'Security Scanning' })).toHaveCount(0);
     await expect(page.getByText('Block apply on findings')).toHaveCount(0);
@@ -310,7 +310,7 @@ test.describe('Pulumi run vocabulary and Terraform-only surfaces', () => {
     const wsId = await createPulumiWorkspace(token, `${uniqueName('e2e-pulumi-cards')}::dev`);
     await lockWorkspace(token, wsId, 'e2e vocabulary check');
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
     await expect(page.getByTestId('ws-engine')).toHaveText('Pulumi', { timeout: 20_000 });
 
     // The padlock, immediately above the runs tab.
@@ -337,7 +337,7 @@ test.describe('Pulumi run vocabulary and Terraform-only surfaces', () => {
     const wsId = await createWorkspace(token, uniqueName('e2e-tf-cards'));
     await lockWorkspace(token, wsId, 'e2e vocabulary check');
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
     await expect(page.getByText('No plans or applies can run.')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('heading', { name: 'Plan Expiry' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'AI Plan Summary' })).toBeVisible();
@@ -368,12 +368,12 @@ test.describe('Pulumi run vocabulary and Terraform-only surfaces', () => {
       expect(res.status).toBe(200);
     }
 
-    await page.goto(`/workspaces/${pulumiId}`);
+    await page.goto(`/workspaces/${pulumiId}?tab=configuration`);
     await expect(page.getByTestId('ws-engine')).toHaveText('Pulumi', { timeout: 20_000 });
     await expect(page.getByTitle('Queue a preview-only run to check for drift')).toHaveCount(1);
     await expect(page.getByTitle('Queue a plan-only run to check for drift')).toHaveCount(0);
 
-    await page.goto(`/workspaces/${tfId}`);
+    await page.goto(`/workspaces/${tfId}?tab=configuration`);
     await expect(page.getByTitle('Queue a plan-only run to check for drift')).toHaveCount(1, {
       timeout: 20_000,
     });
