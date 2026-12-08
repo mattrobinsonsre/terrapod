@@ -40,7 +40,7 @@ import { gateOf, holdActivityKey, phaseOf, type Gate } from '@/lib/run-hold'
 import { RUN_TIMELINE_KEYS } from '@/lib/run-timeline'
 import { initialRunView } from '@/lib/run-initial-view'
 import { CopyButton } from '@/components/copy-button'
-import { runStatusChipClass } from '@/lib/workspace-status'
+import { isNoChangesRun, runChipClass } from '@/lib/run-no-changes'
 
 // WebGL (three.js) — client-only, never SSR'd. Loaded on demand (#761).
 const ImpactGraph = dynamic(() => import('@/components/impact-graph').then((m) => m.ImpactGraph), {
@@ -356,7 +356,7 @@ function RunActivityHeader({
     // running configure read as inert and finished.
     configuring: { label: t('status.configuring'), activity: t('activity.configuring'), dot: 'bg-yellow-400', card: 'border-yellow-800/40 bg-yellow-900/10', sinceKey: 'configuring-at' },
     applied:
-      hasChanges === false
+      isNoChangesRun({ status, 'has-changes': hasChanges, 'plan-only': planOnly })
         ? {
             // A zero-change run short-circuits to `applied` without ever
             // launching an apply (#1794). The status is right; "Applied" was
@@ -2061,8 +2061,8 @@ function RunDetailPageInner() {
           {t('status.awaitingDecision')}
         </span>
       ) : (
-        <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${runStatusChipClass(attrs.status)}`}>
-          {statusLabel(attrs.status)}
+        <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${runChipClass(attrs)}`}>
+          {isNoChangesRun(attrs) ? t('changes.noChanges') : statusLabel(attrs.status)}
         </span>
       )}
     </>

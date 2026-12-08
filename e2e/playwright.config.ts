@@ -182,6 +182,12 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: ADMIN_AUTH },
     },
     {
+      // #2761: the run header and the Runs tab label a zero-change run.
+      name: 'run-no-changes',
+      testMatch: 'run-no-changes.spec.ts',
+      use: { ...devices['Desktop Chrome'], storageState: ADMIN_AUTH },
+    },
+    {
       name: 'log-follow',
       testMatch: 'log-follow.spec.ts',
       use: { ...devices['Desktop Chrome'], storageState: ADMIN_AUTH },
