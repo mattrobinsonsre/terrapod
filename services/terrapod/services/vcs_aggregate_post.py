@@ -110,15 +110,10 @@ def _overlaid(run: Run, overlay: Overlays | None) -> tuple[str, bool | None]:
     return best
 
 
-async def collect_head_rows(
-    db,
-    scope: str,
-    pr_number: int,
-    head_sha: str,
-    overlay: Overlay | Overlays | None = None,
-    gates_cache: dict | None = None,
-) -> list[WorkspaceRun]:
-    """The latest run per workspace for this PR at this head, on this repository.
+async def _latest_head_runs(
+    db, scope: str, pr_number: int, head_sha: str
+) -> list[tuple[Workspace, Run]]:
+    """The latest run per workspace for this PR at this head, on this repository, by name.
 
     Module-impact runs are left out (they carry another repository's PR number),
     as is every run at another commit.
@@ -133,7 +128,6 @@ async def collect_head_rows(
         )
         .order_by(Run.created_at.desc(), Run.id.desc())
     )
-    overlays = _as_overlays(overlay)
     latest: dict[uuid.UUID, tuple[Workspace, Run]] = {}
     for run, ws in result.all():
         if ws.id in latest:
@@ -143,8 +137,26 @@ async def collect_head_rows(
         if slug is None or repo_scope(conn, slug) != scope:
             continue
         latest[ws.id] = (ws, run)
+    return sorted(latest.values(), key=lambda pair: pair[0].name)
+
+
+async def head_workspace_names(db, scope: str, pr_number: int, head_sha: str) -> set[str]:
+    """The names `collect_head_rows` would return, without reading any gates."""
+    return {ws.name for ws, _ in await _latest_head_runs(db, scope, pr_number, head_sha)}
+
+
+async def collect_head_rows(
+    db,
+    scope: str,
+    pr_number: int,
+    head_sha: str,
+    overlay: Overlay | Overlays | None = None,
+    gates_cache: dict | None = None,
+) -> list[WorkspaceRun]:
+    """The latest run per workspace for this PR at this head, on this repository."""
+    overlays = _as_overlays(overlay)
     rows: list[WorkspaceRun] = []
-    for ws, run in sorted(latest.values(), key=lambda pair: pair[0].name):
+    for ws, run in await _latest_head_runs(db, scope, pr_number, head_sha):
         status, has_changes = _overlaid(run, overlays)
         rows.append(
             WorkspaceRun(
