@@ -327,8 +327,13 @@ def _override_author_body(provider: str, login: str, user_id: str) -> str:
     )
 
 
-def _override_body(provider: str, login: str, user_id: str, lines: list[str], reason: str) -> str:
+def _override_body(
+    provider: str, login: str, user_id: str, lines: list[str], reason: str, summary: str = ""
+) -> str:
     items = "\n".join(f"- {line}" for line in lines)
+    if summary and len(lines) > 1:
+        # The blank line after <summary> is what makes GitHub render the markdown inside.
+        items = f"<details><summary>{summary}</summary>\n\n{items}\n\n</details>"
     tail = f"\n\nReason: `{_inline_code(reason)}`" if reason else ""
     return (
         f"**Terrapod** override by {_account(provider, login, user_id)}, acting as its "
@@ -1630,7 +1635,17 @@ async def _route_override(
         lines.append(f"{name}: " + "; ".join(parts))
     if not lines:
         lines.append("no workspace on this pull request has a run to override")
-    await _post_reply(db, sess, _override_body(provider, actor_login, actor_user_id, lines, reason))
+    # Counts only, so the summary needs no escaping; released and refused are disjoint.
+    nothing = len(lines) - len(released) - len(refused)
+    counts = (
+        (len(released), "released"),
+        (len(refused), "refused"),
+        (nothing, "nothing to override"),
+    )
+    summary = f"{len(lines)} workspaces: " + ", ".join(f"{n} {what}" for n, what in counts if n)
+    await _post_reply(
+        db, sess, _override_body(provider, actor_login, actor_user_id, lines, reason, summary)
+    )
     return refused, bool(released), released | set(refused)
 
 

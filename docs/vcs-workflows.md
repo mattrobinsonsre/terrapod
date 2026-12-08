@@ -515,13 +515,21 @@ than reporting that nothing happened. Only workspaces with a run for the pull
 request are listed. If none has one, the reply is the single line "no workspace on
 this pull request has a run to override"; with `-W <workspace>` the named workspace
 is always answered, including "no run for this pull request, so nothing to
-override". The reason is shown on a line of its own:
+override". When more than one workspace is listed, the list is folded into a
+collapsed block under a one-line count summary, so a pull request with many
+workspaces does not fill the thread; click the summary to read the lines. A
+single line is shown as it is. The reason is shown on a line of its own, outside
+the fold:
 
 ```
 **Terrapod** override by the GitHub account `@octocat` (id `583231`), acting as its linked Terrapod user within the link's pinned roles:
 
+<details><summary>2 workspaces: 1 released, 1 refused</summary>
+
 - `prod-network`: overrode `policy` on run `run-0192f3…` at `2c91f4e`; the run is now `planned`
 - `prod-data`: `policy` needs `run:override`
+
+</details>
 
 Reason: `false positive, see ticket 42`
 ```
