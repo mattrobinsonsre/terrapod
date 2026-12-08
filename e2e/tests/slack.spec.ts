@@ -14,7 +14,7 @@ test.describe('Slack workspace channel', () => {
     const wsId = await createWorkspace(token, wsName);
     const channel = `#e2e-${Date.now()}`;
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
 
     // The opt-in Slack channel input (admin has can-update, so it's editable).
     const input = page.getByPlaceholder(/channel ID/i);

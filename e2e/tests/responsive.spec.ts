@@ -766,7 +766,7 @@ test.describe('Responsive harness (phone viewport)', () => {
     // One unbroken token is the case that pushes a card sideways.
     await lockWorkspace(token, wsId, `change-freeze-${'x'.repeat(120)} until the release is out`)
 
-    await page.goto(`/workspaces/${wsId}`)
+    await page.goto(`/workspaces/${wsId}?tab=configuration`)
 
     await expect(page.getByTestId('lock-reason')).toBeVisible({ timeout: 15_000 })
     await expect(page.getByTestId('lock-holder')).toBeVisible()
@@ -779,7 +779,7 @@ test.describe('Responsive harness (phone viewport)', () => {
     const token = getStoredToken()
     const wsId = await createWorkspace(token, uniqueName('e2eresp-scanpanel'))
 
-    await page.goto(`/workspaces/${wsId}`)
+    await page.goto(`/workspaces/${wsId}?tab=configuration`)
 
     // Three selects and a free-text field in one panel is the shape that
     // pushes a card sideways on a phone.
@@ -2092,7 +2092,7 @@ test.describe('Runner debug mode (#1764)', () => {
     const token = getStoredToken()
     const wsId = await createWorkspace(token, uniqueName('e2erespdebug'))
 
-    await page.goto(`/workspaces/${wsId}`)
+    await page.goto(`/workspaces/${wsId}?tab=configuration`)
     const toggle = page.getByLabel('Debug mode', { exact: true })
     await expect(toggle).toBeVisible({ timeout: 15_000 })
     await expectNoHorizontalPageScroll(page)
@@ -2134,7 +2134,7 @@ test.describe('AI policy gate (#1766)', () => {
     const token = getStoredToken()
     const wsId = await createWorkspace(token, uniqueName('e2erespaipol'))
 
-    await page.goto(`/workspaces/${wsId}`)
+    await page.goto(`/workspaces/${wsId}?tab=configuration`)
     const select = page.getByTestId('ai-policy-mode')
     await expect(select).toBeVisible({ timeout: 15_000 })
     await expectNoHorizontalPageScroll(page)
@@ -2189,7 +2189,7 @@ test.describe('Per-workspace run identity (#1901)', () => {
     // Read-only: both the provider keys and every audience stay visible, not
     // hidden behind a breakpoint to make the grid fit. Someone checking which
     // audiences a workspace mints for on a phone is the whole point.
-    await page.goto(`/workspaces/${wsId}`)
+    await page.goto(`/workspaces/${wsId}?tab=configuration`)
     const shown = page.getByTestId('oidc-audiences')
     await expect(shown).toBeVisible({ timeout: 15_000 })
     await expect(shown).toContainText('aws.west')

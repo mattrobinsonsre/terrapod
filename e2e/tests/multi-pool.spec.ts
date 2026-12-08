@@ -35,7 +35,7 @@ test.describe("Multi-pool workspace routing", () => {
       "agent-pool-ids": [poolA, poolB],
     });
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
 
     // Both pools are listed. Asserting on BOTH is the point — showing only the
     // first would look correct while hiding half the set.
@@ -72,7 +72,7 @@ test.describe("Multi-pool workspace routing", () => {
       "agent-pool-ids": [poolA],
     });
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
     await page
       .getByRole("button", { name: /^edit$/i })
       .first()
@@ -136,7 +136,7 @@ test.describe("Multi-pool workspace routing", () => {
     });
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
     await expect(page.getByRole("heading", { name: "Agent pools", exact: true })).toBeVisible({
       timeout: 10_000,
     });

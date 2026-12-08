@@ -412,10 +412,17 @@ type Tab = 'configuration' | 'variables' | 'runs' | 'state' | 'state-graph' | 'c
 
 const VALID_TABS: Set<string> = new Set(['configuration', 'variables', 'runs', 'state', 'state-graph', 'cost', 'architecture', 'versions', 'notifications', 'run-tasks', 'run-triggers', 'inventory', 'sharing', 'access'])
 
+// The tab a bare `/workspaces/{id}` opens, and the one a `?tab=` naming an
+// unavailable view falls back to. Runs is by a long way the most-visited view,
+// so it is both FIRST in the strip and the default -- and the two are one
+// constant, because a strip whose first tab is not the one the page opens on
+// reads as a bug rather than as a choice.
+const DEFAULT_TAB: Tab = 'runs'
+
 // Views that read TERRAFORM state specifically, so they have nothing to show on
 // a Pulumi workspace and 404 if asked (#1568). Their tabs are absent there
-// rather than shown and broken, and a `?tab=` naming one falls back to
-// Configuration so a stale deep link renders a page instead of a blank pane.
+// rather than shown and broken, and a `?tab=` naming one falls back to the
+// default tab so a stale deep link renders a page instead of a blank pane.
 //
 // The state GRAPH is deliberately NOT in this set — it reads the engine-neutral
 // resource graph and works for both engines.
@@ -459,8 +466,8 @@ function WorkspaceDetailContent() {
   // The Vault reference "Check" action (#1663) posts here.
   const vaultCheckUrl = `/api/terrapod/v1/workspaces/${workspaceId}/vault-reference-checks`
 
-  const tabParam = searchParams.get('tab') || 'configuration'
-  const requestedTab: Tab = VALID_TABS.has(tabParam) ? (tabParam as Tab) : 'configuration'
+  const tabParam = searchParams.get('tab') || DEFAULT_TAB
+  const requestedTab: Tab = VALID_TABS.has(tabParam) ? (tabParam as Tab) : DEFAULT_TAB
 
   function setActiveTab(tab: Tab) {
     router.replace(`?tab=${tab}`, { scroll: false })
@@ -537,15 +544,15 @@ function WorkspaceDetailContent() {
   // not offer a surface this reader cannot use".
   //
   // A stale `?tab=inventory` on a workspace with no inventory falls back the
-  // same way a Terraform-only tab does on Pulumi: Configuration renders a page
-  // instead of a blank pane. The probe answers false on the first frame too,
-  // but the page shows a spinner until the workspace resolves, so the fallback
-  // only bites once the probe has had its chance.
+  // same way a Terraform-only tab does on Pulumi: the default tab renders a
+  // page instead of a blank pane. The probe answers false on the first frame
+  // too, but the page shows a spinner until the workspace resolves, so the
+  // fallback only bites once the probe has had its chance.
   const hasInventory = useInventoryPresence(workspaceId)
   const activeTab: Tab =
     (isPulumi && TERRAFORM_ONLY_TABS.has(requestedTab)) ||
     (requestedTab === 'inventory' && !hasInventory)
-      ? 'configuration'
+      ? DEFAULT_TAB
       : requestedTab
 
   // Overview editing
@@ -2556,9 +2563,10 @@ function WorkspaceDetailContent() {
   // the tab from every workspace that does not (#1986).
   const inventoryMembers: Tab[] = hasInventory ? ['inventory'] : []
   const tabGroups: { key: Tab; label: string; members: Tab[] }[] = ([
+    // Runs leads, and `DEFAULT_TAB` above names this same view.
+    { key: 'runs', label: t('tabs.runs'), members: ['runs'] },
     { key: 'configuration', label: t('tabs.configuration'), members: ['configuration'] },
     { key: 'variables', label: t('tabs.variables'), members: ['variables'] },
-    { key: 'runs', label: t('tabs.runs'), members: ['runs'] },
     { key: 'state', label: t('tabs.state'), members: ['state', 'state-graph'] },
     { key: 'cost', label: t('tabs.insights'), members: insightsMembers },
     { key: 'versions', label: t('tabs.versions'), members: ['versions'] },

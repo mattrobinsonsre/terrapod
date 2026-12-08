@@ -50,6 +50,10 @@ test.describe('AI plan-summary surface (disabled path)', () => {
     await page.click('button:has-text("Create Workspace")');
     await page.click(`text=${wsName}`);
 
+    // The workspace page opens on Runs, and the AI Plan Summary settings card
+    // this test is about is on Configuration, so open that tab.
+    await page.getByRole('button', { name: 'Configuration' }).click();
+
     // None of the AI-summary surfaces should be present.
     await expect(page.locator('text=Plan summary')).toHaveCount(0);
     await expect(page.locator('text=Summarising plan')).toHaveCount(0);

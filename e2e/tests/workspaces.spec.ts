@@ -378,6 +378,10 @@ test.describe("Workspaces", () => {
     // Navigate to workspace detail
     await page.click(`text=${wsName}`);
 
+    // The workspace page opens on Runs, so the settings this test is about
+    // need the Configuration tab opening first.
+    await page.getByRole("button", { name: "Configuration" }).click();
+
     // Click Edit on the overview tab
     await page.click('button:has-text("Edit")');
 
@@ -438,7 +442,7 @@ test.describe("Workspaces", () => {
         : route.continue(),
     );
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
     // Retry the click until the form opens: a click that lands before
     // hydration is otherwise lost.
     await expect(async () => {
@@ -469,6 +473,10 @@ test.describe("Workspaces", () => {
     await page.fill('input[placeholder*="workspace"]', wsName);
     await page.click('button:has-text("Create Workspace")');
     await page.click(`text=${wsName}`);
+
+    // The workspace page opens on Runs, so the settings this test is about
+    // need the Configuration tab opening first.
+    await page.getByRole("button", { name: "Configuration" }).click();
 
     // The Terragrunt setting lives in a <div> whose <dt> is exactly "Terragrunt";
     // scope all assertions to that block to avoid the auto-apply row.
@@ -516,6 +524,10 @@ test.describe("Workspaces", () => {
     await page.fill('input[placeholder*="workspace"]', wsName);
     await page.click('button:has-text("Create Workspace")');
     await page.click(`text=${wsName}`);
+
+    // The workspace page opens on Runs, so the settings this test is about
+    // need the Configuration tab opening first.
+    await page.getByRole("button", { name: "Configuration" }).click();
 
     // Enter edit mode and add a rule via the Add button (covers both
     // the keydown handler and the click handler — Add reads the same
@@ -1340,7 +1352,7 @@ test.describe("Workspace security scanning settings (#1763)", () => {
     const token = getStoredToken();
     const wsId = await createWorkspace(token, uniqueName("scanui"));
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
 
     const enforcement = page.getByLabel("Enforcement", { exact: true });
     await expect(enforcement).toBeVisible({ timeout: 15_000 });
@@ -1371,7 +1383,7 @@ test.describe("Workspace security scanning settings (#1763)", () => {
     const token = getStoredToken();
     const wsId = await createWorkspace(token, uniqueName("scanskip"));
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
     const skip = page.getByLabel("Ignored rules");
     await expect(skip).toBeVisible({ timeout: 15_000 });
 
@@ -1400,7 +1412,7 @@ test.describe("Workspace runner debug mode (#1764)", () => {
     const token = getStoredToken();
     const wsId = await createWorkspace(token, uniqueName("debugui"));
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
 
     const toggle = page.getByLabel("Debug mode", { exact: true });
     await expect(toggle).toBeVisible({ timeout: 15_000 });
@@ -1441,7 +1453,7 @@ test.describe("Workspace runner debug mode (#1764)", () => {
     const token = getStoredToken();
     const wsId = await createWorkspace(token, uniqueName("debugoff"));
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
     const toggle = page.getByLabel("Debug mode", { exact: true });
     await expect(toggle).toBeVisible({ timeout: 15_000 });
 
@@ -1477,7 +1489,7 @@ test.describe("AI policy gate (#1766)", () => {
     const token = getStoredToken();
     const wsId = await createWorkspace(token, uniqueName("aipolui"));
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
 
     const select = page.getByTestId("ai-policy-mode");
     await expect(select).toBeVisible({ timeout: 15_000 });
@@ -1521,7 +1533,7 @@ test.describe("AI policy gate (#1766)", () => {
     const token = getStoredToken();
     const wsId = await createWorkspace(token, uniqueName("aipoloff"));
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
     await expect(page.getByTestId("ai-policy-mode")).toBeVisible({
       timeout: 15_000,
     });
@@ -1555,7 +1567,7 @@ test.describe("Fork pull request plans (GHSA-gp5w-76rw-c452)", () => {
     const token = getStoredToken();
     const wsId = await createWorkspace(token, uniqueName("forkplans"));
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
 
     const toggle = page.getByLabel("Plan fork pull requests", { exact: true });
     await expect(toggle).toBeVisible({ timeout: 15_000 });
@@ -1592,7 +1604,7 @@ test.describe("Fork pull request plans (GHSA-gp5w-76rw-c452)", () => {
     const token = getStoredToken();
     const wsId = await createWorkspace(token, uniqueName("forkoff"));
 
-    await page.goto(`/workspaces/${wsId}`);
+    await page.goto(`/workspaces/${wsId}?tab=configuration`);
     const toggle = page.getByLabel("Plan fork pull requests", { exact: true });
     await expect(toggle).toBeVisible({ timeout: 15_000 });
 
