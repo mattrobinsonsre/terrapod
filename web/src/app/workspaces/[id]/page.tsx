@@ -5592,9 +5592,11 @@ function WorkspaceDetailContent() {
           </div>
         )}
 
-        {/* Runs Tab */}
+        {/* Runs Tab. Carries a testid, as the inventory panel does, because
+            it is the tab an unavailable `?tab=` falls back to and a test
+            asserting that cannot depend on a translated string. */}
         {activeTab === 'runs' && (
-          <div>
+          <div data-testid="runs-tab">
             {perms['can-queue-run'] && (
               <div className="mb-4">
                 <div className="flex justify-end items-center gap-2">
