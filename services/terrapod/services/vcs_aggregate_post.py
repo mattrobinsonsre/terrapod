@@ -12,7 +12,7 @@ import json
 import math
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, NamedTuple
 
 import httpx
@@ -110,13 +110,42 @@ def _overlaid(run: Run, overlay: Overlays | None) -> tuple[str, bool | None]:
     return best
 
 
-async def _latest_head_runs(
-    db, scope: str, pr_number: int, head_sha: str
-) -> list[tuple[Workspace, Run]]:
-    """The latest run per workspace for this PR at this head, on this repository, by name.
+async def latest_head_runs(
+    db,
+    *,
+    pr_number: int,
+    head_sha: str,
+    in_scope: Callable[[Workspace], bool],
+) -> dict[uuid.UUID, tuple[Workspace, Run]]:
+    """The latest run per workspace for this pull request at this head, by workspace id.
 
-    Module-impact runs are left out (they carry another repository's PR number),
-    as is every run at another commit.
+    ONE query for the whole set, and the one producer of "which run speaks for
+    this workspace at this head" (#2765). Module-impact runs are left out -- they
+    carry another repository's pull request number -- as is every run at another
+    commit, and `Run.id` breaks a `created_at` tie so two runs sharing a
+    timestamp are not judged in whichever order the database returns them.
+
+    `in_scope` decides which workspaces belong. It is REQUIRED and keyword-only,
+    with no default, because the two callers scope DELIBERATELY DIFFERENTLY and a
+    default would hand one of them the other's rule silently:
+
+    - the aggregate status post is connection-AGNOSTIC. `repo_scope`'s own
+      docstring is explicit that two connections to one repository share a
+      record, which is the point of it;
+    - the auto-merge gate is connection-SCOPED. `_affected_workspaces` has
+      already decided which workspaces this pull request's apply speaks for, so
+      that caller passes membership of the set it computed; admitting a
+      workspace on a different connection to the same repository would widen
+      what holds the gate, which is a behaviour change to whether a pull request
+      merges rather than the efficiency fix this looks like.
+
+    Both are correct and they are not interchangeable, so the scope is the
+    caller's to state rather than this function's to assume.
+
+    The scope is applied BEFORE the per-workspace dedupe. That is equivalent to
+    applying it after -- `in_scope` reads the workspace, so every run of an
+    out-of-scope workspace fails it alike -- and it is cheaper, because an
+    out-of-scope workspace is judged once rather than once per run.
     """
     result = await db.execute(
         select(Run, Workspace)
@@ -130,13 +159,31 @@ async def _latest_head_runs(
     )
     latest: dict[uuid.UUID, tuple[Workspace, Run]] = {}
     for run, ws in result.all():
-        if ws.id in latest:
-            continue
-        conn = ws.vcs_connection
-        slug = vcs_provider.repo_path(conn, ws.vcs_repo_url or "") if conn is not None else None
-        if slug is None or repo_scope(conn, slug) != scope:
+        if ws.id in latest or not in_scope(ws):
             continue
         latest[ws.id] = (ws, run)
+    return latest
+
+
+def _repo_scope_is(ws: Workspace, scope: str) -> bool:
+    """The aggregate status post's scoping: the repository, whatever the connection."""
+    conn = ws.vcs_connection
+    if conn is None:
+        return False
+    slug = vcs_provider.repo_path(conn, ws.vcs_repo_url or "")
+    return slug is not None and repo_scope(conn, slug) == scope
+
+
+async def _latest_head_runs(
+    db, scope: str, pr_number: int, head_sha: str
+) -> list[tuple[Workspace, Run]]:
+    """`latest_head_runs` under this module's own scoping, ordered by name."""
+    latest = await latest_head_runs(
+        db,
+        pr_number=pr_number,
+        head_sha=head_sha,
+        in_scope=lambda ws: _repo_scope_is(ws, scope),
+    )
     return sorted(latest.values(), key=lambda pair: pair[0].name)
 
 

@@ -508,6 +508,59 @@ class TestWithTheAggregateStatusesOff:
         assert _path(paths) == "fallback"
 
 
+class TestTheGatesDomainIsTheConnectionScopedSet:
+    """#2765's set-valued producer is shared with the aggregate status post, which
+    scopes connection-AGNOSTICALLY by design (`repo_scope`: two connections to one
+    repository share a record). The gate must not inherit that.
+
+    **This pins a property rather than catching the scoping, and the difference is
+    worth stating.** Measured: swapping the gate's `in_scope` for a
+    connection-agnostic one leaves this test passing, because the gate's domain is
+    `affected` and the producer is only ever consulted as a LOOKUP keyed by a
+    workspace already in it -- so a wider key set is never read. The hazard is
+    therefore LATENT: it becomes live the moment a caller uses the producer's key
+    set as its own domain, and this test is what would catch that. The gate that
+    binds today is `test_the_scope_is_required_with_no_default`.
+    """
+
+    async def test_a_same_repo_workspace_on_another_connection_does_not_hold_the_gate(
+        self, app, monkeypatch
+    ):
+        w = await _world("kept")
+        await _applied(w["kept"], NEW)
+        # A second connection to the SAME repository, with a workspace whose run
+        # would fail the gate. `_affected_workspaces` scopes by connection, so it
+        # is none of this pull request's business.
+        async with get_db_session() as db:
+            other = await _conn(db)
+            stranger = Workspace(
+                name=f"am-stranger-{uuid.uuid4().hex[:8]}",
+                vcs_connection_id=other.id,
+                vcs_repo_url=URL,
+                vcs_branch="main",
+                vcs_workflow="apply_then_merge",
+                auto_merge=True,
+                auto_merge_strategy="merge",
+            )
+            db.add(stranger)
+            await db.flush()
+            db.add(
+                Run(
+                    workspace_id=stranger.id,
+                    status="planned",
+                    plan_only=False,
+                    has_changes=True,
+                    vcs_pull_request_number=PR,
+                    vcs_commit_sha=NEW,
+                )
+            )
+            await db.commit()
+
+        merge, _paths = await _handle(monkeypatch, w, "kept")
+
+        merge.assert_awaited_once()
+
+
 class TestAModuleImpactRunDoesNotDecideThisPullRequestsGate:
     """`module-test` runs are impact analysis for a MODULE change (#2765).
 
