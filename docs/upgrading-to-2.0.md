@@ -119,6 +119,36 @@ a configure-enabled workspace.
 Writing a policy that is *meant* for a configure is covered in
 [Policies -> The configure input](policies.md#the-configure-input).
 
+## A zero-change plan now runs its chained configure
+
+**If you have `configure-after-apply` workspaces, this changes what some of
+their runs do.** Before 2.0, a run whose plan reported no changes went straight
+to `applied` and its configure was skipped. It now hands over to the configure,
+which is what `configure-after-apply` has always promised -- "every apply on
+this workspace".
+
+No apply Job is launched either way: there is nothing for one to do, and an
+empty apply fails on the state upload. What changes is that the run continues to
+its configure instead of ending.
+
+| | before 2.0 | from 2.0 |
+|---|---|---|
+| plan has changes | apply, then configure | unchanged |
+| plan has no changes | `applied`, **no configure** | `applied`, **after its configure** |
+| `configure-after-apply` off, or the run sent `false` | `applied`, no configure | unchanged |
+| a destroy | no configure -- a composite destroy is refused at creation | unchanged |
+
+**What to check before upgrading.** A workspace whose Terraform is stable will
+have had many such runs, each of which skipped its configure; from 2.0 they run
+the playbook. If that is not what you want for a particular workspace, the
+existing controls are unchanged -- turn `configure-after-apply` off, or send
+`configure-after-apply: false` on the run. `default-limit` still bounds the
+blast radius, and a platform-produced configure narrows within it.
+
+The four other routes to a configure are unaffected: a push under
+`config-directory`, a change to the declared inventory, the cron schedule, and
+the manual button each raise their own run and always did.
+
 ## Pre-flight: the entries with an order
 
 **The rest of this page is a catalogue, not a procedure.** Most of it can be read

@@ -298,6 +298,99 @@ class TestTheCompositeHandsOverToItsConfigure:
         assert after.apply_started_at is None
 
 
+class TestAZeroChangePlanStillHandsOverToItsConfigure:
+    """The other way into the hand-over, and the one that was missing (#2773).
+
+    A composite reaches "the apply has ended" by two routes: an apply Job that
+    finished, and a plan that found nothing for an apply Job to do. The second
+    used to end the run at `applied` instead -- correct about the Job, wrong
+    about the run -- so the configure the workspace asked for was silently
+    withdrawn. `docs/ansible-configure.md` promises "every apply on this
+    workspace", and such a run reports an `applied-at` timestamp either way, so
+    nothing distinguished it from one that had configured.
+
+    Real Postgres, for this file's own reason and one more: the defect was
+    precisely that the state the no-op path produced and the state the claim
+    query matches did not meet. A mocked session would assert each of them
+    separately and still miss the gap between them.
+    """
+
+    async def test_a_composite_whose_plan_found_no_changes_is_claimed_as_a_configure(self, app):
+        ws, pool, cv = await _seed("noop-handover")
+        run = await _queue(
+            ws.id,
+            cv.id,
+            is_configure=False,
+            composite=True,
+            path=("queued", "planning"),
+        )
+
+        # The plan lands with nothing to do. No apply Job is launched -- that
+        # part was always right, and an empty apply would 500 on the state
+        # upload's unique constraint -- but the run must still arrive at the
+        # hand-over rather than step over it.
+        async with get_db_session() as db:
+            stored = (await db.execute(select(Run).where(Run.id == run.id))).scalar_one()
+            # Stubbed for the same reason the two call sites above stub it: the
+            # hand-over re-resolves the inventory (#2230) and `_seed`'s
+            # configuration version has no archive behind it.
+            with patch.object(
+                inventory_resolve, "write_run_artifact", AsyncMock(return_value=("key", {}))
+            ):
+                await run_service.complete_plan(db, stored, has_changes=False)
+            await db.commit()
+
+        async with get_db_session() as db:
+            mid = (await db.execute(select(Run).where(Run.id == run.id))).scalar_one()
+        assert mid.status == "applying", (
+            "a zero-change composite went terminal and withdrew its own configure"
+        )
+        assert mid.apply_finished_at is not None, "nothing marks the hand-over"
+        assert mid.apply_started_at is not None, (
+            "the apply phase has to have a start time, or a later error records "
+            "an apply that never happened"
+        )
+        assert mid.job_name is None, "no apply Job ran, so none may be attached"
+
+        claim = await _claim(pool.id)
+        assert claim is not None, "a zero-change composite was stranded before its configure"
+        claimed, phase = claim
+        assert (claimed.id, phase) == (run.id, "configure")
+
+        async with get_db_session() as db:
+            after = (await db.execute(select(Run).where(Run.id == run.id))).scalar_one()
+        assert after.status == "configuring"
+        assert after.configure_started_at is not None
+
+    async def test_an_ordinary_zero_change_run_still_goes_terminal(self, app):
+        """The contrast, and the direction the careless fix breaks.
+
+        Handing over for every zero-change run would leave a plan-and-apply
+        workspace's runs parked in `applying` for ever, waiting on a configure
+        it never declared. The condition mirrors the claim loop's own, so the
+        two cannot come to disagree about what a composite is.
+        """
+        ws, pool, cv = await _seed("noop-terminal")
+        run = await _queue(
+            ws.id,
+            cv.id,
+            is_configure=False,
+            path=("queued", "planning"),
+        )
+
+        async with get_db_session() as db:
+            stored = (await db.execute(select(Run).where(Run.id == run.id))).scalar_one()
+            await run_service.complete_plan(db, stored, has_changes=False)
+            await db.commit()
+
+        async with get_db_session() as db:
+            after = (await db.execute(select(Run).where(Run.id == run.id))).scalar_one()
+        assert after.status == "applied", "the no-op apply stopped reaching its terminal"
+        assert after.apply_finished_at is not None
+
+        assert await _claim(pool.id) is None, "a run with no configure declared was claimed for one"
+
+
 class TestTheConfigureCompletesTheRun:
     async def test_complete_configure_drives_a_standalone_to_applied(self, app):
         """`applied` is the terminal for a configure too, which is what makes it

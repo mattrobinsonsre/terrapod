@@ -167,7 +167,14 @@ VALID_TRANSITIONS: dict[str, set[str]] = {
     # zero-change apply, so the upload would 500 on the unique
     # constraint anyway). The reconciler short-circuits to applied
     # without launching a Job.
-    "planned": {"confirmed", "applied", "discarded", "errored", "canceled"},
+    #
+    # `planned → applying` is that same no-op apply on a COMPOSITE (#2773),
+    # and it exists because skipping the apply JOB and ending the RUN were
+    # one thing only while `applied` was terminal for every run shape. A
+    # composite's configure is claimed out of `applying` keyed on
+    # `apply_finished_at`, so the no-op path has to reach that state rather
+    # than step over it -- no apply Job is launched either way.
+    "planned": {"confirmed", "applied", "applying", "discarded", "errored", "canceled"},
     # `confirmed → canceled` stays valid: the listener hasn't claimed
     # the run yet (the claim is atomic with `confirmed → applying`),
     # so there is no Job in flight to wait on. The cancel route picks
@@ -2475,7 +2482,28 @@ async def _complete_plan(
     # Zero-change non-speculative plans short-circuit straight to `applied`.
     # No apply Job is launched — the runner couldn't change anything anyway,
     # and an empty apply triggers the duplicate-serial 500 on state upload.
+    #
+    # A COMPOSITE still hands over to its configure (#2773). Skipping the apply
+    # JOB is right; ending the RUN is not, and those were the same act when this
+    # was written because `applied` was terminal for every shape. The workspace
+    # asked for a configure after its apply, all four post-plan gates above have
+    # passed, and a configure does not depend on the apply having changed
+    # anything -- so a plan that finds nothing to do must not silently withdraw
+    # it. `docs/ansible-configure.md` promises "every apply on this workspace",
+    # and this run reports an `applied-at` timestamp either way.
+    #
+    # The condition MIRRORS the claim loop's own (`is_configure` AND
+    # `configure_after_apply`) rather than introducing a predicate, so the
+    # hand-over and the claim cannot come to disagree about what a composite is.
     if not run.plan_only and run.has_changes is False:
+        if run.is_configure and run.configure_after_apply:
+            run = await transition_run(db, run, "applying")
+            run = await _hand_over_to_configure(db, run)
+            logger.info(
+                "Plan succeeded — no changes, no apply Job, handing over to configure",
+                run_id=str(run.id),
+            )
+            return run
         run = await complete_planned_as_noop(db, run)
         logger.info("Plan succeeded — no changes, skipping apply", run_id=str(run.id))
         return run
@@ -2568,12 +2596,15 @@ async def _after_apply_landed(db: AsyncSession, run: Run) -> None:
     )
 
 
-async def complete_apply(db: AsyncSession, run: Run) -> Run:
-    """Drive an `applying` run to `applied` -- or to its configure (#1974).
+async def _hand_over_to_configure(db: AsyncSession, run: Run) -> Run:
+    """Hand a composite run from its ended apply to its configure (#1974).
 
-    Idempotent counterpart to :func:`complete_plan`. Same dual-path rationale
-    — either the runner's `/apply-result` POST or the reconciler's listener
-    round-trip can win; whichever lands first does the transition.
+    **The one producer of "the apply phase has ended and the configure has
+    not started"**, extracted (#2773) because there are two ways to reach it:
+    an apply Job that finished, and a plan that found nothing for an apply Job
+    to do. The second used to end the run instead, which withdrew the configure
+    the workspace had asked for -- a divergence that was invisible because both
+    paths looked complete on their own.
 
     **A COMPOSITE does not go terminal here.** Its apply has finished and its
     configure has not started, and the run has to stay live through both or the
@@ -2589,128 +2620,148 @@ async def complete_apply(db: AsyncSession, run: Run) -> Run:
     expressed exactly as the apply phase's own is -- the apply's Job state is
     cleared and `apply_finished_at` is stamped, which is what the claim loop
     matches on and what the stale clock then measures the wait from.
+
+    The caller is responsible for the run being in `applying` first. Both
+    callers get there differently -- one by a real apply, one by
+    `planned -> applying` on a zero-change plan -- and neither may skip it,
+    because `applying` is half of what the claim matches.
+    """
+    if run.apply_finished_at is not None:
+        # Already handed over. Both the runner's POST and the reconciler
+        # reach here, and the reconciler keeps reaching it until a listener
+        # claims the configure, so this is the idempotency the docstring
+        # above promises -- without it each pass would re-stamp the clock
+        # the stale check is measuring and the wait could never time out.
+        return run
+
+    # RE-RESOLVE the inventory this configure will target, BEFORE the
+    # hand-over becomes visible (#2230).
+    #
+    # The artifact was written at run creation -- before the plan, let alone
+    # this apply -- and the runner FETCHES it rather than re-deriving it, on
+    # purpose (`configure.py`: "the artifact is the answer; re-deriving it is
+    # how the runner and the API come to disagree about what a configure
+    # targeted"). So without this, a composite configures the inventory as it
+    # stood before its own apply, and an apply that CREATES hosts never
+    # configures them -- which is the provision-then-declare pattern the
+    # Ansible story is built on.
+    #
+    # #2021 froze the resolution at creation to keep the playbook and the
+    # hosts on ONE COMMIT, so a push landing mid-run cannot split them. That
+    # argument is about the VCS source and still holds: this re-resolution
+    # reads the same configuration version. What it picks up is the DECLARED
+    # ROWS, which are not versioned with the code and which this run's own
+    # apply deliberately changed.
+    #
+    # It runs BEFORE `apply_finished_at` is stamped because that stamp is
+    # exactly what the claim loop matches on -- so resolving first is what
+    # makes the fresh bytes unmissable, with no new column and no second
+    # state for a listener to race against. Synchronous for the same reason
+    # `create_run` resolves synchronously: it is the same operation in the
+    # same kind of place, and deferring it would reintroduce the window.
+    from terrapod.services import inventory_narrowing, inventory_resolve
+
+    try:
+        art_key, document = await inventory_resolve.write_run_artifact(db, run)
+    except Exception as exc:  # noqa: BLE001
+        # The apply SUCCEEDED and the configure cannot run. Never fall back
+        # to the stale artifact: configuring a host set known to be wrong is
+        # worse than refusing, and the refusal is the thing an operator can
+        # act on.
+        #
+        # `configure_started_at` is stamped here by hand, which is the one
+        # place outside `transition_run` that does so. It has to be: that
+        # stamp is the ONLY thing `_apply_status` can use to tell "the apply
+        # failed" from "the apply succeeded and the configure failed" (both
+        # are `errored` with both apply timestamps set), and `transition_run`
+        # sets it only on entering `configuring` -- which this run never
+        # does, because the claim owns that transition. Without it the CLI is
+        # told the apply failed when it landed, which is the exact lie #1988
+        # exists to prevent.
+        run.configure_started_at = now_utc()
+        run.error_message = (
+            f"the apply succeeded, but the inventory for its configure could not be resolved: {exc}"
+        )
+        logger.warning(
+            "Apply succeeded; configure refused because its inventory could not be resolved",
+            run_id=str(run.id),
+            workspace_id=str(run.workspace_id),
+            err=str(exc),
+        )
+        return await transition_run(db, run, "errored")
+
+    # Narrow the composite's configure to the hosts the estate actually
+    # moved on (#2229), against the document just resolved above -- which is
+    # why it is computed HERE and not at creation: the apply has only now
+    # finished changing what the inventory resolves to.
+    #
+    # Only when the run carries no limit of its own. A composite created
+    # with an explicit limit was asked for that limit, and the apply
+    # chaining a configure onto it does not make it the platform's choice.
+    #
+    # Read once, ABOVE the branch: the stamp below needs the same row to
+    # resolve the workspace's `default_limit`, and two reads of one row are
+    # two chances to read different rows.
+    ws = await db.get(Workspace, run.workspace_id)
+    if not run.ansible_limit and ws is not None:
+        run.ansible_limit = await inventory_narrowing.limit_for(db, run, ws, current=document)
+
+    # As at creation: record what the limit selects, after whatever set it.
+    await inventory_resolve.stamp_targeted_hosts(db, run, document, art_key, ws)
+
+    run.apply_finished_at = now_utc()
+    # Exactly what entering `applying` does to the plan's Job state, and
+    # for the same reason: the reconciler must stop driving this run on the
+    # finished apply Job's status, and must not read that Job's cached
+    # "succeeded" as the configure's.
+    run.job_name = None
+    run.job_namespace = None
+    try:
+        from terrapod.redis.client import delete_job_status
+
+        await delete_job_status(str(run.id), "apply")
+    except Exception:
+        pass  # Best-effort cleanup
+    await db.flush()
+    # The status deliberately stays `applying` here, so the badge is not
+    # wrong -- but the apply phase has ENDED and four columns moved
+    # (`apply_finished_at`, the Job name and namespace, the narrowed limit),
+    # and nothing told the browser. A composite was rescued only by the
+    # configure's own log events arriving about ten seconds later; a composite
+    # whose configure is slow to start showed a finished apply as still
+    # running (#2720).
+    run_events.defer_run_updated(
+        db,
+        workspace_id=str(run.workspace_id),
+        run_id=str(run.id),
+        changed="apply-finished",
+    )
+    logger.info(
+        "Apply succeeded; awaiting configure claim",
+        run_id=str(run.id),
+        workspace_id=str(run.workspace_id),
+    )
+    return run
+
+
+async def complete_apply(db: AsyncSession, run: Run) -> Run:
+    """Drive an `applying` run to `applied` -- or to its configure (#1974).
+
+    Idempotent counterpart to :func:`complete_plan`. Same dual-path rationale
+    — either the runner's `/apply-result` POST or the reconciler's listener
+    round-trip can win; whichever lands first does the transition.
+
+    **A COMPOSITE does not go terminal here**, and why is in
+    :func:`_hand_over_to_configure`, which owns that reasoning because a
+    zero-change plan reaches the same hand-over without an apply Job (#2773).
+    Stating it in both places is how the two came to disagree in the first
+    place.
     """
     if run.status != "applying":
         return run
 
     if run.configure_after_apply:
-        if run.apply_finished_at is not None:
-            # Already handed over. Both the runner's POST and the reconciler
-            # reach here, and the reconciler keeps reaching it until a listener
-            # claims the configure, so this is the idempotency the docstring
-            # above promises -- without it each pass would re-stamp the clock
-            # the stale check is measuring and the wait could never time out.
-            return run
-
-        # RE-RESOLVE the inventory this configure will target, BEFORE the
-        # hand-over becomes visible (#2230).
-        #
-        # The artifact was written at run creation -- before the plan, let alone
-        # this apply -- and the runner FETCHES it rather than re-deriving it, on
-        # purpose (`configure.py`: "the artifact is the answer; re-deriving it is
-        # how the runner and the API come to disagree about what a configure
-        # targeted"). So without this, a composite configures the inventory as it
-        # stood before its own apply, and an apply that CREATES hosts never
-        # configures them -- which is the provision-then-declare pattern the
-        # Ansible story is built on.
-        #
-        # #2021 froze the resolution at creation to keep the playbook and the
-        # hosts on ONE COMMIT, so a push landing mid-run cannot split them. That
-        # argument is about the VCS source and still holds: this re-resolution
-        # reads the same configuration version. What it picks up is the DECLARED
-        # ROWS, which are not versioned with the code and which this run's own
-        # apply deliberately changed.
-        #
-        # It runs BEFORE `apply_finished_at` is stamped because that stamp is
-        # exactly what the claim loop matches on -- so resolving first is what
-        # makes the fresh bytes unmissable, with no new column and no second
-        # state for a listener to race against. Synchronous for the same reason
-        # `create_run` resolves synchronously: it is the same operation in the
-        # same kind of place, and deferring it would reintroduce the window.
-        from terrapod.services import inventory_narrowing, inventory_resolve
-
-        try:
-            art_key, document = await inventory_resolve.write_run_artifact(db, run)
-        except Exception as exc:  # noqa: BLE001
-            # The apply SUCCEEDED and the configure cannot run. Never fall back
-            # to the stale artifact: configuring a host set known to be wrong is
-            # worse than refusing, and the refusal is the thing an operator can
-            # act on.
-            #
-            # `configure_started_at` is stamped here by hand, which is the one
-            # place outside `transition_run` that does so. It has to be: that
-            # stamp is the ONLY thing `_apply_status` can use to tell "the apply
-            # failed" from "the apply succeeded and the configure failed" (both
-            # are `errored` with both apply timestamps set), and `transition_run`
-            # sets it only on entering `configuring` -- which this run never
-            # does, because the claim owns that transition. Without it the CLI is
-            # told the apply failed when it landed, which is the exact lie #1988
-            # exists to prevent.
-            run.configure_started_at = now_utc()
-            run.error_message = (
-                "the apply succeeded, but the inventory for its configure could "
-                f"not be resolved: {exc}"
-            )
-            logger.warning(
-                "Apply succeeded; configure refused because its inventory could not be resolved",
-                run_id=str(run.id),
-                workspace_id=str(run.workspace_id),
-                err=str(exc),
-            )
-            return await transition_run(db, run, "errored")
-
-        # Narrow the composite's configure to the hosts the estate actually
-        # moved on (#2229), against the document just resolved above -- which is
-        # why it is computed HERE and not at creation: the apply has only now
-        # finished changing what the inventory resolves to.
-        #
-        # Only when the run carries no limit of its own. A composite created
-        # with an explicit limit was asked for that limit, and the apply
-        # chaining a configure onto it does not make it the platform's choice.
-        #
-        # Read once, ABOVE the branch: the stamp below needs the same row to
-        # resolve the workspace's `default_limit`, and two reads of one row are
-        # two chances to read different rows.
-        ws = await db.get(Workspace, run.workspace_id)
-        if not run.ansible_limit and ws is not None:
-            run.ansible_limit = await inventory_narrowing.limit_for(db, run, ws, current=document)
-
-        # As at creation: record what the limit selects, after whatever set it.
-        await inventory_resolve.stamp_targeted_hosts(db, run, document, art_key, ws)
-
-        run.apply_finished_at = now_utc()
-        # Exactly what entering `applying` does to the plan's Job state, and
-        # for the same reason: the reconciler must stop driving this run on the
-        # finished apply Job's status, and must not read that Job's cached
-        # "succeeded" as the configure's.
-        run.job_name = None
-        run.job_namespace = None
-        try:
-            from terrapod.redis.client import delete_job_status
-
-            await delete_job_status(str(run.id), "apply")
-        except Exception:
-            pass  # Best-effort cleanup
-        await db.flush()
-        # The status deliberately stays `applying` here, so the badge is not
-        # wrong -- but the apply phase has ENDED and four columns moved
-        # (`apply_finished_at`, the Job name and namespace, the narrowed limit),
-        # and nothing told the browser. A composite was rescued only by the
-        # configure's own log events arriving about ten seconds later; a composite
-        # whose configure is slow to start showed a finished apply as still
-        # running (#2720).
-        run_events.defer_run_updated(
-            db,
-            workspace_id=str(run.workspace_id),
-            run_id=str(run.id),
-            changed="apply-finished",
-        )
-        logger.info(
-            "Apply succeeded; awaiting configure claim",
-            run_id=str(run.id),
-            workspace_id=str(run.workspace_id),
-        )
-        return run
+        return await _hand_over_to_configure(db, run)
 
     run = await transition_run(db, run, "applied")
 
@@ -2839,6 +2890,12 @@ async def complete_planned_as_noop(db: AsyncSession, run: Run) -> Run:
     zero-change plan does no work and doesn't bump the state serial, so
     launching an apply Job is wasted compute and triggers the duplicate-
     serial 500 on state upload. Skip straight to `applied`.
+
+    **Only for a run with no phase after its apply.** A composite takes
+    `_hand_over_to_configure` instead (#2773): `applied` is terminal, so
+    arriving here withdraws a configure the workspace asked for -- which is
+    what this function did for every shape until the sequence stopped ending
+    at the apply.
 
     Sets `apply_started_at` before transitioning so `transition_run` sets
     `apply_finished_at` in turn — the resulting run reports an
