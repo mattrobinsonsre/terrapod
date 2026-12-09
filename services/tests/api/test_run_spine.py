@@ -36,7 +36,7 @@ from terrapod.api.routers.runs import (
     _run_json,
 )
 from terrapod.auth.runner_tokens import RUNNER_PHASES
-from terrapod.services import run_service
+from terrapod.services import run_service, workspace_settings
 from terrapod.services.run_reconciler import _phase_of
 from terrapod.services.run_service import (
     LIVE_STATES_FOR_PHASE,
@@ -383,6 +383,56 @@ class TestEveryPlaceThatDecidesWhatAPhaseIsAgrees:
             ("queued", "configure", "configuring"),
             ("applying", "configure", "configuring"),
         ]
+
+    def test_the_phase_sequence_comes_from_the_capability_booleans(self):
+        """#2768's first acceptance item: derived, not enumerated.
+
+        The two settings that decide what a workspace does (#1966) are the only
+        input, so a shape cannot be written down beside them and drift."""
+        assert run_service.phase_sequence(plan_apply_enabled=True, configure_enabled=False) == (
+            "plan",
+            "apply",
+        )
+        assert run_service.phase_sequence(plan_apply_enabled=False, configure_enabled=True) == (
+            "configure",
+        )
+        assert run_service.phase_sequence(plan_apply_enabled=True, configure_enabled=True) == (
+            "plan",
+            "apply",
+            "configure",
+        )
+
+    def test_the_shapes_are_exactly_the_cross_product_of_the_booleans(self):
+        """The gate against a hand-written row creeping back in.
+
+        Derived on both sides -- the expected set comes from the booleans, not
+        from a list here -- so adding a literal to `_PHASE_SEQUENCES` fails, which
+        is the thing #2768 exists to prevent rather than to re-shape."""
+        from itertools import product
+
+        expected = tuple(
+            seq
+            for seq in (
+                run_service.phase_sequence(plan_apply_enabled=pa, configure_enabled=cf)
+                for pa, cf in product((True, False), repeat=2)
+            )
+            if seq
+        )
+        assert set(run_service._PHASE_SEQUENCES) == set(expected), (
+            f"_PHASE_SEQUENCES holds {run_service._PHASE_SEQUENCES}, but the booleans "
+            f"produce {expected} -- a shape written down rather than derived"
+        )
+
+    def test_a_workspace_with_neither_operation_has_no_phases(self):
+        """And is refused where the value is SET, not here.
+
+        `phase_sequence` stays a total function of its inputs: the empty tuple is
+        the honest answer, and `validate_operations` is what stops a workspace
+        ever holding it."""
+        assert run_service.phase_sequence(plan_apply_enabled=False, configure_enabled=False) == ()
+        with pytest.raises(ValueError):
+            workspace_settings.validate_operations(plan_apply=False, configure=False)
+        assert () not in run_service._PHASE_SEQUENCES
 
     def test_every_phase_has_a_claim_row_and_every_claim_row_is_a_phase(self):
         assert set(run_service._PHASE_CLAIM) == set(RUNNER_PHASES), (

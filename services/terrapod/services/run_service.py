@@ -3729,16 +3729,47 @@ _PHASE_CLAIM: dict[str, tuple[str, str]] = {
     "configure": ("applying", "configuring"),
 }
 
-#: The ordered phases each run SHAPE executes. One row per shape, and the order
-#: of the rows is the order a listener tries the claims they produce.
+
+def phase_sequence(*, plan_apply_enabled: bool, configure_enabled: bool) -> tuple[str, ...]:
+    """The ordered phases a workspace's runs execute, from its capability booleans.
+
+    The one producer of "what does this workspace do, in what order", derived from
+    the two settings that decide it (#1966) rather than enumerated beside them --
+    because a second list is a second place for the answer to live, and the drift
+    would be invisible since both would still look complete (#2768).
+
+    `configure` comes last because it configures what the apply produced. A
+    workspace with `configure_enabled` and no plan/apply is the standalone
+    configure: #1974 settled that shape as one Run carrying a flag rather than a
+    second object type, so it starts from `queued` exactly as a plan does.
+
+    Neither enabled yields `()`, which is refused at the write boundary by
+    `workspace_settings.validate_operations` -- so no workspace reaches the
+    claim with no phases. Returning it rather than raising keeps this a total
+    function of its inputs: the refusal belongs where the value is SET, and a
+    producer that raised would make every caller handle a state the database
+    cannot hold.
+    """
+    sequence = ("plan", "apply") if plan_apply_enabled else ()
+    if configure_enabled:
+        sequence += ("configure",)
+    return sequence
+
+
+#: Every phase sequence a workspace can have, in the order a listener tries the
+#: claims they produce. Derived from the cross product of the two booleans, so a
+#: new capability extends `phase_sequence` rather than this.
 #:
-#: `("configure",)` is the standalone configure: #1974 settled the shape as one
-#: Run carrying a flag rather than a second object type, so it starts from
-#: `queued` exactly as a plan does.
-_PHASE_SEQUENCES: tuple[tuple[str, ...], ...] = (
-    ("plan", "apply"),
-    ("configure",),
-    ("plan", "apply", "configure"),
+#: `plan_apply_enabled` defaults True and `configure_enabled` False, so the
+#: product is ordered to put the DEFAULT shape first -- which is also what makes
+#: `claim_tuples()` reproduce the claim order the loop had before (#2768).
+_PHASE_SEQUENCES: tuple[tuple[str, ...], ...] = tuple(
+    sequence
+    for sequence in (
+        phase_sequence(plan_apply_enabled=plan_apply, configure_enabled=configure)
+        for plan_apply, configure in ((True, False), (False, True), (True, True), (False, False))
+    )
+    if sequence
 )
 
 
