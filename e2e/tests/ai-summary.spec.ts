@@ -53,15 +53,20 @@ test.describe('AI plan-summary surface (disabled path)', () => {
 
     // The workspace page opens on Runs, and the AI Plan Summary settings card
     // this test is about is on Configuration, so open that tab.
-    await page.getByRole('button', { name: 'Configuration' }).click();
-
-    // THIS is what makes the rest mean anything (#2766). Every assertion below
-    // is negative, so a lost pre-hydration click passes all of them without the
-    // tab ever opening -- which is how this test shipped green while asserting
-    // nothing. The settings card is the workspace-level opt-out, so it renders
-    // WITH the feature off, and that makes it the honest positive signal that
-    // the tab is up.
-    await expect(page.getByText('AI Plan Summary', { exact: true })).toBeVisible();
+    // Retried, with the positive assertion INSIDE the retry, for two reasons that
+    // are really one (#2766). Everything below is negative, so a lost pre-hydration
+    // click passes all of it without the tab ever opening -- which is how this test
+    // shipped green while asserting nothing. Asserting the card once would catch
+    // that, and would then FAIL on the same race rather than pass on it; retrying
+    // the click is what makes it strict AND stable. The card is the workspace-level
+    // opt-out, so it renders with the feature off, which is what makes it the honest
+    // signal that the tab is really up.
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Configuration' }).click();
+      await expect(page.getByText('AI Plan Summary', { exact: true })).toBeVisible({
+        timeout: 2000,
+      });
+    }).toPass({ timeout: 20000 });
 
     // No AI OUTPUT surface should be present. Deliberately NOT a bare
     // `text=Plan summary`: Playwright's `text=` is a case-insensitive SUBSTRING
