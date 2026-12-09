@@ -696,6 +696,84 @@ class TestAnApplyTheMergeabilityGateBlocksIsAnsweredAndCountedAsRefused:
         assert [a["status_code"] for a in out.audit] == [200]
 
 
+class TestAnApplyStoppedByAnUnexpectedErrorSaysSoInsteadOfReportingSuccess:
+    """The generic handler used to log a warning and nothing else (#2765).
+
+    `_route` reads acceptance as `len(refused) < len(candidates)`, so a
+    workspace that failed and was recorded nowhere left the comment with the
+    SUCCESS reaction and a `200` audit row for an apply that never ran -- the
+    defect #2760 reported, surviving in the one refusal path its fix did not
+    reach, and covered by no test at all.
+    """
+
+    async def test_an_unexpected_error_replies_and_reads_as_refused(self):
+        run = _planned()
+        with _key(False), _confirm([RuntimeError("boom")]):
+            out = await _route("terrapod apply", [_ws()], None, db=_apply_route_db([run]))
+
+        assert out.accepted is False, "a failed apply reported success"
+        assert [a["status_code"] for a in out.audit] == [403]
+        (body,) = out.replies
+        assert body.startswith("Cannot apply `prod` — an unexpected error")
+
+    async def test_the_reply_and_the_audit_row_name_nothing_from_the_exception(self):
+        """The security half. Every other reason here is a fixed vocabulary; this
+        one is whatever went wrong, so interpolating it would put a DSN or a
+        path on a pull request that may be from a fork and is world-readable."""
+        run = _planned()
+        secret = "postgresql://tp:s3cr3t@db.internal:5432/terrapod"
+        with _key(False), _confirm([RuntimeError(secret)]):
+            out = await _route("terrapod apply", [_ws()], None, db=_apply_route_db([run]))
+
+        (body,) = out.replies
+        (detail,) = [a["detail"] for a in out.audit]
+        for leak in ("s3cr3t", "db.internal", "postgresql", secret):
+            assert leak not in body, f"{leak!r} reached the pull request"
+            assert leak not in detail, f"{leak!r} reached the audit row"
+
+    async def test_one_failed_workspace_beside_one_applied_keeps_the_thumbs_up(self):
+        """Partial failure is still a partial success: the reaction is about
+        whether the command did anything, and it did."""
+        with _key(False), _confirm([RuntimeError("boom"), None]):
+            out = await _route(
+                "terrapod apply",
+                [_ws(), _ws("staging")],
+                None,
+                db=_apply_route_db([_planned(), _planned()]),
+            )
+
+        assert out.accepted is True
+        assert len(out.replies) == 1
+        assert sorted(a["status_code"] for a in out.audit) == [200, 403]
+
+    def test_the_follower_replica_path_really_reaches_this_handler(self):
+        """Why this is not a theoretical branch. `confirm_run` opens by claiming
+        leadership, and that refusal is a `RuntimeError` rather than a
+        `ValueError`, so it falls past the gate handler into the generic one --
+        which on a follower replica is where EVERY `terrapod apply` went."""
+        assert "ensure_leader" in inspect.getsource(disp.run_service.confirm_run)
+        not_leader = disp.run_service.ha_role.NotLeaderError
+        assert issubclass(not_leader, RuntimeError)
+        assert not issubclass(not_leader, ValueError), "it would take the gate path instead"
+        assert not issubclass(not_leader, disp.run_service.ApplyBlocked)
+
+
+class TestARefusalReasonIsBounded:
+    def test_a_long_reason_cannot_run_away_with_the_reply(self):
+        # An equality derived from the constant, not a bound: the reason is cut
+        # to exactly `_REASON_MAX_CHARS`, so moving the constant carries here
+        # instead of leaving slack a bound would hide.
+        body = disp._cannot_apply_body("prod", "x" * 4000)
+        reason = body.split(" yet — ", 1)[1]
+        assert len(reason) == disp._REASON_MAX_CHARS, len(reason)
+        assert reason.endswith("…")
+
+    def test_a_reason_carrying_control_characters_stays_one_line(self):
+        body = disp._cannot_apply_body("prod", "first\r\n\tsecond\x00third")
+        assert "\n" not in body and "\r" not in body and "\x00" not in body
+        assert "first second third" in body
+
+
 class TestPlanNeedsWhatTheApiCreateNeeds:
     def _db(self, live_runs):
         active = MagicMock()
@@ -794,6 +872,7 @@ _BUILDER_ARGS = {
     "_link_inactive_body": ("github", "octocat", "4242"),
     "_refused_body": ("github", "octocat", "4242", ["`prod` needs `run:apply`"]),
     "_cannot_apply_body": ("prod", "PR is not mergeable (blocked)."),
+    "_apply_failed_body": ("prod",),
     "_usage_error_body": ("\u2014W",),
     "_override_not_linked_body": ("github", "octocat", "4242"),
     "_override_no_reason_body": ("github", "octocat", "4242"),
