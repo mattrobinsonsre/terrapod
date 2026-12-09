@@ -2804,7 +2804,7 @@ function RunDetailPageInner() {
             emptyMessage={
               // A plan with no changes is marked applied without running an apply
               // at all, so there is no log to wait for.
-              attrs.status === 'applied' && attrs['has-changes'] === false && !attrs['plan-only']
+              isNoChangesRun(attrs)
                 ? word('logApplySkipped')
                 : word('logApplyEmpty')
             }

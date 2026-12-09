@@ -1,4 +1,8 @@
 // A zero-change plan lands in `applied` with no apply (#2761); only an explicit `has-changes: false` reads "No changes".
+//
+// The workspaces LIST pill stays green "Applied" by design: its one producer,
+// `tfe_v2._workspace_json`, gives `latest-run` no `has-changes`, so that surface
+// cannot tell -- widening it would be an API addition, not a display fix.
 
 import { runStatusChipClass } from './workspace-status.ts'
 
