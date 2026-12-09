@@ -7,7 +7,7 @@ every call, and a missing or incomplete evaluation can only ever produce
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -219,11 +219,11 @@ def _apply_blocker(r: WorkspaceRun) -> _Blocker | None:
 
 
 def _evaluation_blockers(
-    ev: PREvaluation | None, rows: Sequence[WorkspaceRun], *, fork_label: str
+    ev: PREvaluation | None, have: Collection[str], *, fork_label: str
 ) -> list[_Blocker]:
+    """What the record still waits on, given the names of the workspaces with a head run."""
     if ev is None:
         return []
-    have = {r.name for r in rows}
     out = [_Blocker("failure", n, fork_label) for n in ev.fork_skipped]
     out += [_Blocker("pending", n, reason or "undecided") for n, reason in ev.undecided]
     out += [_Blocker("pending", n, "not evaluated") for n in ev.not_evaluated]
@@ -260,13 +260,14 @@ def _verdict(
 
 def aggregate(rows: Sequence[WorkspaceRun], evaluation: PREvaluation | None) -> Aggregate:
     rows = sorted(rows, key=lambda r: r.name)
+    have = {r.name for r in rows}
 
     plan_b = [b for r in rows if (b := _plan_blocker(r))]
-    plan_b += _evaluation_blockers(evaluation, rows, fork_label="not planned: fork PR")
+    plan_b += _evaluation_blockers(evaluation, have, fork_label="not planned: fork PR")
     plan = _verdict(rows, plan_b, ev=evaluation, noun="Planned", empty=_NO_AFFECTED)
 
     pol_b = [b for r in rows if (b := _policy_blocker(r))]
-    pol_b += _evaluation_blockers(evaluation, rows, fork_label="not checked: fork PR")
+    pol_b += _evaluation_blockers(evaluation, have, fork_label="not checked: fork PR")
     policy = _verdict(rows, pol_b, ev=evaluation, noun="Gates passed for", empty=_NO_AFFECTED)
 
     atm = [r for r in rows if r.mode == _APPLY_THEN_MERGE]
@@ -274,7 +275,7 @@ def aggregate(rows: Sequence[WorkspaceRun], evaluation: PREvaluation | None) -> 
     apply: Verdict | None = None
     if candidate:
         apply_b = [b for r in atm if (b := _apply_blocker(r))]
-        apply_b += _evaluation_blockers(evaluation, rows, fork_label="not applied: fork PR")
+        apply_b += _evaluation_blockers(evaluation, have, fork_label="not applied: fork PR")
         apply = _verdict(atm, apply_b, ev=evaluation, noun="Applied", empty="Nothing to apply")
     return Aggregate(plan, policy, apply)
 
