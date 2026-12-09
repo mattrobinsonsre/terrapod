@@ -199,25 +199,47 @@ async def handle_vcs_apply_completed(payload: dict[str, Any]) -> None:
         reason = await _fallback_reason(db, sess, scope)
         logger.info(
             "auto_merge gate path",
-            path="fallback" if reason else "head_scoped",
+            path="fallback" if reason is not None else "head_scoped",
             reason=reason,
             pr_number=pr_number,
             head_sha=sess.head_sha[:12],
         )
-        runs = {
-            w.id: await _latest_run_for_pr(db, w.id, pr_number, sess.head_sha) for w in affected
-        }
+        runs: dict[uuid.UUID, Run | None] = {}
+
+        async def run_at_head(w: Workspace) -> Run | None:
+            """This workspace's latest run at the head, queried at most once."""
+            if w.id not in runs:
+                runs[w.id] = await _latest_run_for_pr(db, w.id, pr_number, sess.head_sha)
+            return runs[w.id]
+
         if reason is None:
             # A settled record says what the head affects, so a workspace with no
             # run at the head is one a push dropped from the pull request (#2759).
-            affected = [w for w in affected if runs[w.id] is not None]
+            #
+            # That implication holds only because `_evaluation_blockers` raises a
+            # `no run yet` blocker for every name the record affects that is absent
+            # from `head_workspace_names`: a workspace the record is still waiting
+            # for a run from makes `reason` non-None, so it never reaches this
+            # narrowing. Weaken that blocker and this line starts dropping the
+            # workspaces the record is waiting on rather than ones a push dropped.
+            #
+            # One asymmetry survives that invariant. `_latest_head_runs`, which
+            # feeds the blocker, excludes `module-test` runs; `_latest_run_for_pr`
+            # does not, so a module-impact run would pass this narrowing and then
+            # be judged as the pull request's. Practically unreachable: such a run
+            # carries the MODULE repository's PR number and head SHA
+            # (`module_impact_service._queue_module_pr_run`), so both would have to
+            # equal this pull request's. What would make it reachable is one
+            # repository holding a module and the workspaces that consume it, where
+            # a single pull request is both.
+            affected = [w for w in affected if await run_at_head(w) is not None]
             if not any(w.auto_merge for w in affected):
                 logger.info("auto_merge: no opted-in workspace at the head", pr_number=pr_number)
                 return
 
         # Evaluate the gate.
         for w in affected:
-            run = runs[w.id]
+            run = await run_at_head(w)
             if not _meets_required_state(w, run):
                 logger.info(
                     "auto_merge gate not met",

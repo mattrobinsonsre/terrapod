@@ -34,16 +34,17 @@ test.describe('AI plan-summary surface (disabled path)', () => {
     // is the load-bearing one.
   });
 
-  test('run-detail page renders without AI summary section when feature off', async ({
+  test('the workspace page shows the AI opt-out and no AI output when the feature is off', async ({
     page,
   }) => {
     const wsName = `e2e-ai-off-${Date.now()}`;
 
     // Create a workspace; with no runs the AI panel obviously
     // doesn't appear. To exercise the on-a-run path we'd need an
-    // applied run, which requires a runner. Instead we just open
-    // the workspace overview and confirm no "Plan summary" /
-    // "Summarising plan" / "Summariser failed" text leaks.
+    // applied run, which requires a runner. Instead we open the
+    // workspace's Configuration tab and confirm the opt-out card is
+    // reachable while no "Summarising plan" / "Summariser failed"
+    // output leaks.
     await page.goto('/workspaces');
     await page.click('button:has-text("New Workspace")');
     await page.fill('input[placeholder*="workspace"]', wsName);
@@ -52,18 +53,31 @@ test.describe('AI plan-summary surface (disabled path)', () => {
 
     // The workspace page opens on Runs, and the AI Plan Summary settings card
     // this test is about is on Configuration, so open that tab.
-    await page.getByRole('button', { name: 'Configuration' }).click();
+    // Retried, with the positive assertion INSIDE the retry, for two reasons that
+    // are really one (#2766). Everything below is negative, so a lost pre-hydration
+    // click passes all of it without the tab ever opening -- which is how this test
+    // shipped green while asserting nothing. Asserting the card once would catch
+    // that, and would then FAIL on the same race rather than pass on it; retrying
+    // the click is what makes it strict AND stable. The card is the workspace-level
+    // opt-out, so it renders with the feature off, which is what makes it the honest
+    // signal that the tab is really up.
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Configuration' }).click();
+      await expect(page.getByText('AI Plan Summary', { exact: true })).toBeVisible({
+        timeout: 2000,
+      });
+    }).toPass({ timeout: 20000 });
 
-    // None of the AI-summary surfaces should be present.
-    await expect(page.locator('text=Plan summary')).toHaveCount(0);
+    // No AI OUTPUT surface should be present. Deliberately NOT a bare
+    // `text=Plan summary`: Playwright's `text=` is a case-insensitive SUBSTRING
+    // match, so it matches the settings card's own title asserted above and can
+    // never be 0 on this tab. The run-detail panel heading it was meant to
+    // catch (`phases.terraform.words.planSummaryHeading`) does not render on
+    // the workspace page at all.
     await expect(page.locator('text=Summarising plan')).toHaveCount(0);
     await expect(page.locator('text=Summariser failed')).toHaveCount(0);
 
-    // Workspace overview should also not show the "AI Plan Summary"
-    // settings card unless the feature is globally on. (Current UI
-    // shows it unconditionally as a workspace-level opt-out; if
-    // that changes, this assertion goes too.)
-    // Just pin that the page didn't error.
+    // Pin that the page rendered rather than erroring.
     await expect(page.locator('h1')).toContainText(wsName);
   });
 });

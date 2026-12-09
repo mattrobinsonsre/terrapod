@@ -310,12 +310,46 @@ def _refused_body(provider: str, login: str, user_id: str, refusals: list[str]) 
 
 
 def _one_line_reason(reason: str) -> str:
+    """A system-generated refusal reason, safe for a reply and the audit row.
+
+    Deliberately NOT `_override_reason`: that strips `@` outright because an
+    override reason is a commenter's free text, where a mention is an injection
+    vector. These reasons come from Terrapod itself, so an address in one is a
+    lock holder's and `_redact_emails` turning it into a readable placeholder
+    beats silently removing the `@`. The bound and the printable filter are the
+    halves both jobs want (#2765).
+    """
     # Backticks go first: stripping one inside an address would otherwise rebuild it.
-    return _redact_emails(_inline_code(reason))
+    text = _redact_emails(_inline_code(reason))
+    # After redaction, so a bound can never cut an address in half and leave a
+    # fragment of it in the reply.
+    text = "".join(ch if ch.isprintable() else " " for ch in text)
+    text = " ".join(text.split())
+    if len(text) > _REASON_MAX_CHARS:
+        text = text[: _REASON_MAX_CHARS - 1].rstrip() + "…"
+    return text
 
 
 def _cannot_apply_body(workspace: str, reason: str) -> str:
     return f"Cannot apply `{_inline_code(workspace)}` yet — {_one_line_reason(reason)}"
+
+
+def _apply_failed_body(workspace: str) -> str:
+    """The reply for an apply stopped by an unexpected error.
+
+    Interpolates NOTHING from the exception, and that is the whole point. Every
+    other refusal reason on this path comes from a fixed vocabulary -- the
+    mergeability check's verdicts, a named pre-apply gate -- but this one
+    catches whatever went wrong, so `str(e)` could put a DSN, a filesystem path
+    or a driver message on a pull request that is world-readable and may be
+    from a fork. The reader needs to know the apply did not happen and where to
+    look; the detail stays in the log (#2765).
+    """
+    return (
+        f"Cannot apply `{_inline_code(workspace)}` — an unexpected error stopped the "
+        "apply before it started, so nothing was applied. The reason is in the "
+        "Terrapod server log."
+    )
 
 
 def _override_not_linked_body(provider: str, login: str, user_id: str) -> str:
@@ -1056,6 +1090,17 @@ async def _route_apply(
                 run_id=str(run.id),
                 error=str(e),
             )
+            # Count it as refused and say so (#2765). Logging alone left the
+            # comment with the SUCCESS reaction and a `200` audit row for an
+            # apply that never happened -- the defect #2760 reported, surviving
+            # in the one path its fix did not reach. Reachable in ordinary
+            # operation rather than only in theory: `confirm_run` opens with
+            # `ensure_leader`, and `NotLeaderError` subclasses `RuntimeError`,
+            # so on a follower replica EVERY `terrapod apply` arrived here.
+            # Recorded before the reply, not after, so the refusal cannot
+            # depend on the post having been reached.
+            blocked[ws.name] = "an unexpected error stopped the apply"
+            await _post_reply(db, sess, _apply_failed_body(ws.name))
     await db.commit()
     return refused, blocked
 

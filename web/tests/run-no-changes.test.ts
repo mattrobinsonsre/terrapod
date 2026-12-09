@@ -47,9 +47,14 @@ test('no status other than applied reads as no changes, whatever has-changes say
 })
 
 test('a no-changes run gets a neutral chip, not the green applied one', () => {
-  const applied = runStatusChipClass('applied')
   const none = runChipClass({ status: 'applied', 'has-changes': false, 'plan-only': false })
-  assert.notEqual(none, applied)
+  // The exact value, tied to the one producer -- the finished grey canceled and
+  // discarded already carry -- so a palette change there has to carry here. The
+  // `notEqual` this replaces constrained one wrong value out of all of them, so a
+  // red or an amber chip satisfied it.
+  assert.equal(none, runStatusChipClass('canceled'))
+  // What an equality cannot say, being relative: never green, whatever
+  // `canceled` becomes.
   assert.doesNotMatch(none, /green/)
 })
 

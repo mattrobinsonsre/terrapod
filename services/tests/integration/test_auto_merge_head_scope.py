@@ -248,6 +248,35 @@ class TestASettledRecordScopesTheGateToTheHead:
         merge.assert_not_awaited()
         assert _path(paths) == "head_scoped"
 
+    @OLD_GATE
+    async def test_a_head_workspace_whose_run_errored_keeps_it_shut(
+        self, app, monkeypatch, earlier
+    ):
+        """The narrowing drops a workspace with no run at the head, never a failing one.
+
+        Parametrised because `earlier` puts a dropped workspace beside the failing one,
+        so the narrowing is doing its job and it is the errored run that holds the gate.
+        """
+        w = await _kept_world("failed", earlier=earlier)
+        async with get_db_session() as db:
+            db.add(
+                Run(
+                    workspace_id=w["failed"].id,
+                    created_by="tests",
+                    source="vcs",
+                    status="errored",
+                    vcs_pull_request_number=PR,
+                    vcs_commit_sha=NEW,
+                )
+            )
+            await db.commit()
+        await _record(w, NEW, _with_earlier(w, {"kept": AFFECTED, "failed": AFFECTED}))
+
+        merge, paths = await _handle(monkeypatch, w, "kept")
+
+        merge.assert_not_awaited()
+        assert _path(paths) == "head_scoped"
+
     async def test_the_settled_check_reads_no_gate_data(self, app, monkeypatch):
         w = await _world("dropped", "kept")
         await _applied(w["dropped"], OLD)
