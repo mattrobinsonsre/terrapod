@@ -53,6 +53,24 @@ get, so the refusal names which of the three it was.
 The workspace setting is still the only route for the CLI, which is why it
 stays.
 
+### A plan that found no changes still configures
+
+"Every apply" means every apply, including one with nothing to apply. When a
+plan reports no changes, **no apply Job is launched** -- there is nothing for it
+to do, and an empty apply would fail on the state upload -- but the run hands
+over to its configure exactly as a real apply does.
+
+That is deliberate rather than incidental. A configure does not depend on the
+apply having moved anything: the playbook is the operator's, it is expected to
+be idempotent, and the inventory it targets may have been declared by an earlier
+run. A plan finding nothing to do is not a reason to withdraw a configure the
+workspace asked for.
+
+The run reports an `applied-at` timestamp either way, so there is nothing in it
+to tell the two apart -- which is why this is written down. Before 2.0 such a
+run went terminal at `applied` and the configure was silently skipped; see
+[Upgrading to 2.0](upgrading-to-2.0.md#a-zero-change-plan-now-runs-its-chained-configure).
+
 ### On a schedule
 
 A workspace can run a configure on a **cron schedule**:
