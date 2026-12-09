@@ -63,12 +63,14 @@ async def _world(
     *names: str,
     auto_merge: dict[str, bool] | None = None,
     strategy: dict[str, str] | None = None,
+    workflow: dict[str, str] | None = None,
     url: str = URL,
     server_url: str = "",
 ) -> dict:
     """One connection, one open PR at NEW, and an apply-then-merge workspace per name."""
     auto_merge = auto_merge or {}
     strategy = strategy or {}
+    workflow = workflow or {}
     tag = uuid.uuid4().hex[:8]
     async with get_db_session() as db:
         conn = await _conn(db, server_url=server_url)
@@ -79,7 +81,7 @@ async def _world(
                 vcs_connection_id=conn.id,
                 vcs_repo_url=url,
                 vcs_branch="main",
-                vcs_workflow="apply_then_merge",
+                vcs_workflow=workflow.get(n, "apply_then_merge"),
                 auto_merge=auto_merge.get(n, True),
                 auto_merge_strategy=strategy.get(n, "merge"),
             )
@@ -107,6 +109,45 @@ async def _applied(ws: Workspace, sha: str) -> None:
                 workspace_id=ws.id,
                 created_by="tests",
                 source="vcs",
+                status="applied",
+                vcs_pull_request_number=PR,
+                vcs_commit_sha=sha,
+            )
+        )
+        await db.commit()
+
+
+async def _module_test(ws: Workspace, sha: str) -> None:
+    """A module-impact run: `plan_only`, terminating at `planned` WITH changes.
+
+    This is the shape that broke the gate both ways (#2765) -- unsatisfiable
+    under `apply_then_merge`, and satisfying under `merge_then_apply`, whose
+    gate is `status == "planned"` alone.
+    """
+    async with get_db_session() as db:
+        db.add(
+            Run(
+                workspace_id=ws.id,
+                created_by="tests",
+                source="module-test",
+                status="planned",
+                plan_only=True,
+                has_changes=True,
+                vcs_pull_request_number=PR,
+                vcs_commit_sha=sha,
+            )
+        )
+        await db.commit()
+
+
+async def _module_publish(ws: Workspace, sha: str) -> None:
+    """A module-publish run: `plan_only=False`, a real apply, so NOT excluded."""
+    async with get_db_session() as db:
+        db.add(
+            Run(
+                workspace_id=ws.id,
+                created_by="tests",
+                source="module-publish",
                 status="applied",
                 vcs_pull_request_number=PR,
                 vcs_commit_sha=sha,
@@ -465,3 +506,87 @@ class TestWithTheAggregateStatusesOff:
 
         merge.assert_not_awaited()
         assert _path(paths) == "fallback"
+
+
+class TestAModuleImpactRunDoesNotDecideThisPullRequestsGate:
+    """`module-test` runs are impact analysis for a MODULE change (#2765).
+
+    They are `plan_only` and never applied, and they were deciding the gate in
+    both directions. The reachable shape is one repository holding both a module
+    and the workspaces that consume it, where a single pull request is both --
+    `_affected_workspaces`' repo filter already excludes the ordinary
+    cross-repository case.
+    """
+
+    async def test_a_lone_impact_run_does_not_hold_an_apply_then_merge_gate_shut(
+        self, app, monkeypatch
+    ):
+        """It can never satisfy `apply_then_merge`, so including it blocked for ever."""
+        w = await _world("consumer", "kept")
+        await _module_test(w["consumer"], NEW)
+        await _applied(w["kept"], NEW)
+        await _record(w, NEW, {"consumer": NOT_AFFECTED, "kept": AFFECTED})
+
+        merge, paths = await _handle(monkeypatch, w, "kept")
+
+        merge.assert_awaited_once()
+        assert _path(paths) == "head_scoped"
+
+    async def test_a_lone_impact_run_does_not_satisfy_a_merge_then_apply_gate(
+        self, app, monkeypatch
+    ):
+        """The dangerous direction. `merge_then_apply`'s gate is `status ==
+        "planned"` alone, which an impact run meets -- so before #2765 this
+        merged on the strength of a module's blast-radius plan rather than on
+        this pull request's own."""
+        w = await _world("consumer", workflow={"consumer": "merge_then_apply"})
+        await _module_test(w["consumer"], NEW)
+        await _record(w, NEW, {"consumer": AFFECTED})
+
+        merge, _ = await _handle(monkeypatch, w, "consumer")
+
+        merge.assert_not_awaited()
+
+    async def test_a_newer_impact_run_does_not_displace_the_real_one(self, app, monkeypatch):
+        """The `_latest_run_for_pr` half: both sites need the exclusion, because a
+        workspace holding a real run is admitted through it and the gate would
+        then be handed the newer impact run to judge."""
+        w = await _world("kept")
+        await _applied(w["kept"], NEW)
+        await _module_test(w["kept"], NEW)  # created later, so `latest` by created_at
+        await _record(w, NEW, {"kept": AFFECTED})
+
+        merge, paths = await _handle(monkeypatch, w, "kept")
+
+        merge.assert_awaited_once()
+        assert _path(paths) == "head_scoped"
+
+    async def test_a_lone_impact_run_does_not_block_the_fallback_gate_either(
+        self, app, monkeypatch
+    ):
+        """The fallback path does NOT narrow `affected`, so this is the only place
+        `_affected_workspaces`' own exclusion is load-bearing: without it the
+        consumer is evaluated, `_latest_run_for_pr` answers None, and
+        `_meets_required_state` blocks. No record, so no evaluation for the head."""
+        w = await _world("consumer", "kept")
+        await _module_test(w["consumer"], NEW)
+        await _applied(w["kept"], NEW)
+
+        merge, paths = await _handle(monkeypatch, w, "kept")
+
+        merge.assert_awaited_once()
+        assert _path(paths) == "fallback"
+        assert paths[0]["reason"] == "no evaluation recorded for this head"
+
+    async def test_a_module_publish_run_is_not_excluded(self, app, monkeypatch):
+        """The boundary. `module-publish` is `plan_only=False` -- a real apply --
+        so it must still count. Excluding it would merge on an unapplied
+        workspace, which is the failure the gate exists to prevent."""
+        w = await _world("kept")
+        await _module_publish(w["kept"], NEW)
+        await _record(w, NEW, {"kept": AFFECTED})
+
+        merge, paths = await _handle(monkeypatch, w, "kept")
+
+        merge.assert_awaited_once()
+        assert _path(paths) == "head_scoped"

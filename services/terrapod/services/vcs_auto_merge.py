@@ -67,15 +67,26 @@ def _meets_required_state(ws: Workspace, run: Run | None) -> bool:
 async def _latest_run_for_pr(
     db, workspace_id: uuid.UUID, pr_number: int, head_sha: str
 ) -> Run | None:
-    """Return the latest run on this workspace for (pr, head_sha)."""
+    """Return the latest run on this workspace for (pr, head_sha).
+
+    Excludes `module-test` for the reason `_affected_workspaces` gives, and the
+    exclusion has to be on BOTH: a workspace with a real run is admitted there
+    through that run, and if a newer impact-analysis run existed this function
+    would then hand the gate the wrong one to judge.
+
+    `Run.id` breaks the tie, matching `_latest_head_runs`. That was cosmetic
+    while the caller read only presence; the gate reads the run's STATUS, so two
+    runs sharing a `created_at` would otherwise be judged non-deterministically.
+    """
     result = await db.execute(
         select(Run)
         .where(
             Run.workspace_id == workspace_id,
             Run.vcs_pull_request_number == pr_number,
             Run.vcs_commit_sha == head_sha,
+            Run.source.is_distinct_from("module-test"),
         )
-        .order_by(Run.created_at.desc())
+        .order_by(Run.created_at.desc(), Run.id.desc())
         .limit(1)
     )
     return result.scalar_one_or_none()
@@ -93,6 +104,22 @@ async def _affected_workspaces(db, sess: PRSession) -> list[Workspace]:
         .where(
             Run.vcs_pull_request_number == sess.pr_number,
             Workspace.vcs_connection_id == sess.vcs_connection_id,
+            # A module-impact run is not this pull request's business and must
+            # not decide its gate (#2765). It is created `plan_only=True` by
+            # `module_impact_service` to show a module change's blast radius, so
+            # it is never applied -- and it broke the gate in BOTH directions:
+            # under `apply_then_merge` it sits `planned` with changes, which
+            # `_meets_required_state` can never satisfy, so the merge was blocked
+            # for ever; under `merge_then_apply`, whose gate is `status ==
+            # "planned"`, it SATISFIED the gate, so a pull request could merge on
+            # the strength of an impact analysis rather than its own plan.
+            #
+            # A workspace holding a real run as well still matches through that
+            # run, so this only ever drops a workspace whose sole run for the
+            # pull request was impact analysis. `module-publish` is deliberately
+            # NOT excluded: that one is `plan_only=False`, a real apply, and must
+            # hold the gate.
+            Run.source.is_distinct_from("module-test"),
         )
         .distinct()
     )
@@ -223,15 +250,14 @@ async def handle_vcs_apply_completed(payload: dict[str, Any]) -> None:
             # narrowing. Weaken that blocker and this line starts dropping the
             # workspaces the record is waiting on rather than ones a push dropped.
             #
-            # One asymmetry survives that invariant. `_latest_head_runs`, which
-            # feeds the blocker, excludes `module-test` runs; `_latest_run_for_pr`
-            # does not, so a module-impact run would pass this narrowing and then
-            # be judged as the pull request's. Practically unreachable: such a run
-            # carries the MODULE repository's PR number and head SHA
-            # (`module_impact_service._queue_module_pr_run`), so both would have to
-            # equal this pull request's. What would make it reachable is one
-            # repository holding a module and the workspaces that consume it, where
-            # a single pull request is both.
+            # The asymmetry that used to sit here -- `_latest_head_runs`
+            # excluding `module-test` where `_affected_workspaces` and
+            # `_latest_run_for_pr` did not -- is closed (#2765). All three now
+            # exclude it, so the narrowing and the gate cannot be handed an
+            # impact-analysis run to judge. The reachable shape was one
+            # repository holding both a module and the workspaces that consume
+            # it, where a single pull request is both, because the repo filter
+            # already excludes the ordinary cross-repository case.
             affected = [w for w in affected if await run_at_head(w) is not None]
             if not any(w.auto_merge for w in affected):
                 logger.info("auto_merge: no opted-in workspace at the head", pr_number=pr_number)
