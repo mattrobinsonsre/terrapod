@@ -2555,8 +2555,62 @@ async def _complete_plan(
     return run
 
 
+async def _evaluate_merge_gate(db: AsyncSession, run: Run) -> None:
+    """Ask the cross-workspace auto-merge gate to re-evaluate this run's PR.
+
+    **The one producer of the only automatic route to a provider merge.**
+    `vcs_apply_completed` has exactly one other caller -- a PR comment command --
+    and no periodic sweep, so a run that does not enqueue this is a run the gate
+    is never asked about.
+
+    Split out of :func:`_after_apply_landed` (#2775), which paired it with
+    `_invalidate_sibling_pr_plans`. On a zero-change run those two want
+    OPPOSITE answers, which is why the pair could not simply be called:
+
+    * the gate **accepts** such a run explicitly -- `_meets_required_state` reads
+      `run.status == "applied" or (run.status == "planned" and run.has_changes is
+      False)`, commented "Apply succeeded, OR plan reported no changes
+      (state-equivalent)". It was simply never asked, because the zero-change
+      short-circuit reached `applied` without these follow-ups;
+    * the invalidation is scoped by its own docstring to "after a successful
+      **state-mutating** apply", and a zero-change apply moves no serial -- that
+      is the whole reason the short-circuit exists -- so sibling plans against
+      "pre-apply" state are still valid, and cancelling them would be a new
+      defect rather than a fix.
+
+    Asking is safe in a way merging would not be: the handler requires EVERY
+    PR-affected workspace to have met its own bar, so an early ask on a PR whose
+    other workspaces have not applied yet simply answers no.
+    """
+    if run.vcs_pull_request_number is None:
+        return
+    # A STANDALONE configure never earns it, because no apply landed. It can
+    # carry a pull-request number: a push run is attributed to the PR whose
+    # merge produced the commit (#1878), and a git-driven configure is a push
+    # run. Without this guard such a configure would arm auto-merge on the
+    # strength of a playbook run.
+    if is_standalone_configure(run):
+        return
+    ws = await db.get(Workspace, run.workspace_id)
+    if ws is None:
+        return
+    from terrapod.services.scheduler import enqueue_trigger
+
+    # Enqueued rather than evaluated here, which keeps the transition
+    # synchronous and the gate evaluation async.
+    await enqueue_trigger(
+        "vcs_apply_completed",
+        {
+            "run_id": str(run.id),
+            "workspace_id": str(ws.id),
+            "pr_number": run.vcs_pull_request_number,
+        },
+        dedup_key=f"vcs_apply_completed:{run.id}",
+    )
+
+
 async def _after_apply_landed(db: AsyncSession, run: Run) -> None:
-    """The follow-ups an apply earns once it has landed.
+    """The follow-ups a STATE-MUTATING apply earns once it has landed.
 
     Extracted because a COMPOSITE run earns them at the END of the run rather
     than at the end of its apply (#1974). Auto-merge is the one that matters:
@@ -2565,6 +2619,10 @@ async def _after_apply_landed(db: AsyncSession, run: Run) -> None:
     that then fails would have merged on the strength of half a run. `applied`
     means applied AND configured (#1988), so these fire there, which is also
     where run triggers, notifications and drift already fire.
+
+    **State-mutating** is load-bearing in that first line (#2775). A run whose
+    plan found no changes earns the merge-gate half and not the invalidation,
+    so it calls :func:`_evaluate_merge_gate` directly rather than this.
     """
     if run.vcs_pull_request_number is None:
         return
@@ -2578,22 +2636,10 @@ async def _after_apply_landed(db: AsyncSession, run: Run) -> None:
     ws = await db.get(Workspace, run.workspace_id)
     if ws is None:
         return
-    # Apply-then-merge follow-ups: invalidate stale sibling-PR plans on
-    # the same workspace, then trigger cross-workspace gate evaluation
-    # for the PR this run was associated with. Enqueueing here keeps
-    # the transition synchronous and the gate evaluation async.
+    # Invalidate stale sibling-PR plans on the same workspace, then ask the
+    # cross-workspace gate about the PR this run was associated with.
     await _invalidate_sibling_pr_plans(db, ws.id, run.id, run.vcs_pull_request_number)
-    from terrapod.services.scheduler import enqueue_trigger
-
-    await enqueue_trigger(
-        "vcs_apply_completed",
-        {
-            "run_id": str(run.id),
-            "workspace_id": str(ws.id),
-            "pr_number": run.vcs_pull_request_number,
-        },
-        dedup_key=f"vcs_apply_completed:{run.id}",
-    )
+    await _evaluate_merge_gate(db, run)
 
 
 async def _hand_over_to_configure(db: AsyncSession, run: Run) -> Run:
@@ -2905,9 +2951,18 @@ async def complete_planned_as_noop(db: AsyncSession, run: Run) -> Run:
     accurate (the apply phase was a no-op).
 
     Releases the workspace lock since no Job will run.
+
+    **It still asks the auto-merge gate** (#2775). The gate accepts a
+    zero-change run explicitly and was simply never asked about one, so a pull
+    request whose Terraform change is a no-op -- a comment, a variable
+    description, a refactor that changes nothing -- sat unmerged with a green
+    `applied` run and nothing to explain why. What it does NOT do is invalidate
+    sibling PR plans: no serial moved, so those plans are still valid. The two
+    used to be one call; :func:`_evaluate_merge_gate` says why they are not.
     """
     run.apply_started_at = now_utc()
     run = await transition_run(db, run, "applied")
+    await _evaluate_merge_gate(db, run)
     return run
 
 

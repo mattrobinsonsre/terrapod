@@ -1218,6 +1218,128 @@ class TestCompletePlan:
         result = await complete_plan(_mock_db, run, has_changes=False)
         assert result.status == "applied"
 
+    # ── #2775: the zero-change path still asks the auto-merge gate ──────────
+    #
+    # `_evaluate_merge_gate` is the ONE producer of `vcs_apply_completed`, which
+    # has no periodic sweep and one other caller (a PR comment command). So a
+    # run that does not enqueue it is a run the gate is never asked about, and a
+    # pull request whose Terraform change is a no-op sat unmerged behind a green
+    # `applied` run with nothing to explain why.
+    #
+    # Every assertion below filters the enqueue calls BY EVENT NAME rather than
+    # counting them: `transition_run` enqueues notification and VCS-status
+    # triggers through the same function, so `assert_awaited_once` would be
+    # asserting something else entirely and would pass for the wrong reason.
+
+    @staticmethod
+    def _gate_calls(enqueue):
+        return [c for c in enqueue.await_args_list if c.args and c.args[0] == "vcs_apply_completed"]
+
+    @patch("terrapod.services.run_service.fire_run_triggers", new_callable=AsyncMock)
+    @patch("terrapod.services.run_events.defer_status_change")
+    @patch("terrapod.services.run_service._publish_run_available", new_callable=AsyncMock)
+    @patch(
+        "terrapod.services.run_task_service.create_task_stage",
+        new_callable=AsyncMock,
+        return_value=None,
+    )
+    async def test_a_zero_change_run_asks_the_merge_gate_about_its_pull_request(
+        self, _stage, _avail, _evt, _fire, _mock_db
+    ):
+        run = _mock_run(
+            status="planning", plan_started_at=datetime.now(UTC), plan_only=False, auto_apply=False
+        )
+        # Explicit, not left to the fixture: an unset MagicMock attribute is
+        # truthy, so the guard would pass for a reason that is not this test's.
+        run.vcs_pull_request_number = 42
+        # The shared `_mock_db` returns None from `db.get`, and both follow-ups
+        # guard on the workspace still existing -- so without this the test
+        # would pass or fail at a guard rather than at the thing under test.
+        _mock_db.get = AsyncMock(return_value=_mock_workspace())
+
+        with (
+            patch("terrapod.services.scheduler.enqueue_trigger", new_callable=AsyncMock) as enqueue,
+            patch(
+                "terrapod.services.run_service._invalidate_sibling_pr_plans",
+                new_callable=AsyncMock,
+            ),
+        ):
+            result = await complete_plan(_mock_db, run, has_changes=False)
+
+        assert result.status == "applied"
+        gate = self._gate_calls(enqueue)
+        assert len(gate) == 1, "the merge gate was not asked about a zero-change run"
+        assert gate[0].args[1]["pr_number"] == 42
+        assert gate[0].args[1]["run_id"] == str(run.id)
+        assert gate[0].kwargs["dedup_key"] == f"vcs_apply_completed:{run.id}"
+
+    @patch("terrapod.services.run_service.fire_run_triggers", new_callable=AsyncMock)
+    @patch("terrapod.services.run_events.defer_status_change")
+    @patch("terrapod.services.run_service._publish_run_available", new_callable=AsyncMock)
+    @patch(
+        "terrapod.services.run_task_service.create_task_stage",
+        new_callable=AsyncMock,
+        return_value=None,
+    )
+    async def test_a_zero_change_run_does_not_invalidate_sibling_pr_plans(
+        self, _stage, _avail, _evt, _fire, _mock_db
+    ):
+        """The half that must NOT fire, and the reason the pair had to be split.
+
+        `_invalidate_sibling_pr_plans` is scoped by its own docstring to "after a
+        successful state-mutating apply, sibling PR plans against pre-apply state
+        are no longer valid". A zero-change apply moves no serial -- that is why
+        the short-circuit exists -- so those plans are still valid and cancelling
+        them would be a new defect wearing the shape of a fix.
+        """
+        run = _mock_run(
+            status="planning", plan_started_at=datetime.now(UTC), plan_only=False, auto_apply=False
+        )
+        run.vcs_pull_request_number = 42
+        _mock_db.get = AsyncMock(return_value=_mock_workspace())
+
+        with (
+            patch("terrapod.services.scheduler.enqueue_trigger", new_callable=AsyncMock),
+            patch(
+                "terrapod.services.run_service._invalidate_sibling_pr_plans",
+                new_callable=AsyncMock,
+            ) as invalidate,
+        ):
+            await complete_plan(_mock_db, run, has_changes=False)
+
+        invalidate.assert_not_awaited()
+
+    @patch("terrapod.services.run_service.fire_run_triggers", new_callable=AsyncMock)
+    @patch("terrapod.services.run_events.defer_status_change")
+    @patch("terrapod.services.run_service._publish_run_available", new_callable=AsyncMock)
+    @patch(
+        "terrapod.services.run_task_service.create_task_stage",
+        new_callable=AsyncMock,
+        return_value=None,
+    )
+    async def test_a_zero_change_run_with_no_pull_request_asks_nothing(
+        self, _stage, _avail, _evt, _fire, _mock_db
+    ):
+        """A CLI plan or a drift sweep has no PR for a gate to be about."""
+        run = _mock_run(
+            status="planning", plan_started_at=datetime.now(UTC), plan_only=False, auto_apply=False
+        )
+        run.vcs_pull_request_number = None
+        # A workspace IS reachable, so a pass here is the PR guard and not the
+        # workspace one.
+        _mock_db.get = AsyncMock(return_value=_mock_workspace())
+
+        with (
+            patch("terrapod.services.scheduler.enqueue_trigger", new_callable=AsyncMock) as enqueue,
+            patch(
+                "terrapod.services.run_service._invalidate_sibling_pr_plans",
+                new_callable=AsyncMock,
+            ),
+        ):
+            await complete_plan(_mock_db, run, has_changes=False)
+
+        assert self._gate_calls(enqueue) == []
+
     @patch("terrapod.services.run_events.defer_status_change")
     @patch("terrapod.services.run_service._publish_run_available", new_callable=AsyncMock)
     @patch(
@@ -1293,6 +1415,36 @@ class TestCompleteApply:
         run = _mock_run(status="applying", apply_started_at=datetime.now(UTC))
         result = await complete_apply(_mock_db, run)
         assert result.status == "applied"
+
+    @patch("terrapod.services.run_events.defer_status_change")
+    @patch("terrapod.services.run_service._publish_run_available", new_callable=AsyncMock)
+    @patch("terrapod.services.run_service.fire_run_triggers", new_callable=AsyncMock)
+    async def test_a_real_apply_still_earns_BOTH_follow_ups(self, _fire, _avail, _evt, _mock_db):
+        """The contrast, and the direction splitting the pair could break (#2775).
+
+        A state-mutating apply earns the sibling invalidation as well as the
+        merge gate. Dropping it while moving the gate out would silently leave
+        sibling PR plans against superseded state, which `tofu apply tfplan`
+        then refuses with a state-lineage error -- the thing
+        `_invalidate_sibling_pr_plans` exists to pre-empt.
+        """
+        run = _mock_run(status="applying", apply_started_at=datetime.now(UTC))
+        run.vcs_pull_request_number = 42
+        _mock_db.get = AsyncMock(return_value=_mock_workspace())
+
+        with (
+            patch("terrapod.services.scheduler.enqueue_trigger", new_callable=AsyncMock) as enqueue,
+            patch(
+                "terrapod.services.run_service._invalidate_sibling_pr_plans",
+                new_callable=AsyncMock,
+            ) as invalidate,
+        ):
+            result = await complete_apply(_mock_db, run)
+
+        assert result.status == "applied"
+        invalidate.assert_awaited_once()
+        gate = [c for c in enqueue.await_args_list if c.args and c.args[0] == "vcs_apply_completed"]
+        assert len(gate) == 1, "a real apply stopped asking the merge gate"
 
 
 # ── AI plan-summary trigger (#401) ─────────────────────────────────────
