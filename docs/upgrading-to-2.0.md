@@ -149,6 +149,44 @@ The four other routes to a configure are unaffected: a push under
 `config-directory`, a change to the declared inventory, the cron schedule, and
 the manual button each raise their own run and always did.
 
+## A zero-change plan now asks the auto-merge gate
+
+**If you use `auto-merge`, a pull request that used to sit unmerged will now
+merge.** The same short-circuit as the entry above skipped the apply follow-ups
+as well, so the cross-workspace merge gate was never asked about a run whose
+plan found no changes -- and a pull request whose Terraform change is a no-op (a
+comment, a variable description, a refactor that changes nothing) stayed open
+behind a green `applied` run with nothing to explain why.
+
+The gate itself always accepted such a run: its per-mode check reads *"apply
+succeeded, **or** plan reported no changes (state-equivalent)"*. It was simply
+never asked, because asking is something the apply follow-ups do.
+
+| | before 2.0 | from 2.0 |
+|---|---|---|
+| plan has changes | the gate is asked | unchanged |
+| plan has no changes | **the gate is never asked** | the gate is asked |
+| no pull request (a CLI plan, a drift sweep) | nothing asked | unchanged |
+
+**Nothing merges that was not already ready.** Asking is not merging: the
+handler still requires *every* pull-request-affected workspace to have met its
+own bar, and at least one to have `auto-merge` on. A multi-workspace PR was
+usually unaffected even before 2.0, because any one workspace with real changes
+asked the gate on everybody's behalf. What changes is the PR where **no**
+workspace had anything to apply.
+
+**What to check before upgrading.** If you have `auto-merge` on and you have
+been relying -- deliberately or not -- on a no-op PR staying open, that is the
+behaviour that changes. The controls are unchanged: `auto-merge` is per
+workspace, and the per-mode gate (`apply_then_merge` / `merge_then_apply`) still
+decides what "ready" means.
+
+**Sibling pull-request plans are deliberately left alone.** The follow-ups also
+cancel other PRs' `planned` runs on the same workspace, because a real apply
+moves the state out from under them. A zero-change apply moves no serial, so
+those plans are still valid and are not cancelled -- the two follow-ups were one
+call before 2.0 and are now separate for exactly this reason.
+
 ## Pre-flight: the entries with an order
 
 **The rest of this page is a catalogue, not a procedure.** Most of it can be read
