@@ -366,6 +366,81 @@ class TestEveryPlaceThatDecidesWhatAPhaseIsAgrees:
         assert set(keys) == set(LIVE_STATES_FOR_PHASE)
         assert len(set(keys.values())) == 3, f"two phases share a log key: {keys}"
 
+    # ─── the claim sequence (#2768) ───
+
+    def test_the_derived_claims_are_the_four_the_literal_list_named(self):
+        """The refactor's no-behaviour-change property, and the ONLY place these
+        four appear. `claim_next_run` used to carry them as a literal list whose
+        correctness depended on its own order; they are now derived from
+        `_PHASE_SEQUENCES`, and this asserts the derivation reproduces exactly
+        what the list said, in the order it said it.
+
+        A deliberate change to the claim order has to edit this test, which is
+        the point: it should not be possible to change it by accident."""
+        assert run_service.claim_tuples() == [
+            ("queued", "plan", "planning"),
+            ("confirmed", "apply", "applying"),
+            ("queued", "configure", "configuring"),
+            ("applying", "configure", "configuring"),
+        ]
+
+    def test_every_phase_has_a_claim_row_and_every_claim_row_is_a_phase(self):
+        assert set(run_service._PHASE_CLAIM) == set(RUNNER_PHASES), (
+            "a phase with no claim row can never be claimed, so a run carrying it "
+            "sits for ever; a claim row for no phase mints a token nothing accepts"
+        )
+
+    def test_every_phase_appears_in_some_run_shape(self):
+        """A phase with a claim row but in no sequence is unreachable -- the
+        flag-nothing-reads shape, one level along."""
+        in_a_sequence = {p for seq in run_service._PHASE_SEQUENCES for p in seq}
+        assert in_a_sequence == set(run_service._PHASE_CLAIM), (
+            f"phases in no run shape: {sorted(set(run_service._PHASE_CLAIM) - in_a_sequence)}; "
+            f"shapes naming an unclaimable phase: {sorted(in_a_sequence - set(run_service._PHASE_CLAIM))}"
+        )
+
+    def test_a_run_shape_claims_each_of_its_phases_exactly_once(self):
+        """Within one shape the claims must be distinct, or a run is claimable
+        twice for the same phase from two different statuses."""
+        for sequence in run_service._PHASE_SEQUENCES:
+            claims = []
+            for position, phase in enumerate(sequence):
+                predecessor, claimed = run_service._PHASE_CLAIM[phase]
+                claims.append(("queued" if position == 0 else predecessor, phase, claimed))
+            assert len(set(claims)) == len(claims), f"{sequence} claims something twice: {claims}"
+
+    def test_every_shared_claim_status_is_discriminated_in_the_loop(self):
+        """The gate that catches the failure the loop's own comment describes.
+
+        "First matching tuple wins", so when two claims share a `target_status`
+        the loop MUST branch on the phase -- otherwise a standalone configure is
+        claimed as a plan and a listener runs `tofu plan` against a directory of
+        playbooks. Both halves are derived: which statuses collide comes from
+        `shared_claim_statuses()`, and which the loop discriminates comes from
+        its AST. So a new phase that introduces a collision fails here rather
+        than being noticed."""
+        tree = ast.parse(pathlib.Path(run_service.__file__).read_text())
+        fn = next(
+            n
+            for n in ast.walk(tree)
+            if isinstance(n, ast.AsyncFunctionDef) and n.name == "claim_next_run"
+        )
+        discriminated = {
+            cmp.comparators[0].value
+            for cmp in ast.walk(fn)
+            if isinstance(cmp, ast.Compare)
+            and isinstance(cmp.left, ast.Name)
+            and cmp.left.id == "target_status"
+            and len(cmp.comparators) == 1
+            and isinstance(cmp.comparators[0], ast.Constant)
+        }
+        shared = run_service.shared_claim_statuses()
+        assert shared <= discriminated, (
+            f"claims share {sorted(shared - discriminated)} with no branch on it in "
+            "claim_next_run, so the first matching tuple wins and a run is claimed "
+            "for the wrong phase"
+        )
+
 
 # ─────────────────────────── plan_only is refused ──────────────────────────
 

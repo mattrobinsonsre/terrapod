@@ -3716,6 +3716,71 @@ async def _open_pre_plan_stages(db: AsyncSession, pool_id: uuid.UUID) -> None:
             continue
 
 
+#: Per phase: the status a run sits in immediately BEFORE it, and the status
+#: claiming it moves the run to.
+#:
+#: The predecessor is what the phase follows when it is NOT first in a run's
+#: sequence. Whatever comes first is claimed out of `queued` -- which is why
+#: `plan` and a standalone `configure` share that status and need a
+#: discriminator in the loop below.
+_PHASE_CLAIM: dict[str, tuple[str, str]] = {
+    "plan": ("queued", "planning"),
+    "apply": ("confirmed", "applying"),
+    "configure": ("applying", "configuring"),
+}
+
+#: The ordered phases each run SHAPE executes. One row per shape, and the order
+#: of the rows is the order a listener tries the claims they produce.
+#:
+#: `("configure",)` is the standalone configure: #1974 settled the shape as one
+#: Run carrying a flag rather than a second object type, so it starts from
+#: `queued` exactly as a plan does.
+_PHASE_SEQUENCES: tuple[tuple[str, ...], ...] = (
+    ("plan", "apply"),
+    ("configure",),
+    ("plan", "apply", "configure"),
+)
+
+
+def claim_tuples() -> list[tuple[str, str, str]]:
+    """Every (predecessor status, phase, claimed status) a listener may claim.
+
+    Derived, so a phase cannot be added without `_PHASE_CLAIM` and
+    `_PHASE_SEQUENCES` knowing about it -- which is the whole point (#2768). The
+    loop this feeds used to carry the four tuples as a literal list whose
+    correctness depended on its own ORDER, on each shared `target_status`
+    having been given a discriminator, and on whoever added a phase noticing
+    both. The failure mode was recorded in the loop's own comment: a configure
+    claimed as a plan, so a listener runs `tofu plan` against a directory of
+    playbooks.
+
+    Deduplicated, because shapes overlap -- a composite and an ordinary
+    apply-capable run share `plan` and `apply` -- and first-seen order is kept
+    so the result is stable and reviewable against what the literal list said.
+    """
+    out: list[tuple[str, str, str]] = []
+    for sequence in _PHASE_SEQUENCES:
+        for position, phase in enumerate(sequence):
+            predecessor, claimed = _PHASE_CLAIM[phase]
+            claim = ("queued" if position == 0 else predecessor, phase, claimed)
+            if claim not in out:
+                out.append(claim)
+    return out
+
+
+def shared_claim_statuses() -> set[str]:
+    """The `target_status`es more than one claim shares.
+
+    Each one needs a discriminator in `claim_next_run`, or the first matching
+    tuple wins and a run is claimed for the wrong phase. Derived so a new
+    collision shows up rather than being noticed.
+    """
+    seen: dict[str, int] = {}
+    for target_status, _phase, _claimed in claim_tuples():
+        seen[target_status] = seen.get(target_status, 0) + 1
+    return {status for status, n in seen.items() if n > 1}
+
+
 async def claim_next_run(
     db: AsyncSession,
     listener_id: uuid.UUID,
@@ -3765,17 +3830,9 @@ async def claim_next_run(
         except Exception:
             logger.exception("rollback after pre-plan gate pass failure also failed")
 
-    # Try queued runs first (plan phase), then confirmed runs (apply phase), then
-    # a standalone configure -- which is ALSO `queued`, because #1974 settled the
-    # shape as one Run carrying a flag rather than a second object type -- and
-    # finally a COMPOSITE's configure, which is claimed out of `applying` once
-    # its apply has finished (#1974). Four claims, three phases.
-    for target_status, phase, next_status in [
-        ("queued", "plan", "planning"),
-        ("confirmed", "apply", "applying"),
-        ("queued", "configure", "configuring"),
-        ("applying", "configure", "configuring"),
-    ]:
+    # Derived from the phase sequences rather than written out (#2768). Order is
+    # the order a listener tries them; see `claim_tuples`.
+    for target_status, phase, next_status in claim_tuples():
         conditions = [
             Run.status == target_status,
             or_(

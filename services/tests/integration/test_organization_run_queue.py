@@ -95,23 +95,13 @@ class TestWhichRunsAreInTheQueue:
     async def test_the_states_match_the_dispatcher(self, _create_tables):
         """`WAITING_STATES` and `EXECUTING_STATES` must agree with the statuses
         `claim_next_run` actually selects on, or the queue goes quietly short of
-        the runs it exists to report. Derived from the claim loop's own tuples
-        rather than restated, so a new phase added there fails here.
+        the runs it exists to report. Read from `claim_tuples()`, the producer the
+        loop iterates (#2768) -- this used to AST-parse the loop's literal tuple
+        list, and the floor below is kept because a producer returning nothing
+        would be just as silent as a matcher that stopped matching.
         """
-        import ast
-        import inspect
-
-        src = inspect.getsource(run_service.claim_next_run)
-        tree = ast.parse(inspect.cleandoc(src))
-        targets: set[str] = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.For) and isinstance(node.iter, ast.List):
-                for element in node.iter.elts:
-                    if isinstance(element, ast.Tuple) and element.elts:
-                        first = element.elts[0]
-                        if isinstance(first, ast.Constant) and isinstance(first.value, str):
-                            targets.add(first.value)
-        assert targets, "could not read the claim loop's target statuses"
+        targets = {target for target, _phase, _claimed in run_service.claim_tuples()}
+        assert targets, "`claim_tuples()` yielded nothing"
         # Every status the dispatcher claims a run OUT of is either waiting for a
         # runner or already being worked by one -- there is no third kind.
         unclassified = targets - run_service.WAITING_STATES - run_service.EXECUTING_STATES
