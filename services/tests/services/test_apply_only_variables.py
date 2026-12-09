@@ -120,36 +120,21 @@ class TestTheDuplicatePair:
         variable from every run and deliver it to none -- a flag nothing reads,
         which this repository has shipped four times under other names.
 
-        Derived by parsing the claim loop rather than by listing the phases
-        here, because a hand-kept list would be a second place for the answer to
-        live and the drift would be invisible: both sides would still look
-        complete.
+        Read from `claim_tuples()`, the producer the claim loop itself iterates
+        (#2768). This used to AST-parse the loop's literal tuple list, for the
+        right reason -- a hand-kept list here would be a second place for the
+        answer to live, and the drift would be invisible because both sides would
+        still look complete. The refactor gave that answer a producer, so the
+        archaeology is gone and the intent is better served.
         """
-        import ast
-        import pathlib as _pathlib
-
+        from terrapod.auth.runner_tokens import RUNNER_PHASES
         from terrapod.services import run_service
 
-        tree = ast.parse(_pathlib.Path(run_service.__file__).read_text())
-        fn = next(
-            n
-            for n in ast.walk(tree)
-            if isinstance(n, ast.AsyncFunctionDef) and n.name == "claim_next_run"
-        )
-        # The loop's iterable is a list of (target_status, phase, next_status).
-        yielded = {
-            elt.elts[1].value
-            for node in ast.walk(fn)
-            if isinstance(node, ast.For) and isinstance(node.iter, ast.List)
-            for elt in node.iter.elts
-            if isinstance(elt, ast.Tuple)
-            and len(elt.elts) == 3
-            and isinstance(elt.elts[1], ast.Constant)
-            and isinstance(elt.elts[1].value, str)
-        }
-        assert len(yielded) >= 3, (
-            f"only parsed {sorted(yielded)} from claim_next_run; the matcher has "
-            "probably stopped matching the claim loop rather than the loop having shrunk"
+        yielded = {phase for _target, phase, _claimed in run_service.claim_tuples()}
+        assert yielded == set(RUNNER_PHASES), (
+            f"claim_tuples() yields {sorted(yielded)} but the runner accepts "
+            f"{sorted(RUNNER_PHASES)} -- a phase no claim yields can never reach the "
+            "delivery site, so a withholding flag naming it is inert"
         )
         for phase_set_name in ("PHASES_SEEING_APPLY_ONLY", "PHASES_SEEING_CONFIGURE_ONLY"):
             phases = getattr(variable_service, phase_set_name)
