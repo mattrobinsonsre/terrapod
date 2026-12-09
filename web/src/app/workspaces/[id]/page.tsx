@@ -81,7 +81,7 @@ import {
 import { ApplicableVarsets } from '@/components/applicable-varsets'
 import { useSortable } from '@/lib/use-sortable'
 import { useRunEvents } from '@/lib/use-run-events'
-import { runStatusChipClass } from '@/lib/workspace-status'
+import { isNoChangesRun, runChipClass } from '@/lib/run-no-changes'
 
 interface WorkspacePermissions {
   'can-update': boolean
@@ -279,6 +279,8 @@ interface RunItem {
     source: string
     message: string
     'plan-only': boolean
+    // Null until the plan reports; only an explicit false means no changes.
+    'has-changes'?: boolean | null
     // `tofu plan -out=FILE` (#1903): apply-capable, apply deferred. Shown
     // because it is the only reason two runs on one workspace can sit at
     // `planned` at once -- an ordinary planned run holds the workspace.
@@ -454,6 +456,8 @@ function WorkspaceDetailContent() {
   const tPhase = useTranslations()
   // The platform's own run-status words, shared with the workspace list.
   const tStatus = useTranslations('status')
+  // The run page's own "No changes", reused for a run that had none (#2761).
+  const tRun = useTranslations('runDetail')
   // Ansible credential copy (#1933), in its own top-level namespace because
   // the same three surfaces write one — this page, the variable-set page and
   // the shared edit panel — and a second copy under `adminVariableSets` is a
@@ -524,12 +528,14 @@ function WorkspaceDetailContent() {
     run.attributes.playbook || workspace?.attributes['default-playbook'] || ''
   // A run status that names a phase belongs to the engine; the rest (queued,
   // errored, canceled…) are the platform's own.
-  const runStatusLabel = (status: string) =>
-    PHASE_STATUSES.has(status)
-      ? tPhase(phaseKey(workspace?.attributes.engine, 'runStatus', status))
-      : tStatus.has(status)
-        ? tStatus(status)
-        : status
+  const runStatusLabel = (run: RunItem['attributes']) =>
+    isNoChangesRun(run)
+      ? tRun('changes.noChanges')
+      : PHASE_STATUSES.has(run.status)
+        ? tPhase(phaseKey(workspace?.attributes.engine, 'runStatus', run.status))
+        : tStatus.has(run.status)
+          ? tStatus(run.status)
+          : run.status
   // Resolved once here so the loaders, the SSE handler, the tab strip and the
   // render sites all agree on which tab is showing.
   // The Inventory tab is DATA-gated, not configuration-gated (#1967, #1968,
@@ -5946,7 +5952,7 @@ function WorkspaceDetailContent() {
                                  stays a plain span. */
                               (() => {
                                 const phase = explainingPhase(run.attributes['status-timestamps'])
-                                const cls = `inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${runStatusChipClass(run.attributes.status)}`
+                                const cls = `inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${runChipClass(run.attributes)}`
                                 return phase ? (
                                   <button
                                     type="button"
@@ -5959,13 +5965,13 @@ function WorkspaceDetailContent() {
                                        purpose, the same shape
                                        `hosts-panel.tsx` uses for its own
                                        result links. */
-                                    aria-label={`${runStatusLabel(run.attributes.status)} — ${t('runs.openExplainingPhase')}`}
+                                    aria-label={`${runStatusLabel(run.attributes)} — ${t('runs.openExplainingPhase')}`}
                                     className={`${cls} hover:brightness-125 transition-all`}
                                   >
-                                    {runStatusLabel(run.attributes.status)}
+                                    {runStatusLabel(run.attributes)}
                                   </button>
                                 ) : (
-                                  <span className={cls}>{runStatusLabel(run.attributes.status)}</span>
+                                  <span className={cls}>{runStatusLabel(run.attributes)}</span>
                                 )
                               })()
                             )
@@ -6115,8 +6121,8 @@ function WorkspaceDetailContent() {
                               {t('runs.awaitingDecision')}
                             </span>
                           ) : (
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${runStatusChipClass(run.attributes.status)}`}>
-                              {runStatusLabel(run.attributes.status)}
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${runChipClass(run.attributes)}`}>
+                              {runStatusLabel(run.attributes)}
                             </span>
                           )
                         )
