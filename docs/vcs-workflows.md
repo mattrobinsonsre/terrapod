@@ -902,10 +902,23 @@ naming such workspaces.
 
 A PR can touch multiple workspaces. `terrapod apply` (no `-W`) operates on all apply-then-merge workspaces ready to apply, in the order their plans finish. `-W <name>` scopes to one; a `-W` Terrapod cannot read (an en dash, a lowercase `-w`, no space) is refused rather than widened to all.
 
-**Auto-merge** fires only when every PR-affected workspace meets its per-mode required state:
+**Auto-merge** fires only when every PR-affected workspace meets its per-mode required state at the pull request's current head:
 
 - `apply_then_merge` → successful applied run for the head SHA (or `has_changes=false`, which auto-counts)
 - `merge_then_apply` → speculative plan succeeded
+
+Which workspaces count depends on the poller's record of what the head affects:
+
+- **When the record for the head is settled** — present, complete, and with nothing the [aggregate statuses](#what-each-status-means) would list as undecided, not evaluated, fork-skipped or "no run yet" — the gate counts only the workspaces with a run at the head. A workspace that only an earlier commit touched, because a push or force-push dropped its change, no longer holds the merge shut, and opting it into `auto_merge` no longer arms the merge.
+- **Otherwise** (no record, an unsettled one, a record or run read that fails, or `commit_statuses.enabled: false`) the gate behaves as it did before: every workspace with a run for the pull request, at any commit, must meet its state at the head.
+
+The API logs `auto_merge gate path` with `path=head_scoped` or `path=fallback` and the reason, then `auto_merge gate not met` naming the workspace that holds it. On the head-scoped path, `auto_merge: no opted-in workspace at the head` means the only workspaces with `auto_merge` on were dropped from the pull request.
+
+Three consequences are worth knowing:
+
+- **A workspace applied at an earlier head and then dropped from the PR no longer blocks the merge.** Its applied change stays in the infrastructure while the pull request no longer contains it. That is what the aggregate statuses already report, and it is what a push that drops a change asks for, but nothing reverts the earlier apply.
+- **The two sets are scoped differently.** The aggregate statuses read the repository's workspaces on any VCS connection; the gate reads the workspaces on the session's connection and repository.
+- **A missing record does not refuse the merge.** The gate runs only when an apply lands, and nothing re-checks it after the record settles, so refusing there would stall merges the gate allows today.
 
 If you want to merge despite incomplete applies, merge the pull request on the provider. There is no Terrapod command for it: a comment-driven force-merge would mean anyone able to type a comment could land a change whose applies had not finished, bypassing the gate above — so the decision stays with whoever the repository already trusts to press Merge. Unapplied workspaces get a banner on their detail page indicating known drift between code and infrastructure.
 

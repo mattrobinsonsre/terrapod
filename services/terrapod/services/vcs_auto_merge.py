@@ -10,6 +10,9 @@ per-mode required state for the current head SHA:
   the head SHA (i.e. the speculative plan succeeded, regardless of
   has_changes).
 
+PR-affected means every workspace with a run for the PR at any commit, or only
+those with a run at the head once the poller's record for it is settled (#2759).
+
 If all PR-affected workspaces meet their bar AND at least one has
 `auto_merge=true`, fire the VCS merge API.
 
@@ -32,11 +35,19 @@ from typing import Any
 
 from sqlalchemy import select
 
+from terrapod.config import aggregate_statuses_enabled
 from terrapod.db.models import PRSession, Run, VCSConnection, Workspace
 from terrapod.db.session import get_db_session
 from terrapod.logging_config import get_logger
-from terrapod.services import github_service, gitlab_service, vcs_provider
+from terrapod.services import (
+    github_service,
+    gitlab_service,
+    vcs_aggregate_post,
+    vcs_pr_decisions,
+    vcs_provider,
+)
 from terrapod.services.scheduler import enqueue_trigger
+from terrapod.services.vcs_aggregate_status import _evaluation_blockers
 
 logger = get_logger(__name__)
 
@@ -86,6 +97,30 @@ async def _affected_workspaces(db, sess: PRSession) -> list[Workspace]:
         .distinct()
     )
     return [ws for ws in result.scalars().all() if vcs_provider.workspace_repo_is(ws, sess.repo)]
+
+
+async def _fallback_reason(db, sess: PRSession, scope: str) -> str | None:
+    """None when the poller's record settles what the head affects, else why it does not."""
+    if not aggregate_statuses_enabled():
+        return "aggregate statuses off"
+    try:
+        evaluation = await vcs_pr_decisions.load(scope, sess.pr_number, sess.head_sha)
+        if evaluation is None:
+            return "no evaluation recorded for this head"
+        # A savepoint, so a failed read leaves the session usable for the old gate.
+        async with db.begin_nested():
+            have = await vcs_aggregate_post.head_workspace_names(
+                db, scope, sess.pr_number, sess.head_sha
+            )
+    except Exception as e:
+        logger.warning("auto_merge: could not read the head's record", error=repr(e))
+        return "the head's record could not be read"
+    # Every blocker kind can clear on a later poll pass, which re-runs nothing
+    # here, so any blocker keeps the gate that was in force before (#2759).
+    blockers = _evaluation_blockers(evaluation, have, fork_label="fork PR")
+    if blockers:
+        return ", ".join(f"{b.name} ({b.label})" for b in blockers)
+    return None if evaluation.complete else "evaluation incomplete"
 
 
 async def handle_vcs_apply_completed(payload: dict[str, Any]) -> None:
@@ -160,9 +195,29 @@ async def handle_vcs_apply_completed(payload: dict[str, Any]) -> None:
             # green, merging stays a decision someone makes on the provider.
             return
 
+        scope = vcs_pr_decisions.repo_scope(ws.vcs_connection, repo)
+        reason = await _fallback_reason(db, sess, scope)
+        logger.info(
+            "auto_merge gate path",
+            path="fallback" if reason else "head_scoped",
+            reason=reason,
+            pr_number=pr_number,
+            head_sha=sess.head_sha[:12],
+        )
+        runs = {
+            w.id: await _latest_run_for_pr(db, w.id, pr_number, sess.head_sha) for w in affected
+        }
+        if reason is None:
+            # A settled record says what the head affects, so a workspace with no
+            # run at the head is one a push dropped from the pull request (#2759).
+            affected = [w for w in affected if runs[w.id] is not None]
+            if not any(w.auto_merge for w in affected):
+                logger.info("auto_merge: no opted-in workspace at the head", pr_number=pr_number)
+                return
+
         # Evaluate the gate.
         for w in affected:
-            run = await _latest_run_for_pr(db, w.id, pr_number, sess.head_sha)
+            run = runs[w.id]
             if not _meets_required_state(w, run):
                 logger.info(
                     "auto_merge gate not met",
@@ -170,7 +225,7 @@ async def handle_vcs_apply_completed(payload: dict[str, Any]) -> None:
                     pr_number=pr_number,
                     run_status=(run.status if run else None),
                 )
-                return  # gate not met; let the next state change re-evaluate
+                return  # re-evaluated only when another apply on this PR lands
 
         # Gate green — execute the merge.
         conn = await db.get(VCSConnection, ws.vcs_connection_id)

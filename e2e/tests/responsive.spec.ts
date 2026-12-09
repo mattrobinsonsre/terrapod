@@ -3,6 +3,7 @@ import { test, expect, type Page, type Route, type Dialog } from '@playwright/te
 // any suite adding a surface should be able to reuse the mobile guard.
 import { expectNoHorizontalPageScroll } from '../helpers/responsive';
 import { expectRunKindOffered, queueRunKind } from '../helpers/run-kinds';
+import { stubAppliedRun } from '../helpers/run-outcome';
 import { getStoredToken, createWorkspace, lockWorkspace, createUser, createAgentPool, createRegistryModule, seedRun, seedStateVersion, seedStateVersionWithContent, seedRunTask, seedVariable, seedInventoryHost, seedInventoryGroup, seedInventoryMembership, seedInventoryVar, seedInventoryHostKey, SSH_HOST_KEY_BLOBS, uniqueName } from '../helpers/api';
 
 const API_URL = process.env.API_URL || 'http://localhost:8000';
@@ -1203,6 +1204,23 @@ test.describe('Responsive harness (phone viewport)', () => {
     // ...and the run renders as a card linking to the run detail page.
     await expect(page.locator('a[href*="/runs/run-"]').first()).toBeVisible({ timeout: 15_000 });
 
+    await expectNoHorizontalPageScroll(page);
+  });
+
+  test('a run with no changes reads "No changes" on the run card and the run page (#2761)', async ({ page }) => {
+    // The run is stubbed `applied` with no changes: the stack has no runner.
+    const token = getStoredToken();
+    const wsId = await createWorkspace(token, uniqueName('resp-nochg'));
+    const runId = await seedRun(token, wsId, false);
+    await stubAppliedRun(page, runId, false);
+    const chip = page.locator('span.rounded-full:visible', { hasText: /^No changes$/ }).first();
+
+    await page.goto(`/workspaces/${wsId}?tab=runs`);
+    await expect(chip).toBeVisible({ timeout: 15_000 });
+    await expectNoHorizontalPageScroll(page);
+
+    await page.goto(`/workspaces/${wsId}/runs/${runId}?view=overview`);
+    await expect(chip).toBeVisible({ timeout: 15_000 });
     await expectNoHorizontalPageScroll(page);
   });
 
