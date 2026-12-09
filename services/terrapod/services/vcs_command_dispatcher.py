@@ -309,6 +309,15 @@ def _refused_body(provider: str, login: str, user_id: str, refusals: list[str]) 
     )
 
 
+def _one_line_reason(reason: str) -> str:
+    # Backticks go first: stripping one inside an address would otherwise rebuild it.
+    return _redact_emails(_inline_code(reason))
+
+
+def _cannot_apply_body(workspace: str, reason: str) -> str:
+    return f"Cannot apply `{_inline_code(workspace)}` yet — {_one_line_reason(reason)}"
+
+
 def _override_not_linked_body(provider: str, login: str, user_id: str) -> str:
     return (
         f"**Terrapod** did not override anything: {_account(provider, login, user_id)} "
@@ -831,8 +840,9 @@ async def _route(
     refused: dict[str, str] = {}
     acted: bool | None = None
     audited = candidates
+    blocked: dict[str, str] = {}
     if cmd.verb == "apply":
-        refused = await _route_apply(
+        refused, blocked = await _route_apply(
             db, sess, candidates, actor_login, actor_user_id, principal=principal, caps=caps
         )
     elif cmd.verb == "plan":
@@ -862,6 +872,8 @@ async def _route(
             sess,
             _refused_body(conn.provider, actor_login, actor_user_id, list(refused.values())),
         )
+    # A blocked apply already has its own reply; it counts as refused for the audit and reaction.
+    refused = {**refused, **blocked}
 
     # Audit: one entry per affected workspace. Dual-actor model — see
     # log_vcs_action / #282.
@@ -957,15 +969,17 @@ async def _route_apply(
     *,
     principal: AuthenticatedUser | None = None,
     caps: dict[str, frozenset[str]] | None = None,
-) -> dict[str, str]:
+) -> tuple[dict[str, str], dict[str, str]]:
     """For each candidate workspace, confirm the current planned run.
 
     The mergeability gate is enforced inside `run_service.confirm_run`
-    (phase 5) — if the PR isn't mergeable, confirm raises and we log /
-    later surface the reason on the status comment. A linked `principal`, holding
-    `caps` by workspace name, needs what the API's confirm needs; returns the refusals.
+    (phase 5) — if the PR isn't mergeable, confirm raises, the reason is replied
+    here and later shown on the status comment. A linked `principal`, holding
+    `caps` by workspace name, needs what the API's confirm needs. Returns the
+    capability refusals and, apart, the workspaces the gate blocked, already answered.
     """
     refused: dict[str, str] = {}
+    blocked: dict[str, str] = {}
     for ws in candidates:
         # Find the most recent planned run for this PR on this workspace.
         result = await db.execute(
@@ -1017,6 +1031,8 @@ async def _route_apply(
                 pr_number=sess.pr_number,
                 reason=e.reason,
             )
+            await _post_reply(db, sess, _cannot_apply_body(ws.name, e.reason))
+            blocked[ws.name] = _one_line_reason(e.reason)
         except ValueError as e:
             # A gate refused the confirm — `pre_apply_gate` raises a bare
             # ValueError carrying its reason (#1837). Only logging it left the
@@ -1032,12 +1048,7 @@ async def _route_apply(
                 pr_number=sess.pr_number,
                 reason=str(e),
             )
-            await _post_reply(
-                db,
-                sess,
-                f"Cannot apply `{_inline_code(ws.name)}` yet — "
-                f"{_inline_code(_redact_emails(str(e)))}",
-            )
+            await _post_reply(db, sess, _cannot_apply_body(ws.name, str(e)))
         except Exception as e:
             logger.warning(
                 "apply: confirm_run failed",
@@ -1046,7 +1057,7 @@ async def _route_apply(
                 error=str(e),
             )
     await db.commit()
-    return refused
+    return refused, blocked
 
 
 async def _pr_is_from_fork(db, sess: PRSession) -> bool:

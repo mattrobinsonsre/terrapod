@@ -201,7 +201,7 @@ async def test_a_well_formed_scoped_command_still_runs_on_the_one_workspace():
             _react=AsyncMock(return_value=99),
             _unreact=AsyncMock(),
             _post_comment=AsyncMock(),
-            _route_apply=AsyncMock(return_value={}),
+            _route_apply=AsyncMock(return_value=({}, {})),
             _commenter_for=AsyncMock(return_value=Commenter(principal=None, linked=False)),
             enqueue_trigger=AsyncMock(),
             log_vcs_action=AsyncMock(),
