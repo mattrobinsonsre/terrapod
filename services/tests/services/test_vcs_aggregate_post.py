@@ -1324,3 +1324,51 @@ class TestTheGatesBlockSaysWhenAStatusDidNotLand:
         kv.fail = True
         names = SimpleNamespace(plan_name="a", policy_name="b", apply_name="c")
         assert await post.posting_notes(SCOPE, SHA, names) == {}
+
+
+class TestTheSharedLatestRunProducer:
+    """#2765 made `latest_head_runs` the one producer of "which run speaks for this
+    workspace at this head", serving both the aggregate status post and the
+    auto-merge gate."""
+
+    def test_the_scope_is_required_with_no_default(self):
+        """The gate for the latent hazard, and the one that binds today.
+
+        The two callers scope deliberately differently -- the aggregate post
+        connection-agnostically (`repo_scope`), the auto-merge gate by membership
+        of the connection-scoped set `_affected_workspaces` computed. Measured:
+        breaking the aggregate caller's scope fails 29 tests, so that half is
+        heavily load-bearing. The gate's half is not, today, because it uses the
+        producer as a lookup rather than as a domain.
+
+        A default would let a new caller inherit whichever scoping happened to be
+        written here, silently, and that is the shape this repository keeps
+        shipping: an optional parameter makes the bypass the default and every
+        test takes it. So the scope is keyword-only and has no default, which this
+        asserts rather than trusts."""
+        import inspect
+
+        sig = inspect.signature(post.latest_head_runs)
+        scope = sig.parameters["in_scope"]
+        assert scope.default is inspect.Parameter.empty, (
+            "`in_scope` has a default, so a caller can omit it and inherit a "
+            "scoping it did not choose -- the two callers' rules are not "
+            "interchangeable (#2765)"
+        )
+        assert scope.kind is inspect.Parameter.KEYWORD_ONLY, (
+            "`in_scope` is positional, so a caller can pass it without naming it "
+            "and the two scopings read alike at the call site"
+        )
+
+    def test_the_only_other_latest_run_at_head_query_is_gone(self):
+        """`vcs_auto_merge._latest_run_for_pr` was the second producer. One
+        producer is the deliverable, so assert there is not a third."""
+        import pathlib as _pl
+
+        from terrapod.services import vcs_auto_merge
+
+        body = _pl.Path(vcs_auto_merge.__file__).read_text()
+        assert "Run.vcs_commit_sha == head_sha" not in body, (
+            "a 'latest run at this head' query has reappeared in vcs_auto_merge; "
+            "it must go through vcs_aggregate_post.latest_head_runs (#2765)"
+        )

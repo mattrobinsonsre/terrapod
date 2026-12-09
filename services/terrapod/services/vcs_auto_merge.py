@@ -64,34 +64,6 @@ def _meets_required_state(ws: Workspace, run: Run | None) -> bool:
     return run.status == "planned"
 
 
-async def _latest_run_for_pr(
-    db, workspace_id: uuid.UUID, pr_number: int, head_sha: str
-) -> Run | None:
-    """Return the latest run on this workspace for (pr, head_sha).
-
-    Excludes `module-test` for the reason `_affected_workspaces` gives, and the
-    exclusion has to be on BOTH: a workspace with a real run is admitted there
-    through that run, and if a newer impact-analysis run existed this function
-    would then hand the gate the wrong one to judge.
-
-    `Run.id` breaks the tie, matching `_latest_head_runs`. That was cosmetic
-    while the caller read only presence; the gate reads the run's STATUS, so two
-    runs sharing a `created_at` would otherwise be judged non-deterministically.
-    """
-    result = await db.execute(
-        select(Run)
-        .where(
-            Run.workspace_id == workspace_id,
-            Run.vcs_pull_request_number == pr_number,
-            Run.vcs_commit_sha == head_sha,
-            Run.source.is_distinct_from("module-test"),
-        )
-        .order_by(Run.created_at.desc(), Run.id.desc())
-        .limit(1)
-    )
-    return result.scalar_one_or_none()
-
-
 async def _affected_workspaces(db, sess: PRSession) -> list[Workspace]:
     """Workspaces with runs for this PR on this connection+repo."""
     # Narrowed in SQL by connection and PR, then matched on the PARSED repo
@@ -231,13 +203,31 @@ async def handle_vcs_apply_completed(payload: dict[str, Any]) -> None:
             pr_number=pr_number,
             head_sha=sess.head_sha[:12],
         )
-        runs: dict[uuid.UUID, Run | None] = {}
+        # One query for the whole set, through the shared producer (#2765). This
+        # was N per-workspace queries behind a memo; the set-valued form is the
+        # same answer and it is the one place "which run speaks for this
+        # workspace at this head" is decided -- so the `module-test` exclusion
+        # and the `created_at`/`id` tie-break cannot differ between the auto-merge
+        # gate and the aggregate status post.
+        #
+        # The scope passed is membership of `affected`, which `_affected_workspaces`
+        # has ALREADY scoped to this connection and repository. The producer's own
+        # caller in `vcs_aggregate_post` is deliberately connection-agnostic, so
+        # reusing its scoping here would admit a workspace on a different
+        # connection to the same repository into the set that holds the gate.
+        # Passing the set we computed makes that impossible rather than unlikely.
+        affected_ids = {w.id for w in affected}
+        head_runs = await vcs_aggregate_post.latest_head_runs(
+            db,
+            pr_number=pr_number,
+            head_sha=sess.head_sha,
+            in_scope=lambda w: w.id in affected_ids,
+        )
+        runs: dict[uuid.UUID, Run] = {ws_id: run for ws_id, (_ws, run) in head_runs.items()}
 
-        async def run_at_head(w: Workspace) -> Run | None:
-            """This workspace's latest run at the head, queried at most once."""
-            if w.id not in runs:
-                runs[w.id] = await _latest_run_for_pr(db, w.id, pr_number, sess.head_sha)
-            return runs[w.id]
+        def run_at_head(w: Workspace) -> Run | None:
+            """This workspace's latest run at the head, or None if it has none."""
+            return runs.get(w.id)
 
         if reason is None:
             # A settled record says what the head affects, so a workspace with no
@@ -250,22 +240,22 @@ async def handle_vcs_apply_completed(payload: dict[str, Any]) -> None:
             # narrowing. Weaken that blocker and this line starts dropping the
             # workspaces the record is waiting on rather than ones a push dropped.
             #
-            # The asymmetry that used to sit here -- `_latest_head_runs`
-            # excluding `module-test` where `_affected_workspaces` and
-            # `_latest_run_for_pr` did not -- is closed (#2765). All three now
-            # exclude it, so the narrowing and the gate cannot be handed an
-            # impact-analysis run to judge. The reachable shape was one
-            # repository holding both a module and the workspaces that consume
-            # it, where a single pull request is both, because the repo filter
-            # already excludes the ordinary cross-repository case.
-            affected = [w for w in affected if await run_at_head(w) is not None]
+            # The asymmetry that used to sit here -- one of the three readers
+            # excluding `module-test` where the other two did not -- is closed
+            # (#2765), and closed structurally rather than by agreement: there is
+            # now one producer, so the narrowing and the gate cannot be handed an
+            # impact-analysis run to judge. The reachable shape was one repository
+            # holding both a module and the workspaces that consume it, where a
+            # single pull request is both, because the repo filter already
+            # excludes the ordinary cross-repository case.
+            affected = [w for w in affected if run_at_head(w) is not None]
             if not any(w.auto_merge for w in affected):
                 logger.info("auto_merge: no opted-in workspace at the head", pr_number=pr_number)
                 return
 
         # Evaluate the gate.
         for w in affected:
-            run = await run_at_head(w)
+            run = run_at_head(w)
             if not _meets_required_state(w, run):
                 logger.info(
                     "auto_merge gate not met",
