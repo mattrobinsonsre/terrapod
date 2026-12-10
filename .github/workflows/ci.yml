@@ -50,6 +50,20 @@ concurrency:
 env:
   REGISTRY: ghcr.io/mattrobinsonsre
 
+  # Bump this to force the images' apt/apk upgrade layer to rebuild WITHIN a
+  # day, for a distro fix published after that day's layer was written. Any new
+  # value works; the date in front of it is what keeps the ordinary cadence
+  # daily. Normally untouched -- see the `pkg_refresh` comment in `prepare`.
+  #
+  # Carried back from main, where this line computed the daily date and nothing
+  # else. That left this release line with NO way to pick up a distro fix
+  # published after the day's layer was written, short of waiting for midnight
+  # UTC -- which is not a remedy when the scan gate is holding a patch release.
+  # That was exactly this line's position for CVE-2026-136270 (glibc
+  # 2.41-12+deb13u6) and CVE-2026-107494 / CVE-2026-124709 (OpenSSL
+  # 3.5.10-1~deb13u1): the fix was installable and unreachable within the day.
+  PKG_REFRESH_SERIAL: glibc-deb13u6
+
   # Third-party images, pulled from our GHCR mirror rather than Docker Hub,
   # whose anonymous pull limit is shared across GitHub runners and turned four
   # unrelated PRs red in one morning (#1186). Every consuming script and
@@ -112,7 +126,16 @@ jobs:
           #
           # Daily rather than per-run deliberately: $GITHUB_RUN_ID would rebuild
           # every image on every build and throw the cache away entirely.
-          echo "pkg_refresh=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          #
+          # `PKG_REFRESH_SERIAL` is the out-of-cycle escape hatch, and it does
+          # NOT change the cadence: whatever it is set to, the value still moves
+          # once a day and no more often, so the cache behaves exactly as it
+          # always has. Bumping it is how you force a refresh WITHIN a day,
+          # which is needed when a distro publishes a fix after that day's layer
+          # was already written. Waiting for the date to roll is not a remedy
+          # when a gate is blocking a release, and suppressing an available fix
+          # in the accepted-risk register is worse.
+          echo "pkg_refresh=$(date -u +%Y-%m-%d)-${PKG_REFRESH_SERIAL}" >> "$GITHUB_OUTPUT"
 
           is_tag=false
           is_pr=false
