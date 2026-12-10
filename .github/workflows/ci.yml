@@ -70,7 +70,7 @@ env:
   # day, for a distro fix published after that day's layer was written. Any new
   # value works; the date in front of it is what keeps the ordinary cadence
   # daily. Normally untouched -- see the `pkg_refresh` comment in `prepare`.
-  PKG_REFRESH_SERIAL: pg-17.12
+  PKG_REFRESH_SERIAL: glibc-deb13u6
 
   # Third-party images, pulled from our GHCR mirror rather than Docker Hub,
   # whose anonymous pull limit is shared across GitHub runners and turned four
