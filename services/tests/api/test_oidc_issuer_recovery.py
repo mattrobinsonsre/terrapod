@@ -156,7 +156,13 @@ class TestAnUnusableOperatorSuppliedKeyFailsSTARTUP:
     routes answer 503 and the only evidence is one line in the startup log.
     """
 
-    def _pem(self, *, bits=2048, exponent=65537):
+    # bits defaults to the CURRENT floor, not a literal 2048: three tests here
+    # take the default, and one of them passes exponent=3 expecting to reach the
+    # exponent branch -- which it only does if the size clears the floor first,
+    # since `load_private_key` checks size before exponent. At 2048 against the
+    # 4096 floor (#2788) all three failed, one of them silently asserting nothing
+    # about its own subject.
+    def _pem(self, *, bits=4096, exponent=65537):
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric import rsa
 
@@ -179,9 +185,9 @@ class TestAnUnusableOperatorSuppliedKeyFailsSTARTUP:
         with patch.object(oidc_signing, "_configured_key_pem", return_value=self._pem()):
             oidc_signing.validate_configured_signing_key()
 
-    def test_a_key_under_2048_bits_raises(self):
+    def test_a_key_under_the_floor_raises(self):
         with patch.object(oidc_signing, "_configured_key_pem", return_value=self._pem(bits=1024)):
-            with pytest.raises(ValueError, match="at least 2048 bits"):
+            with pytest.raises(ValueError, match="at least 4096 bits"):
                 oidc_signing.validate_configured_signing_key()
 
     def test_an_unreadable_pem_raises(self):
