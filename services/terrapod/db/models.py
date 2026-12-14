@@ -2843,6 +2843,14 @@ class PRSession(Base):
     # which never asks the provider why the PR left it.
     merge_commit_sha: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
+    # Last auto-merge evaluation outcome and human-readable reason for the
+    # current head SHA (#2760). Shown in the PR status comment so a provider
+    # rejection (e.g. 403/405), provider error, or unmet workspace gate is
+    # visible on the pull request rather than only in API logs. Cleared when
+    # the head SHA advances or the PR merges.
+    auto_merge_outcome: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    auto_merge_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now_utc, nullable=False
     )

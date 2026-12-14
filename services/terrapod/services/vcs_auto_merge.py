@@ -257,6 +257,12 @@ async def handle_vcs_apply_completed(payload: dict[str, Any]) -> None:
         for w in affected:
             run = run_at_head(w)
             if not _meets_required_state(w, run):
+                status_label = run.status if run else "no run at head"
+                gate_reason = f"waiting on {w.name} ({status_label})"
+                sess.auto_merge_outcome = "gate_not_met"
+                sess.auto_merge_reason = gate_reason
+                await db.commit()
+                await _refresh_status_comment(sess, f"gate:{w.name}:{status_label}")
                 logger.info(
                     "auto_merge gate not met",
                     workspace=w.name,
@@ -275,6 +281,28 @@ async def handle_vcs_apply_completed(payload: dict[str, Any]) -> None:
         strategy = next((w.auto_merge_strategy for w in affected if w.auto_merge), "merge")
         await _execute_merge(conn, sess, strategy)
         await db.commit()
+        await _refresh_status_comment(sess, f"outcome:{sess.auto_merge_outcome}")
+
+
+def _one_line(text: str | None) -> str:
+    """Collapse whitespace/newlines so a provider message renders cleanly on one line."""
+    return " ".join((text or "").split())
+
+
+async def _refresh_status_comment(sess: PRSession, tag: str) -> None:
+    """Best-effort enqueue of the PR status comment refresh after auto-merge evaluation."""
+    try:
+        await enqueue_trigger(
+            "vcs_status_comment_update",
+            {"session_id": str(sess.id)},
+            dedup_key=f"vcs_status:{sess.id}:auto_merge:{sess.head_sha}:{tag}",
+        )
+    except Exception as e:
+        logger.warning(
+            "auto_merge: failed to enqueue status comment refresh",
+            pr_number=sess.pr_number,
+            error=repr(e),
+        )
 
 
 async def _execute_merge(conn: VCSConnection, sess: PRSession, strategy: str) -> None:
@@ -285,11 +313,15 @@ async def _execute_merge(conn: VCSConnection, sess: PRSession, strategy: str) ->
     elif conn.provider == "gitlab":
         merge_fn = gitlab_service.merge_pull_request
     else:
+        sess.auto_merge_outcome = "not_merged"
+        sess.auto_merge_reason = f"unsupported VCS provider ({conn.provider})"
         logger.warning("auto_merge: unknown provider", provider=conn.provider)
         return
     try:
         result = await merge_fn(conn, owner, repo, sess.pr_number, strategy)
     except Exception as e:
+        sess.auto_merge_outcome = "not_merged"
+        sess.auto_merge_reason = _one_line(str(e)) or type(e).__name__
         logger.warning(
             "auto_merge: provider call raised",
             pr_number=sess.pr_number,
@@ -298,6 +330,8 @@ async def _execute_merge(conn: VCSConnection, sess: PRSession, strategy: str) ->
         return
     if result.merged:
         sess.state = "merged"
+        sess.auto_merge_outcome = "merged"
+        sess.auto_merge_reason = None
         logger.info(
             "auto_merge: PR merged",
             pr_number=sess.pr_number,
@@ -305,6 +339,8 @@ async def _execute_merge(conn: VCSConnection, sess: PRSession, strategy: str) ->
             strategy=strategy,
         )
     else:
+        sess.auto_merge_outcome = "not_merged"
+        sess.auto_merge_reason = _one_line(result.error_reason) or "merge rejected by VCS provider"
         logger.info(
             "auto_merge: provider rejected",
             pr_number=sess.pr_number,

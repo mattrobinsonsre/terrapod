@@ -732,7 +732,32 @@ def _overridable(row: _Row) -> bool:
     )
 
 
-def render_comment(rows: list[_Row], gates: list[str] | None = None) -> str:
+def _auto_merge_line(sess: PRSession) -> str | None:
+    """Render the PR session's last non-merged auto-merge outcome (#2760).
+
+    Shown in the status comment so a failed provider merge (e.g. 403/405),
+    provider error, or unmet workspace gate is visible on the pull request
+    without checking API pod logs. Returns None when auto-merge has not run or
+    succeeded.
+    """
+    outcome = getattr(sess, "auto_merge_outcome", None)
+    reason = _escape(getattr(sess, "auto_merge_reason", None) or "")
+    if outcome == "not_merged":
+        if reason:
+            return f"auto-merge: not merged — {reason}"
+        return "auto-merge: not merged"
+    if outcome == "gate_not_met":
+        if reason:
+            return f"auto-merge: waiting — {reason}"
+        return "auto-merge: waiting on remaining workspaces"
+    return None
+
+
+def render_comment(
+    rows: list[_Row],
+    gates: list[str] | None = None,
+    auto_merge_status: str | None = None,
+) -> str:
     """Render the Markdown status-comment body.
 
     Mode-aware rows: apply_then_merge workspaces show 'not applied' /
@@ -740,11 +765,16 @@ def render_comment(rows: list[_Row], gates: list[str] | None = None) -> str:
     in the apply column because they don't apply pre-merge by design.
 
     `gates` is the Gates block (`vcs_aggregate_status.render_gates`), placed after
-    the table; None leaves it out.
+    the table; None leaves it out. `auto_merge_status` is the PR-level auto-merge
+    note (`_auto_merge_line`), placed before the timestamp footer when present.
     """
     if not rows:
         empty = f"{_COMMENT_MARKER}\n\n{_HEADING}\n\n_No Terrapod workspaces affected by this PR._"
-        return empty + ("\n\n" + "\n".join(gates) if gates else "")
+        if gates:
+            empty += "\n\n" + "\n".join(gates)
+        if auto_merge_status:
+            empty += f"\n\n{auto_merge_status}"
+        return empty
 
     # No Mode column: `merge_then_apply` is internal vocabulary, and the Apply
     # cell already states the same fact in a reviewer's language ("will apply
@@ -818,6 +848,8 @@ def render_comment(rows: list[_Row], gates: list[str] | None = None) -> str:
             "or `terrapod apply -W <workspace>` for one at a time."
         )
         tail += ["", hint]
+    if auto_merge_status:
+        tail += ["", auto_merge_status]
     # Staleness signal, in the format `vcs_status_dispatcher` already uses on
     # its sibling comment. It carries more weight here: this comment is edited
     # as three separate runner uploads land, and every refresh is best-effort
@@ -1475,7 +1507,11 @@ async def handle_vcs_status_comment_update(payload: dict[str, Any]) -> None:
             return
         gates_cache: dict = {}
         rows = await _collect_rows(db, sess, gates_cache)
-        body = render_comment(rows, await _gates_for(db, sess, conn, gates_cache))
+        body = render_comment(
+            rows,
+            await _gates_for(db, sess, conn, gates_cache),
+            auto_merge_status=_auto_merge_line(sess),
+        )
         comment_id = await _post_or_update(
             conn, sess.repo, sess.pr_number, body, recorded_id=sess.status_comment_id
         )
