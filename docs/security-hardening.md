@@ -321,8 +321,9 @@ only signing with it after `key_propagation_seconds`, because a cloud cannot ver
 signed by a key it has not fetched yet. That is the path to prefer unless you have a reason
 not to; there is no weak derived fallback here, so leaving it unset costs you nothing.
 
-To supply your own — an RSA private key in PKCS8 PEM form, **at least 2048 bits, with public
-exponent 65537**. Anything else is refused by name and **the API does not start**: an Ed25519 or
+To supply your own — an RSA private key in PKCS8 PEM form, **at least 4096 bits, with public
+exponent 65537**. The floor was 2048 before 2.0 and was raised there (#2788), so a key you
+supplied under 1.x is refused until you replace it — see `docs/upgrading-to-2.0.md`. Anything else is refused by name and **the API does not start**: an Ed25519 or
 EC key because workload identity federation does not accept EdDSA at every cloud, and an
 undersized or odd-exponent RSA key because it would produce a JWKS every cloud verifies happily
 while the weakness stayed invisible. A failed start is deliberate here — the key comes from a
@@ -330,7 +331,7 @@ Secret, so no retry can fix it, and the alternative is a pod that reports Ready 
 both issuer routes answer 503:
 
 ```zsh
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out oidc.pem
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out oidc.pem
 kubectl -n terrapod create secret generic terrapod-oidc-signing \
   --from-file=oidc_signing_key=oidc.pem
 ```

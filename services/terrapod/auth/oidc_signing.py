@@ -63,9 +63,23 @@ logger = structlog.get_logger(__name__)
 #: — two different singletons must not queue behind each other.
 _OIDC_KEY_WRITE_ADVISORY_LOCK = 776699001133
 
-#: 2048 is the floor every cloud accepts and the size every cloud's docs use.
-#: 4096 buys nothing here: the token lives minutes and the key rotates.
-_RSA_KEY_SIZE = 2048
+#: 4096, raised from 2048 at 2.0 (#2788). This supersedes the reasoning that
+#: stood here -- "4096 buys nothing here: the token lives minutes and the key
+#: rotates" -- which is true of the TOKEN and not of the KEY. A token lives
+#: minutes; the key that signs it lives a rotation period with its public half
+#: PUBLISHED for anyone to fetch, so what matters is the cost of factoring that
+#: published modulus, not the lifetime of anything it signed.
+#:
+#: Raising the floor refuses a 2048-bit key an operator supplied under the old
+#: contract, which is why it could only land at a major.
+#:
+#: Note what this does NOT buy: resistance to a quantum adversary. Shor factors
+#: 2048 and 4096 alike, so this is classical margin only. Post-quantum is not
+#: available to this key at all -- ML-DSA-44/65/87 are registered JOSE algs, but
+#: AWS enumerates exactly RS256/384/512 and ES256/384/512 for an OIDC provider,
+#: so the issuer is pinned to what the relying party accepts. Unlike the listener
+#: CA (#2602), where both ends are ours and the choice is free.
+_RSA_KEY_SIZE = 4096
 
 _RSA_PUBLIC_EXPONENT = 65537
 
@@ -120,10 +134,9 @@ _prepared_keys: dict[str, object] = {}
 
 
 def generate_private_key() -> rsa.RSAPrivateKey:
-    # 2048 is the floor _RSA_KEY_SIZE enforces on a supplied key too, so raising
-    # it refuses one an operator already supplied -- the decision is #2788, not
-    # this line. Every cloud's workload identity federation accepts RSA 2048.
-    # nosemgrep: python.cryptography.security.insufficient-rsa-key-size.insufficient-rsa-key-size
+    # No `nosemgrep` here any more: at 4096 the insufficient-rsa-key-size rule
+    # does not fire, so a directive would suppress nothing while shadowing a
+    # future drop below the threshold.
     return rsa.generate_private_key(public_exponent=_RSA_PUBLIC_EXPONENT, key_size=_RSA_KEY_SIZE)
 
 
@@ -143,12 +156,13 @@ def load_private_key(pem: str) -> rsa.RSAPrivateKey:
 
     * **Not RSA.** EdDSA and EC are not accepted by every cloud's workload
       identity federation, so Terrapod does not offer them.
-    * **Under 2048 bits.** A 1024-bit RSA key is not considered safe for a signing
-      key with a published trust root, and nothing downstream would complain: the
-      JWKS is well-formed, every cloud verifies happily, and the weakness is
-      invisible until someone factors it. 2048 is the floor NIST sets and what
-      `generate_private_key` produces, so this refuses only a key an operator
-      supplied.
+    * **Under 4096 bits.** A weak RSA key with a published trust root draws no
+      complaint from anything downstream: the JWKS is well-formed, every cloud
+      verifies happily, and the weakness is invisible until someone factors it.
+      The floor matches what `generate_private_key` produces, so it refuses only
+      a key an operator supplied -- and since 2.0 raised it from 2048 (#2788), a
+      key supplied under the old contract is refused at startup and must be
+      replaced. `docs/upgrading-to-2.0.md` carries the operator-facing note.
     * **Exponent other than 65537.** Small exponents (3, 17) have a history of
       padding-oracle and Bleichenbacher-adjacent trouble with RSA signatures, and
       there is no reason for an issuer key to use one.
@@ -694,9 +708,11 @@ async def rotate_signing_key(db: AsyncSession) -> SigningKey:
     # interleave with a second rotation reading the same rows.
     await db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _OIDC_KEY_WRITE_ADVISORY_LOCK})
 
-    # RSA-2048 keygen is hundreds of milliseconds and highly variable, and this
-    # runs inside an `async def` route handler -- rule 13. Admin-only so the
-    # frequency is low, but it is exactly the CPU work that rule names.
+    # RSA-4096 keygen is around a second and highly variable (measured: 0.26s to
+    # 1.57s, median 1.12s), and this runs inside an `async def` route handler --
+    # rule 13. Admin-only so the frequency is low, but it is exactly the CPU work
+    # that rule names, and the 2.0 move from 2048 made it an order of magnitude
+    # more so: at 2048 the median was 0.09s.
     key = await asyncio.to_thread(generate_private_key)
     kid = compute_kid(key)
     row = OIDCSigningKey(

@@ -25,8 +25,13 @@ def _reset():
     oidc_signing._reset_for_tests()
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def key():
+    """Session-scoped deliberately. The 2.0 move to a 4096-bit key (#2788) made
+    keygen ~1.1s against 0.09s at 2048, and 59 tests take this fixture -- function
+    scope took this file from 7.9s to 40.2s on its own. An RSA key object is
+    immutable and no test here mutates it, so one key for the session is safe.
+    Anything that needs a DISTINCT key generates its own inline."""
     return oidc_signing.generate_private_key()
 
 
@@ -112,10 +117,21 @@ class TestLoading:
         with pytest.raises(ValueError, match="must be RSA"):
             oidc_signing.load_private_key(pem)
 
-    def test_the_generated_key_is_at_least_2048_bits(self, key):
-        """Below 2048 is refused outright by the clouds."""
+    def test_the_generated_key_is_exactly_the_declared_size(self, key):
+        """Two equalities rather than a `>=` floor, which is what the floor gate
+        asks for and is also stronger here.
+
+        The first is DERIVED: the generated size is the very constant the validator
+        enforces on a supplied key, so generation and the floor cannot drift apart.
+        The second pins the constant itself, so raising it is a deliberate act that
+        updates this line -- the same discipline as a snapshot regen.
+
+        A floor would have been the wrong assertion anyway: that a LARGER supplied
+        key is accepted is a different property, and
+        `test_a_stronger_than_required_key_is_accepted` is where it belongs."""
         assert isinstance(key, rsa.RSAPrivateKey)
-        assert key.key_size >= 2048
+        assert key.key_size == oidc_signing._RSA_KEY_SIZE
+        assert oidc_signing._RSA_KEY_SIZE == 4096
 
     def test_an_operator_supplied_key_under_2048_bits_is_refused(self):
         """Nothing downstream would complain about a 1024-bit key.
@@ -123,33 +139,39 @@ class TestLoading:
         The JWKS is well-formed, every cloud verifies happily, and the weakness
         is invisible until someone factors it -- which is exactly why this has
         to be refused at the door rather than reported anywhere later. Only an
-        operator-supplied key can be this small; ours is 2048 by construction.
+        operator-supplied key can be this small; ours is 4096 by construction.
         """
         # A deliberately weak key, generated so the validator can be seen to
         # refuse it. It signs nothing and leaves no test.
         # nosemgrep: python.cryptography.security.insufficient-rsa-key-size.insufficient-rsa-key-size
         weak = rsa.generate_private_key(public_exponent=65537, key_size=1024)
-        with pytest.raises(ValueError, match="at least 2048 bits"):
+        with pytest.raises(ValueError, match="at least 4096 bits"):
             oidc_signing.load_private_key(oidc_signing.serialize_private_key(weak))
 
     def test_an_operator_supplied_key_with_a_small_exponent_is_refused(self):
         """Exponent 3 has a history of trouble with RSA signature padding, and
         no issuer key needs one. Refused by value rather than by a floor,
         because 65537 is the only exponent in use."""
-        # Exponent 3 is the subject here; the size is incidental and the key is
-        # refused by the validator this test drives. Floor raised to 3072 (#2788).
-        # nosemgrep: python.cryptography.security.insufficient-rsa-key-size.insufficient-rsa-key-size
-        odd = rsa.generate_private_key(public_exponent=3, key_size=2048)
+        # The size must CLEAR the floor, or `load_private_key` refuses on size
+        # before it ever reaches the exponent branch and this asserts nothing about
+        # the exponent. At 2048 against the 4096 floor it failed exactly that way.
+        # No nosemgrep needed: 4096 does not trip insufficient-rsa-key-size.
+        odd = rsa.generate_private_key(public_exponent=3, key_size=4096)
         with pytest.raises(ValueError, match="public exponent 65537"):
             oidc_signing.load_private_key(oidc_signing.serialize_private_key(odd))
 
     def test_a_stronger_than_required_key_is_accepted(self):
-        """The 2048 rule is a floor, not an equality. An operator who wants 4096
-        is not doing anything wrong, and a check written as `!= 2048` would
-        refuse them -- so pin the direction."""
-        strong = rsa.generate_private_key(public_exponent=65537, key_size=4096)
+        """The rule is a floor, not an equality. An operator who wants more than
+        we generate is not doing anything wrong, and a check written as
+        `!= _RSA_KEY_SIZE` would refuse them -- so pin the direction.
+
+        5120 rather than 6144 or 8192: any size above the floor proves the
+        direction, and RSA keygen cost climbs steeply and variably with it --
+        measured 8192 at 6.1s and 6144 at 1.5-3.9s against 5120 at 0.6-2.6s. Not
+        worth more than that to assert a comparison operator."""
+        strong = rsa.generate_private_key(public_exponent=65537, key_size=5120)
         loaded = oidc_signing.load_private_key(oidc_signing.serialize_private_key(strong))
-        assert loaded.key_size == 4096
+        assert loaded.key_size == 5120
 
 
 class TestSigning:
@@ -383,7 +405,7 @@ class TestTheOverlappingSuppliedKey:
             with pytest.raises(ValueError) as exc:
                 oidc_signing.validate_configured_signing_key()
         assert "signing_key_pem_next" in str(exc.value)
-        assert "at least 2048 bits" in str(exc.value)
+        assert "at least 4096 bits" in str(exc.value)
 
     def test_rotation_is_still_refused(self, key):
         """Staging is the operator's, so rotation stays theirs. The endpoint must
