@@ -115,6 +115,10 @@ func ecdsaSigner(t *testing.T) ssh.Signer {
 // rsaSigner is generated once for the whole package. 2048-bit RSA generation is
 // the one slow thing in this file, and several tests need the same key.
 var rsaSigner = sync.OnceValues(func() (ssh.Signer, error) {
+	// The registry raised this rule's floor to 3072 bits in a post-quantum
+	// sweep. This key exists so the scanner has a host key to read; 3072
+	// generation is slower, and the comment above says that is the cost here.
+	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_rsa_key.use-of-weak-rsa-key
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		return nil, err
