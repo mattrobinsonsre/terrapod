@@ -69,7 +69,7 @@ redis = ">=7.4,<9.0"
 # Auth
 authlib = "^1.4.0"
 python3-saml = "^1.16.0"
-cryptography = ">=50.0.0,<51.0.0"
+cryptography = ">=50.0.0,<52.0.0"
 zxcvbn = "^4.4.28"
 python-multipart = ">=0.0.26,<0.0.35"
 # Kubernetes (runner listener)
