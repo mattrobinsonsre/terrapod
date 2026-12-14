@@ -37,6 +37,9 @@ _NS = (
 
 def make_idp_keypair() -> tuple[str, str]:
     """A throwaway RSA key + self-signed cert standing in for the IDP's."""
+    # The registry raised this rule's floor to 3072 bits in a post-quantum
+    # sweep. A throwaway test key signs nothing real and outlives no test.
+    # nosemgrep: python.cryptography.security.insufficient-rsa-key-size.insufficient-rsa-key-size
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "test-idp")])
     now = datetime.datetime.now(datetime.UTC)
