@@ -22,7 +22,14 @@
 # test can capture it the way `git_auth` captures a real host's;
 # `authorized_keys` is mounted, never committed, because a private key in a
 # public repository is a secret-scanner finding whatever its intended lifetime.
-FROM debian:trixie-slim
+# Overridable so CI can pull it from our GHCR mirror instead of Docker Hub, whose
+# anonymous pull limit is shared across runners (#1186). The default is the
+# upstream reference, so a local build needs no mirror access -- the same
+# consumption-is-opt-in form the five shipped images use. Both gates that build
+# this run on every pull request, so without the override they were two bare
+# Docker Hub pulls per run (#2802).
+ARG BASE_IMAGE=debian:trixie-slim
+FROM ${BASE_IMAGE}
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openssh-server git \

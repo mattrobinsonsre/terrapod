@@ -64,7 +64,9 @@ cp "$WORK/id.pub" "$WORK/akeys/target"
 chmod 0755 "$WORK" "$WORK/akeys"
 chmod 0644 "$WORK/id" "$WORK/id.pub" "$WORK/akeys/target"
 
-docker build -q -t terrapod-ssh-target:gate -f docker/Dockerfile.ssh-target docker/ >/dev/null
+docker build -q -t terrapod-ssh-target:gate \
+  --build-arg BASE_IMAGE="${DEBIAN_BASE_IMAGE:-debian:trixie-slim}" \
+  -f docker/Dockerfile.ssh-target docker/ >/dev/null
 docker network create "$NET" >/dev/null
 docker run -d --name "$TARGET" --network "$NET" \
   -v "$WORK/akeys:/etc/ssh/authorized_keys.d:ro" \

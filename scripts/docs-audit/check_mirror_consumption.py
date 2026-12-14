@@ -61,6 +61,34 @@ ROOT = HERE.parents[1]
 IMAGE_LIST = Path(".github/mirror-images.txt")
 WORKFLOW_DIR = Path(".github/workflows")
 
+#: Shell scripts that CI jobs run. A `docker run` in a SCRIPT bypassed this gate
+#: entirely until #2802: the subject was workflow files alone, while several CI
+#: jobs do their real work in `scripts/`, so three bare `alpine:3.21` pulls sat in
+#: `git-source-gate.sh` -- on a job that runs every PR -- unchecked.
+#:
+#: Widening the FILE scope creates no false positives for a test payload, because
+#: the SUBJECT is still derived from `mirror-images.txt`: a script may reference
+#: any image it likes, and only an image we have chosen to mirror is held to
+#: being read through the mirror. `airgap-gate.sh`'s `alpine:3.20` and
+#: `node:22-alpine` are deliberately arbitrary probe payloads and are not in the
+#: list, so they stay out of scope by that derivation rather than by an exemption.
+#:
+#: `*.sh` ONLY, and the reason is this file: the Python gates under `scripts/`
+#: reference mirrored images as their own self-test fixtures, so a `*.py` glob
+#: would read this gate's own fixtures as pulls. The `Tiltfile` carries a bare
+#: `python:3.14-slim` and is NOT globbed either -- it is the local dev stack, so
+#: there is no CI override to set and the rate limit is the developer's own.
+#: Both are boundaries rather than oversights; widening to either needs a rule
+#: that tells a fixture from a pull, which this gate does not have.
+SCRIPT_DIR = Path("scripts")
+
+#: The Dockerfiles, which were a THIRD blind spot until #2802. #2801 moved the two
+#: target fixtures onto `debian:trixie-slim` with a bare `FROM`, and both gates
+#: that build them run on every pull request -- so that migration introduced two
+#: unmirrored pulls per run, and nothing could see them: a `FROM` is in neither a
+#: workflow nor a script.
+DOCKERFILE_DIR = Path("docker")
+
 #: The mirror namespace `mirror-images.yml` publishes into.
 MIRROR_PREFIX = "ghcr.io/mattrobinsonsre/mirror/"
 
@@ -75,6 +103,14 @@ MIN_REFERENCES = 20
 #: preceding the match, so it is the default OF this expansion rather than some
 #: earlier one on the same line.
 OPT_IN_DEFAULT = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*:-$")
+
+#: Docker's equivalent of the same opt-in: `ARG BASE_IMAGE=<upstream>` is a default
+#: a `--build-arg` overrides, exactly as `${VAR:-<upstream>}` is one the
+#: environment overrides. Measured before adding the Dockerfile scope: all seven
+#: Dockerfiles referencing a mirrored image do so through this form, so without
+#: this rule the widening would flag seven CORRECT files -- and a gate that is
+#: wrong about correct code is one people learn to regenerate without reading.
+ARG_DEFAULT = re.compile(r"^\s*ARG\s+[A-Za-z_][A-Za-z0-9_]*=$")
 
 #: The images the fixtures below are written against. Deliberately fixed rather
 #: than read from `mirror-images.txt`: a fixture whose subject moves when the list
@@ -123,6 +159,25 @@ SELF_TEST: list[tuple[str, int, list[str]]] = [
         1,
         ["semgrep/semgrep:1.117"],
     ),
+    # SHELL-SHAPED, for the scope #2802 added. The verdict logic is per-LINE and
+    # format-agnostic, so these pass or fail for the same reasons as the YAML ones
+    # above -- but a fixture that is only ever YAML would keep holding if the
+    # script glob were dropped, and the floor cannot tell the difference because
+    # the workflow references alone clear it.
+    ('  docker run --rm --entrypoint sh "${NODE_IMAGE:-node:24-alpine}" \\', 1, []),
+    ("docker run --rm --entrypoint sh node:24-alpine \\", 1, ["node:24-alpine"]),
+    ('surface "npm" "${NODE_IMAGE:-node:24-alpine}" "', 1, []),
+    ('surface "npm" node:24-alpine "', 1, ["node:24-alpine"]),
+    # DOCKERFILE-SHAPED, for the scope #2802 added last. `ARG NAME=<upstream>` is
+    # docker's defaulted override and must pass; a bare `FROM` must not.
+    ("ARG BASE_IMAGE=node:24-alpine", 1, []),
+    ("FROM node:24-alpine", 1, ["node:24-alpine"]),
+    # The anchoring again: an ARG whose value is some OTHER image must not excuse a
+    # bare reference later on the same line.
+    ("ARG OTHER=x node:24-alpine", 1, ["node:24-alpine"]),
+    # A shell comment explaining the mirroring must not read as a pull, exactly as
+    # the YAML one below does not.
+    ("# node:24-alpine is mirrored; this names it to say why", 0, []),
     # Two references on one line are two verdicts, not one.
     (
         "      run: docker run node:24-alpine && docker run semgrep/semgrep:1.117",
@@ -140,11 +195,15 @@ SELF_TEST: list[tuple[str, int, list[str]]] = [
 
 
 def line_verdict(line: str, images: Sequence[str]) -> tuple[int, list[str]]:
-    """One workflow line: how many references it carries, and which bypass.
+    """One line of any source: how many references it carries, and which bypass.
 
-    The scan below calls this for every line of every workflow, so the fixtures
-    in `SELF_TEST` exercise the same code the real run does rather than a
-    restatement of it.
+    The scan below calls this for every line of every workflow, script and
+    Dockerfile, so the fixtures in `SELF_TEST` exercise the same code the real run
+    does rather than a restatement of it. The verdict is per-line and
+    format-agnostic, which is what let the scope widen in #2802 without the rules
+    changing -- apart from `ARG_DEFAULT`, which is docker's own spelling of the
+    same opt-in and had to be added for the Dockerfile scope to be correct about
+    the seven files that already follow the convention.
     """
     if line.lstrip().startswith("#"):
         return 0, []
@@ -157,6 +216,8 @@ def line_verdict(line: str, images: Sequence[str]) -> tuple[int, list[str]]:
             if before.endswith(MIRROR_PREFIX):
                 continue
             if OPT_IN_DEFAULT.search(before):
+                continue
+            if ARG_DEFAULT.search(before):
                 continue
             bypassing.append(image)
     return examined, bypassing
@@ -255,10 +316,31 @@ def main() -> int:
         print(f"FAIL — no workflow files under {WORKFLOW_DIR}")
         return 1
 
+    scripts = sorted((ROOT / SCRIPT_DIR).glob("*.sh"))
+    if not scripts:
+        print(f"FAIL — no shell scripts under {SCRIPT_DIR}")
+        return 1
+
+    dockerfiles = sorted((ROOT / DOCKERFILE_DIR).glob("Dockerfile.*"))
+    if not dockerfiles:
+        print(f"FAIL — no Dockerfiles under {DOCKERFILE_DIR}")
+        return 1
+
+    sources = workflows + scripts + dockerfiles
+
+    # Counted from `sources` rather than from the two globs, so the summary
+    # cannot claim work it did not do. Mutating `sources` back to `workflows`
+    # alone left the old message reporting "20 script(s)" while examining none of
+    # them -- a line that reports work it skipped is the same family as an absent
+    # signal reading as a passing one.
+    seen_workflows = [s for s in sources if s.suffix in (".yml", ".yaml")]
+    seen_scripts = [s for s in sources if s.suffix == ".sh"]
+    seen_dockerfiles = [s for s in sources if s.name.startswith("Dockerfile.")]
+
     examined = 0
     problems: list[str] = []
 
-    for path in workflows:
+    for path in sources:
         rel = path.relative_to(ROOT)
         for number, line in enumerate(path.read_text().splitlines(), start=1):
             here, bypassing = line_verdict(line, images)
@@ -273,13 +355,14 @@ def main() -> int:
     if examined < MIN_REFERENCES:
         print(
             f"FAIL — only {examined} reference(s) examined across "
-            f"{len(workflows)} workflow file(s), expected at least "
-            f"{MIN_REFERENCES}. The matcher has stopped matching."
+            f"{len(seen_workflows)} workflow file(s) and {len(seen_scripts)} "
+            f"script(s), expected at least {MIN_REFERENCES}. The matcher has stopped "
+            f"matching."
         )
         return 1
 
     if problems:
-        print(f"FAIL — {len(problems)} mirrored image(s) referenced upstream in {WORKFLOW_DIR}:\n")
+        print(f"FAIL — {len(problems)} mirrored image(s) referenced upstream:\n")
         for problem in problems:
             print(f"  {problem}")
         print(
@@ -292,7 +375,8 @@ def main() -> int:
 
     print(
         f"OK — {len(images)} mirrored image(s), {examined} reference(s) across "
-        f"{len(workflows)} workflow file(s), none bypassing the mirror; "
+        f"{len(seen_workflows)} workflow file(s), {len(seen_scripts)} script(s) and "
+        f"{len(seen_dockerfiles)} Dockerfile(s), none bypassing the mirror; "
         f"{len(SELF_TEST)} verdict fixture(s) and {len(FORM_SELF_TEST)} "
         f"flattening fixture(s) hold"
     )
