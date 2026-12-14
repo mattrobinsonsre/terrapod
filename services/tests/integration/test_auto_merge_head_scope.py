@@ -643,3 +643,20 @@ class TestAModuleImpactRunDoesNotDecideThisPullRequestsGate:
 
         merge.assert_awaited_once()
         assert _path(paths) == "head_scoped"
+
+
+class TestTheMergeIsPinnedToTheHeadTheGateEvaluated:
+    """#2805: a push after the gate is refused by the provider, not merged unplanned."""
+
+    @pytest.mark.parametrize("recorded", [True, False], ids=["head_scoped", "fallback"])
+    async def test_the_provider_is_given_the_session_head(self, app, monkeypatch, recorded):
+        w = await _world("kept")
+        await _applied(w["kept"], NEW)
+        if recorded:
+            await _record(w, NEW, {"kept": AFFECTED})
+
+        merge, paths = await _handle(monkeypatch, w, "kept")
+
+        merge.assert_awaited_once()
+        assert merge.await_args.kwargs["sha"] == NEW
+        assert _path(paths) == ("head_scoped" if recorded else "fallback")

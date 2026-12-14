@@ -768,3 +768,65 @@ class TestMergeRequestAuthor:
         req.return_value = self._mr(None)
 
         assert (await get_pull_request(_mock_conn(), "grp", "proj", 7)).author_user_id == ""
+
+
+class TestMergeIsPinnedToTheHead:
+    """#2805: the merge names the head the gate evaluated, so a later push is refused."""
+
+    @staticmethod
+    def _client(status, body):
+        resp = MagicMock()
+        resp.status_code = status
+        resp.headers = {}
+        resp.json = MagicMock(return_value=body)
+        resp.text = str(body)
+        client = AsyncMock()
+        client.__aenter__ = AsyncMock(return_value=client)
+        client.__aexit__ = AsyncMock(return_value=False)
+        client.put = AsyncMock(return_value=resp)
+        return client
+
+    async def _merge(self, client, strategy="merge", **kw):
+        from terrapod.services.gitlab_service import merge_pull_request
+
+        with (
+            patch("httpx.AsyncClient", return_value=client),
+            patch("terrapod.services.gitlab_service.vcs_rate_limit.record", new=AsyncMock()),
+        ):
+            return await merge_pull_request(
+                _mock_conn(server_url="https://gitlab.example"), "grp", "proj", 7, strategy, **kw
+            )
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("strategy", "extra"),
+        [("merge", {}), ("squash", {"squash": True}), ("rebase", {})],
+        ids=["merge", "squash", "rebase"],
+    )
+    async def test_the_payload_carries_the_given_sha(self, strategy, extra):
+        client = self._client(200, {"state": "merged", "merge_commit_sha": "m" * 40})
+
+        await self._merge(client, strategy, sha="a" * 40)
+
+        assert client.put.await_args.args[0] == (
+            "https://gitlab.example/api/v4/projects/grp%2Fproj/merge_requests/7/merge"
+        )
+        assert client.put.await_args.kwargs["json"] == {**extra, "sha": "a" * 40}
+
+    @pytest.mark.asyncio
+    async def test_an_empty_sha_is_not_sent(self):
+        client = self._client(200, {"state": "merged", "merge_commit_sha": "m" * 40})
+
+        await self._merge(client, sha="")
+
+        assert "sha" not in client.put.await_args.kwargs["json"]
+
+    @pytest.mark.asyncio
+    async def test_a_moved_head_reads_as_not_merged_with_the_reason(self):
+        msg = "SHA does not match HEAD of source branch: " + "b" * 40
+        client = self._client(409, {"message": msg})
+
+        result = await self._merge(client, sha="a" * 40)
+
+        assert result.merged is False
+        assert result.error_reason == f"409: {msg}"

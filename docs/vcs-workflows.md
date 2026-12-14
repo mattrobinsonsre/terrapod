@@ -914,6 +914,8 @@ Which workspaces count depends on the poller's record of what the head affects:
 
 The API logs `auto_merge gate path` with `path=head_scoped` or `path=fallback` and the reason, then `auto_merge gate not met` naming the workspace that holds it. On the head-scoped path, `auto_merge: no opted-in workspace at the head` means the only workspaces with `auto_merge` on were dropped from the pull request.
 
+The merge is pinned to the head the gate evaluated: Terrapod sends that commit's SHA with the merge call, so a push that lands after the gate ran is refused by GitHub or GitLab with a `409` and read as not merged. The gate is evaluated again when an `apply_then_merge` run at the new head completes (a zero-change plan counts). If the new head has none, because it affects no workspace or only `merge_then_apply` ones, merge on the provider.
+
 Three consequences are worth knowing:
 
 - **A workspace applied at an earlier head and then dropped from the PR no longer blocks the merge.** Its applied change stays in the infrastructure while the pull request no longer contains it. That is what the aggregate statuses already report, and it is what a push that drops a change asks for, but nothing reverts the earlier apply.
