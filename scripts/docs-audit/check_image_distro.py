@@ -56,9 +56,20 @@ FOREIGN_PKG = ("apk", "yum", "dnf", "microdnf", "zypper", "apko")
 # presence after a base swap is silent rather than loud. See the docstring.
 BUSYBOX_USER = ("addgroup", "adduser")
 
-# Floors. Both must bind: see the mutation notes at the bottom.
-MIN_TARGETS = 5
-MIN_APT = 5
+# No floors here, deliberately. A `>=` floor catches a matcher that stopped
+# matching and is structurally blind to the set GROWING -- which is the exact
+# defect class this gate exists to catch, so a sixth shipped image would pass a
+# floor in silence. Both counts are therefore EQUALITIES against a set derived
+# somewhere else:
+#
+#   - the shipped set is cross-checked against the release pipeline's own image
+#     list in ci.yml, an INDEPENDENT producer of the same fact. That catches a
+#     bake target with no release wiring, and a released image with no bake
+#     target, neither of which a count of either side alone can see;
+#   - every shipped Dockerfile must run apt-get, so the apt count is compared to
+#     the number of targets rather than to a constant.
+CI = REPO / ".github" / "workflows" / "ci.yml"
+_SHIPPED_LOOP = re.compile(r"for i(?:mage)? in ((?:terrapod-[a-z]+ ?)+);")
 
 _TARGET = re.compile(r'^target\s+"([A-Za-z0-9_-]+)"\s*\{', re.M)
 _DOCKERFILE = re.compile(r'^\s*dockerfile\s*=\s*"([^"]+)"', re.M)
@@ -86,6 +97,35 @@ def shipped_dockerfiles() -> dict[str, Path]:
         if m:
             out[name] = REPO / m.group(1)
     return out
+
+
+def released_images() -> set[str]:
+    """The shipped set as the RELEASE pipeline names it -- a second producer.
+
+    Every `for i in terrapod-a terrapod-b ...` loop in ci.yml must name the same
+    set, and that set must match the bake targets. Returns bare names (`api`,
+    `web`, ...) so each is comparable with a bake target name.
+    """
+    if not CI.is_file():
+        sys.exit(f"{CI} is missing -- teach this gate where the release list lives")
+    found = [
+        frozenset(n.removeprefix("terrapod-") for n in m.group(1).split())
+        for m in _SHIPPED_LOOP.finditer(CI.read_text())
+    ]
+    if not found:
+        sys.exit(
+            "no `for i in terrapod-...` loop found in ci.yml -- the release list "
+            "matcher has stopped matching, so the cross-check would compare "
+            "against nothing"
+        )
+    # The UNION, not an insistence that every loop agree. Measured: six loops
+    # legitimately name a three-image subset (api, web, migrations) because that
+    # is what the eval/e2e stack pulls -- it runs no runner and no listener. So
+    # "all loops agree" would fail on correct workflow, which is the shape that
+    # teaches people to regenerate a gate without reading it. The union still
+    # catches both real asymmetries: an image named in ci.yml with no bake
+    # target, and a bake target no loop ever names.
+    return set().union(*found)
 
 
 def inspect(path: Path) -> tuple[list[str], list[str], bool]:
@@ -128,11 +168,16 @@ def main() -> int:
     _self_test()
 
     targets = shipped_dockerfiles()
-    if len(targets) < MIN_TARGETS:
+    released = released_images()
+    if set(targets) != released:
+        only_bake = sorted(set(targets) - released)
+        only_ci = sorted(released - set(targets))
         sys.exit(
-            f"only {len(targets)} shipped target(s) found in {BAKE.name}; "
-            f"expected at least {MIN_TARGETS} -- the target matcher has "
-            f"probably stopped matching, so this gate would pass on nothing"
+            "the bake targets and the release pipeline's image list disagree"
+            + (f"; only in {BAKE.name}: {', '.join(only_bake)}" if only_bake else "")
+            + (f"; only in ci.yml: {', '.join(only_ci)}" if only_ci else "")
+            + ". One has gained an image the other has not, so neither is a "
+            "trustworthy list of what ships."
         )
 
     problems: list[str] = []
@@ -159,10 +204,10 @@ def main() -> int:
         if has_apt:
             apt_count += 1
 
-    if apt_count < MIN_APT:
+    if apt_count != len(targets):
         problems.append(
-            f"only {apt_count} shipped Dockerfile(s) run apt-get; expected at "
-            f"least {MIN_APT}. Either an image left the Debian family or the "
+            f"{apt_count} of {len(targets)} shipped Dockerfile(s) run apt-get; "
+            f"every one must. Either an image left the Debian family or the "
             f"apt-get matcher has stopped matching."
         )
 
@@ -173,9 +218,9 @@ def main() -> int:
         return 1
 
     print(
-        f"OK — {len(targets)} shipped image(s) on one Debian family; "
-        f"{apt_count} run apt-get, none runs a foreign package manager or the "
-        f"busybox user idiom; {7} fixture(s) hold"
+        f"OK — {len(targets)} shipped image(s), agreeing with ci.yml's release "
+        f"list, all on one Debian family; {apt_count} run apt-get, none runs a "
+        f"foreign package manager or the busybox user idiom; 7 fixture(s) hold"
     )
     return 0
 

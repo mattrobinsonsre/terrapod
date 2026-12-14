@@ -18,6 +18,15 @@
 #
 # Adding an image here is not enough on its own — wire the override at the call
 # site too, or the mirror copy sits unused.
+#
+# AND A NEW ENTRY CANNOT BE CONSUMED BY THE PULL REQUEST THAT ADDS IT. The push
+# steps below are gated `github.event_name != 'pull_request'`, so on a PR this
+# workflow only VALIDATES that the source tag exists upstream — it publishes
+# nothing. The mirror copy appears on the next scheduled run, or on a
+# `workflow_dispatch` against the branch, which is the way to unblock a PR that
+# needs its new base immediately. Nothing warns about the ordering: the mirror
+# check goes GREEN on the PR while the image is absent, and the failure surfaces
+# as `<dst>: not found` from the image build instead (#2790).
 
 # The Ansible execution-environment matrix (#2154) builds each ansible-core line
 # on the newest python that line declares, which spans 3.10 to 3.15. Mirrored for
