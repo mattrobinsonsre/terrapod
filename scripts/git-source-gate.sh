@@ -79,7 +79,9 @@ cp "$WORK/id.pub" "$WORK/akeys/git"
 chmod 0755 "$WORK" "$WORK/akeys"
 chmod 0644 "$WORK/id" "$WORK/id.pub" "$WORK/akeys/git"
 
-docker build -q -t terrapod-git-target:gate -f docker/Dockerfile.git-target docker/ >/dev/null
+docker build -q -t terrapod-git-target:gate \
+  --build-arg BASE_IMAGE="${DEBIAN_BASE_IMAGE:-debian:trixie-slim}" \
+  -f docker/Dockerfile.git-target docker/ >/dev/null
 docker network create "$NET" >/dev/null
 docker run -d --name "$TARGET" --network "$NET" \
   -v "$WORK/akeys:/etc/ssh/authorized_keys.d:ro" \

@@ -56,6 +56,12 @@ moby/buildkit:buildx-stable-1
 # the gate could not see.
 alpine:3.21
 
+# The base of the ssh and git target fixtures, which #2801 moved off Alpine. Both
+# gates that build them run on every pull request, so this was two bare Docker Hub
+# pulls per run until #2802 -- introduced by that migration and invisible to the
+# mirror gate, whose scope did not reach Dockerfiles.
+debian:trixie-slim
+
 # Not on Docker Hub — the source registry is part of the reference. The five
 # E2E shards each pull this, and at 0.91GB compressed that is the largest single
 # thing CI fetches. Playwright publishes no browser-specific variant (18,570

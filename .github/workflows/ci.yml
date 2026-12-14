@@ -102,6 +102,8 @@ env:
   # catches one read workflow files only. AIRGAP_PY_IMAGE is separate from
   # PY_IMAGE on purpose: that one is 3.14-slim and the air-gap client pins 3.12.
   ALPINE_IMAGE: ghcr.io/mattrobinsonsre/mirror/alpine:3.21
+  # Passed as --build-arg BASE_IMAGE by the ssh and git target gates.
+  DEBIAN_BASE_IMAGE: ghcr.io/mattrobinsonsre/mirror/debian:trixie-slim
   AIRGAP_PY_IMAGE: ghcr.io/mattrobinsonsre/mirror/python:3.12-slim
   PY_IMAGE: ghcr.io/mattrobinsonsre/mirror/python:3.14-slim
   SEMGREP_IMAGE: ghcr.io/mattrobinsonsre/mirror/semgrep-semgrep:1.117
