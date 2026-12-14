@@ -122,7 +122,10 @@ updates:
       # and ansible-inventory call emits a CryptographyDeprecationWarning whose
       # continuation line sits at column 2 -- which reaches the configure run's log
       # and breaks the host-tagged column alignment the stdout callback exists to
-      # produce (#2789; #2787 held, not closed).
+      # produce. #2787 was dependabot's own PR for this bump; adding THIS ignore
+      # is what closed it, with the message "no longer being updated by
+      # Dependabot, so this is no longer needed" -- which is not a resolution and
+      # must not be read as one. It was never merged.
       #
       # Measured in a clean venv, both directions: ansible-core 2.22.0 with
       # cryptography 50.0.2 gives 0 warnings; 2.22.0 or 2.22.1 with 51.0.1 gives 1.
@@ -133,10 +136,28 @@ updates:
       # Nothing weighs against waiting: pip-audit reports no known vulnerabilities
       # against 50.0.2. Version-scoped so 50.x patches still arrive.
       #
-      # EXIT: ansible drops the module-level import. Checkable in one call:
+      # EXIT: ansible drops the module-level import. Checkable in one call --
+      # non-zero means still blocked:
       #
       #   curl -s https://raw.githubusercontent.com/ansible/ansible/devel/lib/ansible/_internal/_ssh/_ssh_agent.py \
       #     | grep -c 'asymmetric.dsa import'
+      #
+      # When it returns 0: delete this entry AND the matching comment on the cap
+      # in services/pyproject.toml, widen the cap, take the bump. Worth re-running
+      # at each minor's platform-tool review, which is already where ansible-core
+      # is examined.
+      #
+      # IF CRYPTOGRAPHY 51 BECOMES URGENT BEFORE THEN -- an advisory against 50.x
+      # being the obvious trigger, and pip-audit reports none today -- the reserve
+      # plan is to filter the warning where Terrapod spawns ansible, via
+      # PYTHONWARNINGS on the runner's ansible environment and on the API's
+      # `ansible-inventory` call. Narrow and effective, and deliberately NOT done
+      # pre-emptively: it suppresses the whole CryptographyDeprecationWarning class
+      # for that process, including a future one worth seeing, and the warning
+      # reaching the log is the signal that this hold is still live. A third option
+      # -- teaching the callback to recognise and re-indent interpreter warnings --
+      # is the most faithful to what the feature is for and the most work, and
+      # would also cover the next library that warns at import time.
       - dependency-name: cryptography
         versions: [">=51"]
 
