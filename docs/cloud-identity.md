@@ -2005,13 +2005,17 @@ after a catalogue edit, and it only affects runs that were already planned.
 
 ## Key management and rotation
 
-Terrapod signs with **RS256 over a 2048-bit RSA key**. Not the listener CA's
-Ed25519: at least one major cloud does not accept EdDSA for workload identity
-federation, and a federation path that works on two clouds out of three is not
-worth the elegance.
+Terrapod signs with **RS256 over a 4096-bit RSA key** (2048 before 2.0 — see
+`docs/upgrading-to-2.0.md`). Not the listener CA's Ed25519: at least one major
+cloud does not accept EdDSA for workload identity federation, and a federation
+path that works on two clouds out of three is not worth the elegance. AWS
+enumerates exactly RS256/384/512 and ES256/384/512 for an OIDC provider, which is
+also why there is no post-quantum option here however much the issuer's own
+posture might prefer one: the relying party decides, unlike the listener CA where
+both ends are ours.
 
 A key is refused **by name, and the API refuses to start** unless it is RSA, at
-least 2048 bits, and uses public exponent 65537. Those rules apply to a key you
+least 4096 bits, and uses public exponent 65537. Those rules apply to a key you
 supply, since the one Terrapod generates satisfies them by construction. Refusing
 rather than warning is the point: a 1024-bit key produces a perfectly well-formed
 JWKS that every cloud verifies happily, so nothing downstream would ever complain

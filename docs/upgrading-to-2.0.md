@@ -211,6 +211,7 @@ first — most rows do not apply to most deployments.
 | [Grant `admin` / `audit` deliberately](#an-idp-group-can-no-longer-grant-admin-or-audit) — the entry's `SELECT` runs on your current release | your administrators get their role from an IdP group name | a bare group name stops granting a built-in role at the upgrade, and the grant is what you would need in order to put it back |
 | [Supply a CA bundle, or pin `ssl_mode: require`](#cloud-iam-database-auth-verifies-the-server-by-default) | `database.auth_mode` is one of the cloud-IAM modes **and** you have not set `database.ssl_mode` | the mode becomes `verify-full`, and verification needs CA material the system trust store may not carry — the API then cannot reach its database at all. **This is the one row whose own section does not frame it as a sequencing step**; it reads as a configuration note and has the blast radius of one |
 | [Rotate your static encryption KEK to generated material](#a-weak-supplied-secret-now-fails-startup-and-the-kek-has-a-remedy-now) | `encryption.enabled: true`, `encryption.provider: static`, and the key is a passphrase somebody typed | `require_strong_secrets` defaults **on** from 2.0 and the refusal happens at provider construction, so the pod does not start. You cannot fix it forward by editing the key: the KEK derives from it, so a new value leaves every wrapped DEK unreadable. The rotation tool ships in 2.0, so **run it from the 2.0 image before you point the deployment at it**, or set the flag false to buy time |
+| [Replace a supplied OIDC issuer signing key below 4096 bits](#the-oidc-issuer-signing-key-floor-rises-from-2048-to-4096-bits) | `auth.oidc_issuer.enabled: true` **and** you supply the key yourself through `api.oidcSigningKey.existingSecret` (or `nextExistingSecret`) | the floor rises from 2048 to 4096 and the refusal is at startup, so **the API does not start** — the same shape as the KEK row above. A key Terrapod generated for itself needs nothing. The staging path works on your current release: publish a 4096-bit key as `nextExistingSecret`, wait out `key_propagation_seconds` so the clouds refetch the JWKS, promote it to `existingSecret`, then upgrade |
 | [Upgrade every listener in every pool first, or set `require_listener_proof_of_possession: false`](#listeners-must-prove-they-hold-their-certificates-private-key) | you run server-side execution and a pool may still hold a pre-2.0 listener image | a listener that does not sign gets `401` on every call including the event stream, so **the pool goes quiet rather than noisy**: nothing connects, nothing claims a run, and no error says why |
 
 ### Before you upgrade, or something breaks quietly
@@ -621,6 +622,44 @@ condition to test before warming an ecosystem.
 
 If your code logged or displayed a "switched off" state from this field, that
 state no longer exists.
+
+### The OIDC issuer signing key floor rises from 2048 to 4096 bits
+
+`generate_private_key` produces a 4096-bit key from 2.0, and `load_private_key` refuses
+anything below that — so the floor applies to **a key you supplied**, not just to the one
+Terrapod generates (#2788).
+
+**Most deployments have nothing to do.** It fires only when the issuer is enabled *and* you
+supply the key. A key Terrapod generated for itself is already at the new size after its next
+rotation, and an existing generated key keeps working: the floor is checked when a supplied
+PEM is loaded, not against what is already in the table.
+
+> **If you supply a 2048-bit key, the API does not start.** The refusal is by name, at
+> startup, exactly as it already is for a non-RSA or odd-exponent key — a Secret is not
+> transient, so no retry can fix it.
+
+The remedy runs entirely on your current release, because 1.x already accepts a 4096-bit key
+and already has the staging mechanism:
+
+```zsh
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out oidc-next.pem
+kubectl -n terrapod create secret generic terrapod-oidc-signing-next \
+  --from-file=oidc_signing_key=oidc-next.pem
+```
+
+Point `api.oidcSigningKey.nextExistingSecret` at it, wait out `key_propagation_seconds` so
+the clouds refetch the JWKS, then promote it to `existingSecret` and clear the `next`. Then
+upgrade. Doing it in that order means no federated run ever presents a token signed by a key
+the clouds have not fetched.
+
+**Why 4096 rather than 3072**, since the usual recommendation is 3072: the key signs tokens a
+cloud exchanges for real credentials and its public half is published for anyone to fetch, so
+the margin is worth more here than the ~1s of keygen it costs once per key. **It is classical
+margin only.** Shor factors 2048 and 4096 alike, and a post-quantum signature is not available
+to this key at all — ML-DSA has registered JOSE algorithms, but AWS enumerates exactly
+RS256/384/512 and ES256/384/512 for an OIDC provider, so the issuer is pinned to what the
+relying party accepts. That is the opposite of the listener CA, where both ends are Terrapod's
+and the choice is ours to make.
 
 ### Cloud-identity minting is strict by default: `require_phase` and `require_assigned_pool`
 
