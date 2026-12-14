@@ -49,6 +49,13 @@ semgrep/semgrep:1.117
 localstack/localstack:4
 moby/buildkit:buildx-stable-1
 
+# A throwaway `sh` for file operations inside `scripts/git-source-gate.sh`, which
+# runs on every pull request. Mirrored because the gate that catches an unmirrored
+# reference read workflow files only until #2802, so these three pulls sat
+# unchecked -- the exact rate-limit exposure #1186 exists to prevent, in a place
+# the gate could not see.
+alpine:3.21
+
 # Not on Docker Hub — the source registry is part of the reference. The five
 # E2E shards each pull this, and at 0.91GB compressed that is the largest single
 # thing CI fetches. Playwright publishes no browser-specific variant (18,570

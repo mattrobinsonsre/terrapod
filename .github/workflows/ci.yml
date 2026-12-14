@@ -96,6 +96,13 @@ env:
   PLAYWRIGHT_IMAGE: ghcr.io/mattrobinsonsre/mirror/mcr.microsoft.com-playwright:v1.58.2-noble
   LOCALSTACK_IMAGE: ghcr.io/mattrobinsonsre/mirror/localstack-localstack:4
   HELM_IMAGE: ghcr.io/mattrobinsonsre/mirror/alpine-helm:3.17.2
+  # Read by scripts/git-source-gate.sh (a throwaway `sh` for file ops) and by
+  # scripts/airgap-gate.sh (the client image for its PyPI and Galaxy surfaces).
+  # Both sat on bare Docker Hub references until #2802, because the gate that
+  # catches one read workflow files only. AIRGAP_PY_IMAGE is separate from
+  # PY_IMAGE on purpose: that one is 3.14-slim and the air-gap client pins 3.12.
+  ALPINE_IMAGE: ghcr.io/mattrobinsonsre/mirror/alpine:3.21
+  AIRGAP_PY_IMAGE: ghcr.io/mattrobinsonsre/mirror/python:3.12-slim
   PY_IMAGE: ghcr.io/mattrobinsonsre/mirror/python:3.14-slim
   SEMGREP_IMAGE: ghcr.io/mattrobinsonsre/mirror/semgrep-semgrep:1.117
   BUILDKIT_IMAGE: ghcr.io/mattrobinsonsre/mirror/moby-buildkit:buildx-stable-1
@@ -4006,8 +4013,32 @@ jobs:
           # Best effort: if there is no unit to stop, the assertion below is
           # what enforces the property, so this must not fail the step.
           sudo systemctl disable --now nginx || echo "note: no systemd nginx unit to stop"
+          # A stray master the unit does not own survives `disable --now`, and the
+          # stop above is best-effort, so a FAILED stop is swallowed by its own
+          # `|| echo`. Targeted by exact name, and safe here because this step is
+          # about to start its own nginx: any other one is in the way by
+          # definition (#2799).
+          sudo pkill -x nginx 2>/dev/null \
+            && echo "note: killed a stray nginx the systemd unit did not own" || true
+          # ASSERT 443 IS FREE BEFORE BINDING IT, and name the holder when it is
+          # not. #2799 was five identical `bind() ... Address already in use`
+          # lines and nothing about the listener, so each occurrence cost a
+          # diagnosis from scratch -- and the one piece of evidence that looked
+          # like it ruled out the packaged nginx turned out to be an echoed script
+          # line that never ran. This moves the failure to the point of truth.
+          if sudo ss -lntp 2>/dev/null | grep -qE ':443[[:space:]]'; then
+            echo "FAIL: something already holds 443 before nginx starts:"
+            sudo ss -lntp | grep -E ':(80|443)[[:space:]]' || true
+            exit 1
+          fi
           sudo nginx -t -c /tmp/tls/nginx.conf
-          sudo nginx -c /tmp/tls/nginx.conf
+          # The same diagnostic on the bind itself, for a failure with another
+          # cause -- `(nothing)` is then itself the finding, because it says the
+          # bind failed for a reason that is not a competing listener.
+          sudo nginx -c /tmp/tls/nginx.conf || {
+            echo "--- nginx could not start; who holds 80/443 ---"
+            sudo ss -lntp | grep -E ':(80|443)[[:space:]]' || echo "(nothing)"
+            exit 1; }
           for i in $(seq 1 30); do
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://$host/login" || true)
             [ "$code" = "200" ] && break || sleep 2

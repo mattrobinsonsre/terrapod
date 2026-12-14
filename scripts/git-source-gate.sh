@@ -48,7 +48,7 @@ FAILURES=0
 # plain `rm` passes locally and fails in CI -- which is exactly how this gate
 # first went red. One producer, used by the trap and by row 5.
 rm_as_root() {
-  docker run --rm -v "$1:/t" --entrypoint sh alpine:3.21 \
+  docker run --rm -v "$1:/t" --entrypoint sh "${ALPINE_IMAGE:-alpine:3.21}" \
     -c 'rm -rf /t/..?* /t/.[!.]* /t/*' >/dev/null 2>&1 || true
 }
 
@@ -156,7 +156,7 @@ PYEOF
 # both containers are that uid (#1928 pinned the EE's). Widening the modes
 # instead would both diverge from production and make ssh refuse the key as
 # "UNPROTECTED PRIVATE KEY FILE".
-docker run --rm -v "$WORK:/w" --entrypoint sh alpine:3.21 \
+docker run --rm -v "$WORK:/w" --entrypoint sh "${ALPINE_IMAGE:-alpine:3.21}" \
   -c 'chown -R 1000:1000 /w/tp && chmod 0755 /w /w/tp' >/dev/null
 note "credential materialised and owned by uid 1000, modes left as the phase wrote them"
 
@@ -259,7 +259,7 @@ env = configure(
 )
 Path(git_dir, "gate-env").write_text("".join(f"{k}={v}\n" for k, v in sorted(env.items())))
 PYEOF
-docker run --rm -v "$WORK:/w" --entrypoint sh alpine:3.21 \
+docker run --rm -v "$WORK:/w" --entrypoint sh "${ALPINE_IMAGE:-alpine:3.21}" \
   -c 'chown -R 1000:1000 /w/tp && chmod 0755 /w /w/tp' >/dev/null
 ROLE_ENTRY="  - src: ssh://git@$TARGET/srv/role.git
     name: gaterole

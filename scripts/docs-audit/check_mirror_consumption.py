@@ -61,6 +61,27 @@ ROOT = HERE.parents[1]
 IMAGE_LIST = Path(".github/mirror-images.txt")
 WORKFLOW_DIR = Path(".github/workflows")
 
+#: Shell scripts that CI jobs run. A `docker run` in a SCRIPT bypassed this gate
+#: entirely until #2802: the subject was workflow files alone, while several CI
+#: jobs do their real work in `scripts/`, so three bare `alpine:3.21` pulls sat in
+#: `git-source-gate.sh` -- on a job that runs every PR -- unchecked.
+#:
+#: Widening the FILE scope creates no false positives for a test payload, because
+#: the SUBJECT is still derived from `mirror-images.txt`: a script may reference
+#: any image it likes, and only an image we have chosen to mirror is held to
+#: being read through the mirror. `airgap-gate.sh`'s `alpine:3.20` and
+#: `node:22-alpine` are deliberately arbitrary probe payloads and are not in the
+#: list, so they stay out of scope by that derivation rather than by an exemption.
+#:
+#: `*.sh` ONLY, and the reason is this file: the Python gates under `scripts/`
+#: reference mirrored images as their own self-test fixtures, so a `*.py` glob
+#: would read this gate's own fixtures as pulls. The `Tiltfile` carries a bare
+#: `python:3.14-slim` and is NOT globbed either -- it is the local dev stack, so
+#: there is no CI override to set and the rate limit is the developer's own.
+#: Both are boundaries rather than oversights; widening to either needs a rule
+#: that tells a fixture from a pull, which this gate does not have.
+SCRIPT_DIR = Path("scripts")
+
 #: The mirror namespace `mirror-images.yml` publishes into.
 MIRROR_PREFIX = "ghcr.io/mattrobinsonsre/mirror/"
 
@@ -123,6 +144,18 @@ SELF_TEST: list[tuple[str, int, list[str]]] = [
         1,
         ["semgrep/semgrep:1.117"],
     ),
+    # SHELL-SHAPED, for the scope #2802 added. The verdict logic is per-LINE and
+    # format-agnostic, so these pass or fail for the same reasons as the YAML ones
+    # above -- but a fixture that is only ever YAML would keep holding if the
+    # script glob were dropped, and the floor cannot tell the difference because
+    # the workflow references alone clear it.
+    ('  docker run --rm --entrypoint sh "${NODE_IMAGE:-node:24-alpine}" \\', 1, []),
+    ("docker run --rm --entrypoint sh node:24-alpine \\", 1, ["node:24-alpine"]),
+    ('surface "npm" "${NODE_IMAGE:-node:24-alpine}" "', 1, []),
+    ('surface "npm" node:24-alpine "', 1, ["node:24-alpine"]),
+    # A shell comment explaining the mirroring must not read as a pull, exactly as
+    # the YAML one below does not.
+    ("# node:24-alpine is mirrored; this names it to say why", 0, []),
     # Two references on one line are two verdicts, not one.
     (
         "      run: docker run node:24-alpine && docker run semgrep/semgrep:1.117",
@@ -255,10 +288,25 @@ def main() -> int:
         print(f"FAIL — no workflow files under {WORKFLOW_DIR}")
         return 1
 
+    scripts = sorted((ROOT / SCRIPT_DIR).glob("*.sh"))
+    if not scripts:
+        print(f"FAIL — no shell scripts under {SCRIPT_DIR}")
+        return 1
+
+    sources = workflows + scripts
+
+    # Counted from `sources` rather than from the two globs, so the summary
+    # cannot claim work it did not do. Mutating `sources` back to `workflows`
+    # alone left the old message reporting "20 script(s)" while examining none of
+    # them -- a line that reports work it skipped is the same family as an absent
+    # signal reading as a passing one.
+    seen_workflows = [s for s in sources if s.suffix in (".yml", ".yaml")]
+    seen_scripts = [s for s in sources if s.suffix == ".sh"]
+
     examined = 0
     problems: list[str] = []
 
-    for path in workflows:
+    for path in sources:
         rel = path.relative_to(ROOT)
         for number, line in enumerate(path.read_text().splitlines(), start=1):
             here, bypassing = line_verdict(line, images)
@@ -273,13 +321,14 @@ def main() -> int:
     if examined < MIN_REFERENCES:
         print(
             f"FAIL — only {examined} reference(s) examined across "
-            f"{len(workflows)} workflow file(s), expected at least "
-            f"{MIN_REFERENCES}. The matcher has stopped matching."
+            f"{len(seen_workflows)} workflow file(s) and {len(seen_scripts)} "
+            f"script(s), expected at least {MIN_REFERENCES}. The matcher has stopped "
+            f"matching."
         )
         return 1
 
     if problems:
-        print(f"FAIL — {len(problems)} mirrored image(s) referenced upstream in {WORKFLOW_DIR}:\n")
+        print(f"FAIL — {len(problems)} mirrored image(s) referenced upstream:\n")
         for problem in problems:
             print(f"  {problem}")
         print(
@@ -292,7 +341,8 @@ def main() -> int:
 
     print(
         f"OK — {len(images)} mirrored image(s), {examined} reference(s) across "
-        f"{len(workflows)} workflow file(s), none bypassing the mirror; "
+        f"{len(seen_workflows)} workflow file(s) and {len(seen_scripts)} script(s), "
+        f"none bypassing the mirror; "
         f"{len(SELF_TEST)} verdict fixture(s) and {len(FORM_SELF_TEST)} "
         f"flattening fixture(s) hold"
     )
