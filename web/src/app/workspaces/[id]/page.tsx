@@ -25,6 +25,7 @@ import {
   sshHostKeyPolicyLabel,
 } from '@/components/ssh-host-key-policy-field'
 import { modeFromFlags } from '@/lib/dynamic-inventory'
+import { useIsMobile } from '@/lib/use-media-query'
 import {
   DEFAULT_SSH_HOST_KEY_POLICY,
   asSshHostKeyPolicy,
@@ -789,7 +790,29 @@ function WorkspaceDetailContent() {
   const [runs, setRuns] = useState<RunItem[]>([])
   const [runsLoading, setRunsLoading] = useState(false)
   const [queueingPlan, setQueueingPlan] = useState(false)
-  const [showPlanOptions, setShowPlanOptions] = useState(false)
+  // DERIVED, not stored, and that distinction is the whole of #2795.
+  //
+  // The panel opens by default at desktop width and stays closed on a phone:
+  // collapse "costs an interaction before an operator can see what a form
+  // offers" (#2413 F4), and that argument is strongest where there is room for
+  // the form. On a phone the panel is tall enough that opening it by default
+  // would push the queue buttons -- the thing an operator came for -- off the
+  // first screen, which is the same reasoning pointing the other way.
+  //
+  // WHY NOT `useState(!isMobile)`: `useIsMobile` is SSR-safe by returning
+  // `false` on the server and the first client render, correcting after mount.
+  // `useState` captures only its INITIAL value, so it would latch the first
+  // render's `false`, resolve to "open", and never correct -- the panel would
+  // open on every phone. Deriving it each render means the post-mount
+  // correction lands, and a resize across the breakpoint moves the default.
+  //
+  // The override is the user's own expressed preference and OUTRANKS the
+  // viewport once set, so toggling it shut on desktop keeps it shut. `null`
+  // means "not yet expressed", which is distinguishable from `false` -- the
+  // refusal-vs-success distinction, in a tri-state.
+  const isMobile = useIsMobile()
+  const [planOptionsOverride, setPlanOptionsOverride] = useState<boolean | null>(null)
+  const showPlanOptions = planOptionsOverride ?? !isMobile
   const [planTargets, setPlanTargets] = useState('')
   const [planReplaces, setPlanReplaces] = useState('')
   const [planRefreshOnly, setPlanRefreshOnly] = useState(false)
@@ -2241,7 +2264,13 @@ function WorkspaceDetailContent() {
         setLastQueuedRunView('configure')
         setTimeout(() => setLastQueuedRunId((prev) => prev === newRunId ? null : prev), 8000)
       }
-      setShowPlanOptions(false)
+      // null, not false: this is a post-queue form reset, and every line
+      // around it resets to a DEFAULT rather than to off (`setPlanRefresh(true)`).
+      // Clearing the override returns the panel to its per-viewport default --
+      // open again on desktop, shut again on a phone -- where `false` would
+      // force it shut everywhere and quietly undo #2795 on the one path an
+      // operator takes most.
+      setPlanOptionsOverride(null)
       setConfigurePlaybook('')
       setConfigureLimit('')
       await loadRuns()
@@ -2324,7 +2353,13 @@ function WorkspaceDetailContent() {
         setLastQueuedRunView('')
         setTimeout(() => setLastQueuedRunId((prev) => prev === newRunId ? null : prev), 8000)
       }
-      setShowPlanOptions(false)
+      // null, not false: this is a post-queue form reset, and every line
+      // around it resets to a DEFAULT rather than to off (`setPlanRefresh(true)`).
+      // Clearing the override returns the panel to its per-viewport default --
+      // open again on desktop, shut again on a phone -- where `false` would
+      // force it shut everywhere and quietly undo #2795 on the one path an
+      // operator takes most.
+      setPlanOptionsOverride(null)
       setPlanTargets('')
       setPlanReplaces('')
       setPlanRefreshOnly(false)
@@ -5607,7 +5642,7 @@ function WorkspaceDetailContent() {
               <div className="mb-4">
                 <div className="flex justify-end items-center gap-2">
                   <button
-                    onClick={() => setShowPlanOptions(!showPlanOptions)}
+                    onClick={() => setPlanOptionsOverride(!showPlanOptions)}
                     className="px-3 py-2 rounded-lg text-sm font-medium bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors"
                   >
                     {showPlanOptions ? t('runs.hideOptions') : t('runs.options')}

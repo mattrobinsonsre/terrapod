@@ -648,6 +648,15 @@ test.describe('Responsive harness (phone viewport)', () => {
 
     // And the per-run overrides: two more inputs inside the options panel,
     // which is where a monospace placeholder can push a phone wide.
+    //
+    // The click STAYS, and asserting what precedes it is the point: #2795 opens
+    // this panel by default at DESKTOP width and leaves it shut on a phone,
+    // because open-by-default here would push the queue buttons -- the thing an
+    // operator came for -- off the first screen. So the button reads "Options"
+    // rather than "Hide Options", and the panel's contents are absent until it
+    // is pressed. A regression that opened it everywhere would flip both.
+    await expect(page.getByRole('button', { name: 'Options', exact: true })).toBeVisible()
+    await expect(page.getByLabel('Limit', { exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Options', exact: true }).click()
     await expect(page.getByLabel('Limit', { exact: true })).toBeVisible()
     await expectNoHorizontalPageScroll(page)
@@ -671,7 +680,11 @@ test.describe('Responsive harness (phone viewport)', () => {
     })
 
     await page.goto(`/workspaces/${wsId}?tab=runs`)
+    // Shut by default at phone width (#2795) -- see the note on the previous
+    // test. The label is the tell: "Options" to open, "Hide Options" once open.
+    await expect(page.getByRole('button', { name: 'Options', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Options', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Hide Options', exact: true })).toBeVisible()
 
     const select = page.getByTestId('cfg-playbook-select')
     await expect(select).toBeVisible()

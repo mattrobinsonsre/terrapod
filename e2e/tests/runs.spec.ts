@@ -85,8 +85,45 @@ test.describe('Run lifecycle UI', () => {
 
     // The checkbox it replaced must be gone — if it lingered, the two
     // mechanisms could disagree about what the next run is.
-    await page.getByRole('button', { name: /Options/ }).click();
+    //
+    // NO CLICK, and the absence is load-bearing. #2795 opens this panel by
+    // default at desktop width, so the checkbox has to be absent from an OPEN
+    // panel for this to mean anything. The click that used to be here matched
+    // on /Options/, which also matches "Hide Options" — so after #2795 it would
+    // have CLOSED the panel and `toHaveCount(0)` would have passed because the
+    // whole panel was gone. Passing for the wrong reason is worse than failing,
+    // which is why this reads the open panel directly.
+    await expect(page.getByRole('heading', { name: 'Plan Options' })).toBeVisible();
     await expect(page.getByText('Plan Only', { exact: true })).toHaveCount(0);
+  });
+
+  test('the options panel opens by default on desktop, and the toggle still shuts it', async ({
+    page,
+  }) => {
+    // #2795. The default is half the decision; the other half is that the
+    // toggle was KEPT rather than deleted, so an operator who wants the panel
+    // out of the way can still put it there. Nothing else asserts the shut
+    // direction at desktop width — responsive.spec.ts owns the phone default,
+    // where the panel starts shut and the click opens it instead.
+    const token = getStoredToken();
+    const wsId = await createWorkspace(token, uniqueName('e2e-options-default'));
+
+    await page.goto(`/workspaces/${wsId}?tab=runs`);
+
+    // Open, with no interaction, and the label offers to hide rather than show.
+    await expect(page.getByRole('heading', { name: 'Plan Options' })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByRole('button', { name: 'Hide Options', exact: true })).toBeVisible();
+
+    // The toggle still works, and the user's choice outranks the viewport.
+    await page.getByRole('button', { name: 'Hide Options', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Plan Options' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Options', exact: true })).toBeVisible();
+
+    // And back, so the round trip is pinned rather than just the first press.
+    await page.getByRole('button', { name: 'Options', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Plan Options' })).toBeVisible();
   });
 
   test('default-run-kind moves the primary, and the displaced kind stays offered', async ({
