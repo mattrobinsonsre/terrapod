@@ -211,14 +211,16 @@ test.describe('Pulumi run vocabulary and Terraform-only surfaces', () => {
     const tfId = await createWorkspace(token, uniqueName('e2e-tf-opt'));
 
     await page.goto(`/workspaces/${tfId}?tab=runs`);
-    await page.getByRole('button', { name: 'Options', exact: true }).click();
+    // No click: the panel is OPEN by default at desktop width (#2795), so the
+    // assertions below double as proof of that default rather than needing a
+    // separate test. This project is Desktop Chrome; the phone default is the
+    // opposite and is asserted in responsive.spec.ts.
     await expect(page.getByText('Allow Empty Apply')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('heading', { name: 'Plan Options' })).toBeVisible();
     // Terraform limits a run by resource address.
     await expect(page.getByPlaceholder('e.g. aws_instance.web, aws_s3_bucket.data')).toBeVisible();
 
     await page.goto(`/workspaces/${pulumiId}?tab=runs`);
-    await page.getByRole('button', { name: 'Options', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Preview Options' })).toBeVisible({
       timeout: 15_000,
     });
@@ -289,6 +291,13 @@ test.describe('Pulumi run vocabulary and Terraform-only surfaces', () => {
     // reveals it, asserts it, and closes the menu behind itself, which matters
     // here: the menu is absolutely positioned, and at phone width where this row
     // wraps it would sit over the Options button clicked on the next line.
+    //
+    // THE CLICK STAYS HERE, unlike the two desktop tests above, because
+    // `setViewportSize` on line 286 puts this test at PHONE width -- where #2795
+    // leaves the panel shut. The project's `use.viewport` is only a default and a
+    // test may override it, so "this project is Desktop Chrome" does not establish
+    // the viewport; `grep setViewportSize` does. Removing this click is exactly
+    // what failed E2E shard 3/5 on the first attempt at #2795.
     await expectRunKindOffered(page, 'plan', 20_000);
     await page.getByRole('button', { name: 'Options', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Preview Options' })).toBeVisible();
