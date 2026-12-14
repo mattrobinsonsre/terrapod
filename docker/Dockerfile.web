@@ -11,7 +11,7 @@
 # Docker Hub, whose anonymous pull limit is shared across GitHub runners and
 # turns unrelated PRs red (#1186). The default is the upstream reference, so a
 # local build needs no mirror access and behaves exactly as before.
-ARG BASE_IMAGE=node:26-alpine
+ARG BASE_IMAGE=node:26-trixie-slim
 FROM --platform=$BUILDPLATFORM ${BASE_IMAGE} AS builder
 
 WORKDIR /app
@@ -61,17 +61,29 @@ COPY --from=builder /app/server-entry.mjs ./server-entry.mjs
 # Remove npm and its bundled dependencies (not needed at runtime;
 # eliminates CVEs in npm-internal minimatch, tar, etc.)
 #
-# PKG_REFRESH exists for the `apk upgrade` above it, for the same reason the
-# Debian images carry one: this layer caches, so without something that changes
-# the upgrade silently stops upgrading. CI passes today's date plus
+# PKG_REFRESH exists for the `apt-get upgrade` below, for the same reason the
+# other four images carry one: this layer caches, so without something that
+# changes the upgrade silently stops upgrading. CI passes today's date plus
 # `PKG_REFRESH_SERIAL`, which is bumped by hand for an out-of-cycle refresh
 # (#1177).
+#
+# `apt-get`, not `apk`, since #2790 moved this image from Alpine onto the same
+# Debian 13 trixie base as api/listener/migrations/runner. The serial is shared
+# across all five and now means one thing rather than two.
+#
+# `groupadd`/`useradd` rather than `addgroup`/`adduser`: both names exist on
+# Debian but take DIFFERENT options -- Alpine's `-S` (system) is busybox, and
+# Debian's adduser wants `--system` -- so the unambiguous pair is used instead of
+# the one that would silently mean something else. 1001 is pinned because the
+# chart pins `runAsUser`/`runAsGroup`/`fsGroup` to 1001; the base image's own
+# `node` user is 1000 and is deliberately not reused.
 ARG PKG_REFRESH=2026-08-17
 RUN echo "pkg-refresh=${PKG_REFRESH}" \
-    && apk upgrade --no-cache \
+    && apt-get update && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/* \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
-    && addgroup -g 1001 -S nodejs \
-    && adduser -S nextjs -u 1001 -G nodejs \
+    && groupadd -g 1001 nodejs \
+    && useradd -u 1001 -g nodejs -M -s /usr/sbin/nologin nextjs \
     && chown -R nextjs:nodejs /app
 
 USER nextjs
@@ -85,9 +97,13 @@ ENV NODE_ENV=production \
 # Expose port
 EXPOSE 3000
 
-# Health check
+# Health check. `node`, not `wget`: the trixie-slim base ships NEITHER wget nor
+# curl, and installing one to probe a port would add packages -- and CVE surface
+# -- to the one image that had none. The runtime is already here, so it does the
+# request. 127.0.0.1 rather than `localhost` on purpose: the server binds
+# 0.0.0.0, so a `localhost` that resolves to ::1 first would fail a healthy pod.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:3000/ || exit 1
+    CMD node -e "require('http').get('http://127.0.0.1:3000/',r=>process.exit(r.statusCode<400?0:1)).on('error',()=>process.exit(1))"
 
 # `server-entry.mjs`, not `server.js` directly: it rewrites the storage
 # rewrite's baked destination from `API_URL` and hands over. It refuses to start

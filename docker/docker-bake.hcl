@@ -29,7 +29,7 @@ variable "ARCH" {}
 
 variable "PKG_REFRESH" { default = "" }
 variable "PYTHON_BASE_IMAGE" { default = "ghcr.io/mattrobinsonsre/mirror/python:3.14-slim" }
-variable "NODE_BASE_IMAGE" { default = "ghcr.io/mattrobinsonsre/mirror/node:26-alpine" }
+variable "NODE_BASE_IMAGE" { default = "ghcr.io/mattrobinsonsre/mirror/node:26-trixie-slim" }
 
 group "default" {
   targets = ["api", "web", "runner", "listener", "migrations"]

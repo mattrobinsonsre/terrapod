@@ -80,7 +80,7 @@ env:
   # Refreshed by .github/workflows/mirror-images.yml from .github/mirror-images.txt.
   MIRROR: ghcr.io/mattrobinsonsre/mirror
   PYTHON_BASE_IMAGE: ghcr.io/mattrobinsonsre/mirror/python:3.14-slim
-  NODE_BASE_IMAGE: ghcr.io/mattrobinsonsre/mirror/node:26-alpine
+  NODE_BASE_IMAGE: ghcr.io/mattrobinsonsre/mirror/node:26-trixie-slim
   NODE_IMAGE: ghcr.io/mattrobinsonsre/mirror/node:24-alpine
   POSTGRES_IMAGE: ghcr.io/mattrobinsonsre/mirror/postgres:16-alpine
   REDIS_IMAGE: ghcr.io/mattrobinsonsre/mirror/redis:7-alpine
@@ -613,6 +613,15 @@ jobs:
       # (#2361).
       - name: (docs-audit) mirrored images are pulled from the mirror
         run: python3 scripts/docs-audit/check_mirror_consumption.py
+
+      # The five shipped images were four Debian and one Alpine, so a single
+      # advisory split into "affects four of the five" and a reader had to know
+      # which was which. #2790 consolidated them; this is what stops a sixth
+      # image, or a changed base, reintroducing the split silently. It reads the
+      # package-manager and user idiom as a proxy for the distro, because a
+      # docs-audit job has no docker to read /etc/os-release with.
+      - name: (docs-audit) the shipped images are one Linux distro family
+        run: python3 scripts/docs-audit/check_image_distro.py
 
       # The run task webhook body is something we SEND, so no route,
       # attribute or response snapshot describes it, and the doc example is

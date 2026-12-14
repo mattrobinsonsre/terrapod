@@ -97,7 +97,15 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/"]
+      # `node`, not `wget`: the web image's trixie-slim base ships neither wget
+      # nor curl (#2790). This healthcheck GATES the whole stack -- 20 retries,
+      # and nothing else starts until web is healthy -- so a probe the image
+      # cannot run would fail every E2E shard rather than one check.
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:3000/',r=>process.exit(r.statusCode<400?0:1)).on('error',()=>process.exit(1))"
       interval: 5s
       timeout: 5s
       retries: 20
