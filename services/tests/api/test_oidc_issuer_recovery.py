@@ -162,7 +162,7 @@ class TestAnUnusableOperatorSuppliedKeyFailsSTARTUP:
     # since `load_private_key` checks size before exponent. At 2048 against the
     # 4096 floor (#2788) all three failed, one of them silently asserting nothing
     # about its own subject.
-    def _pem(self, *, bits=4096, exponent=65537):
+    def _pem(self, *, bits=3072, exponent=65537):
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric import rsa
 
@@ -187,7 +187,7 @@ class TestAnUnusableOperatorSuppliedKeyFailsSTARTUP:
 
     def test_a_key_under_the_floor_raises(self):
         with patch.object(oidc_signing, "_configured_key_pem", return_value=self._pem(bits=1024)):
-            with pytest.raises(ValueError, match="at least 4096 bits"):
+            with pytest.raises(ValueError, match="at least 3072 bits"):
                 oidc_signing.validate_configured_signing_key()
 
     def test_an_unreadable_pem_raises(self):

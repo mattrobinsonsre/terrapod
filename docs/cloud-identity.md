@@ -2015,7 +2015,10 @@ posture might prefer one: the relying party decides, unlike the listener CA wher
 both ends are ours.
 
 A key is refused **by name, and the API refuses to start** unless it is RSA, at
-least 4096 bits, and uses public exponent 65537. Those rules apply to a key you
+least 3072 bits, and uses public exponent 65537. Terrapod GENERATES 4096 and that
+is what we recommend you supply, but the floor is 3072 — the size NIST recommends
+as the post-2030 minimum — so a standards-compliant key of that size is accepted
+rather than taking the fleet down (#2788). Those rules apply to a key you
 supply, since the one Terrapod generates satisfies them by construction. Refusing
 rather than warning is the point: a 1024-bit key produces a perfectly well-formed
 JWKS that every cloud verifies happily, so nothing downstream would ever complain
