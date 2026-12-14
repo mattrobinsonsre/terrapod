@@ -102,6 +102,9 @@ class TestGenerateAppJwt:
         from cryptography.hazmat.primitives.asymmetric import rsa
 
         # Generate a real RSA key for JWT signing
+        # The registry raised this rule's floor to 3072 bits in a post-quantum
+        # sweep. A throwaway test key signs nothing real and outlives no test.
+        # nosemgrep: python.cryptography.security.insufficient-rsa-key-size.insufficient-rsa-key-size
         private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         pem = private_key.private_bytes(
             encoding=serialization.Encoding.PEM,
@@ -125,6 +128,9 @@ class TestGenerateAppJwt:
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric import rsa
 
+        # The registry raised this rule's floor to 3072 bits in a post-quantum
+        # sweep. A throwaway test key signs nothing real and outlives no test.
+        # nosemgrep: python.cryptography.security.insufficient-rsa-key-size.insufficient-rsa-key-size
         private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         pem = private_key.private_bytes(
             encoding=serialization.Encoding.PEM,
@@ -578,6 +584,9 @@ def app_pem() -> str:
     from cryptography.hazmat.primitives.asymmetric import rsa
 
     return (
+        # The registry raised this rule's floor to 3072 bits in a post-quantum
+        # sweep. A throwaway test key signs nothing real and outlives no test.
+        # nosemgrep: python.cryptography.security.insufficient-rsa-key-size.insufficient-rsa-key-size
         rsa.generate_private_key(public_exponent=65537, key_size=2048)
         .private_bytes(
             encoding=serialization.Encoding.PEM,
