@@ -27,6 +27,24 @@
 # needs its new base immediately. Nothing warns about the ordering: the mirror
 # check goes GREEN on the PR while the image is absent, and the failure surfaces
 # as `<dst>: not found` from the image build instead (#2790).
+#
+# AND A TAG THAT CREATES A NEW PACKAGE IS NOT ANONYMOUSLY PULLABLE STRAIGHT AWAY.
+# Adding a tag to a package that already exists (python:3.12-slim -> mirror/python)
+# is pullable the moment the sync finishes. A tag that creates a NEW package
+# (alpine:3.21 -> mirror/alpine, debian:trixie-slim -> mirror/debian) has a window
+# where CI fails with "failed to fetch anonymous token ... 403 Forbidden" while the
+# package already reports visibility: public. Measured 2026-12-14: ~15 minutes.
+#
+# `docker manifest inspect` CANNOT see this, because a local daemon is logged in to
+# GHCR -- it answers for an AUTHENTICATED pull and CI needs an anonymous one. The
+# check that discriminates requests the anonymous token from ghcr.io/token with the
+# repository:<owner>/mirror/<pkg>:pull scope and then GETs the manifest with it.
+# Run it against a package known to work as a control: a malformed scope also
+# returns 403, and reads as a private package.
+#
+# A new package ALSO needs adding to cleanup.yml's matrix, or its versions
+# accumulate with nothing to remove them. check_ghcr_cleanup.py enforces that, and
+# is what caught it here rather than anyone remembering.
 
 # The Ansible execution-environment matrix (#2154) builds each ansible-core line
 # on the newest python that line declares, which spans 3.10 to 3.15. Mirrored for
