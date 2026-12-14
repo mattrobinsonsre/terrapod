@@ -740,8 +740,8 @@ def _auto_merge_line(sess: PRSession) -> str | None:
     without checking API pod logs. Returns None when auto-merge has not run or
     succeeded.
     """
-    outcome = getattr(sess, "auto_merge_outcome", None)
-    reason = _escape(getattr(sess, "auto_merge_reason", None) or "")
+    outcome = sess.auto_merge_outcome
+    reason = _escape(sess.auto_merge_reason or "")
     if outcome == "not_merged":
         if reason:
             return f"auto-merge: not merged — {reason}"
