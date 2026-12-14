@@ -288,12 +288,18 @@ test.describe('Pulumi run vocabulary and Terraform-only surfaces', () => {
     await page.goto(`/workspaces/${wsId}?tab=runs`);
     // `Preview` is the PARTIAL on a Pulumi workspace -- the primary is
     // `Preview + update` -- so it lives in the caret menu. `expectRunKindOffered`
-    // reveals it, asserts it, and closes the menu behind itself, which still
-    // matters: the menu is absolutely positioned, so leaving it open would sit
-    // over the options panel asserted on the next line. (It no longer overlays an
-    // Options BUTTON, because #2795 opens the panel by default here and the click
-    // is gone.)
+    // reveals it, asserts it, and closes the menu behind itself, which matters
+    // here: the menu is absolutely positioned, and at phone width where this row
+    // wraps it would sit over the Options button clicked on the next line.
+    //
+    // THE CLICK STAYS HERE, unlike the two desktop tests above, because
+    // `setViewportSize` on line 286 puts this test at PHONE width -- where #2795
+    // leaves the panel shut. The project's `use.viewport` is only a default and a
+    // test may override it, so "this project is Desktop Chrome" does not establish
+    // the viewport; `grep setViewportSize` does. Removing this click is exactly
+    // what failed E2E shard 3/5 on the first attempt at #2795.
     await expectRunKindOffered(page, 'plan', 20_000);
+    await page.getByRole('button', { name: 'Options', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Preview Options' })).toBeVisible();
     await expectNoHorizontalPageScroll(page);
 
