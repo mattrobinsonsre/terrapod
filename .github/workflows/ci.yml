@@ -3947,8 +3947,28 @@ jobs:
           ctx=k3d-terrapod-cli
           kubectl --context "$ctx" -n terrapod-cli wait --for=condition=available \
             deploy/terrapod-web deploy/terrapod-api --timeout=180s
-          kubectl --context "$ctx" -n terrapod-cli port-forward svc/terrapod-web 18080:3000 \
-            >/tmp/tls/pf.log 2>&1 &
+          # SUPERVISED, not fire-and-forget. This port-forward is the upstream
+          # nginx proxies to for the whole job, and a single invocation is not
+          # durable: on both runs of #2799's fix it served exactly one connection
+          # -- the readiness probe below -- and then exited with `error: lost
+          # connection to pod`, so every later request got a 502 from a stack that
+          # was provably healthy (`terrapod-web 1/1 Running 0` restarts). A 502
+          # from a healthy stack is the worst shape to debug, because every
+          # component is fine and the thing joining them is gone.
+          #
+          # The loop restarts it for as long as the job needs it. `|| true` so a
+          # non-zero exit does not end the supervisor under `bash -e`, and the
+          # restart is logged so pf.log says how many times rather than looking
+          # like one quiet session.
+          pf_supervise() {
+            while :; do
+              kubectl --context "$ctx" -n terrapod-cli \
+                port-forward svc/terrapod-web 18080:3000 >>/tmp/tls/pf.log 2>&1 || true
+              echo "--- port-forward exited; restarting" >>/tmp/tls/pf.log
+              sleep 1
+            done
+          }
+          pf_supervise &
           for i in $(seq 1 30); do
             curl -fsS -o /dev/null "http://127.0.0.1:18080/login" && break || sleep 2
           done
