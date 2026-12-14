@@ -26,15 +26,26 @@ The subject is DERIVED from docker/docker-bake.hcl -- the authoritative list of
 what is published -- so a new target is in scope the day it is added, rather
 than on the day somebody remembers to extend a list here.
 
-WHAT IS DELIBERATELY OUT OF SCOPE, said here so it does not read as an
-oversight: the execution-environment images. They are published, but they are
-built by ee-build.yml rather than being bake targets, and their interpreter
-floats per ansible-core line by design -- a line reaching a Python 2.7 TARGET is
-the whole point of carrying an old one. Measured 2026-12-14, they are all
-python:3.X-slim and so already in the same family, so excluding them hides no
-inconsistency. The test and fixture images (Dockerfile.test, .test-base,
-.git-target, .ssh-target) ship to nobody and are out of scope for the same
-reason the CI lint container is.
+TWO SCOPES, because the two properties are not the same property.
+
+EVERY Dockerfile in docker/ is refused a foreign package manager and the busybox
+user idiom. That covers the published images, the execution environments, the
+test images and the ssh/git target fixtures -- all ten, with no carve-out, which
+is why this is stated as one rule rather than a list with exceptions. It became
+true when #2790 moved the two target fixtures off Alpine; before that the rule
+had to name what it skipped, and a rule with exceptions is one somebody extends
+by adding another exception.
+
+THE SHIPPED FIVE additionally must each run apt-get, and must agree with the
+release pipeline's own image list. `Dockerfile.test` legitimately installs no
+packages at all -- it inherits everything from `Dockerfile.test-base` -- so an
+apt-get requirement across all ten would be false, and a gate that is false about
+a correct file is the kind people learn to silence.
+
+The glob has no floor, deliberately: the shipped five are asserted to be a SUBSET
+of what the glob found, so a glob that stops matching fails on the subset check
+rather than passing on an empty set. That is derived rather than a lower bound,
+which is what check_gate_floors asks for and is the stronger thing anyway.
 
 COMMENTS ARE STRIPPED FIRST. Without that the gate fails on its own subject: the
 Dockerfile.web comment explaining the move necessarily contains the words `apk`
@@ -97,6 +108,17 @@ def shipped_dockerfiles() -> dict[str, Path]:
         if m:
             out[name] = REPO / m.group(1)
     return out
+
+
+def all_dockerfiles() -> list[Path]:
+    """Every Dockerfile in docker/, shipped or not.
+
+    The broader of the two scopes. A fixture ships to nobody, so no advisory
+    splits on it -- but Alpine and Debian have commands of the SAME NAMES taking
+    different options, so a second distro in the tree is a trap for whoever edits
+    one next, which is the half that survives the images themselves.
+    """
+    return sorted((REPO / "docker").glob("Dockerfile.*"))
 
 
 def released_images() -> set[str]:
@@ -180,27 +202,40 @@ def main() -> int:
             "trustworthy list of what ships."
         )
 
+    every = all_dockerfiles()
+    missing = sorted(set(targets.values()) - set(every))
+    if missing:
+        sys.exit(
+            "the docker/ glob did not find "
+            + ", ".join(m.name for m in missing)
+            + ", which docker-bake.hcl says ships -- so the glob has stopped "
+            "matching and the tree-wide scope below would examine nothing."
+        )
+
     problems: list[str] = []
+    for path in every:
+        foreign, busybox, _ = inspect(path)
+        rel = path.relative_to(REPO)
+        if foreign:
+            problems.append(
+                f"{rel} runs {', '.join(foreign)} -- every Dockerfile here is one "
+                f"Debian family (#2790), shipped or not. A non-Debian package "
+                f"manager means a second distro in the tree."
+            )
+        if busybox:
+            problems.append(
+                f"{rel} calls {', '.join(busybox)} -- Debian has commands of those "
+                f"names taking DIFFERENT options, so this is silent rather than a "
+                f"build failure. Use groupadd/useradd."
+            )
+
     apt_count = 0
     for name in sorted(targets):
         path = targets[name]
         if not path.is_file():
             problems.append(f"{name}: {path.relative_to(REPO)} does not exist")
             continue
-        foreign, busybox, has_apt = inspect(path)
-        rel = path.relative_to(REPO)
-        if foreign:
-            problems.append(
-                f"{rel} runs {', '.join(foreign)} -- the shipped images are one "
-                f"Debian family (#2790). A non-Debian package manager means a "
-                f"second distro, which splits every advisory."
-            )
-        if busybox:
-            problems.append(
-                f"{rel} calls {', '.join(busybox)} -- Debian has commands of "
-                f"those names taking DIFFERENT options, so this is silent "
-                f"rather than a build failure. Use groupadd/useradd."
-            )
+        _, _, has_apt = inspect(path)
         if has_apt:
             apt_count += 1
 
@@ -218,9 +253,10 @@ def main() -> int:
         return 1
 
     print(
-        f"OK — {len(targets)} shipped image(s), agreeing with ci.yml's release "
-        f"list, all on one Debian family; {apt_count} run apt-get, none runs a "
-        f"foreign package manager or the busybox user idiom; 7 fixture(s) hold"
+        f"OK — all {len(every)} Dockerfile(s) in docker/ on one Debian family, "
+        f"none running a foreign package manager or the busybox user idiom; the "
+        f"{len(targets)} shipped one(s) agree with ci.yml's release list and all "
+        f"run apt-get; 7 fixture(s) hold"
     )
     return 0
 
