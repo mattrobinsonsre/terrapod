@@ -120,6 +120,10 @@ _prepared_keys: dict[str, object] = {}
 
 
 def generate_private_key() -> rsa.RSAPrivateKey:
+    # 2048 is the floor _RSA_KEY_SIZE enforces on a supplied key too, so raising
+    # it refuses one an operator already supplied -- the decision is #2788, not
+    # this line. Every cloud's workload identity federation accepts RSA 2048.
+    # nosemgrep: python.cryptography.security.insufficient-rsa-key-size.insufficient-rsa-key-size
     return rsa.generate_private_key(public_exponent=_RSA_PUBLIC_EXPONENT, key_size=_RSA_KEY_SIZE)
 
 
