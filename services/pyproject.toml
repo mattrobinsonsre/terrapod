@@ -71,9 +71,15 @@ authlib = "^1.4.0"
 python3-saml = "^1.16.0"
 # Capped below 51 deliberately. cryptography 51 deprecates DSA, and ansible-core
 # imports DSA at module level, so every ansible call emits a deprecation warning
-# that reaches the configure log and breaks the host-tagged column alignment
-# (#2789). Held in .github/dependabot.yml too, with the exit condition; widening
-# this cap reintroduces the warning even though nothing here will fail.
+# that reaches the configure log and breaks the host-tagged column alignment.
+# Measured both ways in a clean venv: ansible-core 2.22.0 with cryptography 50.0.2
+# gives 0 warnings, and 2.22.0 or 2.22.1 with 51.0.1 gives 1.
+#
+# Held in .github/dependabot.yml too, which carries the exit condition as a
+# runnable check and the reserve plan. Widening this cap reintroduces the warning
+# even though nothing here will fail -- no test, no gate, only the operator's log
+# and the column alignment -- which is exactly why it is written down rather than
+# left to be rediscovered.
 cryptography = ">=50.0.0,<51.0.0"
 zxcvbn = "^4.4.28"
 python-multipart = ">=0.0.26,<0.0.35"
