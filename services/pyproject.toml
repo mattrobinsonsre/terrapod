@@ -69,6 +69,11 @@ redis = ">=7.4,<9.0"
 # Auth
 authlib = "^1.4.0"
 python3-saml = "^1.16.0"
+# Capped below 51 deliberately. cryptography 51 deprecates DSA, and ansible-core
+# imports DSA at module level, so every ansible call emits a deprecation warning
+# that reaches the configure log and breaks the host-tagged column alignment
+# (#2789). Held in .github/dependabot.yml too, with the exit condition; widening
+# this cap reintroduces the warning even though nothing here will fail.
 cryptography = ">=50.0.0,<51.0.0"
 zxcvbn = "^4.4.28"
 python-multipart = ">=0.0.26,<0.0.35"

@@ -117,6 +117,28 @@ updates:
       #     | jq -r '.info.requires_dist[]' | grep '^python-dateutil'
       - dependency-name: python-dateutil
         versions: [">=3"]
+      # cryptography 51 deprecates DSA entirely, and ansible-core imports DSA at
+      # MODULE level in `_internal/_ssh/_ssh_agent.py`. So every ansible-playbook
+      # and ansible-inventory call emits a CryptographyDeprecationWarning whose
+      # continuation line sits at column 2 -- which reaches the configure run's log
+      # and breaks the host-tagged column alignment the stdout callback exists to
+      # produce (#2789; #2787 held, not closed).
+      #
+      # Measured in a clean venv, both directions: ansible-core 2.22.0 with
+      # cryptography 50.0.2 gives 0 warnings; 2.22.0 or 2.22.1 with 51.0.1 gives 1.
+      # pyproject caps cryptography `<51.0.0` for that reason, and dependabot's
+      # proposal was to WIDEN that cap to `<52.0.0` -- the same shape as the
+      # starlette and litellm holds above.
+      #
+      # Nothing weighs against waiting: pip-audit reports no known vulnerabilities
+      # against 50.0.2. Version-scoped so 50.x patches still arrive.
+      #
+      # EXIT: ansible drops the module-level import. Checkable in one call:
+      #
+      #   curl -s https://raw.githubusercontent.com/ansible/ansible/devel/lib/ansible/_internal/_ssh/_ssh_agent.py \
+      #     | grep -c 'asymmetric.dsa import'
+      - dependency-name: cryptography
+        versions: [">=51"]
 
   - package-ecosystem: npm
     directory: /web
