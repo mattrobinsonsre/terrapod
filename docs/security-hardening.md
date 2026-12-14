@@ -321,9 +321,12 @@ only signing with it after `key_propagation_seconds`, because a cloud cannot ver
 signed by a key it has not fetched yet. That is the path to prefer unless you have a reason
 not to; there is no weak derived fallback here, so leaving it unset costs you nothing.
 
-To supply your own — an RSA private key in PKCS8 PEM form, **at least 4096 bits, with public
-exponent 65537**. The floor was 2048 before 2.0 and was raised there (#2788), so a key you
-supplied under 1.x is refused until you replace it — see `docs/upgrading-to-2.0.md`. Anything else is refused by name and **the API does not start**: an Ed25519 or
+To supply your own — an RSA private key in PKCS8 PEM form, **4096 bits recommended, 3072 the
+minimum, with public exponent 65537**. Terrapod generates 4096 for itself and that is the size
+to supply; the floor sits at 3072 because that is NIST's post-2030 recommendation and every
+cloud accepts it, so a key at that size is not refused. The floor was 2048 before 2.0 and was
+raised there (#2788), so only a key below 3072 needs replacing — see
+`docs/upgrading-to-2.0.md`. Anything else is refused by name and **the API does not start**: an Ed25519 or
 EC key because workload identity federation does not accept EdDSA at every cloud, and an
 undersized or odd-exponent RSA key because it would produce a JWKS every cloud verifies happily
 while the weakness stayed invisible. A failed start is deliberate here — the key comes from a

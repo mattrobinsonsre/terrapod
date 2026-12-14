@@ -79,7 +79,25 @@ _OIDC_KEY_WRITE_ADVISORY_LOCK = 776699001133
 #: AWS enumerates exactly RS256/384/512 and ES256/384/512 for an OIDC provider,
 #: so the issuer is pinned to what the relying party accepts. Unlike the listener
 #: CA (#2602), where both ends are ours and the choice is free.
-_RSA_KEY_SIZE = 4096
+#: TWO NUMBERS, because they answer different questions. We GENERATE 4096 --
+#: margin on a key whose public half is published for anyone to fetch, and whose
+#: cost we pay once at generation rather than per token. We REFUSE below 3072,
+#: which is what NIST recommends as the post-2030 floor and what the registry rule
+#: asks for.
+#:
+#: Making them one number refused a 3072-bit key an operator supplied -- a key
+#: every standard endorses and every cloud accepts -- and the refusal is at
+#: startup OUTSIDE the lifespan's tolerant try, so it is a CrashLoopBackOff rather
+#: than a declined feature. That breaks the rule that a startup refusal is only for
+#: what cannot work at all. So: generate with margin, refuse only what is actually
+#: weak.
+#:
+#: The single-door property the one-constant form had is kept by assertion rather
+#: than by identity -- `test_generation_clears_the_floor` pins
+#: GENERATED >= MIN, so a future change to either cannot put us below our own
+#: floor.
+_RSA_GENERATED_KEY_SIZE = 4096
+_RSA_MIN_KEY_SIZE = 3072
 
 _RSA_PUBLIC_EXPONENT = 65537
 
@@ -134,10 +152,12 @@ _prepared_keys: dict[str, object] = {}
 
 
 def generate_private_key() -> rsa.RSAPrivateKey:
-    # No `nosemgrep` here any more: at 4096 the insufficient-rsa-key-size rule
-    # does not fire, so a directive would suppress nothing while shadowing a
-    # future drop below the threshold.
-    return rsa.generate_private_key(public_exponent=_RSA_PUBLIC_EXPONENT, key_size=_RSA_KEY_SIZE)
+    # No `nosemgrep` here: the rule's threshold is 3072 and both constants clear
+    # it, so a directive would suppress nothing while shadowing a future drop
+    # below it.
+    return rsa.generate_private_key(
+        public_exponent=_RSA_PUBLIC_EXPONENT, key_size=_RSA_GENERATED_KEY_SIZE
+    )
 
 
 def serialize_private_key(key: rsa.RSAPrivateKey) -> str:
@@ -167,9 +187,11 @@ def load_private_key(pem: str) -> rsa.RSAPrivateKey:
       padding-oracle and Bleichenbacher-adjacent trouble with RSA signatures, and
       there is no reason for an issuer key to use one.
 
-    The size and exponent rules apply to Terrapod's own generated keys as well --
-    they satisfy both by construction, which is the point: a single door means a
-    future change to `_RSA_KEY_SIZE` cannot quietly drop below the floor.
+    The exponent rule applies to Terrapod's own generated keys as well, and the
+    size rule applies with room to spare: we generate `_RSA_GENERATED_KEY_SIZE`
+    (4096) and refuse below `_RSA_MIN_KEY_SIZE` (3072), so an operator who supplies
+    a standards-compliant 3072-bit key is accepted rather than crash-looping the
+    fleet, while the key we generate for ourselves carries margin.
     """
     key = serialization.load_pem_private_key(pem.encode(), password=None)
     if not isinstance(key, rsa.RSAPrivateKey):
@@ -178,9 +200,9 @@ def load_private_key(pem: str) -> rsa.RSAPrivateKey:
             "EdDSA and EC keys are not accepted by every cloud's workload identity "
             "federation, so Terrapod does not offer them."
         )
-    if key.key_size < _RSA_KEY_SIZE:
+    if key.key_size < _RSA_MIN_KEY_SIZE:
         raise ValueError(
-            f"OIDC issuer signing key must be at least {_RSA_KEY_SIZE} bits, got "
+            f"OIDC issuer signing key must be at least {_RSA_MIN_KEY_SIZE} bits, got "
             f"{key.key_size}. This key signs tokens a cloud exchanges for real "
             "credentials, and its public half is published for anyone to fetch. "
             "Supply a stronger key in api.oidcSigningKey.existingSecret, or remove "
