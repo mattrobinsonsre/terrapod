@@ -650,8 +650,8 @@ class TestDriftMaxDuration:
     listener stops reporting): this cap fires on a drift run that's
     legitimately running too long for a background plan-only check.
     The motivating incident: a github-provider state refresh ran past
-    50 min on terrapod-config and silently blocked drift on that
-    workspace; the listener was still reporting and the runner pod was
+    50 min on a workspace managing a GitHub organisation, and silently
+    blocked drift on it; the listener was still reporting and the pod was
     healthy, so neither stale_timeout nor launch_timeout caught it.
     """
 

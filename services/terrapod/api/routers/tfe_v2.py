@@ -2597,8 +2597,8 @@ async def list_workspace_effective_tag_bindings(
 # the cloud-block tags, the CLI skips writing entirely. These endpoints
 # only fire when the cloud-block declares a tag that the workspace
 # doesn't have — and in that case Terrapod's design is operator-controlled
-# labels (set via the terrapod-config provider). Clients can't mutate
-# them.
+# labels (set through the API or the Terraform provider). Clients can't
+# mutate them.
 #
 # So accept the request, ignore the body, return TFE-shaped success. The
 # init proceeds, no mutation happens, the operator stays in charge of
