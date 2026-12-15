@@ -74,6 +74,29 @@ MIRROR_PREFIX = f"{NATIVE_PREFIX}/provider-mirror"
 MIRROR_LEGACY_PREFIX = "/v1/providers"
 
 
+#: Every deprecated prefix, mapped to the date its `Sunset` header advertises.
+#:
+#: DERIVED FROM, rather than restated beside, the middleware that emits the
+#: signal. Before this map the middleware named ONE prefix by hand -- the native
+#: alias -- so `/api/v2` and `/v1/providers` emitted no `Deprecation` and no
+#: `Sunset` at all, while docs/deprecations.md documented a floor for all three
+#: and told automated clients to act on those headers (#2817). The gap was not a
+#: bug anyone wrote; it was two prefixes arriving after a hand-written list.
+#:
+#: So a fourth deprecated prefix is signalled by adding it here, and
+#: `test_every_deprecated_prefix_is_signalled` reads this map rather than a list
+#: of its own -- a list would reproduce exactly the failure above.
+#:
+#: All three share a date because docs/deprecations.md gives them one floor. They
+#: are separate entries rather than one constant because a floor is per-prefix:
+#: moving one must not silently move the others.
+DEPRECATED_PREFIX_SUNSETS: dict[str, date] = {
+    NATIVE_LEGACY_PREFIX: NATIVE_ALIAS_SUNSET,
+    TFE_LEGACY_PREFIX: NATIVE_ALIAS_SUNSET,
+    MIRROR_LEGACY_PREFIX: NATIVE_ALIAS_SUNSET,
+}
+
+
 def metric_path(path: str) -> str:
     """Fold a path onto ONE stable label for the Prometheus `path_template`.
 

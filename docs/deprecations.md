@@ -58,6 +58,21 @@ Automated clients should surface a `Deprecation: true` response as a warning in
 their logs and plan a migration before the `Sunset` date. Nothing breaks at the
 moment the header appears — it is advance notice.
 
+**All three deprecated prefixes emit the signal.** Until 2.0 only
+`/api/terrapod/v1` did: `/api/v2` and `/v1/providers` were listed in the table
+below with a floor, and this page told clients to act on headers that never
+arrived for them, so a `go-tfe` client on `/api/v2` had no notice at all (#2817).
+The middleware now derives its subject from the same map the tests read, so a
+fourth deprecated prefix is signalled by being added to it rather than by someone
+remembering to extend a list.
+
+Check it against a running deployment rather than taking this page's word for it:
+
+```sh
+curl -sI https://terrapod.example.com/api/v2/ | grep -iE 'deprecation|sunset'
+curl -sI https://terrapod.example.com/api/v1/ | grep -iE 'deprecation|sunset'  # none — canonical
+```
+
 ## Removed without a deprecation window (v1.9.0)
 
 One surface was removed outright rather than deprecated, under the security

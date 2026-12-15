@@ -17,9 +17,11 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 from terrapod.api.deprecation import mark_deprecated
 from terrapod.api.prefixes import (
+    DEPRECATED_PREFIX_SUNSETS,
     MIRROR_LEGACY_PREFIX,
     MIRROR_PREFIX,
-    NATIVE_ALIAS_SUNSET,
+    NATIVE_LEGACY_PREFIX,
+    NATIVE_PREFIX,
     TFE_LEGACY_PREFIX,
     TFE_PREFIX,
 )
@@ -1398,8 +1400,11 @@ def create_application() -> FastAPI:
     # is a deprecated alias kept for the support window, because our own runner
     # and listener images construct it directly and are expected to lag the API
     # by minors — see docs/deprecations.md for the sunset date.
-    TERRAPOD_PREFIX = "/api/v1"
-    TERRAPOD_LEGACY_PREFIX = "/api/terrapod/v1"
+    # Imported, not re-declared. These were local literals, so the prefix string
+    # had two producers -- in a module whose own comment says it exists "so the
+    # header and the docs have one source" (#2817).
+    TERRAPOD_PREFIX = NATIVE_PREFIX
+    TERRAPOD_LEGACY_PREFIX = NATIVE_LEGACY_PREFIX
 
     def include_terrapod(router) -> None:
         """Mount a Terrapod-native router at `/api/v1/` and, for the support
@@ -1435,14 +1440,30 @@ def create_application() -> FastAPI:
     # tells automated clients to watch for these headers, and until now nothing
     # emitted them — the first real deprecation would have shipped with the
     # signal its own policy promises. Applied by middleware rather than
-    # per-handler because the alias is 302 routes; marking them by hand would
+    # per-handler because the aliases are 554 routes; marking them by hand would
     # miss some, and the ones missed would be invisible.
+    #
+    # It DERIVES its subject from `DEPRECATED_PREFIX_SUNSETS` rather than naming a
+    # prefix. It used to name exactly one — the native alias — so `/api/v2` and
+    # `/v1/providers` emitted no `Deprecation` and no `Sunset` at all, for the
+    # whole window, while the page documented a floor for all three and told
+    # clients to act on the headers (#2817). Nobody wrote that bug: two prefixes
+    # arrived after a hand-written list, which is the failure mode a derived
+    # subject exists to remove.
+    #
+    # Longest prefix first, so `/api/v1` cannot shadow a longer alias that starts
+    # with it. No such pair exists today — this is ordering that cannot go wrong
+    # rather than a fix for a case in the tree.
+    _deprecated_prefixes = sorted(DEPRECATED_PREFIX_SUNSETS, key=len, reverse=True)
+
     @app.middleware("http")
     async def _signal_legacy_prefix_deprecation(request, call_next):
         response = await call_next(request)
         path = request.scope.get("path", "")
-        if path == TERRAPOD_LEGACY_PREFIX or path.startswith(TERRAPOD_LEGACY_PREFIX + "/"):
-            mark_deprecated(response, sunset=NATIVE_ALIAS_SUNSET)
+        for prefix in _deprecated_prefixes:
+            if path == prefix or path.startswith(prefix + "/"):
+                mark_deprecated(response, sunset=DEPRECATED_PREFIX_SUNSETS[prefix])
+                break
         return response
 
     # Health endpoints (no prefix)
