@@ -51,7 +51,7 @@ headers (per the IETF Deprecation draft and [RFC 8594](https://www.rfc-editor.or
 | Header | Example | Meaning |
 |---|---|---|
 | `Deprecation` | `true` | This endpoint is deprecated. |
-| `Sunset` | `Wed, 30 Jun 2027 00:00:00 GMT` | The date on/after which it may stop working (removed in a MAJOR). |
+| `Sunset` | `Tue, 02 Feb 2027 00:00:00 GMT` | The date on/after which it may stop working (removed in a MAJOR). |
 | `Link` | `<https://…/docs/deprecations.md>; rel="deprecation"; type="text/html"` | Where to read what to use instead. |
 
 Automated clients should surface a `Deprecation: true` response as a warning in

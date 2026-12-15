@@ -19,9 +19,10 @@ hostname, and `organization = "default"`.
 
 Execution is the part worth looking at. Runners dial out over SSE and create their own
 Jobs, so the control plane holds no inbound reach and no Kubernetes access into the
-execution cluster. VCS is polled over outbound HTTPS by default; signed GitHub and
-GitLab webhooks are supported and never required, and a webhook only enqueues an
-immediate poll, so the integration keeps working where inbound delivery is impossible.
+execution cluster. VCS is polled over outbound HTTPS by default; inbound webhooks are
+supported and never required — GitHub's are HMAC-signed, GitLab's carry a secret token,
+because GitLab does not sign the body — and a webhook only enqueues an immediate poll,
+so the integration keeps working where inbound delivery is impossible.
 
 Providers, engine binaries, container images and language packages all resolve through
 a pull-through cache with a sealed mode, which makes an isolated VPC, another region,
@@ -178,9 +179,10 @@ The stable line is **1.11.x**, which is what `helm install` gives you. **2.0 is 
 pre-release**; it extends the same workspace, RBAC and audit model to Pulumi programs
 and Ansible playbooks.
 
-On the 1.x line, six surfaces carry a SemVer promise, each pinned by a committed
-snapshot that fails CI on a breaking change: HTTP routes, response attributes, the
-runner wire protocol, config keys, Helm values and the database schema. See
+Within a major version, seven surfaces carry a SemVer promise, each pinned by a
+committed snapshot that fails CI on a breaking change: the CLI-facing API, the runner
+and listener wire protocol, the Go SDK, the Terraform provider schema, config keys,
+Helm values and the database schema. See
 [versioning & support](docs/versioning-and-support.md).
 
 ## Running it in production
