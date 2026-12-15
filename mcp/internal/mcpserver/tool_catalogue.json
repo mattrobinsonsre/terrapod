@@ -1231,7 +1231,7 @@
           "type": "string"
         },
         "selections": {
-          "description": "for an org-wide rule (or naming a single-repository rule's one repository): the repositories to register from, each with optional subdirectories; omit to register every current candidate of every repository",
+          "description": "for an org-wide rule (or naming a single-repository rule's one repository): the repositories to register from, each with optional subdirectories; omit to register from every repository, up to a 1000-candidate cap",
           "items": {
             "additionalProperties": false,
             "properties": {

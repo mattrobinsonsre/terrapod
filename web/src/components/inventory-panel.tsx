@@ -1,6 +1,6 @@
 'use client'
 
-// Ansible inventory tab (#1967, #1968, #1969) — seven structures, each its own
+// Ansible inventory tab (#1967, #1968, #1969) — eight structures, each its own
 // addressable row, each editable here.
 //
 // ## Per-row editing is the premise, not a feature of it

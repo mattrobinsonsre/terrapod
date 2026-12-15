@@ -92,8 +92,14 @@ def validate_storage_location(raw: object) -> str | None:
     transform a value a provider reads back; tolerance belongs on the read
     side, where it costs nothing.
 
-    Harmless today because no provider surfaces this attribute yet, which is
-    exactly why it is cheap to fix now and expensive once one does.
+    This said "harmless today because no provider surfaces this attribute yet"
+    until #2811 swept for stale reasons. `terraform_provider`'s
+    `terrapod_workspace` has carried `storage_location` since #2547, and the data
+    source surfaces it too, so the refusal is now LOAD-BEARING rather than
+    precautionary: relaxing it into a tolerance that collapses "default" to None
+    would make the provider read back a value it did not set, which is the
+    "Provider produced inconsistent result after apply" class and is unfixable
+    from HCL.
     """
     from terrapod.config import DEFAULT_STORAGE_LOCATION, settings
 

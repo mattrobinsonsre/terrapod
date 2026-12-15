@@ -363,7 +363,8 @@ A Redis entry does back it, and it is deliberately invisible. The key is
 content-addressed — an equality token over the rows, plus the resolved commit —
 so a write **supersedes** the entry rather than needing to invalidate it. There
 is nothing for an operator to tune and nothing to flush. Invalidating on write
-would instead mean a call site in every one of the eight structures' writers, and
+would instead mean a call site in every one of the seven structures' writers that
+feed resolution (approved host keys do not), and
 missing one is a silent stale read.
 
 **It fails closed.** A resolution that cannot be performed is refused, never

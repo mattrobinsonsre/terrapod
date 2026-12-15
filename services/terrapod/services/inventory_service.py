@@ -1,7 +1,7 @@
-"""Inventory persistence: the seven structures and their rows (#1967, #1968, #1929).
+"""Inventory persistence: the eight structures and their rows (#1967, #1968, #1929).
 
 Name validation is `inventory_resolution` -- pure, no database. This module is
-the database half, and it is deliberately thin: seven structures, each with
+the database half, and it is deliberately thin: eight structures, each with
 create / read / list / delete, and update only where a row has a mutable field.
 
 ## One inventory per workspace

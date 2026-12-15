@@ -801,8 +801,13 @@ fetch, so it is not refused while sealed — see
 [Uploading a vetted artifact](package-cache.md#uploading-a-vetted-artifact). It
 is a different claim from a warm rather than a convenient substitute: the record
 says the artifact was vetted and supplied by a named person rather than fetched
-and verified against what a registry published. It does not apply to the binary
-or provider caches, which have no upload path.
+and verified against what a registry published. The binary and provider caches
+take an upload too — `POST /api/v1/admin/binary-cache/artifacts` and
+`.../provider-cache/artifacts`, which is the posture that works **while sealed**
+and is the recovery path when an engine binary or a provider has been evicted
+from a node that cannot reach upstream. See [Uploading into the binary and
+provider caches](#uploading-into-the-binary-and-provider-caches) above; this
+paragraph said they had no upload path until #2599 added one.
 
 The VCS archive cache is unaffected. Sealing forbids reaching a package registry,
 not reaching your own VCS, so an evicted archive is re-fetched by the next poll

@@ -864,7 +864,7 @@ The binary cache stores the executables a runner Job needs at startup, so it can
 - **Engine CLIs** — `tofu`, `terraform`, `terragrunt` and `pulumi`, each resolved from the workspace's own pinned version.
 - **Language runtimes** — `node`, `go` and the `dotnet` SDK, fetched when a Pulumi program is written in that language and needs a runtime to execute.
 
-They share one endpoint, one storage layout and one set of override keys, so everything below applies to all seven unless it names a tool. The three scanning tools (`opa`, `trivy`, `checkov`) are fetched the same way but have their own keys — see [the platform tools](#the-platform-tools-and-the-one-pair-that-must-move-together) below.
+They share one endpoint, one storage layout and one set of override keys, so everything below applies to all seven unless it names a tool. The platform tools (`opa`, `trivy`, `checkov` and `syft`) are fetched the same way but have their own keys — see [the platform tools](#the-platform-tools-and-the-one-pair-that-must-move-together) below.
 
 ### How It Works
 

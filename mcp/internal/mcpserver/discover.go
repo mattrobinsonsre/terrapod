@@ -87,7 +87,7 @@ func registerDiscover(s *mcp.Server, c *terrapod.Client) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "terrapod_onboard_get",
 		Description: "Get one discovery session — its status plus (when ready) the discovery surface (importable data sources), and the generated config + `import {}` blocks. " +
-			"Statuses progress: discovering schema → schema_ready (surface available) → discovering (after terrapod_onboard_discover) → config_ready (generated-config + import-blocks available). Present these to the user to review before adopting.",
+			"Statuses progress: pending → schema_ready (surface available) → querying (after terrapod_onboard_discover) → config_ready (generated-config + import-blocks available) → run_created (a gated import run exists); terminal: errored, canceled. Those seven are the whole set. Present these to the user to review before adopting.",
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in onboardGetIn) (*mcp.CallToolResult, *terrapod.OnboardingSession, error) {
 		if in.SessionID == "" {

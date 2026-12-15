@@ -7130,10 +7130,14 @@ function WorkspaceDetailContent() {
           </div>
         )}
 
-        {/* Inventory Tab — the seven structures an ansible inventory has, each
-            editable per row (#1967, #1968, #1969). The eighth was a settings
-            row with its own VCS binding; it is gone, and what it held is now
-            workspace columns edited on the Configuration tab (#1929).
+        {/* Inventory Tab — the eight structures an ansible inventory has, each
+            editable per row (#1967, #1968, #1969); the eighth is a host's
+            approved SSH keys (#2592). A further row once existed — a settings
+            row with its own VCS binding — and is gone, what it held now being
+            workspace columns edited on the Configuration tab (#1929). This said
+            "seven structures … the eighth was a settings row" until #2811, which
+            reused "eighth" for the REMOVED row and so read as though host keys
+            were the thing that had been taken away.
             Rendered only when the workspace actually has an inventory; the
             panel owns its own data and its own `?inv=` sub-view, so the page
             passes nothing but the id. */}

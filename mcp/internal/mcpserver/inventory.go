@@ -292,7 +292,7 @@ func registerInventoryWrites(s *mcp.Server, c *terrapod.Client) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "terrapod_inventory_group_declare",
 		Description: "Declare a group in a workspace's ansible inventory. " +
-			"`all` and `ungrouped` are refused as names — ansible derives both. To set a variable for every host, use terrapod_inventory_var_set with `scope: all`, which is ansible's group_vars/all. " +
+			"`all` and `ungrouped` are refused as names — ansible derives both. To set a variable for every host, call terrapod_inventory_var_set with `workspace_id` (not `host_id` or `group_id`), which is ansible's group_vars/all. " +
 			"A group is empty until hosts are put in it with terrapod_inventory_link.",
 		Annotations: mutating,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in groupDeclareIn) (*mcp.CallToolResult, *terrapod.InventoryGroup, error) {
