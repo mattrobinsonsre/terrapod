@@ -34,6 +34,7 @@ import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
 
+from terrapod.api.prefixes import NATIVE_PREFIX
 from terrapod.runner import exec_subprocess
 from terrapod.runner.phases import platform_tool, pulumi_exec
 
@@ -45,7 +46,7 @@ _NPM_CACHE = "/tmp/npm-cache"
 #: The API prefix the runner addresses. The legacy alias deliberately, as
 #: `pulumi_exec` does: a runner image lags the API by design (the N-2 skew
 #: guarantee) and only the alias is served by both.
-_API_PREFIX = "/api/terrapod/v1"
+_API_PREFIX = NATIVE_PREFIX
 
 #: Where a virtualenv goes when the program does not say. Under /tmp because the
 #: root filesystem is read-only and the ambient site-packages cannot be written

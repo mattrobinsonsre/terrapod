@@ -145,7 +145,7 @@ def upload_combined_log(
     if not cfg.has_api or not combined_path.exists() or combined_path.stat().st_size == 0:
         return False
 
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/{phase}-log"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/{phase}-log"
     headers = {"Authorization": f"Bearer {cfg.auth_token}"} if cfg.auth_token else {}
 
     own_client = client is None

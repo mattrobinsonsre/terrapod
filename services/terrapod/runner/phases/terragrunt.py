@@ -63,7 +63,7 @@ class TerragruntError(RuntimeError):
 def _terragrunt_cache_url(cfg: RunnerConfig) -> str:
     # Partial versions (e.g. "1.0") are resolved by the binary-cache router.
     version = cfg.terragrunt_version or "1.0"
-    return f"{cfg.api_url}/api/terrapod/v1/binary-cache/terragrunt/{version}/{cfg.os}/{cfg.arch}"
+    return f"{cfg.api_base}/binary-cache/terragrunt/{version}/{cfg.os}/{cfg.arch}"
 
 
 def download_terragrunt(

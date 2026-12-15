@@ -52,7 +52,7 @@ class TestUploadLockFile:
         assert len(seen) == 1
         method, url, body = seen[0]
         assert method == "PUT"
-        assert url.endswith("/api/terrapod/v1/runs/run-1/artifacts/lock-file")
+        assert url.endswith("/api/v1/runs/run-1/artifacts/lock-file")
         assert body == b"provider {}\n"
 
     def test_missing_file_short_circuits(self, tmp_path) -> None:

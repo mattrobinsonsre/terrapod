@@ -126,6 +126,12 @@ RUN rm -rf /usr/local/lib/python3.14/site-packages/pip \
 # Runner Python module — only what the Job entrypoint imports.
 WORKDIR /app
 COPY services/terrapod/http_retry.py ./terrapod/http_retry.py
+# The canonical API prefix, so the runner has ONE producer for it rather than
+# inlining the string at every call site (#2817). Stdlib-only (`datetime.date`),
+# so it adds nothing to this image but the file; the api package is otherwise
+# not shipped here and this does not change that.
+COPY services/terrapod/api/__init__.py ./terrapod/api/__init__.py
+COPY services/terrapod/api/prefixes.py ./terrapod/api/prefixes.py
 # Shared dependency-free GPG core + pinned publisher keys for runner-side
 # executable verification (#607). Keys land beside the runner package so
 # phases/binary_verify.py resolves them at terrapod/runner/upstream_keys/.

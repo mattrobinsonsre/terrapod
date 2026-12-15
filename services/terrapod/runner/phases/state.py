@@ -47,7 +47,7 @@ def download_state(
 
     logger.info("downloading current state", run_id=cfg.run_id)
     result = download_to_file(
-        f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/state",
+        f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/state",
         state_file,
         headers=headers,
         api_url=cfg.api_url,
@@ -89,7 +89,7 @@ def reuse_plan_lock_file(
     headers = {"Authorization": f"Bearer {cfg.auth_token}"} if cfg.auth_token else {}
 
     result = download_to_file(
-        f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/lock-file",
+        f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/lock-file",
         lock_file,
         headers=headers,
         api_url=cfg.api_url,
@@ -131,7 +131,7 @@ def download_plan_artifacts(
     headers = {"Authorization": f"Bearer {cfg.auth_token}"} if cfg.auth_token else {}
 
     result = download_to_file(
-        f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/plan-artifacts",
+        f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/plan-artifacts",
         dest,
         headers=headers,
         api_url=cfg.api_url,

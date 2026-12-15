@@ -36,6 +36,7 @@ from pathlib import Path
 
 import structlog
 
+from terrapod.api.prefixes import NATIVE_PREFIX
 from terrapod.runner.download import download_to_file
 from terrapod.runner.runner_config import RunnerConfig
 
@@ -48,7 +49,7 @@ logger = structlog.get_logger("runner.cost")
 _PRICESHEET_DB = Path("/tmp/prices.sqlite")
 _COST_ESTIMATE_JSON = Path("/tmp/cost_estimate.json")
 
-_PRICESHEET_PATH = "/api/terrapod/v1/cost-estimation/pricesheet"
+_PRICESHEET_PATH = f"{NATIVE_PREFIX}/cost-estimation/pricesheet"
 
 
 def estimate_cost(cfg: RunnerConfig, plan_json: Path) -> Path | None:

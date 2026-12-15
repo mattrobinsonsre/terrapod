@@ -807,6 +807,9 @@ class TestTheGateActuallyBlocks:
         return SimpleNamespace(
             has_api=True,
             api_url="http://api",
+            # A SimpleNamespace does not get RunnerConfig's `api_base`
+            # property, so it is set by hand (#2817).
+            api_base="http://api/api/v1",
             run_id="abc",
             auth_token="t",
             upload_timeout_seconds=30,

@@ -124,7 +124,7 @@ class TestPostProfile:
             client=client,
         )
         assert ok is True
-        assert captured["url"].endswith("/api/terrapod/v1/runs/run-1/resource-profile")
+        assert captured["url"].endswith("/api/v1/runs/run-1/resource-profile")
         assert captured["auth"] == "Bearer tok"
         assert captured["body"] == {
             "exit_code": 0,

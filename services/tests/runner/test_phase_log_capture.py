@@ -130,7 +130,7 @@ class TestUploadCombinedLog:
         f.write_bytes(b"some log content")
         cfg = _cfg()
         assert log_capture.upload_combined_log(cfg, f, phase="plan", client=client) is True
-        assert captured["url"].endswith("/api/terrapod/v1/runs/run-1/artifacts/plan-log")
+        assert captured["url"].endswith("/api/v1/runs/run-1/artifacts/plan-log")
         assert captured["body"] == b"some log content"
         assert captured["ct"] == "application/octet-stream"
 

@@ -374,6 +374,11 @@ class TestNothingUploadsAnUnredactedCapture:
 
         return SimpleNamespace(
             api_url="https://terrapod.test",
+            # Set explicitly because this fake is a SimpleNamespace, not a real
+            # RunnerConfig, so it does not get the `api_base` PROPERTY (#2817).
+            # Any future property has the same problem here; the fake is the
+            # thing that is wrong, and this keeps it honest meanwhile.
+            api_base="https://terrapod.test/api/v1",
             run_id="run-1",
             auth_token="t",
             has_api=True,
@@ -444,7 +449,7 @@ class TestNothingUploadsAnUnredactedCapture:
 
         uploads.upload_host_events(self._cfg())
         assert [url for url, _ in sent] == [
-            "https://terrapod.test/api/terrapod/v1/runs/run-1/artifacts/host-events"
+            "https://terrapod.test/api/v1/runs/run-1/artifacts/host-events"
         ]
 
 
