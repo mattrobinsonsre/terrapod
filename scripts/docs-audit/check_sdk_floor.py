@@ -30,6 +30,16 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "go-terrapod" / "version.go"
 DOC = ROOT / "docs" / "versioning-and-support.md"
 
+#: Every OTHER way the docs state the floor in prose.
+#:
+#: This gate read `versioning-and-support.md` alone, and the floor is stated in
+#: more than one page: `deprecations.md` said "their minimum Terrapod is 1.7.0"
+#: for two hours after #2819 corrected the constant and the other page, because
+#: nothing was looking there. That is the gate's own subject being narrower than
+#: its name -- so the subject is now DERIVED from a phrase rather than a path
+#: list, and a third page using the same wording is covered the day it is written.
+_PROSE_FLOOR = re.compile(r"minimum Terrapod is ([0-9]+\.[0-9]+\.[0-9]+)")
+
 #: The constant's declaration. Anchored on `const` so a mention of the name in
 #: a comment cannot be mistaken for the value.
 _CONST = re.compile(r'^const\s+MinimumAPIVersion\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"', re.M)
@@ -91,6 +101,11 @@ def _self_test() -> None:
         )
         == "2.0.0"
     ), "a corrective note naming the OLD value must not be read as the floor"
+    assert _PROSE_FLOOR.findall("their minimum Terrapod is 2.0.0 — see") == ["2.0.0"]
+    assert _PROSE_FLOOR.findall("the minimum Terrapod is 1.7.0.") == ["1.7.0"], (
+        "the prose clause must still FIND a wrong value -- that is the case it exists for"
+    )
+    assert _PROSE_FLOOR.findall("minimum Terrapod is unknown") == []
     for bad in ("const MinimumAPIVersion = Floor", 'const Minimum = "2.0.0"'):
         assert _CONST.search(bad) is None, f"matcher is too loose: {bad!r}"
 
@@ -117,7 +132,28 @@ def main() -> int:
         )
         return 1
 
-    print(f"PASS — the SDK floor and docs/versioning-and-support.md both state {src}.")
+    # Every other prose statement of the floor, found by phrase rather than by a
+    # path somebody has to remember to add.
+    wrong: list[str] = []
+    seen = 0
+    for p in sorted((ROOT / "docs").glob("*.md")):
+        for stated in _PROSE_FLOOR.findall(p.read_text()):
+            seen += 1
+            if stated != src:
+                wrong.append(f"{p.relative_to(ROOT)} says {stated}")
+    if wrong:
+        print(
+            "FAIL — a doc states a floor the SDK does not have:\n  "
+            + "\n  ".join(wrong)
+            + f"\nThe constant is {src}. `terrapod-migrate` REFUSES on it, so a "
+            "reader acting on the page is acting on the wrong number."
+        )
+        return 1
+
+    print(
+        f"PASS — the SDK floor, docs/versioning-and-support.md and {seen} other "
+        f"prose statement(s) all say {src}."
+    )
     return 0
 
 

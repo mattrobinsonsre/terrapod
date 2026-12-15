@@ -112,6 +112,30 @@ async def _observe() -> str | None:
             resp.raise_for_status()
             data = resp.json().get("data") or {}
             return str((data.get("attributes") or {}).get("node-id") or "")
+    except httpx.HTTPStatusError as e:
+        # A 404 is NOT "the peer is down". The route exists on every version that
+        # serves this prefix, so a 404 means the peer does not serve the prefix we
+        # asked on -- which since #2817 is the canonical one. The only way to reach
+        # that is a peer on a different MAJOR, which is not a supported pairing.
+        #
+        # Reported separately and at WARNING because the two are indistinguishable
+        # otherwise: both end as `None`, and `None` reads as an unreachable peer.
+        # That is the "silent divergence between nodes" this prefix's own comment
+        # warns about, and conflating them is what makes it silent.
+        if e.response.status_code == 404:
+            logger.warning(
+                "HA peer does not serve the probe path — it is answering, so this "
+                "is a PREFIX mismatch rather than an unreachable peer. Expect it "
+                "only across a major-version rolling upgrade, which is not a "
+                "supported pairing; replication will not converge until both "
+                "nodes are on the same major.",
+                url=url,
+                path=f"{PEER_PREFIX}/ha/whoami",
+                status=404,
+            )
+        else:
+            logger.info("HA probe failed", url=url, error=repr(e))
+        return None
     except Exception as e:
         logger.info("HA probe failed", url=url, error=repr(e))
         return None

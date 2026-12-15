@@ -855,10 +855,10 @@ it to start reporting `/api/v2` and `/v1/providers` after this upgrade — that 
 the signal arriving, not the removal, and nothing about those paths has changed.
 
 **Move your own consumers during 2.0 rather than at the removal.** The aliases are
-removed in a later major, not at the floor the table states: Terrapod's own runner
-and listener images still construct `/api/terrapod/v1` directly, and the HA peer
-link is pinned to it on purpose, so those have to move first. The floor is a floor
-and not a schedule — see [deprecations.md](deprecations.md) — and the practical
+removed in a later major, not at the floor the table states. Terrapod's own
+consumers have already moved: the runner and listener images call `/api/v1`, and so
+does the HA peer link — both in 2.0. What is left is yours. The floor is a floor and
+not a schedule — see [deprecations.md](deprecations.md) — and the practical
 consequence for you is that there is more notice than the date suggests, not less.
 
 **Nothing breaks when you upgrade, and there is no step to take first.** Move your

@@ -313,8 +313,8 @@ and run-task callback URLs are now generated on `/api/v1`.
 
 | Consumer | Action |
 |---|---|
-| Runner + listener images | Nothing **yet**. The shipped images still call the alias by design — they are expected to lag the API — so they move to `/api/v1` in a later 1.x minor, before the sunset. |
-| `go-terrapod`, `terraform-provider-terrapod`, `terrapod-mcp`, `terrapod-migrate` | **Done** — these address `/api/v1` and no longer carry an alias literal (#2497), so nothing is waiting on you. The one consequence to know about: because they address the canonical prefix with no fallback, **their minimum Terrapod is 1.7.0** — see [Component version skew](versioning-and-support.md#component-version-skew). `go-terrapod`'s version probe reports a target below it by name rather than letting every call 404. |
+| Runner + listener images | **Done in 2.0.** They used to call the alias by design, because they are expected to lag the API; skew is bounded to minors inside one major, so every 2.x runner and listener addresses `/api/v1`. `download.py` still accepts a presigned URL on either spelling, because it follows a URL it was handed and an older 2.x API mints the alias. |
+| `go-terrapod`, `terraform-provider-terrapod`, `terrapod-mcp`, `terrapod-migrate` | **Done** — these address `/api/v1` and no longer carry an alias literal (#2497), so nothing is waiting on you. The one consequence to know about: because they address the canonical prefix with no fallback, **their minimum Terrapod is 2.0.0** — see [Component version skew](versioning-and-support.md#component-version-skew). `go-terrapod`'s version probe reports a target below it by name rather than letting every call 404. |
 | Your own scripts / `curl` / dashboards | Change `/api/terrapod/v1` to `/api/v1` |
 | `values.yaml` | Nothing |
 
