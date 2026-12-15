@@ -340,12 +340,16 @@ class VCSProvider(Protocol):
         strategy: str,
         commit_title: str = "",
         commit_message: str = "",
+        *,
+        sha: str = "",
     ) -> PRMergeResult:
         """Merge a PR/MR via the provider's merge API.
 
         `strategy` is one of `merge` / `squash` / `rebase`. Failure
         modes (conflicts, protection rules) come back as
-        `merged=False` with `error_reason` populated.
+        `merged=False` with `error_reason` populated. A non-empty `sha`
+        pins the merge to that head; if the head has moved, the provider
+        refuses it (409) and it comes back the same way.
         """
         ...
 

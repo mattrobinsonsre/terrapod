@@ -288,7 +288,7 @@ async def _execute_merge(conn: VCSConnection, sess: PRSession, strategy: str) ->
         logger.warning("auto_merge: unknown provider", provider=conn.provider)
         return
     try:
-        result = await merge_fn(conn, owner, repo, sess.pr_number, strategy)
+        result = await merge_fn(conn, owner, repo, sess.pr_number, strategy, sha=sess.head_sha)
     except Exception as e:
         logger.warning(
             "auto_merge: provider call raised",

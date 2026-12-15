@@ -867,6 +867,8 @@ async def merge_pull_request(
     strategy: str,
     commit_title: str = "",
     commit_message: str = "",
+    *,
+    sha: str = "",
 ) -> PRMergeResult:
     """Merge an MR via GitLab's merge API.
 
@@ -878,12 +880,17 @@ async def merge_pull_request(
       - rebase → fast-forward merge attempt. If project doesn't allow
         fast-forward, this falls back to the default and the caller
         sees the GitLab error verbatim.
+
+    A non-empty `sha` must match the source branch's HEAD; a head that has
+    moved since comes back as a 409 with `merged=False`.
     """
     if strategy not in ("merge", "squash", "rebase"):
         return PRMergeResult(merged=False, error_reason=f"invalid strategy {strategy!r}")
     api = _api_url(conn)
     project = _project_path(owner, repo)
     payload: dict = {}
+    if sha:
+        payload["sha"] = sha
     if strategy == "squash":
         payload["squash"] = True
         if commit_message:
