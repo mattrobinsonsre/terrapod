@@ -21,13 +21,16 @@ hostname, and `organization = "default"`.
 
 Execution is the part worth looking at. Runners dial out over SSE and create their own
 Jobs, so the control plane holds no inbound reach and no Kubernetes access into the
-execution cluster. VCS is polled, not webhooked. Providers, engine binaries, container
-images and language packages all resolve through a pull-through cache with a sealed
-mode, so an isolated VPC, another region, on-prem or an air-gapped execution cluster
-are ordinary deployments. The control plane itself still needs egress to fill those
-caches. An internal mirror or a forward proxy both work, and
-[network isolation](docs/deployment-network-isolation.md) is honest about where that
-line falls.
+execution cluster. VCS is polled over outbound HTTPS by default; signed GitHub and
+GitLab webhooks are supported and never required, and a webhook only enqueues an
+immediate poll, so the integration keeps working where inbound delivery is impossible.
+
+Providers, engine binaries, container images and language packages all resolve through
+a pull-through cache with a sealed mode, which makes an isolated VPC, another region,
+on-prem or an air-gapped execution cluster ordinary deployments. The control plane
+itself still needs egress to fill those caches. An internal mirror or a forward proxy
+both work, and [network isolation](docs/deployment-network-isolation.md) is honest
+about where that line falls.
 
 277 releases since March 2026, built by a small core team. There is no CLA, so
 contributors keep their copyright and nobody can relicense this out from under you.
@@ -125,9 +128,10 @@ connections, state files with serial and lineage preserved, run triggers,
 notifications, agent pools, signing keys — and you apply only after reading that
 preview. Verify parity, and roll back if it isn't right.
 
-Leaving is the same two lines. State is ordinary Terraform state in your own object
-storage, recoverable [with Terrapod down](docs/disaster-recovery.md) and readable by
-anything that speaks the format.
+Leaving is the same two lines. State is ordinary Terraform state at
+`state/{workspace_id}/{version_id}.tfstate` in your own bucket, with a documented
+[break-glass recovery](docs/disaster-recovery.md) that needs nothing of Terrapod
+running.
 
 ## Installing it properly
 
