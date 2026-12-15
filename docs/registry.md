@@ -981,7 +981,7 @@ server will not work.
 
 #### The platform tools, and the one pair that must move together
 
-`opa`, `trivy` and `checkov` are fetched the same way and have their own
+`opa`, `trivy`, `checkov` and `syft` are fetched the same way and have their own
 overrides:
 
 ```yaml
