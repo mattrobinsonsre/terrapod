@@ -8,6 +8,8 @@ is ABSENT (canonical "apply only where present") or its value is allowed.
 
 from __future__ import annotations
 
+import email.message
+
 import pytest
 
 import pricegen.fetch_offers as fo
@@ -213,7 +215,7 @@ class TestUrlopenRetrying:
         return calls
 
     def test_recovers_from_a_transient_reset(self, monkeypatch):
-        sentinel = object()
+        sentinel = _Resp()
 
         def impl(n):
             if n < 3:
@@ -253,3 +255,91 @@ class TestUrlopenRetrying:
         with pytest.raises(RuntimeError):
             fo._urlopen_retrying("https://example.invalid/o.json")
         assert calls["n"] == fo._RETRIES
+
+
+class _Resp:
+    """A stand-in for a urllib response — what the retry helper reads off one.
+
+    A bare `object()` will not do any more: the helper reads the throttle
+    headers off a SUCCESSFUL response in order to pace, and every real response
+    carries headers even when it carries none of these.
+    """
+
+    def __init__(self, **headers):
+        self.headers = email.message.Message()
+        for name, value in headers.items():
+            self.headers[name.replace("_", "-")] = value
+
+
+class TestThrottleHeaders:
+    """Obeying the rate limit the server states, rather than a local ladder (#2808).
+
+    Azure's retail-prices endpoint allows ~10 requests per window and asks for a
+    60s wait when it refuses; a full `Virtual Machines` walk needs 130+ requests.
+    The local ladder totals 21s across all four attempts, so every attempt landed
+    inside a window that had not reset and the azure shard failed outright on
+    2026-12-15, blocking the weekly publish.
+
+    Pacing on the budget Azure advertises alongside the wait looks like the
+    better mitigation and is deliberately NOT done: the value does not move
+    (a constant 9 across 14 consecutive live requests), so a pacer keyed on it
+    could never fire.
+    """
+
+    #: The real spelling, as measured on a live 200 from `prices.azure.com`.
+    RETRY_AFTER = "x-ms-ratelimit-retailprices-retry-after"
+
+    @staticmethod
+    def _slept(monkeypatch):
+        waits: list[float] = []
+        monkeypatch.setattr(fo.time, "sleep", waits.append)
+        return waits
+
+    def _throttled(self, monkeypatch, *, headers, then):
+        waits = self._slept(monkeypatch)
+
+        def impl(n):
+            if n == 1:
+                raise fo.urllib.error.HTTPError(
+                    "u", 429, "Too Many Requests", headers, None
+                )
+            return then
+
+        TestUrlopenRetrying._patch(monkeypatch, impl)
+        return waits
+
+    def test_a_429_waits_as_long_as_the_server_asked(self, monkeypatch):
+        """The fix. Without it the first wait is the ladder's 3s, inside a window
+        the server has just said needs 60."""
+        hdrs = _Resp(**{self.RETRY_AFTER.replace("-", "_"): "60"}).headers
+        waits = self._throttled(monkeypatch, headers=hdrs, then=_Resp())
+        assert fo._urlopen_retrying("https://example.invalid/p.json") is not None
+        assert waits == [60.0]
+
+    def test_the_standard_spelling_is_obeyed_too(self, monkeypatch):
+        hdrs = _Resp(Retry_After="45").headers
+        waits = self._throttled(monkeypatch, headers=hdrs, then=_Resp())
+        fo._urlopen_retrying("https://example.invalid/p.json")
+        assert waits == [45.0]
+
+    def test_a_429_with_no_header_still_falls_back_to_the_ladder(self, monkeypatch):
+        """A server that refuses without saying how long must not stop retrying."""
+        waits = self._throttled(
+            monkeypatch, headers=_Resp(Date="whenever").headers, then=_Resp()
+        )
+        fo._urlopen_retrying("https://example.invalid/p.json")
+        assert waits == [fo._BACKOFF]
+
+    def test_a_server_wait_is_capped(self, monkeypatch):
+        hdrs = _Resp(Retry_After="99999").headers
+        waits = self._throttled(monkeypatch, headers=hdrs, then=_Resp())
+        fo._urlopen_retrying("https://example.invalid/p.json")
+        assert waits == [fo._MAX_SERVER_WAIT]
+
+    def test_a_response_with_no_throttle_headers_is_untouched(self, monkeypatch):
+        """AWS and GCP advertise neither, so they must not acquire a pause."""
+        waits = self._slept(monkeypatch)
+        resp = _Resp(Content_Type="application/json")
+        TestUrlopenRetrying._patch(monkeypatch, lambda _n: resp)
+        assert fo._urlopen_retrying("https://example.invalid/aws.json") is resp
+        assert waits == []

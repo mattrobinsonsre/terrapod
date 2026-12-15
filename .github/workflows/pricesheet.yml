@@ -160,15 +160,43 @@ jobs:
             echo "No previous release — first publish, skipping drift check."
           fi
 
+      # Which providers did not report at all, so the drift guardrail can say
+      # "not fetched" rather than "vanished from the sheet" for their recipes.
+      # A shard that fails uploads no partial, so absence is the signal — but a
+      # provider only counts as not-reporting when EVERY one of its shards is
+      # missing: aws has ~40 and losing one still leaves its recipes present
+      # (with fewer rows, which the floor and row-delta checks catch), so
+      # attributing on a single failure would mislabel a genuine withdrawal.
+      - name: Note which providers did not report
+        env:
+          MATRIX: ${{ needs.shards.outputs.matrix }}
+        run: |
+          silent=$(python3 <<'PY'
+          import json, os, pathlib
+          expected, present = {}, {}
+          for shard in json.loads(os.environ["MATRIX"])["include"]:
+              args = shard["args"].split()
+              provider = args[args.index("--only") + 1]
+              expected[provider] = expected.get(provider, 0) + 1
+              if pathlib.Path(f"partials/partial-{shard['name']}.manifest.json").exists():
+                  present[provider] = present.get(provider, 0) + 1
+          print(",".join(sorted(p for p in expected if not present.get(p))))
+          PY
+          )
+          echo "not_reported=$silent" >> "$GITHUB_ENV"
+          echo "providers that did not report: ${silent:-none}"
+
       - name: Drift guardrail
         id: drift
         if: env.have_prev == 'true'
         run: |
           set +e
           python -m pricegen.drift --prev prev/manifest.json --curr manifest.json \
-            --issue-body drift-body.md
+            --issue-body drift-body.md --not-reported "$NOT_REPORTED"
           echo "blocked=$?" >> "$GITHUB_OUTPUT"
           set -e
+        env:
+          NOT_REPORTED: ${{ env.not_reported }}
 
       - name: Open/refresh drift issue and fail (blocking drift)
         if: steps.drift.outputs.blocked == '1'

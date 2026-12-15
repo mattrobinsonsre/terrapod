@@ -45,7 +45,7 @@ pricegen/
   shape: the `match` attributes → `match_set`, the `service_class`, the charge
   `type`, and the `tier` mode.
 
-### Two hard-won mechanisms
+### Hard-won mechanisms
 
 - **Regex field resolution.** The value we need often lives *inside a string*:
   Azure's OS/tier in `productName`/`skuName`, GCP's machine family in the sku
@@ -56,6 +56,20 @@ pricegen/
   3000-IOPS baseline are *domain knowledge* every SKU reports as `0-Inf`. These
   live in a small, stable per-resource `tier_bounds` table — exactly the
   "exceptions layered on the pattern" model.
+- **Obeying the throttle the server states, not a local ladder.** Azure's retail
+  prices endpoint allows roughly ten requests per window and asks for a 60s wait
+  when it refuses (`x-ms-ratelimit-retailprices-retry-after`), while a full
+  `Virtual Machines` walk needs 130+ paged requests. So the bounded retry waits
+  as long as the response asked for, capped; the local 3/6/12s ladder is only
+  the fallback for a server that refuses without saying how long. Before this
+  the ladder totalled 21s inside a 60s window, so the azure shard failed
+  outright on 2026-12-15 and blocked the weekly publish (#2808). Two traps worth
+  not rediscovering: **`$top` on that API is a TOTAL cap rather than a page
+  size** — the default page size is already the maximum 1000, and passing
+  `$top=1000` returns a `NextPageLink` carrying `$top=0`, which truncates the
+  walk while looking like a clean run — and **the budget it advertises alongside
+  the wait does not decrement** (measured at a constant 9 across 14 consecutive
+  live requests), so nothing can pace on it.
 
 ## Coverage & accuracy
 

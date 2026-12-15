@@ -72,8 +72,21 @@ def _by_recipe(manifest: dict) -> dict[str, dict]:
     return {r["recipe"]: r for r in manifest.get("recipes", [])}
 
 
-def check_drift(prev: dict, curr: dict, health: dict) -> DriftReport:
-    """Diff ``curr`` manifest against ``prev`` under ``health`` thresholds."""
+def check_drift(
+    prev: dict,
+    curr: dict,
+    health: dict,
+    not_reported: frozenset[str] = frozenset(),
+) -> DriftReport:
+    """Diff ``curr`` manifest against ``prev`` under ``health`` thresholds.
+
+    ``not_reported`` names providers whose shards all failed, so their recipes
+    are absent because nothing fetched them rather than because the vendor
+    withdrew them. Both still BLOCK — either is a reason not to publish — but
+    they need different dispositions from whoever reads the issue (re-run versus
+    update the recipes), and reporting a rate-limited shard as a vanished family
+    sends them to the wrong one (#2808).
+    """
     report = DriftReport()
     prev_by, curr_by = _by_recipe(prev), _by_recipe(curr)
     floors = health.get("min_rows", {})
@@ -81,16 +94,21 @@ def check_drift(prev: dict, curr: dict, health: dict) -> DriftReport:
     swing = float(health.get("price_swing_factor", 10))
     band = float(health.get("row_delta_fraction", 0.5))
 
-    # A recipe present last publish but gone now — hard block.
+    # A recipe present last publish but gone now — hard block. The manifest
+    # records each recipe's provider, so an absence whose shard never reported is
+    # attributed rather than guessed.
     for name, prev_r in prev_by.items():
         if name not in curr_by:
-            report.findings.append(
-                Finding(
-                    "block",
-                    name,
-                    f"vanished from the sheet (was {prev_r['rows']} rows)",
+            provider = prev_r.get("provider")
+            if provider in not_reported:
+                message = (
+                    f"not fetched — the {provider} shard did not report "
+                    f"(was {prev_r['rows']} rows); this is a failed shard, not a "
+                    f"withdrawn family"
                 )
-            )
+            else:
+                message = f"vanished from the sheet (was {prev_r['rows']} rows)"
+            report.findings.append(Finding("block", name, message))
 
     for name, cur in curr_by.items():
         prev_r = prev_by.get(name)
@@ -158,12 +176,23 @@ def main() -> int:
     ap.add_argument(
         "--issue-body", type=Path, help="write the markdown issue body here"
     )
+    ap.add_argument(
+        "--not-reported",
+        default="",
+        help="comma-separated providers whose shards all failed, so their "
+        "recipes are absent because nothing fetched them",
+    )
     args = ap.parse_args()
 
     prev = json.loads(args.prev.read_text())
     curr = json.loads(args.curr.read_text())
     health = yaml.safe_load(args.health.read_text())
-    report = check_drift(prev, curr, health)
+    report = check_drift(
+        prev,
+        curr,
+        health,
+        frozenset(p for p in args.not_reported.split(",") if p),
+    )
 
     print(report.issue_body(), file=sys.stderr)
     if args.issue_body:
