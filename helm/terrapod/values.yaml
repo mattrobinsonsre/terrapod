@@ -898,7 +898,7 @@ api:
       # They are fetched lazily and only when needed: opa when a policy set
       # applies to a run, trivy only when it is the selected scan engine.
       platform_tools:
-        opa_version: "1.23.0"
+        opa_version: "1.23.2"
         trivy_version: "0.77.0"
         checkov_version: "3.4.14"
         # Syft inventories a cached artifact into an SBOM (#2589). Syft
