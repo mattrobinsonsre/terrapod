@@ -1,14 +1,12 @@
 # Terrapod
 
-[![CI](https://github.com/mattrobinsonsre/terrapod/actions/workflows/ci.yml/badge.svg)](https://github.com/mattrobinsonsre/terrapod/actions/workflows/ci.yml)
-[![License: MPL 2.0](https://img.shields.io/badge/License-MPL%202.0-brightgreen.svg)](LICENSE)
 <!-- filter=v* is load-bearing: this repo also publishes Checkov builds as releases,
      tagged bare (3.4.14) rather than v-prefixed. sort=semver picks the highest
      NUMBER, so Checkov's 3.x outranked Terrapod's 1.x/2.x and the badge showed
      Checkov's version. Terrapod's releases are all v-prefixed and Checkov's are
      not, so the filter separates them exactly. The badge includes pre-releases, so
      while 2.0 is unreleased it may show a 2.0 tag rather than the stable line. -->
-[![Latest release](https://img.shields.io/github/v/release/mattrobinsonsre/terrapod?sort=semver&include_prereleases&filter=v*&label=release)](https://github.com/mattrobinsonsre/terrapod/releases/latest)
+[![License: MPL 2.0](https://img.shields.io/badge/License-MPL%202.0-brightgreen.svg)](LICENSE) [![Latest release](https://img.shields.io/github/v/release/mattrobinsonsre/terrapod?sort=semver&include_prereleases&filter=v*&label=release)](https://github.com/mattrobinsonsre/terrapod/releases/latest)
 
 **A free, open-source alternative to Terraform Enterprise — on your own Kubernetes,
 and it works where your network doesn't.**
