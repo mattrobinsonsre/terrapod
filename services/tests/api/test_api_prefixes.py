@@ -167,15 +167,48 @@ class TestTheDecisionsMadeOnPaths:
 
 
 class TestPeerCalls:
-    def test_node_to_node_urls_stay_on_the_legacy_prefix(self) -> None:
-        """HA replication must survive a rolling upgrade.
+    def test_node_to_node_urls_are_on_the_canonical_prefix(self) -> None:
+        """Flipped in 2.0 (#2817), on this test's own stated condition.
 
-        A peer on an older release does not serve `/api/v1`. Pointing replication
-        at the canonical prefix would 404 against it — and a failed replication
-        call is a silent divergence between nodes, not a visible error. This flips
-        only once every supported release serves the canonical prefix.
+        It used to assert `PEER_PREFIX == NATIVE_LEGACY_PREFIX`, because "a peer on
+        an older release does not serve `/api/v1`" and a failed replication call is
+        a silent divergence rather than a visible error — flipping "only once every
+        supported release serves the canonical prefix".
+
+        That condition is met. Skew between a pair is bounded to MINOR versions
+        inside one major (`versionsCompatible` refuses a major mismatch outright),
+        and every 2.x node serves `/api/v1`. A 1.x peer is a different major, which
+        no skew guarantee here promised — and on that line `/api/terrapod/v1` is
+        the canonical prefix, not an alias.
+
+        The silence the old reason worried about is addressed rather than
+        dismissed: `ha_role._observe` now reports a peer 404 at WARNING, naming it
+        as a prefix mismatch rather than letting it read as an unreachable peer.
         """
-        assert PEER_PREFIX == NATIVE_LEGACY_PREFIX
+        assert PEER_PREFIX == NATIVE_PREFIX
+        assert PEER_PREFIX != NATIVE_LEGACY_PREFIX
+
+    def test_a_peer_404_is_not_reported_as_an_unreachable_peer(self) -> None:
+        """The half of the old reason that still holds, made loud.
+
+        Both outcomes return `None`, so without this they are indistinguishable
+        and a prefix mismatch looks like a peer that is down. That is exactly the
+        "silent divergence" the flipped comment was protecting against.
+        """
+        src = (
+            pathlib.Path(__file__).resolve().parents[2] / "terrapod/services/ha_role.py"
+        ).read_text()
+        assert "httpx.HTTPStatusError" in src, (
+            "a peer 404 must be caught separately from a transport error, or the "
+            "two collapse into the same None and the mismatch is silent"
+        )
+        assert "status_code == 404" in src
+        # At WARNING, not INFO: an operator filtering to warnings is the audience.
+        warn = src.split("status_code == 404")[1][:400]
+        assert "logger.warning" in warn, (
+            "the 404 branch must log at WARNING; at INFO it is indistinguishable "
+            "from the ordinary probe-failed line it sits beside"
+        )
 
     def test_no_ha_module_hardcodes_a_prefix(self) -> None:
         """So the flip above is one edit, not a hunt."""

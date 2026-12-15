@@ -13,6 +13,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from terrapod.api.prefixes import LAGGING_CONSUMER_PREFIX
 from terrapod.storage.filesystem import FilesystemStore
 from terrapod.storage.filesystem_routes import router, set_filesystem_store
 from terrapod.storage.protocol import ObjectNotFoundError, ObjectStoreError
@@ -297,7 +298,12 @@ class TestAPresignedUploadCannotChooseWhatTheGetServes:
     def app(self, fs_store: FilesystemStore) -> FastAPI:
         test_app = FastAPI()
         set_filesystem_store(fs_store)
-        test_app.include_router(router, prefix="/api/terrapod/v1")
+        # DERIVED from the constant that decides what `filesystem.py` MINTS, not
+        # a literal. This mounted `/api/terrapod/v1` alone, so when the presigned
+        # URL moved to the canonical prefix (#2817) every test in this class 404'd
+        # on a route it was not asking for -- a prefix change surfacing as a
+        # content-type test failing, which names nothing about the cause.
+        test_app.include_router(router, prefix=LAGGING_CONSUMER_PREFIX)
         return test_app
 
     @staticmethod

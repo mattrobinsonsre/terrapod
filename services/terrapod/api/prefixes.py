@@ -216,14 +216,32 @@ def prefix_of(path: str) -> str:
 #: 404 they cannot recover from, and in both cases the failure is quiet: silent
 #: divergence between nodes, or a runner that cannot fetch its config.
 #:
-#: Deliberately the legacy alias, and deliberately not the canonical one. A peer
-#: may be running an older release that does not serve `/api/v1` yet — replication
-#: is exactly the path that must survive a rolling upgrade, and a 404 there is a
-#: silent divergence between nodes rather than a loud failure.
+#: FLIPPED to the canonical prefix in 2.0 (#2817), on the condition this comment
+#: set itself: "only once every supported release serves the canonical prefix".
+#: That condition is met, and it is met for BOTH consumers above rather than for
+#: one of them:
 #:
-#: Flip this to NATIVE_PREFIX only once the support window has passed and every
-#: supported release serves the canonical prefix. See docs/deprecations.md.
-LAGGING_CONSUMER_PREFIX = NATIVE_LEGACY_PREFIX
+#: * **HA peers.** Skew between a pair is bounded to MINOR versions inside one
+#:   major — `versionsCompatible` refuses a major mismatch outright, before any
+#:   window applies, and docs/ha-operations.md defers to "the same skew rules that
+#:   govern runners and listeners against the API". Every 2.x node serves
+#:   `/api/v1`, so a 2.x peer cannot be handed a prefix it does not serve.
+#: * **Runner Jobs.** The worry was that "a runner already deployed has the matcher
+#:   it shipped with", which is true and is why `download.py` keeps BOTH storage
+#:   spellings — asserted by `test_runner_prefix_is_canonical`, not assumed. Every
+#:   2.x runner therefore resolves a canonical presigned URL.
+#:
+#: A 1.x peer or runner is a different MAJOR, which no skew guarantee here ever
+#: promised — on the 1.x line `/api/terrapod/v1` is the canonical prefix, not an
+#: alias, so that pairing was never within the window this condition was about.
+#:
+#: The half of the old reason that still holds, and why this stays ONE constant:
+#: the two sides must agree on one prefix, and a mismatch is QUIET — silent
+#: divergence between nodes, or a runner that cannot fetch its config. #2817 also
+#: makes a peer 404 loud, so the one window where this could still bite (a
+#: cross-major rolling upgrade, which is not a supported pairing) reports itself
+#: instead of looking like an unreachable peer.
+LAGGING_CONSUMER_PREFIX = NATIVE_PREFIX
 
 #: Kept as the name the HA modules read; same value, same reason.
 PEER_PREFIX = LAGGING_CONSUMER_PREFIX
