@@ -900,7 +900,7 @@ api:
       platform_tools:
         opa_version: "1.23.2"
         trivy_version: "0.77.0"
-        checkov_version: "3.4.14"
+        checkov_version: "3.4.15"
         # Syft inventories a cached artifact into an SBOM (#2589). Syft
         # GENERATES and Trivy CONSUMES it, which is why there is no third
         # tool here: `trivy sbom` matches a Syft CycloneDX document directly.

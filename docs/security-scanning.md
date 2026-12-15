@@ -136,7 +136,7 @@ api:
   config:
     registry:
       platform_tools:
-        checkov_version: "3.4.14"
+        checkov_version: "3.4.15"
         trivy_version: "0.77.0"
 ```
 
