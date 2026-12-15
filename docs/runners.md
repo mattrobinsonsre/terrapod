@@ -305,9 +305,13 @@ Two properties follow from the sidecar form, and neither is incidental:
 
 The two containers share a volume for the agent, the installed collections and
 ansible's temporary files, plus the workspace volume carrying the playbook
-directory and the resolved inventory. `fsGroup` is what makes that work for any
-uid, which is why the contract an image must meet is only "a uid that can read
-the shared volume" rather than a specific user.
+directory and the resolved inventory. `fsGroup` is what makes the volume
+readable without the EE having to chown anything — **but the Job also pins
+`runAsUser`/`runAsGroup` to 1000 (#1928)**, so the contract an image must meet is
+that specific uid, not merely "a uid that can read the shared volume". That
+looser wording was 1.x's and is recorded as a 2.0 breaking change in the contract
+table below; pinning is what lets the two containers exchange files at `0600`
+rather than group-readable.
 
 **If the environment never becomes ready the run is failed with a message naming
 it.** An image that cannot be pulled, or whose reference is wrong, fails
@@ -984,7 +988,7 @@ runtok:{run_id}:{phase}:{ttl}:{timestamp}:{signature}
 ```
 
 - **Run.** A leaked token cannot be replayed against an unrelated run or used to download a different workspace's state. This has always held.
-- **Phase.** `phase` is `plan` or `apply`, it is inside the signed message so the holder cannot edit it, and each endpoint that belongs to one phase checks it. So a plan-phase token can no longer post an apply result, upload an apply log, write state, or fetch the saved plan — and an apply-phase token cannot post a plan result or a policy/scan result. The four endpoints both phases genuinely use (config download, state download, Pulumi deployment read, resource profile) are not phase-checked, and say so at the call site.
+- **Phase.** `phase` is `plan` or `apply`, it is inside the signed message so the holder cannot edit it, and each endpoint that belongs to one phase checks it. So a plan-phase token can no longer post an apply result, upload an apply log, write state, or fetch the saved plan — and an apply-phase token cannot post a plan result or a policy/scan result. Five endpoints are not phase-checked: the four both phases genuinely use (config download, state download, Pulumi deployment read, resource profile), which say so at the call site, **and the cloud-identity mint** (`POST /runs/{run_id}/cloud-identity-tokens`), which does not. The mint stamps the presented token's phase into the JWT it issues, so a cloud trust policy on the `phase` claim still discriminates — but the endpoint itself accepts a runner token of either phase, and it is the one that converts a runner token into a cloud credential.
 - **Lifetime.** The run's tokens are revoked when it reaches a terminal state, so a token sitting in a finished Job — or in a [debug-linger](#debug-mode-inspecting-a-failed-runner-pod) pod — stops working at that moment rather than at the end of its TTL. The auth path also refuses a token whose run is terminal or gone, which is what covers a token whose revocation was never recorded.
 - **One narrow exception, and it is why your apply log is there at all.** The runner writes the combined phase log and the resource profile *at exit*, after the result it posts has already moved the run to `applied`. Taken literally, revocation therefore refused the last two uploads of every successful run: the run page showed the last live snapshot until that expired and then showed nothing, and a failed phase lost the log most worth having. So for **two minutes** after a run goes terminal, a token still scoped to that run and phase may `PUT` or `POST` to exactly four routes — `artifacts/plan-log`, `artifacts/apply-log`, `artifacts/configure-log` and `resource-profile` — and nothing else. Reads are refused, every other route is refused, and a run whose end time is not recorded gets no window at all, so what this permits is finishing an upload rather than acting.
 

@@ -56,15 +56,24 @@ logger = get_logger(__name__)
 # layout) and in having no signature to check. See CHECKSUM_ONLY_TOOLS.
 CLI_TOOLS = {"terraform", "tofu", "terragrunt", "pulumi", "node", "go", "dotnet"}
 
-#: Tools whose publisher signs nothing, so the strongest check available is the
-#: artifact's SHA-256 against a checksum the publisher published. Verification
-#: is still fail-closed; `verify: signature` degrades to a checksum for these
-#: rather than refusing to cache them at all. Exactly the set whose upstream
-#: facts services/platform_tools.py describes -- signing nothing is why their
-#: asset layout had to be written down there in the first place.
+#: Tools with no GPG-signed SHA256SUMS MANIFEST, so this cache checks the
+#: artifact's SHA-256 against a checksum the publisher published rather than a
+#: signed manifest. Verification is fail-closed either way.
+#:
+#: **That is not the same as "signs nothing", which this said until #2811.**
+#: trivy, syft and checkov each publish signing material in another shape and
+#: `platform_tool_signatures` verifies it ON TOP of the checksum below -- so a
+#: change here that skips the `signature` step because "these sign nothing"
+#: would silently drop signature verification for three of the eight while
+#: `verify: signature` went on reporting as the default. Only opa, pulumi and
+#: the language runtimes genuinely have nothing to check.
+#:
+#: Exactly the set whose upstream asset layout services/platform_tools.py
+#: describes, which is why it is defined from DESCRIBED_TOOLS.
 CHECKSUM_ONLY_TOOLS = DESCRIBED_TOOLS
 # The platform-scoped tools (#1208): one operator-pinned version per deployment,
-# no partial resolution, checksum-only verification. They share this cache's
+# no partial resolution, and no GPG-signed manifest -- but three of the four DO
+# have a signature, checked by `platform_tool_signatures`. They share this cache's
 # storage, route and warm path — see services/platform_tools.py for why they are
 # fetched rather than baked into the images.
 VALID_TOOLS = CLI_TOOLS | PLATFORM_TOOLS
@@ -355,8 +364,9 @@ async def get_or_cache_binary(
     # binary is *executed* on every run, so this is fail-closed by default.
     #
     # Platform tools (#1208) take the same gate with different material: none of
-    # the three publishes a GPG-signed manifest, so it is a checksum against the
-    # publisher's own published sum. Same fail-closed behaviour.
+    # the four publishes a GPG-signed manifest, so this step is a checksum against
+    # the publisher's own published sum. Same fail-closed behaviour. The signature
+    # for trivy, syft and checkov is checked after this, not instead of it.
     manifest: bytes = b""
     sig: bytes | None = None
     if tool in CHECKSUM_ONLY_TOOLS:

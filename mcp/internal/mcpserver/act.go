@@ -44,13 +44,13 @@ func registerAct(s *mcp.Server, c *terrapod.Client) {
 		// Omitted means every candidate; a list registers just those.
 		Subdirectories []string `json:"subdirectories,omitempty" jsonschema:"for a single-repository rule: register only these candidate directories (the repository root is the empty string); omit to register every candidate"`
 		// For an org-wide rule: which repositories, and optionally which directories in each.
-		Selections []moduleRuleSelectionIn `json:"selections,omitempty" jsonschema:"for an org-wide rule (or naming a single-repository rule's one repository): the repositories to register from, each with optional subdirectories; omit to register every current candidate of every repository"`
+		Selections []moduleRuleSelectionIn `json:"selections,omitempty" jsonschema:"for an org-wide rule (or naming a single-repository rule's one repository): the repositories to register from, each with optional subdirectories; omit to register from every repository, up to a 1000-candidate cap"`
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "terrapod_module_autodiscovery_rule_scan",
 		Description: "Register the modules a module autodiscovery rule finds — every candidate, or a chosen subset: `subdirectories` for a single-repository rule, `selections` (repositories, " +
 			"each with optional subdirectories) for an org-wide rule, which registers from what the poller last found. Run terrapod_module_autodiscovery_rule_preview first and confirm the choice " +
-			"with the user; with no subset an org-wide rule registers every current candidate of every repository. Candidates already registered, or whose name is taken, are skipped and " +
+			"with the user. With no subset an org-wide rule registers up to 1000 candidates and then STOPS on a repository boundary — it does not necessarily register every candidate of every repository, and this tool exposes no cursor to resume with, so on a large estate treat one call as partial and say so rather than reporting the registry complete. Candidates already registered, or whose name is taken, are skipped and " +
 			"reported. It creates registry modules; it does not touch infrastructure. Platform admin only.",
 		Annotations: mutating,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in moduleRuleScanIn) (*mcp.CallToolResult, *terrapod.ModuleAutodiscoveryScan, error) {

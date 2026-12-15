@@ -4315,11 +4315,16 @@ class Settings(BaseSettings):
     )
 
     # Whether weak secret material is fatal at startup rather than a warning
-    # (GHSA-hc47-q72v-4vcm). Opt-in, and default OFF on this line deliberately:
-    # a deployment already running on a typed passphrase would otherwise refuse
-    # to start on a patch upgrade, and its data is encrypted under that very
-    # passphrase, so refusing to boot is worse than the weakness. Turn it on
-    # once `token_signing_key` is set and the static KEK is generated material.
+    # (GHSA-hc47-q72v-4vcm). **ON by default from 2.0** -- see the field's own
+    # description for the two changes that made that safe.
+    #
+    # This comment said "default OFF on this line deliberately" until #2811. That
+    # was true of the 1.x lines, where a deployment already running on a typed
+    # passphrase would have refused to start on a PATCH upgrade with its data
+    # encrypted under that very passphrase. On 2.0 the flip is deliberate and is
+    # a documented breaking change: a typed static KEK must be rotated with
+    # `python -m terrapod.cli.kek_rotate` BEFORE upgrading, or the pod does not
+    # start.
     # See terrapod/secret_strength.py.
     require_strong_secrets: bool = Field(
         default=True,
