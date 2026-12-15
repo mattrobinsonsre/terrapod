@@ -2,7 +2,12 @@
 
 [![CI](https://github.com/mattrobinsonsre/terrapod/actions/workflows/ci.yml/badge.svg)](https://github.com/mattrobinsonsre/terrapod/actions/workflows/ci.yml)
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL%202.0-brightgreen.svg)](LICENSE)
-[![Latest release](https://img.shields.io/github/v/release/mattrobinsonsre/terrapod?sort=semver&include_prereleases&label=release)](https://github.com/mattrobinsonsre/terrapod/releases/latest)
+<!-- filter=v* is load-bearing: this repo also publishes Checkov builds as
+     releases, tagged bare (3.4.14) rather than v-prefixed. sort=semver picks the
+     highest NUMBER, so Checkov's 3.x outranked Terrapod's 1.x/2.x and the badge
+     showed Checkov's version. Terrapod's 59 releases are all v-prefixed and
+     Checkov's 41 are not, so the filter separates them exactly. -->
+[![Latest release](https://img.shields.io/github/v/release/mattrobinsonsre/terrapod?sort=semver&include_prereleases&filter=v*&label=release)](https://github.com/mattrobinsonsre/terrapod/releases/latest)
 
 > **Status.** The stable line is **1.11.x** — that is what `helm install` gives you
 > and what the Quick Start below installs. **2.0 is in pre-release**; Pulumi and
