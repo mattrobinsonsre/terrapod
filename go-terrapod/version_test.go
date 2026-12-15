@@ -54,10 +54,16 @@ func TestVersionCheck_APIOlderIsMismatch(t *testing.T) {
 	// the SDK may call endpoints the older API lacks. Mismatch.
 	// Both above MinimumAPIVersion, so the refusal is the SDK-newer comparison
 	// and not the floor -- which would otherwise answer first and make the test
-	// pass under its own name for the wrong reason (#2497).
-	withSDKVersion(t, "1.11.0")
+	// pass under its own name for the wrong reason (#2497). They were 1.11.0 and
+	// 1.9.0 until the floor moved to 2.0.0 (#2819): both then sat BELOW it, and
+	// the assertion at the bottom of this function is what caught it.
+	// DERIVED from the fixture rather than written out again: the literals used
+	// to be restated below, so moving the fixture broke an assertion that had
+	// nothing to do with the move.
+	const sdkVer, apiVer = "2.2.0", "2.1.0"
+	withSDKVersion(t, sdkVer)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"terrapod-version": "1.9.0"}`))
+		_, _ = w.Write([]byte(`{"terrapod-version": "` + apiVer + `"}`))
 	}))
 	defer srv.Close()
 
@@ -70,7 +76,7 @@ func TestVersionCheck_APIOlderIsMismatch(t *testing.T) {
 	if strings.Contains(msg, "minimum of") {
 		t.Errorf("the floor answered, so this no longer tests the comparison: %s", msg)
 	}
-	for _, want := range []string{"SDK=1.11.0", "API=1.9.0"} {
+	for _, want := range []string{"SDK=" + sdkVer, "API=" + apiVer} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("error message missing %q: %s", want, msg)
 		}
@@ -80,9 +86,12 @@ func TestVersionCheck_APIOlderIsMismatch(t *testing.T) {
 func TestVersionCheck_NewerAPISameMajorIsOK(t *testing.T) {
 	// The API is NEWER than the SDK, same major → forward-compatible → nil.
 	// This is the core case the old exact-match logic wrongly failed.
-	withSDKVersion(t, "1.0.0")
+	// Both clear MinimumAPIVersion: at 1.0.0/1.7.3 the API sat below the 2.0.0
+	// floor (#2819), so this test failed for a reason that has nothing to do
+	// with forward compatibility.
+	withSDKVersion(t, "2.0.0")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"terrapod-version": "1.7.3"}`))
+		_, _ = w.Write([]byte(`{"terrapod-version": "2.1.3"}`))
 	}))
 	defer srv.Close()
 

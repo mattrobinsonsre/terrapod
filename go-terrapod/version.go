@@ -42,15 +42,29 @@ const versionProbeTimeout = 10 * time.Second
 
 // MinimumAPIVersion is the oldest Terrapod this SDK can address, and it is a
 // property of this source tree rather than of any version pin: every native
-// call here is on the canonical `/api/v1` prefix, which Terrapod began mounting
-// in v1.7.0. Against anything older every one of them answers 404.
+// call here is on the canonical `/api/v1` prefix, which Terrapod mounts from
+// v2.0.0. Against anything older every one of them answers 404.
+//
+// It is 2.0.0 because NO 1.x RELEASE SERVES `/api/v1` AT ALL. Measured across
+// every release branch in the repository, v1.1 through v1.11: the literal
+// appears in zero Python files on each of them, against two on main. On the 1.x
+// line `/api/terrapod/v1` IS the canonical native prefix -- v1.11's own
+// `include_terrapod` docstring says so in those words -- and `/api/v2` is the
+// permanent TFE surface rather than an alias. The rename landed wholly on main
+// (#1529), so a canonical-prefix SDK begins at 2.0.0 and not before.
+//
+// This used to read v1.7.0, on the stated grounds that "Terrapod began mounting
+// /api/v1 in v1.7.0" and that the two supported lines "both mount /api/v1".
+// Neither is true of any 1.x release, and the error ran the wrong way: the floor
+// admitted every 1.x target, so `terrapod-migrate` -- whose gate REFUSES rather
+// than warning -- passed a 1.11 server and then 404'd on every native call,
+// which is the failure the gate exists to name up front.
 //
 // The SDK used to address the `/api/terrapod/v1` alias, which reaches back
 // further. Moving off it is deliberate (#2497): the alias is removed
 // server-side at v2.1.0, so the SDK has to move before then, and a 2.x SDK
-// supporting a 1.6 server is not a property anything else in the project
-// promises -- the support window is the latest release and the previous minor,
-// and both mount `/api/v1`.
+// reaching a 1.x server is not a property anything else in the project
+// promises -- the support window is the latest release and the previous minor.
 //
 // It is checked rather than merely documented because the alternative way to
 // learn it is a silent 404 on every call, which names neither the prefix nor
@@ -59,7 +73,7 @@ const versionProbeTimeout = 10 * time.Second
 // There is deliberately **no canonical-then-alias fallback**: it would put a
 // doubled request on every native call to reach servers outside the support
 // window, and it is the machinery #2478 removed for the TFE surface.
-const MinimumAPIVersion = "1.7.0"
+const MinimumAPIVersion = "2.0.0"
 
 // VersionCheck probes the target Terrapod deployment's reported
 // version and compares it against the SDK's build-time-pinned
@@ -182,7 +196,7 @@ func parseSemver(v string) (major, minor, patch int, ok bool) {
 //
 // MinimumAPIVersion is checked FIRST and independently of the pair, because it
 // is a property of this source rather than of the comparison: the SDK addresses
-// `/api/v1`, so a pre-1.7.0 target 404s every call whatever the SDK was built
+// `/api/v1`, so a pre-2.0.0 target 404s every call whatever the SDK was built
 // at. Reported second it would arrive as "incompatible major version", which is
 // true and sends the reader to look at majors instead of at the prefix (#2497).
 func versionsCompatible(sdk, api string) (ok bool, reason string) {
