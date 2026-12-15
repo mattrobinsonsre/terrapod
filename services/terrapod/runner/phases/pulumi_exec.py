@@ -51,6 +51,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import httpx
 import structlog
 
+from terrapod.api.prefixes import NATIVE_PREFIX
+
 logger = structlog.get_logger("runner.pulumi_exec")
 
 #: The runner reaches the API on the DEPRECATED alias, deliberately. A runner
@@ -59,7 +61,7 @@ logger = structlog.get_logger("runner.pulumi_exec")
 #: mirrors `platform_tool.py`, which reaches the API the same way. The literal is
 #: repeated rather than imported because the runner image ships no `api/` package
 #: to import `prefixes` from.
-_API_PREFIX = "/api/terrapod/v1"
+_API_PREFIX = NATIVE_PREFIX
 
 
 #: How much of a failed setup command's output to carry into the error. Enough

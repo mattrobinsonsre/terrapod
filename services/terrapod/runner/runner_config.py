@@ -16,6 +16,8 @@ import platform
 from dataclasses import dataclass
 from typing import Literal
 
+from terrapod.api.prefixes import NATIVE_PREFIX
+
 
 @dataclass(frozen=True)
 class RunnerConfig:
@@ -230,6 +232,21 @@ class RunnerConfig:
             os=os_name,
             arch=arch,
         )
+
+    @property
+    def api_base(self) -> str:
+        """`api_url` plus the canonical native prefix.
+
+        ONE producer for a string 33 call sites used to inline. They each wrote
+        `f"{cfg.api_url}/api/terrapod/v1/..."`, so moving the runner off the
+        deprecated alias meant editing every one of them and the prefix had as
+        many producers as there were URLs (#2817).
+
+        Not a plain attribute: `RunnerConfig` is frozen and built from the
+        environment, and a derived value belongs with the thing it derives from
+        rather than in `from_env`.
+        """
+        return f"{self.api_url}{NATIVE_PREFIX}"
 
     @property
     def has_api(self) -> bool:

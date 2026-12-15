@@ -46,6 +46,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from terrapod.api.prefixes import NATIVE_PREFIX
+
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
@@ -714,7 +716,7 @@ async def _call_join(api_url: str, join_token: str, name: str) -> dict:
         r = await arequest_with_retry(
             client,
             "POST",
-            "/api/terrapod/v1/agent-pools/join",
+            f"{NATIVE_PREFIX}/agent-pools/join",
             json={"join_token": join_token, "name": name},
         )
     if r.status_code in (401, 403):
@@ -779,7 +781,7 @@ async def _call_renew_with_retries(identity: ListenerIdentity) -> dict | None:
     import httpx
 
     identity_header = auth_identity_header(identity)
-    renew_path = f"/api/terrapod/v1/listeners/listener-{identity.listener_id}/renew"
+    renew_path = f"{NATIVE_PREFIX}/listeners/listener-{identity.listener_id}/renew"
     backoff = 1.0
     for attempt in range(3):
         # Signed INSIDE the loop: the nonce is single-use, so headers built once

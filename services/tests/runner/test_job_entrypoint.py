@@ -625,7 +625,7 @@ class TestThePulumiPhase:
         cfg = self._cfg(monkeypatch)
         seen = self._env_at_spawn(monkeypatch, cfg)
 
-        assert seen["PULUMI_BACKEND_URL"] == "https://api.example.com/api/terrapod/v1/pulumi"
+        assert seen["PULUMI_BACKEND_URL"] == "https://api.example.com/api/v1/pulumi"
         assert seen["PULUMI_ACCESS_TOKEN"] == "tok"
         assert seen["PULUMI_PLUGIN_DOWNLOAD_URL_OVERRIDES"].startswith(".*=")
 
@@ -649,7 +649,7 @@ class TestThePulumiPhase:
 
         seen = self._env_at_spawn(monkeypatch, cfg)
 
-        assert seen["PULUMI_BACKEND_URL"] == "https://api.example.com/api/terrapod/v1/pulumi"
+        assert seen["PULUMI_BACKEND_URL"] == "https://api.example.com/api/v1/pulumi"
         assert seen["PULUMI_ACCESS_TOKEN"] == "tok"
 
     def test_without_an_api_the_environment_is_left_alone(self, monkeypatch) -> None:

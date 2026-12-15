@@ -358,10 +358,7 @@ def _fetch(cfg: RunnerConfig, client: httpx.Client) -> dict[str, list[dict[str, 
     bounded default fails here, naming itself, rather than anchoring the first
     page of hosts and leaving the rest to be refused as unknown.
     """
-    url = (
-        f"{cfg.api_url}/api/terrapod/v1/workspaces/ws-{cfg.workspace_id.removeprefix('ws-')}"
-        f"/inventory/host-keys"
-    )
+    url = f"{cfg.api_base}/workspaces/ws-{cfg.workspace_id.removeprefix('ws-')}/inventory/host-keys"
     headers = {"Authorization": f"Bearer {cfg.auth_token}"} if cfg.auth_token else {}
     last = "no attempt made"
     for attempt in (1, 2, 3):

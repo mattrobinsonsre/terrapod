@@ -197,7 +197,7 @@ class TestTheRequest:
         client = client_for(body=keys_body({"web1": [key()]}))
         materialise(replace(base), inventory=inventory_at(tmp_path, DOCUMENT), client=client)
         url = str(client.terrapod_calls[0].url)
-        assert url == "http://api/api/terrapod/v1/workspaces/ws-abc/inventory/host-keys", url
+        assert url == "http://api/api/v1/workspaces/ws-abc/inventory/host-keys", url
 
     def test_it_is_read_unpaged(self, cfg, tmp_path):
         """The route returns the whole list when no paging params are given, and

@@ -89,6 +89,7 @@ from pathlib import Path
 
 import structlog
 
+from terrapod.api.prefixes import NATIVE_PREFIX
 from terrapod.http_retry import DEFAULT_RETRIES, retry_delay_seconds
 from terrapod.runner import ee_client
 
@@ -102,7 +103,7 @@ logger = structlog.get_logger("runner.phase.ansible_collections")
 #: or lead by up to N-2 minors: the alias is served by every version in that
 #: window, where the canonical path is the newer name. A runner picks the prefix
 #: that cannot be missing.
-_API_PREFIX = "/api/terrapod/v1"
+_API_PREFIX = NATIVE_PREFIX
 
 #: The name of the `galaxy_server` entry the run is pointed at. Only used to
 #: build the per-server env var names, which ansible uppercases.

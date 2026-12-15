@@ -532,7 +532,7 @@ def run(
             cfg,
             client,
             "POST",
-            f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/cloud-identity-tokens",
+            f"{cfg.api_base}/runs/{cfg.run_id}/cloud-identity-tokens",
             what="minting this run's cloud identity tokens",
             not_found_ok=True,
             json_body={

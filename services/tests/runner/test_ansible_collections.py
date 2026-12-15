@@ -61,9 +61,7 @@ class TestTheServerURL:
         """The slash is not cosmetic: the client requests this URL as given for
         version discovery and only falls back to appending `/api/` when that
         call fails."""
-        assert ac.galaxy_server_url(API) == (
-            "https://terrapod.test/api/terrapod/v1/package-cache/galaxy/"
-        )
+        assert ac.galaxy_server_url(API) == ("https://terrapod.test/api/v1/package-cache/galaxy/")
 
     def test_a_trailing_slash_on_the_api_url_is_not_doubled(self) -> None:
         assert ac.galaxy_server_url("https://terrapod.test/") == ac.galaxy_server_url(API)
@@ -866,18 +864,18 @@ class TestPipPrintsInColour:
 #: emits, and the two could drift without a single test noticing.
 _REFUSED = (
     b"ERROR! Unknown error when attempting to call Galaxy at "
-    b"'http://127.0.0.1:8098/api/terrapod/v1/package-cache/galaxy/api': "
+    b"'http://127.0.0.1:8098/api/v1/package-cache/galaxy/api': "
     b"<urlopen error [Errno 111] Connection refused>. "
     b"<urlopen error [Errno 111] Connection refused>\n"
 )
 _HTTP_503 = (
     b"ERROR! Error when finding available api versions from terrapod "
-    b"(http://127.0.0.1:8099/api/terrapod/v1/package-cache/galaxy/) "
+    b"(http://127.0.0.1:8099/api/v1/package-cache/galaxy/) "
     b"(HTTP Code: 503, Message: Service Unavailable)\n"
 )
 _HTTP_404 = (
     b"ERROR! Error when finding available api versions from terrapod "
-    b"(http://127.0.0.1:8099/api/terrapod/v1/package-cache/galaxy/) "
+    b"(http://127.0.0.1:8099/api/v1/package-cache/galaxy/) "
     b"(HTTP Code: 404, Message: Not Found)\n"
 )
 _UNRESOLVABLE = (

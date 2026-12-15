@@ -254,7 +254,7 @@ def download_configuration(
         for attempt in range(1, attempts + 1):
             logger.info("downloading configuration tarball", run_id=cfg.run_id, attempt=attempt)
             result = download_to_file(
-                f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/config",
+                f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/config",
                 tarball,
                 headers=headers,
                 api_url=cfg.api_url,

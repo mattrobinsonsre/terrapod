@@ -155,7 +155,7 @@ def upload_lock_file(
 ) -> bool:
     """Plan phase. Best-effort. Failure means the apply phase resolves
     providers independently — drift risk but not fatal."""
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/lock-file"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/lock-file"
     ok, status = _put_file(cfg, url, lock_path, client=client)
     if ok:
         logger.info("uploaded .terraform.lock.hcl for apply-phase reuse")
@@ -176,7 +176,7 @@ def upload_plan_file(
     """Plan phase, non-plan-only. The apply phase downloads this binary
     plan file. Best-effort — a failure means apply re-plans from
     scratch."""
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/plan-file"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/plan-file"
     ok, status = _put_file(cfg, url, plan_path, client=client)
     if not ok:
         logger.warning("plan-file upload failed (non-fatal)", status=status)
@@ -213,7 +213,7 @@ def upload_plan_artifacts(
         )
         return False
 
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/plan-artifacts"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/plan-artifacts"
     own_client = client is None
     if client is None:
         client = _client_for(cfg)
@@ -269,7 +269,7 @@ def upload_plan_json(
     """Plan phase. Best-effort. The UI serves this for the AI-summary
     and structured plan display; if it's missing the relevant read
     endpoint just 404s."""
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/plan-json-output"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/plan-json-output"
     ok, status = _put_file(
         cfg,
         url,
@@ -307,7 +307,7 @@ def upload_host_events(
     from terrapod.runner import exec_subprocess
     from terrapod.runner.phases import host_events
 
-    base = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts"
+    base = f"{cfg.api_base}/runs/{cfg.run_id}/artifacts"
     events = host_events.events_path()
     # **Redaction happens HERE and not at the call site** (#1934). The callback
     # writes `result._result` verbatim from inside the execution environment,
@@ -364,7 +364,7 @@ def upload_cost_estimate(
 ) -> bool:
     """Plan phase. Best-effort (#871). The UI serves this for the Cost tab
     and the AI cost enhancement; if it's missing the read endpoint just 404s."""
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/cost-estimate"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/cost-estimate"
     ok, status = _put_file(
         cfg,
         url,
@@ -387,7 +387,7 @@ def upload_state(
     state-diverged and exit non-zero. The runner already wrote state
     locally; if we can't upload it, the workspace's reality and the
     API's idea of state have diverged."""
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/state"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/state"
     ok, status = _put_file(cfg, url, state_path, client=client)
     if not ok:
         logger.error(
@@ -405,7 +405,7 @@ def signal_state_diverged(
     """POST to flag the workspace as state-diverged. Best-effort, tight
     timeout — we've already exited with a fatal status; this is just to
     surface the state divergence in the UI."""
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/state-diverged"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/state-diverged"
     # Flag-set idempotent handler — retry on timeout/5xx so the divergence
     # still surfaces in the UI despite a transient hiccup.
     ok, status = _post_json(
@@ -431,7 +431,7 @@ def post_plan_result(
     """Plan phase. Best-effort. The reconciler's listener path is the
     fallback; this just drives the planning→planned transition faster
     when the runner can reach the API directly."""
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/plan-result"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/plan-result"
     # Authoritative has_changes signal — retry so a transient read-timeout
     # doesn't leave the run's has_changes unknown and falsely flag drift (#565).
     ok, status = _post_json(
@@ -454,7 +454,7 @@ def post_apply_result(
 ) -> bool:
     """Apply phase. Best-effort. Drives applying→applied transition
     without the listener round-trip."""
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/apply-result"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/apply-result"
     # Authoritative apply-completion trigger — retry for the same reason as
     # plan-result (#565); complete_apply is idempotent.
     ok, status = _post_json(cfg, url, body=None, client=client, retries=3, idempotent=True)
@@ -550,7 +550,7 @@ def upload_onboarding_config(
     cfg: RunnerConfig, config_path: Path, *, client: httpx.Client | None = None
 ) -> bool:
     """The cleaned, import-only ``resource {}`` config (D3 + clean pass)."""
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/onboarding-config"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/onboarding-config"
     ok, status = _put_file(cfg, url, config_path, content_type="text/plain", client=client)
     if not ok:
         logger.warning("onboarding config upload failed", status=status)
@@ -561,7 +561,7 @@ def upload_onboarding_imports(
     cfg: RunnerConfig, imports_path: Path, *, client: httpx.Client | None = None
 ) -> bool:
     """The candidate ``import {}`` blocks (D3)."""
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/onboarding-imports"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/onboarding-imports"
     ok, status = _put_file(cfg, url, imports_path, content_type="text/plain", client=client)
     if not ok:
         logger.warning("onboarding imports upload failed", status=status)
@@ -572,7 +572,7 @@ def post_onboarding_query_results(
     cfg: RunnerConfig, body: dict, *, client: httpx.Client | None = None
 ) -> bool:
     """The raw D2 query results + the import-only verdict (JSON)."""
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/onboarding-query-results"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/onboarding-query-results"
     ok, status = _post_json(
         cfg, url, body, timeout_seconds=30.0, client=client, retries=3, idempotent=True
     )

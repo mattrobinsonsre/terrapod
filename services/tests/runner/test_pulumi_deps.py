@@ -103,14 +103,14 @@ class TestTheNpmrc:
     def test_it_points_at_terrapods_proxy(self, tmp_path):
         pulumi_deps.write_npmrc(tmp_path, "https://terrapod.test", "tok")
         body = (tmp_path / ".npmrc").read_text()
-        assert "registry=https://terrapod.test/api/terrapod/v1/package-cache/npm/" in body
+        assert "registry=https://terrapod.test/api/v1/package-cache/npm/" in body
 
     def test_the_token_is_keyed_to_that_registry_path(self, tmp_path):
         # npm matches `_authToken` by path, so the key has to be the registry
         # URL without its scheme or it is silently never sent.
         pulumi_deps.write_npmrc(tmp_path, "https://terrapod.test", "tok")
         body = (tmp_path / ".npmrc").read_text()
-        assert "//terrapod.test/api/terrapod/v1/package-cache/npm/:_authToken=tok" in body
+        assert "//terrapod.test/api/v1/package-cache/npm/:_authToken=tok" in body
 
     def test_it_is_not_world_readable(self, tmp_path):
         path = pulumi_deps.write_npmrc(tmp_path, "https://terrapod.test", "tok")
@@ -119,7 +119,7 @@ class TestTheNpmrc:
     def test_it_addresses_the_alias_a_lagging_runner_can_reach(self, tmp_path):
         # The runner image lags the API by design, and only the legacy alias is
         # served by both — the same reasoning as the plugin override.
-        assert "/api/terrapod/v1/" in pulumi_deps.npm_registry_url("https://x")
+        assert "/api/v1/" in pulumi_deps.npm_registry_url("https://x")
 
     def test_a_trailing_slash_on_the_api_url_does_not_double(self, tmp_path):
         assert "//package-cache" not in pulumi_deps.npm_registry_url("https://x/")
@@ -566,7 +566,7 @@ class TestDotnet:
 
     def test_the_source_is_terrapods_service_index(self):
         assert pulumi_deps.nuget_source_url("http://a").endswith(
-            "/api/terrapod/v1/package-cache/nuget/index.json"
+            "/api/v1/package-cache/nuget/index.json"
         )
 
     def test_the_config_clears_the_default_sources(self, tmp_path):

@@ -7,7 +7,8 @@ Azure, GCS) the redirect URL is directly reachable. For the local
 filesystem storage backend the redirect points at the public hostname
 (e.g. terrapod.local) which may not resolve from inside the cluster.
 We rewrite that hostname back to TP_API_URL — but ONLY for paths
-under /api/terrapod/v1/storage/ (the filesystem backend signature).
+under /api/v1/storage/, or the deprecated /api/terrapod/v1/storage/ alias
+that an API from before #2817 still mints (the filesystem backend signature).
 Cloud storage redirect targets are left untouched.
 
 Retry policy matches bash: retry only transient signals — connect
