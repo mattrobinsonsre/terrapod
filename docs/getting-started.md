@@ -330,6 +330,14 @@ tofu plan
 
 The plan output appears in your terminal as usual. State locking is handled by Terrapod (lock/unlock API calls).
 
+In agent execution mode the same output is streamed into the run's log in the UI,
+where the engine's own reasoning stays visible — here `launch_type` and
+`scheduling_strategy` are both marked *forces replacement*, which is why the run
+stops for a human rather than applying.
+
+![A run log showing a terraform plan, with two attributes marked as forcing replacement of an ECS service](images/run-log.png)
+
+
 ```zsh
 tofu apply
 ```

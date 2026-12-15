@@ -866,7 +866,7 @@ Note: Filesystem storage uses a PVC with `ReadWriteOnce` access mode, which limi
 
 Terrapod requires PostgreSQL 14+. Use a managed service (RDS, Cloud SQL, Azure Database) for production.
 
-> **Evaluation/dev shortcut:** set `postgresql.deploy=true` (and `redis.deploy=true`) to have the chart run a single in-cluster PostgreSQL (PVC-backed) and Redis instead of providing connection URLs. This is what the [`make eval`](../README.md#quick-evaluation) quickstart uses. It is single-replica with no HA and no backups — **never** use it for production; provide a managed datastore via `postgresql.url` / `redis.url` (or `existingSecret`) there.
+> **Evaluation/dev shortcut:** set `postgresql.deploy=true` (and `redis.deploy=true`) to have the chart run a single in-cluster PostgreSQL (PVC-backed) and Redis instead of providing connection URLs. This is what the [`make eval`](../README.md#try-it-in-one-command) quickstart uses. It is single-replica with no HA and no backups — **never** use it for production; provide a managed datastore via `postgresql.url` / `redis.url` (or `existingSecret`) there.
 
 ### Connection URL
 
