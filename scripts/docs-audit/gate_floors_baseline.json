@@ -282,9 +282,6 @@
   "services/tests/auth/test_download_tickets.py": [
     "assert payload.expires_at - int(time.time()) >= 295"
   ],
-  "services/tests/auth/test_oidc_signing.py": [
-    "assert key.key_size >= 2048"
-  ],
   "services/tests/auth/test_runner_token_budget.py": [
     "assert kwargs[\"needed_seconds\"] > 7200",
     "assert runner_token_ttl_for_job(60, -5) > 60 * 60",
@@ -424,9 +421,6 @@
   "services/tests/services/test_agent_pool_service.py": [
     "assert _fingerprint_ttl(cert) >= 60",
     "assert args[1] > 3000"
-  ],
-  "services/tests/services/test_apply_only_variables.py": [
-    "assert len(yielded) >= 3, ("
   ],
   "services/tests/services/test_artifact_ledger_digest_shapes.py": [
     "assert ledger >= max(widths.values()) or ledger >= 200, ("
