@@ -2501,12 +2501,16 @@ listener:
     tag: ""  # Defaults to appVersion
     pullPolicy: IfNotPresent
   # Listener identity. ALL pods of this Deployment share this single name —
-  # they coordinate via a K8s Secret named "{name}-credentials" in the
-  # release namespace, store the X.509 cert there, and rotate it at 50%
+  # they coordinate via a K8s Secret in the release namespace, store the X.509
+  # cert there, and rotate it at 50%
   # of `runners.listenerCertTtlSeconds` plus a per-pod splay. Multiple
   # pods running concurrently is supported; coordination uses the
   # existing pool-level pub/sub + the run-claim DB lock + the Secret CAS
   # for cert renewal.
+  #
+  # That Secret is named "<release>-listener-credentials" -- derived from the
+  # RELEASE, not from this `name`, so changing `name` does not move it. The
+  # join token you supply must NOT use that name; see `existingSecret` below.
   name: "listener"
   # Port for /health and /ready HTTP probe endpoints
   healthPort: 8081
@@ -2549,8 +2553,14 @@ listener:
   # Either set joinToken directly or reference an existing K8s Secret (recommended).
   # The token is obtained by creating an agent pool + join token via the API.
   joinToken: ""
-  # existingSecret: "my-listener-credentials"
+  # existingSecret: "terrapod-listener-join"
   # joinTokenKey: "join_token"  # key within the Secret (default: join_token)
+  #
+  # DO NOT name it "<release>-listener-credentials". That is the chart's own
+  # identity Secret (see `name` above): the listener writes its issued
+  # certificate into it and DELETES it to force a re-join, which would take
+  # your join token with it. The example above used "my-listener-credentials",
+  # which collides outright for a release named "my".
 
   resources:
     requests:
