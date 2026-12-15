@@ -46,7 +46,7 @@ NATIVE_LEGACY_PREFIX = "/api/terrapod/v1"
 #:
 #: Kept here rather than in the middleware so the header and the docs have one
 #: source; a header promising a date the docs contradict is worse than none.
-NATIVE_ALIAS_SUNSET = date(2026, 11, 3)
+NATIVE_ALIAS_SUNSET = date(2027, 2, 2)
 
 
 #: The TFE V2 compatibility surface — canonical (#1528).

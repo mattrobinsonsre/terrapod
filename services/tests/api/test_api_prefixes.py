@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ast
 import pathlib
+import re
 
 import pytest
 
@@ -327,7 +328,33 @@ class TestTheDeprecationSignal:
             "stopped copying it, this guard went quiet rather than red"
         )
         doc = doc_path.read_text()
-        assert NATIVE_ALIAS_SUNSET.isoformat() in doc, (
+
+        # NOT `date in doc`, which is what this asserted until #2811 and is why
+        # the header drifted six weeks past its own documented floor without the
+        # gate noticing: the table row names SUPERSEDED floors too, as history
+        # ("The previous floor was v2.0.0 / 2026-11-03 and has passed"), so a
+        # substring search over the whole page is satisfied by a date the page is
+        # explicitly telling you is no longer the answer. The claim in the
+        # docstring above is about the CURRENT floor, so the assertion has to be
+        # about the current floor: the FIRST ISO date in the native alias row's
+        # Removal cell, which is where the live value is stated before any note.
+        row = next((ln for ln in doc.splitlines() if ln.startswith("| `/api/terrapod/v1/")), None)
+        assert row is not None, (
+            "the /api/terrapod/v1 row is gone from docs/deprecations.md — if the "
+            "table was restructured this guard went quiet rather than red"
+        )
+        cells = row.split("|")
+        # This needs cell 3 to EXIST and nothing more; a table that gains a column
+        # on the right is not this test's business, so a lower bound is what is
+        # meant rather than a coverage floor. A column inserted to the LEFT would
+        # move Removal out of cell 3, and the date assertion below catches that:
+        # cell 3 would hold a version or a path and match no date at all. That is
+        # the other direction, and it is covered there rather than by this count.
+        assert len(cells) > 3, f"unexpected row shape: {row[:120]!r}"
+        dates = re.findall(r"\d{4}-\d{2}-\d{2}", cells[3])
+        assert dates, f"no date in the Removal cell: {cells[3][:120]!r}"
+        assert dates[0] == NATIVE_ALIAS_SUNSET.isoformat(), (
             f"the alias advertises a sunset of {NATIVE_ALIAS_SUNSET.isoformat()} "
-            "but docs/deprecations.md does not mention that date"
+            f"but docs/deprecations.md states the current floor as {dates[0]} — "
+            "one of the two is stale, and the header is what clients act on"
         )
