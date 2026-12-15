@@ -13,16 +13,21 @@
 **A free, open-source alternative to Terraform Enterprise — on your own Kubernetes,
 and it works where your network doesn't.**
 
-Terrapod adds what the bare `terraform` and `tofu` CLIs leave out: shared state with
-locking, a review step before anything applies, and permissions that are enforced. A
-private registry, OPA policy, cost estimates and an audit trail come with it. It
-speaks the API the CLIs already use, so moving a workspace across is two lines in
-your `cloud` block: the hostname, and `organization = "default"`. Nothing in your
-configuration changes.
+A self-hosted TACOS: versioned remote state, the run lifecycle, a GPG-signed private
+registry, label-based RBAC, OPA policy sets, cost estimation and an immutable audit
+log. It implements the slice of the TFE V2 API that `terraform` and `tofu` actually
+consume, so moving a workspace across is two lines of the `cloud` block: the
+hostname, and `organization = "default"`.
 
-Runners dial *out*. Terrapod polls VCS; nothing has to reach in with a webhook. Every
-dependency a run needs comes through a cache you can seal. An isolated VPC, another
-region, on-prem, an air-gapped execution cluster — all ordinary deployments.
+Execution is the part worth looking at. Runners dial out over SSE and create their own
+Jobs, so the control plane holds no inbound reach and no Kubernetes access into the
+execution cluster. VCS is polled, not webhooked. Providers, engine binaries, container
+images and language packages all resolve through a pull-through cache with a sealed
+mode, so an isolated VPC, another region, on-prem or an air-gapped execution cluster
+are ordinary deployments. The control plane itself still needs egress to fill those
+caches. An internal mirror or a forward proxy both work, and
+[network isolation](docs/deployment-network-isolation.md) is honest about where that
+line falls.
 
 277 releases since March 2026, built by a small core team. There is no CLA, so
 contributors keep their copyright and nobody can relicense this out from under you.
@@ -42,12 +47,14 @@ git clone https://github.com/mattrobinsonsre/terrapod && cd terrapod
 make eval
 ```
 
-A throwaway cluster comes up with the whole stack on it, seeded with a workspace and
-a finished plan, so you land on a populated UI instead of an empty list. No cloud
-account. Open <http://localhost:8080> and log in as `admin` / `terrapod`.
+A throwaway kind or k3d cluster running the full stack: in-cluster Postgres and
+Redis, filesystem storage, a local admin, and a seeded workspace carrying a completed
+plan. No cloud account and nothing external. <http://localhost:8080>, `admin` /
+`terrapod`.
 
-Budget 5–10 minutes and 4 GB of free memory. `make eval` holds a port-forward and
-never returns; `make eval-down` from a second terminal cleans up.
+Budget 5–10 minutes and 4 GB free; the eval profile requests 3.75 GiB. `make eval`
+execs into a port-forward and never returns; `make eval-down` from a second terminal
+tears it down.
 
 One caveat worth reading before you blame the software. `make eval` installs the
 chart *from your clone* against released images, and the two are versioned
@@ -59,20 +66,10 @@ to pin them to a release that matches.
 
 ## Why Terrapod
 
-Most of this category assumes the control plane can reach the thing it manages.
-Terrapod assumes the opposite. Runners connect outbound and create their own
-Kubernetes Jobs, so nothing needs a route back in to the cluster doing the work.
-Providers, engine binaries, container images and language packages all resolve
-through a pull-through cache that can be sealed shut.
-
-The control plane itself still needs an outbound path to fill those caches. An
-internal mirror or a forward proxy both work, and
-[network isolation](docs/deployment-network-isolation.md) is honest about exactly
-where that line falls.
-
-**Nothing long-lived to leak.** Runs reach AWS, Azure and GCP through Kubernetes
-workload identity. There are no cloud keys to rotate, or to find in a backup two
-years later. Static credentials in a workspace variable still work if you want them.
+**Zero static cloud credentials.** Runs reach AWS, Azure and GCP through workload
+identity — EKS Pod Identity or IRSA, GKE WIF, Azure WI — so there is nothing
+long-lived to rotate, or to find in a backup two years later. Static keys in a
+workspace variable still work if you want them.
 
 **One system, not five.** The private module and provider registry, an OCI container
 registry, cost estimation, OPA policy and misconfiguration scanning are already here,
@@ -80,14 +77,14 @@ on the same auth and storage as everything else. Cost estimates come from a pric
 Terrapod generates itself, which is why there is no third-party service to sign up
 for and no egress to a pricing API.
 
-**Permissions that hold.** "May plan but never apply" is a capability on a role, not
-a convention people respect. An admin creates and labels an agent pool or a VCS
-connection once; after that a team creates its own workspaces against them, with no
-admin in the loop per workspace.
+**RBAC is per capability, not per tier.** `run:plan` without `run:apply` is a role, not
+a convention. Roles carry `allow_labels` / `deny_labels`, so an admin labels an agent
+pool or a VCS connection once and a team then creates its own workspaces against them
+without an admin in the loop per workspace.
 
-**It works on a phone.** The whole UI, at phone width. Tables become cards and tabs
-become a picker; destructive actions ask twice on touch. A CI job runs the suite at a
-phone viewport on every pull request.
+**The UI works at phone width.** All of it, not a subset: tables become cards, tabs
+become a picker, destructive actions confirm on touch. Gated in CI at a Pixel 7
+viewport on every pull request.
 
 MPL-2.0, the same licence as OpenTofu. There is no paid tier.
 
@@ -98,7 +95,7 @@ MPL-2.0, the same licence as OpenTofu. There is no paid tier.
 Terrapod can summarise a plan, assess its risk, explain a failure and answer
 questions about a run. It is off by default, and it is the only part of Terrapod
 that sends your plan content to somebody else's model. Terrapod is not zero-egress
-without it — it polls VCS, fills its caches and talks to your IdP — but none of that
+without it. It polls VCS, fills its caches and talks to your IdP; none of that
 carries what your infrastructure looks like.
 
 Switch it on and you choose the model. Bedrock, OpenAI, Anthropic, Gemini and Azure
@@ -128,14 +125,13 @@ connections, state files with serial and lineage preserved, run triggers,
 notifications, agent pools, signing keys — and you apply only after reading that
 preview. Verify parity, and roll back if it isn't right.
 
-Leaving is cheap, which is worth knowing before you arrive. State is ordinary
-Terraform state in your own object storage, recoverable
-[without Terrapod running at all](docs/disaster-recovery.md). The `cloud` block that
-points here points somewhere else just as easily.
+Leaving is the same two lines. State is ordinary Terraform state in your own object
+storage, recoverable [with Terrapod down](docs/disaster-recovery.md) and readable by
+anything that speaks the format.
 
 ## Installing it properly
 
-`make eval` is for evaluating. A real deployment is one Helm release:
+`make eval` is an evaluation profile. A real deployment is one Helm release:
 
 ```sh
 helm install terrapod oci://ghcr.io/mattrobinsonsre/terrapod \
@@ -143,9 +139,9 @@ helm install terrapod oci://ghcr.io/mattrobinsonsre/terrapod \
   --values your-values.yaml
 ```
 
-Every release image is keyless-signed with cosign and carries an SBOM and SLSA build
-provenance; the chart is signed too. Verify an image with `cosign verify` or
-`gh attestation verify` before it reaches your cluster.
+Every release image is keyless-signed with cosign and carries SPDX SBOM and SLSA
+build-provenance attestations, discoverable as OCI referrers on the digest; the chart
+is signed too. `cosign verify` and `gh attestation verify` are the commands.
 
 See [getting started](docs/getting-started.md) for the values you actually need,
 [deployment](docs/deployment.md) for storage backends and scaling, and the
@@ -167,8 +163,8 @@ Three things rule Terrapod out for some teams, and a fourth worth weighing:
 - **There is a more mature peer.** [Terrakube](https://terrakube.io/) has the longer
   track record, a larger community and a more permissive licence; on the core
   platform surface the two are at rough parity. If multi-org tenancy or project
-  maturity decides it for you, evaluate Terrakube —
-  [the head-to-head](docs/alternatives.md#terrapod-and-terrakube-head-to-head) is
+  maturity decides it for you, evaluate Terrakube.
+  [The head-to-head](docs/alternatives.md#terrapod-and-terrakube-head-to-head) is
   deliberately neutral.
 
 See [known limitations](docs/known-limitations.md) for the full list, and the
