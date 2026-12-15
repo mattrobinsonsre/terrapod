@@ -30,7 +30,7 @@ itself still needs egress to fill those caches. An internal mirror or a forward 
 both work, and [network isolation](docs/deployment-network-isolation.md) is honest
 about where that line falls.
 
-277 releases since March 2026, built by a small core team. There is no CLA, so
+Built by a small core team, and released weekly since March 2026. There is no CLA, so
 contributors keep their copyright and nobody can relicense this out from under you.
 
 ![A Terrapod run overview: six cards showing changes, monthly cost, AI risk, policy result, security scan and runner resources](docs/images/run-detail.png)
@@ -53,7 +53,7 @@ Redis, filesystem storage, a local admin, and a seeded workspace carrying a comp
 plan. No cloud account and nothing external. <http://localhost:8080>, `admin` /
 `terrapod`.
 
-Budget 5–10 minutes and 4 GB free; the eval profile requests 3.75 GiB. `make eval`
+Budget 5–10 minutes and 4 GB of free memory. `make eval`
 execs into a port-forward and never returns; `make eval-down` from a second terminal
 tears it down.
 
