@@ -336,7 +336,7 @@ runners, polling VCS, self-contained caching) plus an **AI-assisted review layer
 native Terragrunt, and compatibility with the TFE V2 surface the `terraform`/`tofu` `cloud` backend consumes (not the full TFE V2 API). Terrakube is the more mature project and
 offers **multi-organization tenancy**, which Terrapod deliberately does not (it's
 single-org with label-based RBAC). Full neutral comparison in the
-[README](../README.md#terrakube).
+[Alternatives](alternatives.md#terrapod-and-terrakube-head-to-head).
 
 ## How is Terrapod different from Atlantis or Digger?
 
