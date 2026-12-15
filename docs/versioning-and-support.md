@@ -149,8 +149,10 @@ rolling upgrade or live in a separate, independently-upgraded cluster.
   separately from the same-MAJOR rule above because it is a property of the
   consumer's own code rather than of the version pair — an unpinned source build
   is subject to it too. It exists because these consumers moved off the
-  deprecated `/api/terrapod/v1` alias (#2497); the alias is removed from the
-  server at v2.1.0, so the move had to happen before then either way.
+  deprecated `/api/terrapod/v1` alias (#2497). The alias is not removed at v2.1.0 --
+  that date is the sunset FLOOR, the earliest it may stop working, and an alias is
+  removed only in a MAJOR (see [deprecations](deprecations.md)). The move happened
+  anyway, because a consumer that addresses the canonical prefix needs no window.
 
   **The floor means a 2.x consumer cannot address a 1.x server, including the
   held 1.11.x line.** That is a real narrowing and is stated rather than implied:
@@ -171,8 +173,10 @@ rolling upgrade or live in a separate, independently-upgraded cluster.
   alternative way to learn it is a 404 on every call, which names neither; and it
   has real teeth in `terrapod-migrate`, whose gate **refuses** rather than warning
   (the provider warns and proceeds, deliberately). The same-major rule means no
-  supported pairing is affected: 2.0.x and the held 1.11.x line both mount
-  `/api/v1`. Adopting a 404-fallback to reach further back is the helper #2469
+  supported pairing is affected, because a 2.x consumer is only ever paired with a
+  2.x server and every 2.x server mounts `/api/v1`. The 1.11.x line does NOT -- which
+  is the whole reason the floor exists, and is stated above rather than contradicted
+  here. Adopting a 404-fallback to reach further back is the helper #2469
   removed, and is refused for the reasons above.
 - **API ↔ runner / listener:** a runner or listener image is **forward-compatible
   with a newer API across at least 2 minor versions** (`N-2`). You can upgrade the

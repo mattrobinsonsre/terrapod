@@ -176,11 +176,16 @@ def load_private_key(pem: str) -> rsa.RSAPrivateKey:
 
     * **Not RSA.** EdDSA and EC are not accepted by every cloud's workload
       identity federation, so Terrapod does not offer them.
-    * **Under 4096 bits.** A weak RSA key with a published trust root draws no
-      complaint from anything downstream: the JWKS is well-formed, every cloud
-      verifies happily, and the weakness is invisible until someone factors it.
-      The floor matches what `generate_private_key` produces, so it refuses only
-      a key an operator supplied -- and since 2.0 raised it from 2048 (#2788), a
+    * **Under `_RSA_MIN_KEY_SIZE` (3072) bits.** A weak RSA key with a published
+      trust root draws no complaint from anything downstream: the JWKS is
+      well-formed, every cloud verifies happily, and the weakness is invisible
+      until someone factors it. The floor deliberately does NOT match what
+      `generate_private_key` produces (4096) -- see the two-numbers note in the
+      module header, and the paragraph below. This bullet said "Under 4096" and
+      "the floor matches what `generate_private_key` produces" until #2804 split
+      the constants; left standing it would send an operator to replace a
+      standards-compliant 3072-bit key, which is the work the split removed.
+      Since 2.0 raised the floor from 2048 (#2788), a
       key supplied under the old contract is refused at startup and must be
       replaced. `docs/upgrading-to-2.0.md` carries the operator-facing note.
     * **Exponent other than 65537.** Small exponents (3, 17) have a history of

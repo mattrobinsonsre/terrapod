@@ -372,8 +372,8 @@ Then press **Configure** on the run page, or turn on a trigger
 `configure_after_apply` for an apply). The run goes `queued` → `configuring` →
 `applied`, and its **Hosts** tab carries one row per host.
 
-→ Each step in full: [the seven
-structures](ansible-inventory.md#the-seven-structures) and [managing them as
+→ Each step in full: [the eight
+structures](ansible-inventory.md#the-eight-structures) and [managing them as
 code](ansible-inventory.md#managing-it-as-code); [turning a configure
 on](ansible-configure.md#turning-it-on) and [what `default-limit`
 means](ansible-configure.md#default-limit-is-the-blast-radius-and-empty-means-everything);

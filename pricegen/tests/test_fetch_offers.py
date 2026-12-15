@@ -336,6 +336,33 @@ class TestThrottleHeaders:
         fo._urlopen_retrying("https://example.invalid/p.json")
         assert waits == [fo._MAX_SERVER_WAIT]
 
+    def test_a_negative_server_wait_does_not_reach_sleep(self, monkeypatch):
+        """`time.sleep(-1)` raises, escaping the retry loop and failing the shard.
+
+        The cap was one-sided: `min(float(value), _MAX_SERVER_WAIT)` bounded a
+        hostile LARGE value and passed a negative one straight through. The
+        failure is then attributed as "the shard did not report" rather than as a
+        throttle, which is the misattribution #2808 exists to prevent.
+        """
+        hdrs = _Resp(Retry_After="-1").headers
+        waits = self._throttled(monkeypatch, headers=hdrs, then=_Resp())
+        fo._urlopen_retrying("https://example.invalid/p.json")
+        assert waits == [0.0]
+        assert all(w >= 0 for w in waits)
+
+    def test_a_junk_server_wait_falls_back_to_the_ladder(self, monkeypatch):
+        """An HTTP-date `Retry-After` is legal and unparseable as a float.
+
+        RFC 9110 permits `Retry-After: Wed, 21 Oct 2026 07:28:00 GMT`. The
+        `except (TypeError, ValueError): continue` branch had no fixture, so a
+        mutation returning `_MAX_SERVER_WAIT` there -- parking every attempt for
+        two minutes -- would have survived.
+        """
+        hdrs = _Resp(Retry_After="Wed, 21 Oct 2026 07:28:00 GMT").headers
+        waits = self._throttled(monkeypatch, headers=hdrs, then=_Resp())
+        fo._urlopen_retrying("https://example.invalid/p.json")
+        assert waits == [fo._BACKOFF]
+
     def test_a_response_with_no_throttle_headers_is_untouched(self, monkeypatch):
         """AWS and GCP advertise neither, so they must not acquire a pause."""
         waits = self._slept(monkeypatch)

@@ -506,7 +506,9 @@ The listener joins an agent pool on startup using the join token, then connects 
 3. Store the raw token in a Kubernetes Secret:
 
 ```zsh
-kubectl create secret generic terrapod-listener-credentials \
+# NOT `terrapod-listener-credentials` -- that is the chart's own Secret, which the
+# listener writes its issued certificate into and may delete to force a re-join.
+kubectl create secret generic terrapod-listener-join \
   --namespace terrapod \
   --from-literal=join_token="<raw-token-from-step-2>"
 ```
@@ -517,7 +519,7 @@ kubectl create secret generic terrapod-listener-credentials \
 listener:
   enabled: true
   name: "my-listener"
-  existingSecret: terrapod-listener-credentials
+  existingSecret: terrapod-listener-join
 ```
 
 ### Runners
