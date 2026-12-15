@@ -136,6 +136,16 @@ product, which is why it is the clearest thing the combination gives you. See
   does need outbound access to fill those caches, but it can be pointed entirely at
   internal mirrors and through a forward proxy. See
   [Split-networking / network-isolated deployments](deployment-network-isolation.md).
+- **You need to be able to say what your runs executed, and on whose signature.**
+  Every cached binary, provider archive and platform tool is verified before it is
+  served or executed — `verify` defaults to `signature` and is **fail-closed** — and
+  an [artifact ledger](supply-chain-verification.md#the-artifact-ledger-what-ran-and-who-vouched-for-it)
+  keeps a row per admitted artifact, keyed on digest, recording who vouched for it
+  plus an SBOM and the vulnerabilities matched against it. Verification holds
+  **end-to-end in a sealed install**: the runner fetches the signed manifest from
+  Terrapod, not upstream. Sealing governs what can enter rather than what is already
+  cached, so the vetting belongs before the seal. See
+  [Supply-chain verification](supply-chain-verification.md).
 - **You use Terragrunt.** A per-workspace flag runs agent-mode runs under
   `terragrunt` while Terrapod keeps owning state and the run lifecycle. See
   [Terragrunt](terragrunt.md).
