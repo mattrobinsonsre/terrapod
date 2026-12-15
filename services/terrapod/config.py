@@ -1505,7 +1505,8 @@ class PlatformToolsConfig(BaseModel):
     """Platform-scoped third-party tools, pull-through cached rather than
     vendored into Terrapod's published images (#1208).
 
-    `opa`, `trivy` and `checkov` used to be baked into the api/runner images.
+    `opa`, `trivy`, `checkov` and `syft` used to be baked into the api/runner
+    images (syft arrived later, with the artifact ledger in #2589).
     Scanners read their embedded build information and reported every module
     they vendor against *Terrapod's* artifacts, including code paths Terrapod
     never executes — that was the entire content of the accepted-risk register.

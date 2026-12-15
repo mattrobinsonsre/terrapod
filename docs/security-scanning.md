@@ -126,8 +126,10 @@ reference.
 ## Where the engines come from
 
 Neither engine is bundled in the runner image. Both are pulled through the
-binary cache at run time, checksum-verified before they are stored, and their
-versions are Helm values:
+binary cache at run time, verified before they are stored — `signature` by
+default, which for Trivy is its Sigstore bundle and for Checkov its build
+attestation (see [Supply-chain verification](supply-chain-verification.md)) — and
+their versions are Helm values:
 
 ```yaml
 api:

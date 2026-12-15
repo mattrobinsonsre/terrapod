@@ -360,7 +360,10 @@ async def get_or_cache_binary(
     manifest: bytes = b""
     sig: bytes | None = None
     if tool in CHECKSUM_ONLY_TOOLS:
-        # No signature exists to check. A platform tool reads its own switch; a
+        # No GPG-signed MANIFEST exists to check here -- which for trivy, syft and
+        # checkov is not the same as no signature at all: those are verified by
+        # `platform_tool_signatures` on top of this checksum, not instead of it.
+        # A platform tool reads its own switch; a
         # CLI tool reads the binary cache's, where `signature` means "the
         # strongest available", which for these is the publisher's checksum.
         level = (
