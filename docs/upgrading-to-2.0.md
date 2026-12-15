@@ -846,6 +846,21 @@ to lag the API by minors". Both prefixes are mounted from one helper and there i
 no switch that turns the alias off, so a route cannot exist on one and not the
 other.
 
+**All three now say so in their response headers.** Until 2.0 only
+`/api/terrapod/v1` emitted `Deprecation: true` and a `Sunset` date;
+[docs/deprecations.md](deprecations.md) listed a floor for all three and told
+automated clients to act on the headers, so a `go-tfe` client on `/api/v2` had no
+notice whatsoever (#2817). If you have tooling that watches for the signal, expect
+it to start reporting `/api/v2` and `/v1/providers` after this upgrade — that is
+the signal arriving, not the removal, and nothing about those paths has changed.
+
+**Move your own consumers during 2.0 rather than at the removal.** The aliases are
+removed in a later major, not at the floor the table states: Terrapod's own runner
+and listener images still construct `/api/terrapod/v1` directly, and the HA peer
+link is pinned to it on purpose, so those have to move first. The floor is a floor
+and not a schedule — see [deprecations.md](deprecations.md) — and the practical
+consequence for you is that there is more notice than the date suggests, not less.
+
 **Nothing breaks when you upgrade, and there is no step to take first.** Move your
 own scripts, `curl` calls and dashboards onto `/api/v1` and `/api/tfe/v2` at
 whatever pace suits you; until you do, the old paths answer as before. `terraform`

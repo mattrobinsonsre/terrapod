@@ -20,9 +20,11 @@ import re
 import pytest
 
 from terrapod.api.prefixes import (
+    DEPRECATED_PREFIX_SUNSETS,
     NATIVE_LEGACY_PREFIX,
     NATIVE_PREFIX,
     PEER_PREFIX,
+    TFE_PREFIX,
     canonical_path,
 )
 
@@ -277,6 +279,96 @@ class TestTheDeprecationSignal:
     signal its own published policy promises. A prose-only deprecation is worse
     than none: it tells operators to automate against a header that never comes.
     """
+
+    def test_the_map_covers_every_legacy_prefix_constant(self) -> None:
+        """The map IS the gate's subject, so the map needs its own gate.
+
+        A derived subject is blind in one direction: delete an entry and the
+        parametrised test below simply runs one case fewer and PASSES, which is
+        the set-shrinking failure a `>=` floor cannot see either. So this
+        asserts EQUALITY against a set derived from somewhere else -- every
+        module-level `*_LEGACY_PREFIX` constant in `prefixes.py`.
+
+        That makes both directions fail loudly: a fourth alias added without a
+        sunset entry, and an entry removed from under the test.
+        """
+        import terrapod.api.prefixes as prefixes
+
+        declared = {
+            value
+            for name, value in vars(prefixes).items()
+            if name.endswith("_LEGACY_PREFIX") and isinstance(value, str)
+        }
+        assert declared, (
+            "no *_LEGACY_PREFIX constants found -- if they were renamed, teach "
+            "this test the new shape; do NOT drop the check, or the map below "
+            "stops being held to anything"
+        )
+        assert set(DEPRECATED_PREFIX_SUNSETS) == declared, (
+            "DEPRECATED_PREFIX_SUNSETS and the *_LEGACY_PREFIX constants "
+            f"disagree.\n  map:      {sorted(DEPRECATED_PREFIX_SUNSETS)}\n"
+            f"  declared: {sorted(declared)}\n"
+            "A prefix declared deprecated and absent from the map emits no "
+            "Deprecation and no Sunset -- which is #2817 exactly."
+        )
+
+    @pytest.mark.parametrize("prefix", sorted(DEPRECATED_PREFIX_SUNSETS))
+    async def test_every_deprecated_prefix_is_signalled(self, prefix: str) -> None:
+        """DERIVED from `DEPRECATED_PREFIX_SUNSETS`, never a list of its own.
+
+        The middleware used to name ONE prefix by hand -- the native alias -- so
+        `/api/v2` and `/v1/providers` emitted no `Deprecation` and no `Sunset` at
+        all, for the whole window, while docs/deprecations.md documented a floor
+        for all three and told automated clients to act on the headers (#2817).
+        A `go-tfe` client on `/api/v2` had no notice whatsoever.
+
+        A list here would reproduce that exactly: it is a second place to
+        remember, and the first one was already forgotten. Reading the map means
+        a fourth deprecated prefix is covered the day it is added.
+        """
+        from httpx import ASGITransport, AsyncClient
+
+        from terrapod.api.app import create_application
+
+        app = create_application()
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as c:
+            r = await c.get(f"{prefix}/__no_such_route__")
+
+        assert r.headers.get("deprecation") == "true", (
+            f"{prefix} is in DEPRECATED_PREFIX_SUNSETS and emits no Deprecation "
+            f"header; headers were {dict(r.headers)}"
+        )
+        want = DEPRECATED_PREFIX_SUNSETS[prefix].strftime("%d %b %Y")
+        assert want in r.headers.get("sunset", ""), (
+            f"{prefix} must advertise its own sunset ({want}), got "
+            f"{r.headers.get('sunset')!r} -- a shared constant that stops being "
+            f"per-prefix is how one floor silently moves the others"
+        )
+
+    @pytest.mark.parametrize("prefix", [NATIVE_PREFIX, TFE_PREFIX])
+    async def test_no_canonical_prefix_is_signalled(self, prefix: str) -> None:
+        """The other direction, and the one a careless fix breaks.
+
+        The obvious way to make the test above pass for three prefixes is to
+        mark everything, and then a client reads the canonical path as going
+        away too. `/api/v1` is also a string PREFIX of nothing here, but it is
+        the one most likely to be caught by a loosened matcher.
+        """
+        from httpx import ASGITransport, AsyncClient
+
+        from terrapod.api.app import create_application
+
+        app = create_application()
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as c:
+            r = await c.get(f"{prefix}/__no_such_route__")
+
+        assert "deprecation" not in r.headers, (
+            f"{prefix} is canonical and must carry no deprecation signal; "
+            f"headers were {dict(r.headers)}"
+        )
+        assert "sunset" not in r.headers
 
     async def test_the_alias_advertises_its_sunset(self) -> None:
         from httpx import ASGITransport, AsyncClient
