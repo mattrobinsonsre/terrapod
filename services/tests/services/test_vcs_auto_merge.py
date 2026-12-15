@@ -57,26 +57,58 @@ class TestExecuteMergeOutcomes:
             "merge_pull_request",
             new=AsyncMock(return_value=rejected),
         ):
-            await vcs_auto_merge._execute_merge(conn, sess, "merge")
+            outcome = await vcs_auto_merge._execute_merge(conn, sess, "merge")
 
-        assert sess.state == "open"
-        assert sess.auto_merge_outcome == "not_merged"
-        assert sess.auto_merge_reason == "the repository does not allow merge commits"
+        assert outcome.merged is False
+        assert outcome.outcome == "not_merged"
+        assert outcome.reason == "the repository does not allow merge commits"
 
     @pytest.mark.asyncio
-    async def test_provider_exception_records_not_merged_and_error(self):
+    async def test_provider_rejection_strips_nul_surrogates_and_caps_length(self):
         sess = _make_session()
         conn = _make_conn("github")
+        huge_bad_html = "<html>\x00\ud800proxy\nerror " + ("x" * 1000) + "</html>"
+        rejected = PRMergeResult(merged=False, error_reason=huge_bad_html)
         with patch.object(
             vcs_auto_merge.github_service,
             "merge_pull_request",
-            new=AsyncMock(side_effect=RuntimeError("403 Resource not accessible by integration")),
+            new=AsyncMock(return_value=rejected),
         ):
-            await vcs_auto_merge._execute_merge(conn, sess, "squash")
+            outcome = await vcs_auto_merge._execute_merge(conn, sess, "merge")
 
-        assert sess.state == "open"
-        assert sess.auto_merge_outcome == "not_merged"
-        assert sess.auto_merge_reason == "403 Resource not accessible by integration"
+        assert outcome.outcome == "not_merged"
+        assert outcome.reason is not None
+        assert "\x00" not in outcome.reason
+        assert "\ud800" not in outcome.reason
+        assert "\n" not in outcome.reason
+        assert len(outcome.reason) <= vcs_auto_merge._AUTO_MERGE_REASON_MAX_CHARS
+        assert outcome.reason.endswith("…")
+
+    @pytest.mark.asyncio
+    async def test_provider_exception_stores_fixed_reason_and_does_not_leak_error(self):
+        sess = _make_session()
+        conn = _make_conn("github")
+        secret_err = (
+            "Client error '401 Unauthorized' for url "
+            "'https://github.internal/api/v3/app/installations/12345/access_tokens'"
+        )
+        with (
+            patch.object(
+                vcs_auto_merge.github_service,
+                "merge_pull_request",
+                new=AsyncMock(side_effect=RuntimeError(secret_err)),
+            ),
+            patch.object(vcs_auto_merge.logger, "warning") as warn_mock,
+        ):
+            outcome = await vcs_auto_merge._execute_merge(conn, sess, "squash")
+
+        assert outcome.merged is False
+        assert outcome.outcome == "not_merged"
+        assert outcome.reason == vcs_auto_merge._PROVIDER_ERROR_REASON
+        assert "installations" not in (outcome.reason or "")
+        assert "401" not in (outcome.reason or "")
+        warn_mock.assert_called_once()
+        assert warn_mock.call_args.kwargs["error"] == secret_err
 
     @pytest.mark.asyncio
     async def test_successful_merge_clears_previous_reason(self):
@@ -89,24 +121,30 @@ class TestExecuteMergeOutcomes:
         with patch.object(
             vcs_auto_merge.github_service, "merge_pull_request", new=AsyncMock(return_value=ok)
         ):
-            await vcs_auto_merge._execute_merge(conn, sess, "merge")
+            outcome = await vcs_auto_merge._execute_merge(conn, sess, "merge")
 
-        assert sess.state == "merged"
-        assert sess.auto_merge_outcome == "merged"
-        assert sess.auto_merge_reason is None
+        assert outcome.merged is True
+        assert outcome.outcome == "merged"
+        assert outcome.reason is None
 
     @pytest.mark.asyncio
     async def test_unknown_provider_records_not_merged(self):
         sess = _make_session()
         conn = _make_conn("bitbucket")
-        await vcs_auto_merge._execute_merge(conn, sess, "merge")
-        assert sess.auto_merge_outcome == "not_merged"
-        assert "bitbucket" in (sess.auto_merge_reason or "")
+        outcome = await vcs_auto_merge._execute_merge(conn, sess, "merge")
+        assert outcome.merged is False
+        assert outcome.outcome == "not_merged"
+        assert "bitbucket" in (outcome.reason or "")
+
+
+def _compile_update(stmt) -> tuple[str, dict]:
+    compiled = stmt.compile()
+    return str(compiled), dict(compiled.params)
 
 
 class TestHandleApplyCompletedStatusRefresh:
     @pytest.mark.asyncio
-    async def test_unmet_gate_records_reason_and_enqueues_comment_refresh(self):
+    async def test_unmet_gate_records_reason_via_guarded_update_and_enqueues_refresh(self):
         conn = _make_conn("github")
         ws_a = SimpleNamespace(
             id=uuid.uuid4(),
@@ -138,7 +176,9 @@ class TestHandleApplyCompletedStatusRefresh:
         )
         sess_res = MagicMock()
         sess_res.scalar_one_or_none.return_value = sess
-        db.execute = AsyncMock(return_value=sess_res)
+        upd_res = MagicMock()
+        upd_res.rowcount = 1
+        db.execute = AsyncMock(side_effect=[sess_res, upd_res])
 
         @asynccontextmanager
         async def _fake_session():
@@ -164,8 +204,17 @@ class TestHandleApplyCompletedStatusRefresh:
                 {"workspace_id": str(ws_a.id), "pr_number": 42}
             )
 
-        assert sess.auto_merge_outcome == "gate_not_met"
-        assert sess.auto_merge_reason == "waiting on ws-b (planned)"
+        # Guarded UPDATE rather than direct ORM attribute mutation
+        assert sess.auto_merge_outcome is None
+        update_stmt = db.execute.call_args_list[1].args[0]
+        sql, params = _compile_update(update_stmt)
+        assert "UPDATE pr_sessions" in sql
+        assert "pr_sessions.state =" in sql
+        assert "pr_sessions.head_sha =" in sql
+        assert params["auto_merge_outcome"] == "gate_not_met"
+        assert params["auto_merge_reason"] == "waiting on ws-b (planned)"
+        assert params["state_1"] == "open"
+        assert params["head_sha_1"] == sess.head_sha
         db.commit.assert_awaited_once()
         assert enqueue.await_count == 2
         assert enqueue.call_args_list[-1].args[0] == "vcs_status_comment_update"
@@ -173,7 +222,7 @@ class TestHandleApplyCompletedStatusRefresh:
         assert "auto_merge" in enqueue.call_args_list[-1].kwargs["dedup_key"]
 
     @pytest.mark.asyncio
-    async def test_rejected_merge_enqueues_comment_refresh(self):
+    async def test_rejected_merge_writes_via_guarded_update_and_enqueues_comment_refresh(self):
         conn = _make_conn("github")
         ws_a = SimpleNamespace(
             id=uuid.uuid4(),
@@ -200,7 +249,9 @@ class TestHandleApplyCompletedStatusRefresh:
         db.get = AsyncMock(side_effect=_get)
         sess_res = MagicMock()
         sess_res.scalar_one_or_none.return_value = sess
-        db.execute = AsyncMock(return_value=sess_res)
+        upd_res = MagicMock()
+        upd_res.rowcount = 1
+        db.execute = AsyncMock(side_effect=[sess_res, upd_res])
 
         @asynccontextmanager
         async def _fake_session():
@@ -234,36 +285,130 @@ class TestHandleApplyCompletedStatusRefresh:
                 {"workspace_id": str(ws_a.id), "pr_number": 42}
             )
 
-        assert sess.auto_merge_outcome == "not_merged"
-        assert sess.auto_merge_reason == "the repository does not allow merge commits"
+        update_stmt = db.execute.call_args_list[1].args[0]
+        sql, params = _compile_update(update_stmt)
+        assert "UPDATE pr_sessions" in sql
+        assert "pr_sessions.state =" in sql
+        assert "pr_sessions.head_sha =" in sql
+        assert params["auto_merge_outcome"] == "not_merged"
+        assert params["auto_merge_reason"] == "the repository does not allow merge commits"
+        assert params["state_1"] == "open"
+        assert params["head_sha_1"] == sess.head_sha
         db.commit.assert_awaited_once()
         assert enqueue.await_count == 2
         assert enqueue.call_args_list[-1].args[0] == "vcs_status_comment_update"
         assert "auto_merge" in enqueue.call_args_list[-1].kwargs["dedup_key"]
 
+    @pytest.mark.asyncio
+    async def test_stale_head_guarded_update_zero_rows_skips_auto_merge_refresh(self):
+        conn = _make_conn("github")
+        ws_a = SimpleNamespace(
+            id=uuid.uuid4(),
+            name="ws-a",
+            vcs_connection_id=conn.id,
+            vcs_connection=conn,
+            vcs_repo_url="https://github.com/acme/infra",
+            vcs_workflow="apply_then_merge",
+            auto_merge=True,
+            auto_merge_strategy="merge",
+        )
+        run_a = SimpleNamespace(status="applied", has_changes=True)
+        sess = _make_session(vcs_connection_id=conn.id, head_sha="1" * 40)
+
+        db = AsyncMock()
+
+        async def _get(model, _id):
+            if model.__name__ == "Workspace":
+                return ws_a
+            if model.__name__ == "VCSConnection":
+                return conn
+            return None
+
+        db.get = AsyncMock(side_effect=_get)
+        sess_res = MagicMock()
+        sess_res.scalar_one_or_none.return_value = sess
+        upd_res = MagicMock()
+        upd_res.rowcount = 0  # head_sha advanced or PR already closed/merged
+        db.execute = AsyncMock(side_effect=[sess_res, upd_res])
+
+        @asynccontextmanager
+        async def _fake_session():
+            yield db
+
+        enqueue = AsyncMock()
+        rejected = PRMergeResult(merged=False, error_reason="409: Head branch was modified.")
+        with (
+            patch.object(vcs_auto_merge, "get_db_session", _fake_session),
+            patch.object(
+                vcs_auto_merge, "_affected_workspaces", new=AsyncMock(return_value=[ws_a])
+            ),
+            patch.object(
+                vcs_auto_merge, "_fallback_reason", new=AsyncMock(return_value="fallback")
+            ),
+            patch.object(
+                vcs_auto_merge.vcs_aggregate_post,
+                "latest_head_runs",
+                new=AsyncMock(return_value={ws_a.id: (ws_a, run_a)}),
+            ),
+            patch.object(
+                vcs_auto_merge.github_service,
+                "merge_pull_request",
+                new=AsyncMock(return_value=rejected),
+            ),
+            patch.object(vcs_auto_merge, "enqueue_trigger", enqueue),
+        ):
+            await vcs_auto_merge.handle_vcs_apply_completed(
+                {"workspace_id": str(ws_a.id), "pr_number": 42}
+            )
+
+        db.commit.assert_awaited_once()
+        # Only the unconditional pre-gate refresh fired; the stale refusal did not re-enqueue.
+        assert enqueue.await_count == 1
+
 
 class TestStatusCommentAutoMergeRendering:
-    def test_not_merged_line_renders_in_comment(self):
+    def test_not_merged_line_renders_as_inline_code_in_comment(self):
         sess = _make_session(
             auto_merge_outcome="not_merged",
             auto_merge_reason="the repository does not allow merge commits",
         )
         line = vcs_status_comment._auto_merge_line(sess)
-        assert line == "auto-merge: not merged — the repository does not allow merge commits"
+        assert line == "auto-merge: not merged — `the repository does not allow merge commits`"
 
         body = vcs_status_comment.render_comment([_make_row()], auto_merge_status=line)
-        assert "auto-merge: not merged — the repository does not allow merge commits" in body
+        assert "auto-merge: not merged — `the repository does not allow merge commits`" in body
 
-    def test_gate_not_met_line_renders_in_comment(self):
+    def test_gate_not_met_line_renders_as_inline_code_in_comment(self):
         sess = _make_session(
             auto_merge_outcome="gate_not_met",
             auto_merge_reason="waiting on ws-b (planned)",
         )
         line = vcs_status_comment._auto_merge_line(sess)
-        assert line == "auto-merge: waiting — waiting on ws-b (planned)"
+        assert line == "auto-merge: waiting — `waiting on ws-b (planned)`"
 
         body = vcs_status_comment.render_comment([_make_row()], auto_merge_status=line)
-        assert "auto-merge: waiting — waiting on ws-b (planned)" in body
+        assert "auto-merge: waiting — `waiting on ws-b (planned)`" in body
+
+    def test_reason_is_capped_and_backticks_stripped_inside_code_span(self):
+        raw = "see [link](https://evil.example) `@team` <b>html</b> " + ("a" * 120)
+        sess = _make_session(auto_merge_outcome="not_merged", auto_merge_reason=raw)
+        line = vcs_status_comment._auto_merge_line(sess)
+        assert line is not None
+        prefix = "auto-merge: not merged — `"
+        assert line.startswith(prefix) and line.endswith("`")
+        inner = line[len(prefix) : -1]
+        assert "`" not in inner
+        assert len(inner) == vcs_status_comment._COMMENT_REASON_CHARS
+        assert inner.endswith("…")
+
+    def test_non_open_session_renders_no_auto_merge_line(self):
+        for state in ("merged", "closed"):
+            sess = _make_session(
+                state=state,
+                auto_merge_outcome="gate_not_met",
+                auto_merge_reason="waiting on ws-b (applying)",
+            )
+            assert vcs_status_comment._auto_merge_line(sess) is None
 
     def test_merged_or_unset_renders_no_auto_merge_line(self):
         assert (

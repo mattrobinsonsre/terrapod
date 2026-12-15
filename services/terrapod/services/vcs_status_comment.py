@@ -735,20 +735,24 @@ def _overridable(row: _Row) -> bool:
 def _auto_merge_line(sess: PRSession) -> str | None:
     """Render the PR session's last non-merged auto-merge outcome (#2760).
 
-    Shown in the status comment so a failed provider merge (e.g. 403/405),
-    provider error, or unmet workspace gate is visible on the pull request
-    without checking API pod logs. Returns None when auto-merge has not run or
-    succeeded.
+    Shown in the status comment for open sessions so a failed provider merge
+    (e.g. 403/405), provider error, or unmet workspace gate is visible on the
+    pull request without checking API pod logs. Returns None when the session
+    is not open, or when auto-merge has not run or succeeded.
     """
+    if sess.state != "open":
+        return None
     outcome = sess.auto_merge_outcome
-    reason = _escape(sess.auto_merge_reason or "")
+    reason = _code(sess.auto_merge_reason or "")
+    if len(reason) > _COMMENT_REASON_CHARS:
+        reason = reason[: _COMMENT_REASON_CHARS - 1].rstrip() + "…"
     if outcome == "not_merged":
         if reason:
-            return f"auto-merge: not merged — {reason}"
+            return f"auto-merge: not merged — `{reason}`"
         return "auto-merge: not merged"
     if outcome == "gate_not_met":
         if reason:
-            return f"auto-merge: waiting — {reason}"
+            return f"auto-merge: waiting — `{reason}`"
         return "auto-merge: waiting on remaining workspaces"
     return None
 

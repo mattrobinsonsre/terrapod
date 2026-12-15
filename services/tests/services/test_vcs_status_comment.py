@@ -1919,13 +1919,15 @@ class TestTheHandlerAddsTheGatesBlock:
 class TestTheHandlerRendersAutoMergeStatus:
     """Pins the wiring from PRSession auto-merge columns through handle_vcs_status_comment_update."""
 
-    async def _post_for(self, *, outcome: str | None, reason: str | None) -> str:
+    async def _post_for(
+        self, *, outcome: str | None, reason: str | None, state: str = "open"
+    ) -> str:
         from terrapod.services import vcs_status_comment as mod
 
         h = _CommentHarness()
         sess = SimpleNamespace(
             id=uuid.uuid4(),
-            state="open",
+            state=state,
             repo="org/repo",
             pr_number=7,
             head_sha="f" * 40,
@@ -1956,20 +1958,31 @@ class TestTheHandlerRendersAutoMergeStatus:
         return h.gh.posted[0]["body"]
 
     @pytest.mark.asyncio
-    async def test_not_merged_outcome_reaches_posted_comment_with_escaped_reason(self):
+    async def test_not_merged_outcome_reaches_posted_comment_as_inline_code(self):
         body = await self._post_for(
             outcome="not_merged",
-            reason="405: branch [main] requires | review\nnext line",
+            reason="405: `@team` branch [main] requires review\nnext line",
         )
-        assert "auto-merge: not merged — 405: branch [main] requires \\| review next line" in body
+        assert (
+            "auto-merge: not merged — `405: @team branch [main] requires review next line`" in body
+        )
 
     @pytest.mark.asyncio
     async def test_gate_not_met_outcome_reaches_posted_comment(self):
         body = await self._post_for(
             outcome="gate_not_met",
-            reason="prod-db is planned",
+            reason="waiting on prod-db (planned)",
         )
-        assert "auto-merge: waiting — prod-db is planned" in body
+        assert "auto-merge: waiting — `waiting on prod-db (planned)`" in body
+
+    @pytest.mark.asyncio
+    async def test_merged_session_omits_stale_auto_merge_line(self):
+        body = await self._post_for(
+            state="merged",
+            outcome="gate_not_met",
+            reason="waiting on ws-b (applying)",
+        )
+        assert "auto-merge:" not in body
 
     @pytest.mark.asyncio
     async def test_merged_outcome_omits_auto_merge_line(self):
