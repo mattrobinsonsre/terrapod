@@ -75,7 +75,14 @@ def _server_retry_after(headers) -> float | None:
     for name, value in headers.items():
         if name.lower().endswith("retry-after"):
             try:
-                return min(float(value), _MAX_SERVER_WAIT)
+                # Clamped at BOTH ends. The upper bound is so a hostile or mistaken
+                # header cannot park the shard; the lower one is because a negative
+                # value reaches `time.sleep()` and raises `ValueError: sleep length
+                # must be non-negative`, which escapes the retry loop and fails the
+                # shard -- reported by the attribution added in #2808 as "the shard
+                # did not report" rather than as a throttle, which is the failure
+                # that change exists to prevent, arriving by its own new path.
+                return max(0.0, min(float(value), _MAX_SERVER_WAIT))
             except (TypeError, ValueError):
                 continue  # an HTTP-date form, or junk; fall back to the ladder
     return None
