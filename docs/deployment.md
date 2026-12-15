@@ -146,7 +146,11 @@ listener:
   enabled: true
   replicas: 1
   name: "production-listener"
-  existingSecret: terrapod-listener-credentials  # K8s Secret with join_token key
+  existingSecret: terrapod-listener-join  # K8s Secret with a join_token key.
+  # NOT `terrapod-listener-credentials`: that name is the chart's own, described
+  # just below, and pointing `existingSecret` at it makes the listener patch its
+  # certificate into the Secret holding your join token -- which the re-join path
+  # then deletes, taking the token with it.
   # All pods of this listener Deployment share one identity/name and
   # coordinate via a single K8s Secret (`<release>-listener-credentials`)
   # in the release namespace, where the X.509 cert is stored and rotated
