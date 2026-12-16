@@ -1,6 +1,6 @@
 module github.com/mattrobinsonsre/terrapod/pulumi-provider
 
-go 1.26.12
+go 1.27.5
 
 require (
 	github.com/hashicorp/terraform-plugin-framework v1.19.0
