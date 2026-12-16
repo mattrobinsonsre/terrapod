@@ -275,6 +275,9 @@ def _redact(buf: bytes) -> bytes:
     return buf
 
 
+redact = _redact
+
+
 def run(
     argv: list[str],
     *,
