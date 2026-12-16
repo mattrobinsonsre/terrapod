@@ -307,10 +307,17 @@ func cmdBench(ctx context.Context, args []string) error {
 				rng ^= rng >> 7
 				rng ^= rng << 17
 				// Guard rather than convert blind. This is not only the conversion
-				// finding: `next(len(ids))` with an empty `ids` would be `rng % 0`,
-				// which panics, and a negative `mod` would convert to an enormous
-				// uint64. Both are unreachable today and neither is guaranteed by
+				// finding: `next(0)` would be `rng % 0`, which panics, and a negative
+				// `mod` would convert to an enormous uint64. Neither is guaranteed by
 				// anything the callers state.
+				//
+				// It does NOT make an empty `ids` safe, and saying so would be the more
+				// comfortable claim: with `ids` empty this returns 0 and `ids[0]` then
+				// panics one line later, so the guard moves that failure rather than
+				// removing it. What actually protects the index is the `len(all) == 0`
+				// refusal above, which returns before `ids` is built -- so `ids` is
+				// non-empty by construction here. This guard is for `next`'s own
+				// totality, which is a different property and the one gosec asked about.
 				if mod <= 0 {
 					return 0
 				}
