@@ -1179,6 +1179,54 @@ multi-language implementation ships in the same PR**:
   and as a refusal reported to a user as the user's own mistake. So: add a
   short-circuit, and in the same change read every caller to see what it does
   with the value you now return.
+
+  **This rule has the second-worst compliance record here, and for the same reason
+  bounded retry has the worst: compliance by neighbour is not compliance.** It
+  produced eight further instances in the three weeks after it was written down, and
+  every one of them sat beside a handler doing it correctly — one path reported a
+  refusal and the fifth did not, so a new path copied the shape of the work rather
+  than the shape of the policy. Treat "every sibling here reports its refusal" as a
+  reason to check this one, never as evidence that it does.
+
+  The worst of those is worth stating, because it shows how quiet the failure is: a
+  generic `except Exception` logged a warning and did nothing else, so the caller's
+  `len(refused) < len(candidates)` read `0 < 1` and concluded some candidate had
+  succeeded. On a follower replica every `terrapod apply` then drew a thumbs-up,
+  posted nothing, and wrote a **200 audit row for an apply that never happened**.
+  The exception subclassed `RuntimeError`, so it was reachable by the ordinary path
+  rather than an exotic one.
+
+  **A blanket gate for this is deliberately NOT built**, and the measurement is the
+  reason: 466 of 1,625 `except` handlers in `services/terrapod` neither raise,
+  return, `continue` nor `break`, so a detector over that shape is thousands of
+  candidates and would be regenerated without being read. The tractable form is
+  narrow and local — *every `except` in a command-routing function must either
+  re-raise or append to the refusal ledger the caller reads* — which is a handful of
+  sites, small enough to read.
+- **A fast path must not skip the state later work hangs off (hard requirement).**
+  The rule above is about a **return value**, and a state transition has no callers
+  to read: its consumers are a transition table, a phase-claim tuple, a trigger
+  handler, each a grep away and none of them a call site. So the same reasoning has
+  to be applied by hand to the status a short-circuit steps over.
+  `complete_planned_as_noop` moved a run `planned → applied` without entering
+  `applying` — correct for the apply itself, and it stepped over two separate things
+  keyed on that state: the chained configure phase, and the single producer of the
+  event auto-merge waits for, so **a pull request whose only change was a no-op was
+  never evaluated for auto-merge at all**. When a transition skips an intermediate
+  status, grep the transition table, every phase-claim tuple, and every trigger
+  whose sole producer sits on the skipped edge.
+- **A predicate's scope and its input's scope can differ while both are correct
+  (hard requirement).** Ask of every set: **what is this set the set OF?** A
+  predicate that concludes something from an ABSENCE needs its input to be
+  exhaustive over the predicate's own scope, and nothing in the type system says so
+  — both halves are `set[int]`. A session reconciler scoped to one repository was
+  handed a listing scoped to one *branch*, so two workspaces on one repository
+  closed each other's sessions on every poll and force-cancelled live runs with a
+  message saying the pull request was no longer open. Neither half was wrong, which
+  is why review does not catch it: the fix is one source, two scopes, with the
+  narrowing done locally and visibly. And widening a listing that concludes from an
+  absence requires pagination, fail-closed — a short answer silently means "not
+  present".
 - **Fix the bug you just found, then carry on (hard requirement).** When you hit
   a bug, error, failing test, or broken endpoint while doing something else —
   **stop and fix it**, then resume. Don't work around it, don't leave a TODO,
