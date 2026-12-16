@@ -35,17 +35,22 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ed25519, rsa
 from sqlalchemy import text
 
 from terrapod.auth import oidc_signing
 from terrapod.auth.oidc_signing import (
+    compute_kid,
     get_jwks,
     get_signing_key,
     init_oidc_signing,
     reload_signing_keys,
     rotate_signing_key,
+    serialize_private_key,
 )
 from terrapod.config import settings
+from terrapod.db.models import OIDCSigningKey
 from terrapod.db.session import get_db_session
 
 
@@ -380,3 +385,128 @@ class TestSigning:
         # `jti` is what distinguishes two tokens for the same run in a cloud
         # audit log, so an absent one is a real gap rather than a nicety.
         assert uuid.UUID(claims["jti"])
+
+
+async def _store_raw_key(pem: str, kid: str) -> None:
+    """Put a PEM in the table directly, bypassing every guard `init` has.
+
+    Which is exactly the state an upgrade arrives in: the row was written by an
+    older release under the old rules, and nothing re-examines it.
+
+    Through the ORM rather than a raw INSERT, for two reasons that both make a
+    raw INSERT wrong rather than merely inconvenient. `private_key_pem` is an
+    `EncryptedText` TypeDecorator, so raw SQL would store the PEM in PLAINTEXT and
+    the read back would fail to DECRYPT -- the key would then be excluded for the
+    wrong reason entirely, and the test would pass while proving nothing about the
+    floor. And `id` is generated Python-side, so a raw INSERT violates NOT NULL.
+    """
+    async with get_db_session() as session:
+        session.add(OIDCSigningKey(kid=kid, private_key_pem=pem))
+        await session.commit()
+
+
+def _rsa_pem(bits: int) -> str:
+    return serialize_private_key(rsa.generate_private_key(public_exponent=65537, key_size=bits))
+
+
+class TestAnUnusableStoredKeyIsReplacedRatherThanPublished:
+    """The regression tests for the generated-key upgrade defect.
+
+    `init_oidc_signing` read stored rows into `_keys` without ever loading them,
+    while `get_jwks` and `sign_identity_token` BOTH call `load_private_key` on
+    `private_key_pem` straight out of the row. So a key the floor refuses passed
+    startup and failed at the first JWKS fetch and the first mint: pod Ready, no
+    error logged, `/.well-known/jwks.json` answering 500, every federated run
+    losing its credential, and nothing self-healing because rotation is
+    admin-triggered only.
+
+    Reachable by the DEFAULT path, not an exotic one -- Terrapod generated
+    2048-bit keys until 2.0 raised the floor to 3072 (#2788), and
+    `docs/security-hardening.md` recommends letting it generate its own -- so the
+    affected set was the RECOMMENDED configuration among deployments with the
+    issuer enabled. `docs/upgrading-to-2.0.md` said such a key "keeps working".
+
+    It shipped because every existing test was about the OPERATOR-SUPPLIED path;
+    nothing loaded a sub-floor key from the TABLE.
+    """
+
+    async def test_a_sub_floor_stored_key_is_excluded_and_a_replacement_minted(self, app):
+        await _clean_slate()
+        await _store_raw_key(_rsa_pem(2048), "stale-2048")
+
+        kid = await _init_once()
+
+        assert kid != "stale-2048", "the sub-floor key must not be selected for signing"
+        assert "stale-2048" not in _kids(get_jwks()), (
+            "the sub-floor key must not be PUBLISHED either -- publishing it is the "
+            "500, because get_jwks loads every live row"
+        )
+        assert await _row_count() == 2, (
+            "the unusable row is left in place rather than deleted, so the record of a "
+            "key that was once live survives"
+        )
+
+    async def test_the_jwks_and_a_signature_both_work_afterwards(self, app):
+        """The symptom, asserted directly rather than via the row state."""
+        await _clean_slate()
+        await _store_raw_key(_rsa_pem(2048), "stale-2048")
+        await _init_once()
+
+        jwks = get_jwks()
+        assert len(jwks["keys"]) == 1
+        assert jwks["keys"][0]["kty"] == "RSA"
+        # and the selected key is one the loader accepts, which is the invariant
+        assert get_signing_key().kid in _kids(jwks)
+
+    async def test_a_usable_stored_key_is_NOT_replaced(self, app):
+        """The other direction. A needless mint changes the kid for no reason,
+        and every federation target that cached the JWKS has to re-fetch."""
+        await _clean_slate()
+        good = rsa.generate_private_key(public_exponent=65537, key_size=4096)
+        good_kid = compute_kid(good)
+        await _store_raw_key(serialize_private_key(good), good_kid)
+
+        kid = await _init_once()
+
+        assert kid == good_kid
+        assert await _row_count() == 1, "nothing should have been minted"
+
+    async def test_a_usable_key_beside_an_unusable_one_is_kept_without_minting(self, app):
+        """The cross product, because the property is a RELATIONSHIP.
+
+        A fixture with only the bad key passes whether the code mints on
+        "no rows" or on "no USABLE rows"; only this one distinguishes them.
+        """
+        await _clean_slate()
+        good = rsa.generate_private_key(public_exponent=65537, key_size=4096)
+        good_kid = compute_kid(good)
+        await _store_raw_key(_rsa_pem(2048), "stale-2048")
+        await _store_raw_key(serialize_private_key(good), good_kid)
+
+        kid = await _init_once()
+
+        assert kid == good_kid
+        assert await _row_count() == 2, "a usable key exists, so nothing is minted"
+        assert _kids(get_jwks()) == {good_kid}
+
+    async def test_a_non_rsa_stored_key_is_excluded_too(self, app):
+        """The CLASS, not the instance.
+
+        The predicate is "what the loader refuses", not "is it below the floor" --
+        a gate written for only the refusal that happened to bite is the recorded
+        shape of a gate blind to the rest of its own class.
+        """
+        await _clean_slate()
+        ed = ed25519.Ed25519PrivateKey.generate()
+        pem = ed.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        ).decode()
+        await _store_raw_key(pem, "stale-ed25519")
+
+        kid = await _init_once()
+
+        assert kid != "stale-ed25519"
+        assert "stale-ed25519" not in _kids(get_jwks())
+        assert await _row_count() == 2
