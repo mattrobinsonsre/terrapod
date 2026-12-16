@@ -1430,6 +1430,8 @@ class TestTheSessionRecordsTheCommentId:
             vcs_connection_id=h.conn.id,
             status_comment_id=None,
             merge_commit_sha=None,
+            auto_merge_outcome=None,
+            auto_merge_reason=None,
         )
         db = self._db(sess, h.conn)
 
@@ -1468,6 +1470,8 @@ class TestTheSessionRecordsTheCommentId:
             vcs_connection_id=h.conn.id,
             status_comment_id="4242",
             merge_commit_sha=None,
+            auto_merge_outcome=None,
+            auto_merge_reason=None,
         )
         db = self._db(sess, h.conn)
 
@@ -1790,6 +1794,8 @@ class TestTheHandlerAddsTheGatesBlock:
             vcs_connection_id=h.conn.id,
             status_comment_id=None,
             merge_commit_sha=None,
+            auto_merge_outcome=kw.get("auto_merge_outcome"),
+            auto_merge_reason=kw.get("auto_merge_reason"),
         )
 
     async def _run(self, *, compute, latest="a" * 40, head_sha="f" * 40):
@@ -1908,3 +1914,77 @@ class TestTheHandlerAddsTheGatesBlock:
         finally:
             cfg.plan_name, cfg.policy_name = old
         assert "`ci/tf-plan`" in body and "terrapod/plan" not in body
+
+
+class TestTheHandlerRendersAutoMergeStatus:
+    """Pins the wiring from PRSession auto-merge columns through handle_vcs_status_comment_update."""
+
+    async def _post_for(
+        self, *, outcome: str | None, reason: str | None, state: str = "open"
+    ) -> str:
+        from terrapod.services import vcs_status_comment as mod
+
+        h = _CommentHarness()
+        sess = SimpleNamespace(
+            id=uuid.uuid4(),
+            state=state,
+            repo="org/repo",
+            pr_number=7,
+            head_sha="f" * 40,
+            vcs_connection_id=h.conn.id,
+            status_comment_id=None,
+            merge_commit_sha=None,
+            auto_merge_outcome=outcome,
+            auto_merge_reason=reason,
+        )
+        db = TestTheSessionRecordsTheCommentId._db(sess, h.conn)
+
+        class _Ctx:
+            async def __aenter__(self):
+                return db
+
+            async def __aexit__(self, *a):
+                return False
+
+        with contextlib.ExitStack() as stack:
+            for p in h.patches():
+                stack.enter_context(p)
+            stack.enter_context(patch.object(mod, "get_db_session", return_value=_Ctx()))
+            stack.enter_context(
+                patch.object(mod, "_collect_rows", new=AsyncMock(return_value=[_row()]))
+            )
+            stack.enter_context(patch.object(mod, "_gates_for", new=AsyncMock(return_value=None)))
+            await mod.handle_vcs_status_comment_update({"session_id": str(sess.id)})
+        return h.gh.posted[0]["body"]
+
+    @pytest.mark.asyncio
+    async def test_not_merged_outcome_reaches_posted_comment_as_inline_code(self):
+        body = await self._post_for(
+            outcome="not_merged",
+            reason="405: `@team` branch [main] requires review\nnext line",
+        )
+        assert (
+            "auto-merge: not merged — `405: @team branch [main] requires review next line`" in body
+        )
+
+    @pytest.mark.asyncio
+    async def test_gate_not_met_outcome_reaches_posted_comment(self):
+        body = await self._post_for(
+            outcome="gate_not_met",
+            reason="waiting on prod-db (planned)",
+        )
+        assert "auto-merge: waiting — `waiting on prod-db (planned)`" in body
+
+    @pytest.mark.asyncio
+    async def test_merged_session_omits_stale_auto_merge_line(self):
+        body = await self._post_for(
+            state="merged",
+            outcome="gate_not_met",
+            reason="waiting on ws-b (applying)",
+        )
+        assert "auto-merge:" not in body
+
+    @pytest.mark.asyncio
+    async def test_merged_outcome_omits_auto_merge_line(self):
+        body = await self._post_for(outcome="merged", reason=None)
+        assert "auto-merge:" not in body

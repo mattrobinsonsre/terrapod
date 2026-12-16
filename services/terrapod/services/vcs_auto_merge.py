@@ -31,9 +31,10 @@ Triggered task: `vcs_apply_completed`. Payload:
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from terrapod.config import aggregate_statuses_enabled
 from terrapod.db.models import PRSession, Run, VCSConnection, Workspace
@@ -176,6 +177,7 @@ async def handle_vcs_apply_completed(payload: dict[str, Any]) -> None:
         sess = sess_result.scalar_one_or_none()
         if sess is None:
             return
+        loaded_head_sha = sess.head_sha
 
         # Refresh the status comment unconditionally so the apply
         # outcome shows up even if auto-merge doesn't fire.
@@ -257,6 +259,18 @@ async def handle_vcs_apply_completed(payload: dict[str, Any]) -> None:
         for w in affected:
             run = run_at_head(w)
             if not _meets_required_state(w, run):
+                status_label = run.status if run else "no run at head"
+                gate_reason = _sanitize_reason(f"waiting on {w.name} ({status_label})")
+                updated = await _record_auto_merge_outcome(
+                    db,
+                    sess,
+                    loaded_head_sha=loaded_head_sha,
+                    outcome="gate_not_met",
+                    reason=gate_reason,
+                )
+                await db.commit()
+                if updated:
+                    await _refresh_status_comment(sess, f"gate:{w.name}:{status_label}")
                 logger.info(
                     "auto_merge gate not met",
                     workspace=w.name,
@@ -273,11 +287,106 @@ async def handle_vcs_apply_completed(payload: dict[str, Any]) -> None:
         # When multiple workspaces disagree, use the first one's setting
         # — the user opted in, they chose the strategy. Document.
         strategy = next((w.auto_merge_strategy for w in affected if w.auto_merge), "merge")
-        await _execute_merge(conn, sess, strategy)
+        result = await _execute_merge(conn, sess, strategy)
+        updated = await _record_auto_merge_outcome(
+            db,
+            sess,
+            loaded_head_sha=loaded_head_sha,
+            outcome=result.outcome,
+            reason=result.reason,
+            merged=result.merged,
+        )
         await db.commit()
+        if updated:
+            await _refresh_status_comment(sess, f"outcome:{result.outcome}")
 
 
-async def _execute_merge(conn: VCSConnection, sess: PRSession, strategy: str) -> None:
+#: Upper bound on stored auto-merge reasons so a verbose proxy error page
+#: returned in `resp.text` cannot bloat the PRSession row or the status comment.
+_AUTO_MERGE_REASON_MAX_CHARS = 500
+
+#: Fixed reason stored when the provider call raises an exception, keeping
+#: exception strings (e.g. token-mint URLs or transport errors) in the API log
+#: rather than on a potentially public pull request.
+_PROVIDER_ERROR_REASON = (
+    "the merge request to the provider failed; the reason is in the Terrapod server log"
+)
+
+
+@dataclass(frozen=True)
+class _MergeOutcome:
+    outcome: str
+    reason: str | None
+    merged: bool = False
+
+
+def _sanitize_reason(text: str | None) -> str:
+    """Sanitize and bound a provider/gate reason before PostgreSQL persistence.
+
+    Drops NUL bytes and lone UTF-16 surrogates (which make PostgreSQL UTF-8
+    text columns raise DataError), collapses whitespace to a single line, and
+    caps the stored length.
+    """
+    if not text:
+        return ""
+    cleaned = "".join(ch for ch in text if ch != "\x00" and not (0xD800 <= ord(ch) <= 0xDFFF))
+    one_line = " ".join(cleaned.split())
+    if len(one_line) > _AUTO_MERGE_REASON_MAX_CHARS:
+        one_line = one_line[: _AUTO_MERGE_REASON_MAX_CHARS - 1].rstrip() + "…"
+    return one_line
+
+
+async def _record_auto_merge_outcome(
+    db,
+    sess: PRSession,
+    *,
+    loaded_head_sha: str,
+    outcome: str,
+    reason: str | None,
+    merged: bool = False,
+) -> bool:
+    """Persist the auto-merge outcome only if the session is still open at `loaded_head_sha`.
+
+    Uses a guarded UPDATE rather than mutating the ORM instance so a stale
+    head's refusal or gate note cannot overwrite a newer head after the poller
+    advanced `head_sha`, or clobber a session already merged by another handler.
+    """
+    values: dict[str, Any] = {
+        "auto_merge_outcome": outcome,
+        "auto_merge_reason": reason,
+    }
+    if merged:
+        values["state"] = "merged"
+    res = await db.execute(
+        update(PRSession)
+        .where(
+            PRSession.id == sess.id,
+            PRSession.state == "open",
+            PRSession.head_sha == loaded_head_sha,
+        )
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    return bool(getattr(res, "rowcount", 0))
+
+
+async def _refresh_status_comment(sess: PRSession, tag: str) -> None:
+    """Best-effort enqueue of the PR status comment refresh after auto-merge evaluation."""
+    try:
+        await enqueue_trigger(
+            "vcs_status_comment_update",
+            {"session_id": str(sess.id)},
+            dedup_key=f"vcs_status:{sess.id}:auto_merge:{sess.head_sha}:{tag}",
+        )
+    except Exception as e:
+        logger.warning(
+            "auto_merge: failed to enqueue status comment refresh",
+            pr_number=sess.pr_number,
+            error=repr(e),
+        )
+
+
+async def _execute_merge(conn: VCSConnection, sess: PRSession, strategy: str) -> _MergeOutcome:
     """Provider-dispatched merge."""
     owner, repo = sess.repo.split("/", 1)
     if conn.provider == "github":
@@ -286,7 +395,10 @@ async def _execute_merge(conn: VCSConnection, sess: PRSession, strategy: str) ->
         merge_fn = gitlab_service.merge_pull_request
     else:
         logger.warning("auto_merge: unknown provider", provider=conn.provider)
-        return
+        return _MergeOutcome(
+            outcome="not_merged",
+            reason=_sanitize_reason(f"unsupported VCS provider ({conn.provider})"),
+        )
     try:
         result = await merge_fn(conn, owner, repo, sess.pr_number, strategy, sha=sess.head_sha)
     except Exception as e:
@@ -295,18 +407,21 @@ async def _execute_merge(conn: VCSConnection, sess: PRSession, strategy: str) ->
             pr_number=sess.pr_number,
             error=str(e),
         )
-        return
+        return _MergeOutcome(outcome="not_merged", reason=_PROVIDER_ERROR_REASON)
     if result.merged:
-        sess.state = "merged"
         logger.info(
             "auto_merge: PR merged",
             pr_number=sess.pr_number,
             sha=result.sha,
             strategy=strategy,
         )
-    else:
-        logger.info(
-            "auto_merge: provider rejected",
-            pr_number=sess.pr_number,
-            reason=result.error_reason,
-        )
+        return _MergeOutcome(outcome="merged", reason=None, merged=True)
+    logger.info(
+        "auto_merge: provider rejected",
+        pr_number=sess.pr_number,
+        reason=result.error_reason,
+    )
+    return _MergeOutcome(
+        outcome="not_merged",
+        reason=_sanitize_reason(result.error_reason) or "merge rejected by VCS provider",
+    )

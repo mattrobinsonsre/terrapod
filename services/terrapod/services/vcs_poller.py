@@ -1182,6 +1182,8 @@ async def _upsert_pr_session(
         return sess
     if sess.head_sha != head_sha:
         sess.head_sha = head_sha
+        sess.auto_merge_outcome = None
+        sess.auto_merge_reason = None
     if sess.state != "open":
         sess.state = "open"
     return sess
