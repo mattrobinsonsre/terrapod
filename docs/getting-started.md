@@ -50,8 +50,8 @@ pulls the runner image and a `tofu` binary, so give it a few minutes.
 and the two are versioned independently. The image tag defaults to `latest`,
 which the release pipeline moves on *every* release — so it tracks the newest
 published release of **any** line, not the newest version of the line you have
-checked out. While 2.0 is in pre-release that normally means a 1.11.x patch: a
-pre-release does not stop a later 1.x patch from taking the tag.
+checked out. With 1.11.x held under extended support that can still mean a 1.11.x
+patch: a 2.0 release does not stop a later 1.x patch from taking the tag.
 
 So a clone of `main` plus the default `latest` gives you **2.0 templates driving a
 1.x API**, and the way that fails is the problem. A config key the API does not
@@ -67,8 +67,8 @@ that does not exist.
 Set `TERRAPOD_VERSION` to a tag that matches what you cloned:
 
 ```sh
-TERRAPOD_VERSION=v2.0.0-beta.4 make eval   # 2.0 pre-release images for a 2.0 clone
-TERRAPOD_VERSION=v1.11.5        make eval   # or pin the stable line explicitly
+TERRAPOD_VERSION=v2.0.0         make eval   # 2.0 images for a 2.0 clone
+TERRAPOD_VERSION=v1.11.8        make eval   # or pin the held 1.11 line explicitly
 ```
 
 The published tags are on the

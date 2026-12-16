@@ -12,8 +12,8 @@ collaboration, governance, state-management, and UI layer around `terraform` or
 OpenTofu (`tofu`) as pluggable execution backends, and runs **Pulumi** programs
 and **Ansible** playbooks through that same model. It is **not** a fork of any
 engine — it orchestrates them. Deployed via a Helm chart on
-Kubernetes. License: MPL-2.0. The stable line is **1.x**; **2.0 is in
-pre-release**, so the newest published release may be a 2.0 pre-release. See
+Kubernetes. License: MPL-2.0. The stable line is **2.0.x**; **1.11.x is held under
+extended support until at least 2027-03-17**. See
 [Releases](https://github.com/mattrobinsonsre/terrapod/releases) for what is
 current and [Upgrading to 2.0](upgrading-to-2.0.md) for what changes.
 
@@ -156,17 +156,19 @@ Full detail in [Supply-chain verification](supply-chain-verification.md).
 
 ## Is Terrapod production-ready / stable?
 
-Yes — Terrapod passed **1.0**, and the stable line is 1.x, with a SemVer
-compatibility contract enforced in CI across every public surface (API, wire
-protocol, config, Helm values, DB schema, SDK, provider). A minor never breaks
-any of them.
+Yes — Terrapod passed **1.0** in March 2026 and **2.0** in December 2026, with a
+SemVer compatibility contract enforced in CI across every public surface (API, wire
+protocol, config, Helm values, DB schema, SDK, provider). A minor never breaks any
+of them.
 
-**2.0 is in pre-release.** A 2.0 pre-release is published for people who want
-to try it and is **not** recommended for production: it is where the breaking
-changes land, and a pre-release carries no promise that the next one keeps its
-shape. Run the newest **1.x** release in production until 2.0 reaches a stable
-tag. Because GitHub picks "Latest" by publish time, a pre-release can hold that badge
-while 1.x remains the production line — so read the version, not the badge.
+**2.0 is the stable line.** It is where the breaking changes landed, and
+[Upgrading to 2.0](upgrading-to-2.0.md) is the page that says which of them need an
+edit before you take it.
+
+**1.11.x is held under extended support until at least 2027-03-17**, past the
+version-relative window this page describes, so an estate on 1.x can cross the major
+on its own schedule. Retiring that line is a deliberate act and not a date expiring:
+the commitment is that it keeps its support until at least then.
 
 See [Versioning & support](versioning-and-support.md),
 [Upgrading to 2.0](upgrading-to-2.0.md), and

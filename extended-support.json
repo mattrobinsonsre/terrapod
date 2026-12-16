@@ -7,5 +7,13 @@
     "reason": "the last 1.x line, held past the version-relative window so an estate on 1.x has an unhurried path onto 2.x",
     "announced_in": "v2.0.0"
   },
-  "extended_support": []
+  "extended_support": [
+    {
+      "line": "1.11",
+      "held_since": "2026-12-16",
+      "earliest_retirement": "2027-03-17",
+      "reason": "the last 1.x line, held past the version-relative window so an estate on 1.x has an unhurried path onto 2.x",
+      "announced_in": "v2.0.0"
+    }
+  ]
 }
