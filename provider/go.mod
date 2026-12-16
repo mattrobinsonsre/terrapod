@@ -1,6 +1,6 @@
 module github.com/mattrobinsonsre/terrapod/provider
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/hashicorp/terraform-plugin-framework v1.13.0

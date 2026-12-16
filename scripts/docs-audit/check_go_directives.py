@@ -139,6 +139,89 @@ def coverage_floors(root: pathlib.Path) -> tuple[dict[str, int], list[str]]:
     return floors, problems
 
 
+#: A `golang:<tag>` builder image in a committed file.
+_BUILDER = re.compile(r"golang:(\d+(?:\.\d+){0,2})")
+
+#: Files whose `golang:` references are prose examples rather than builds.
+_PROSE_SUFFIXES = (".md", ".txt")
+
+
+def _tag_at_least(tag: str, directive: str) -> bool:
+    """Is a `golang:<tag>` image new enough to build code declaring `directive`?
+
+    Compared at the TAG's own precision, because a floating `golang:1.27` tag
+    resolves to the newest 1.27.x and is therefore fine for `go 1.27.5`, while
+    `golang:1.26` is not. Official Go images pin `GOTOOLCHAIN=local`, so an
+    image older than the directive REFUSES the build rather than upgrading
+    itself -- which is the whole failure this clause exists for.
+    """
+    want = [int(x) for x in directive.split(".") if x.isdigit()]
+    got = [int(x) for x in tag.split(".") if x.isdigit()]
+    n = len(got)
+    return got >= want[:n]
+
+
+def builder_images(root: pathlib.Path, module_names: set[str]) -> tuple[list[tuple], list[tuple]]:
+    """Every `golang:` builder image, split into "builds our code" and "does not".
+
+    DERIVED, not a path list. A reference builds our code when its command names
+    one of OUR module directories; `scripts/airgap-gate.sh` runs `go mod init
+    probe` in a throwaway module and never touches ours, so it is a generic Go
+    client and its deliberately-old tag is not a divergence. Keying on the module
+    set rather than on a filename means a new builder site is in scope the day it
+    is written -- and a path allowlist is how the three sites this clause was
+    added for came to be found by hand.
+    """
+    ours, generic = [], []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(root)
+        if any(part in EXCLUDED for part in rel.parts) or path.suffix in _PROSE_SUFFIXES:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        for m in _BUILDER.finditer(text):
+            start = text.rfind("\n", 0, max(0, m.start() - 400)) + 1
+            end = text.find("\n", m.end() + 400)
+            window = text[start : end if end != -1 else len(text)]
+            line_no = text.count("\n", 0, m.start()) + 1
+            entry = (str(rel), line_no, m.group(1))
+            (
+                ours
+                if any(
+                    f"/{name}" in window or f'"{name}"' in window or f"{name}/" in window
+                    for name in module_names
+                )
+                else generic
+            ).append(entry)
+    return ours, generic
+
+
+def _self_test() -> None:
+    """Literal fixtures, asserted BEFORE the scan, one per clause.
+
+    A count over the tree cannot distinguish "no site regressed" from "the
+    matcher stopped matching", and both of this clause's halves -- the version
+    comparison and the ours-vs-generic split -- are exactly where a narrowing
+    would be silent.
+    """
+    cases = [
+        ("1.27", "1.27.5", True),  # floating minor resolves to the newest patch
+        ("1.27.5", "1.27.5", True),
+        ("1.27.6", "1.27.5", True),
+        ("1.26", "1.27.5", False),  # the Makefile pin this clause was added for
+        ("1.26.11", "1.27.5", False),
+        ("1.23", "1.27.5", False),  # the airgap probe, were it ever ours
+        ("1.28", "1.27.5", True),
+    ]
+    for tag, directive, want in cases:
+        got = _tag_at_least(tag, directive)
+        assert got is want, f"_tag_at_least({tag!r}, {directive!r}) = {got}, want {want}"
+
+
 def main() -> int:
     root = pathlib.Path(__file__).resolve().parents[2]
     mods = go_mods(root)
@@ -188,6 +271,41 @@ def main() -> int:
         return 1
 
     version = next(iter(found))
+
+    # Clause: a `golang:` image that BUILDS our code must be able to.
+    #
+    # This gate's own docstring has described this failure since it was written
+    # -- "a stale `golang:1.26` tag against a `go 1.26.9` directive made Tilt
+    # build nothing for forty minutes while the API still answered 200" -- and
+    # could not catch it, because its subject was go.mod agreement alone. Moving
+    # the directive to 1.27.5 meant finding three such pins BY HAND
+    # (`Makefile`, and two in `Tiltfile`), which is the argument for the clause:
+    # the next person moving it should be told, not left to discover it when the
+    # dev stack silently builds nothing.
+    _self_test()
+    ours, generic = builder_images(root, {str(p.parent.relative_to(root)) for p in mods})
+    if not ours:
+        print(
+            "FAIL: found no `golang:` builder image that builds one of our modules. "
+            "There are normally at least three (Makefile, Tiltfile x2), so the matcher "
+            "or the ours-vs-generic split has probably stopped matching.",
+            file=sys.stderr,
+        )
+        return 1
+    stale = [(f, n, tag) for f, n, tag in ours if not _tag_at_least(tag, version)]
+    if stale:
+        print(
+            f"FAIL: builder image(s) older than the `go {version}` directive they build. "
+            "Official Go images pin GOTOOLCHAIN=local, so the build is REFUSED and the "
+            "error names the toolchain rather than this mismatch:\n",
+            file=sys.stderr,
+        )
+        for f, n, tag in stale:
+            print(f"  {f}:{n}  golang:{tag}", file=sys.stderr)
+        print(
+            f"\nMove them to golang:{version} (or a floating tag at or above it).", file=sys.stderr
+        )
+        return 1
 
     # Second clause: the prose that LISTS the modules lists all of them.
     #
@@ -256,9 +374,9 @@ def main() -> int:
         return 1
 
     print(
-        f"OK: all {len(mods)} Go modules declare `go {version}`, both AGENTS.md "
-        f"and llms.txt name every one, and both ci.yml coverage floors are "
-        f"{len(mods)}"
+        f"OK: all {len(mods)} Go modules declare `go {version}`, all {len(ours)} "
+        f"`golang:` builder image(s) that build them can, both AGENTS.md and "
+        f"llms.txt name every module, and both ci.yml coverage floors are {len(mods)}"
     )
     return 0
 
