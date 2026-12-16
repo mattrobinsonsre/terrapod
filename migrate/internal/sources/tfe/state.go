@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/hashicorp/go-tfe"
 
@@ -37,7 +38,7 @@ func (c *Client) ReadCurrentState(ctx context.Context, workspaceID string) ([]by
 		return nil, "", 0, fmt.Errorf("state version %s has no download URL", sv.ID)
 	}
 
-	raw, err := fetchSignedURL(ctx, sv.DownloadURL)
+	raw, err := fetchSignedURL(ctx, sv.DownloadURL, c.Address, c.token)
 	if err != nil {
 		return nil, "", 0, fmt.Errorf("download state for %s: %w", workspaceID, err)
 	}
@@ -86,10 +87,13 @@ func (c *Client) StateReader() writer.StateReader {
 // scoped http.Client. Bounded at 256 MB — bigger states are
 // pathological and worth surfacing as an error rather than oom-ing
 // the migrator.
-func fetchSignedURL(ctx context.Context, url string) ([]byte, error) {
+func fetchSignedURL(ctx context.Context, url, address, token string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
+	}
+	if token != "" && address != "" && strings.HasPrefix(url, strings.TrimRight(address, "/")+"/") {
+		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

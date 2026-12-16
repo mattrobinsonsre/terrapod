@@ -79,6 +79,8 @@ type Client struct {
 	// via probeTokenTier. Sensitive variable values are readable
 	// only with TokenTierOwner.
 	TokenTier TokenTier
+
+	token string
 }
 
 // TokenTier captures the access level of the TFE token we were given.
@@ -174,6 +176,7 @@ func NewClient(ctx context.Context, cfg Config) (*Client, error) {
 		Address:   addr,
 		OrgName:   cfg.OrgName,
 		TokenTier: tier,
+		token:     cfg.Token,
 	}, nil
 }
 
