@@ -3345,6 +3345,7 @@ jobs:
             --latest="$latest" \
             --notes-file /tmp/release-notes.md
 
+          # Declining the badge is NOT the same as handing it to someone else.
           # `make_latest=false` only says "do not force THIS one"; it elects no
           # replacement, so GitHub falls back to picking by publish date — and the
           # patch just published is the most recent, so it takes the badge back.
@@ -3378,6 +3379,7 @@ jobs:
             echo "::notice::Latest badge verified: $actual"
           else
             echo "::warning::Latest badge is $actual, expected $highest — fix with: gh release edit $highest --latest=true"
+          fi
 
           gh release upload "$version" \
             dist/terrapod-${chart_version}.tgz \
