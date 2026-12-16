@@ -282,10 +282,12 @@ REGISTRY_MODULE_VERSIONS = register(
 # key fails closed.
 #
 # `private_key` is excluded. It is the one genuinely dangerous column here, and
-# nothing on the receiving node needs it: `sign_data` exists in
-# `gpg_key_service` but has no caller, because the server does not sign. Sending
-# a signing key over the peer link would widen what a compromised peer costs, in
-# exchange for a capability neither node uses.
+# nothing on the receiving node needs it, because THE SERVER DOES NOT SIGN -- it
+# verifies a detached signature against the registered key the registry names.
+# Sending a signing key over the peer link would widen what a compromised peer
+# costs, in exchange for a capability neither node has. The server-side signing
+# helpers this comment used to cite were removed in 2.0; the column remains
+# because a publisher's key is stored, not because anything here uses it.
 GPG_KEYS = register(
     ReplicatedClass(
         name="gpg_keys",

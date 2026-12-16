@@ -10,12 +10,7 @@ import uuid
 
 import pgpy
 from pgpy.constants import (
-    CompressionAlgorithm,
-    HashAlgorithm,
-    KeyFlags,
-    PubKeyAlgorithm,
     SignatureType,
-    SymmetricKeyAlgorithm,
 )
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,43 +39,6 @@ async def extract_key_id(ascii_armor: str) -> str:
     Returns the full 16-character key ID (last 16 hex digits of fingerprint).
     """
     return await asyncio.to_thread(_extract_key_id_sync, ascii_armor)
-
-
-def _generate_signing_keypair_sync() -> tuple[str, str]:
-    key = pgpy.PGPKey.new(PubKeyAlgorithm.RSAEncryptOrSign, 2048)
-    uid = pgpy.PGPUID.new("Terrapod Registry", email="registry@terrapod.local")
-    key.add_uid(
-        uid,
-        usage={KeyFlags.Sign},
-        hashes=[HashAlgorithm.SHA256],
-        ciphers=[SymmetricKeyAlgorithm.AES256],
-        compression=[CompressionAlgorithm.ZLIB],
-    )
-    return str(key.pubkey), str(key)
-
-
-async def generate_signing_keypair() -> tuple[str, str]:
-    """Generate a GPG keypair for provider signing.
-
-    Returns (ascii_armor_public, ascii_armor_private).
-    """
-    return await asyncio.to_thread(_generate_signing_keypair_sync)
-
-
-def _sign_data_sync(private_key_armor: str, data: bytes) -> bytes:
-    key, _ = pgpy.PGPKey.from_blob(private_key_armor)
-    msg = pgpy.PGPMessage.new(data, compression=CompressionAlgorithm.Uncompressed)
-    sig = key.sign(msg)
-    return bytes(sig)
-
-
-async def sign_data(private_key_armor: str, data: bytes) -> bytes:
-    """Create a detached binary GPG signature over data.
-
-    Returns the raw binary signature bytes (OpenPGP packet format),
-    matching the format terraform/tofu expects for SHA256SUMS.sig.
-    """
-    return await asyncio.to_thread(_sign_data_sync, private_key_armor, data)
 
 
 def _extract_signature_key_id_sync(sig_bytes: bytes) -> str | None:
@@ -127,18 +85,6 @@ async def verify_detached_signature(public_key_armor: str, data: bytes, sig_byte
     return await asyncio.to_thread(
         _verify_detached_signature_sync, public_key_armor, data, sig_bytes
     )
-
-
-def _derive_public_key_sync(private_key_armor: str) -> str:
-    key, _ = pgpy.PGPKey.from_blob(private_key_armor)
-    if not key.is_public:
-        return str(key.pubkey)
-    return str(key)
-
-
-async def derive_public_key(private_key_armor: str) -> str:
-    """Derive the ASCII-armored public key from a private key."""
-    return await asyncio.to_thread(_derive_public_key_sync, private_key_armor)
 
 
 async def create_gpg_key(
@@ -214,76 +160,6 @@ async def revoke_gpg_key(
     await db.flush()
     logger.info("GPG key revoked", key_id=key.key_id)
     return key
-
-
-async def import_signing_key(
-    db: AsyncSession,
-    private_key_armor: str,
-) -> GPGKey:
-    """Import a user-provided private key for signing.
-
-    Derives the public key from the private key and stores both.
-    Replaces any existing signing key.
-    """
-    public_armor = await derive_public_key(private_key_armor)
-
-    # Delete any existing signing keys
-    result = await db.execute(select(GPGKey).where(GPGKey.private_key.isnot(None)))
-    for old_key in result.scalars().all():
-        await db.delete(old_key)
-    await db.flush()
-
-    gpg_key = await create_gpg_key(
-        db,
-        ascii_armor=public_armor,
-        source="terrapod",
-        private_key_armor=private_key_armor,
-    )
-    logger.info("Signing key imported", key_id=gpg_key.key_id)
-    return gpg_key
-
-
-async def get_or_create_signing_key(db: AsyncSession) -> tuple[GPGKey, str]:
-    """Get an existing signing key, import from config, or auto-generate one.
-
-    Resolution order:
-    1. Existing key with private key in DB -> use it
-    2. TERRAPOD_REGISTRY__SIGNING_KEY env var / config -> import and use
-    3. Auto-generate a new keypair
-
-    Returns (GPGKey model, private_key_armor).
-    """
-    # 1. Existing key in DB
-    result = await db.execute(
-        select(GPGKey)
-        .where(GPGKey.private_key.isnot(None))
-        .order_by(GPGKey.created_at.desc())
-        .limit(1)
-    )
-    gpg_key = result.scalars().first()
-
-    if gpg_key is not None:
-        return gpg_key, gpg_key.private_key  # type: ignore[return-value]
-
-    # 2. Provided via config/env var
-    from terrapod.config import settings
-
-    if settings.registry.signing_key:
-        logger.info("Importing signing key from config (TERRAPOD_REGISTRY__SIGNING_KEY)")
-        gpg_key = await import_signing_key(db, settings.registry.signing_key)
-        return gpg_key, settings.registry.signing_key
-
-    # 3. Auto-generate
-    logger.info("No signing key found, auto-generating GPG keypair")
-    public_armor, private_armor = await generate_signing_keypair()
-
-    gpg_key = await create_gpg_key(
-        db,
-        ascii_armor=public_armor,
-        source="terrapod",
-        private_key_armor=private_armor,
-    )
-    return gpg_key, private_armor
 
 
 async def list_gpg_keys(

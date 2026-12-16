@@ -623,6 +623,28 @@ condition to test before warming an ecosystem.
 If your code logged or displayed a "switched off" state from this field, that
 state no longer exists.
 
+### `registry.signing_key` is removed — the server never signed
+
+**Affects:** nobody's behaviour, and that is the point. The key was read by one
+function, that function had no callers, and the server has never signed a provider's
+`SHA256SUMS`. Publishing is client-signed: `terrapod-publish` signs with the
+publisher's own key, and Terrapod **verifies** the detached signature against the
+registered `GPGKey` the registry names — that verification is the trust gate, and it
+is untouched.
+
+**Why it is worth an entry at all.** The setting's own description said it was *"used
+to sign all provider SHA256SUMS"* and that *"a key is auto-generated on first provider
+upload"*, and `values.yaml` repeated both and told operators to inject the key from a
+Kubernetes Secret. All of that was false. An operator who followed it pasted a GPG
+**private key** into a deployment that read it nowhere, and may have concluded their
+providers were signed by it when the real trust root is the key they register.
+
+**What to do:** delete `registry.signing_key` from your values if you set it, and
+delete the Secret holding it. The field defaulted to `extra='ignore'`, so leaving it
+set is harmless — it was ignored before this release too. If you believed it was
+signing your providers, register your publisher key and sign with
+`terrapod-publish`; see [registry-publishing.md](registry-publishing.md).
+
 ### The OIDC issuer signing key floor rises from 2048 to 3072 bits
 
 `generate_private_key` produces a **4096-bit** key from 2.0, and `load_private_key` refuses

@@ -2058,13 +2058,6 @@ class RegistryConfig(BaseModel):
         "the forward proxy/CA as defense-in-depth: the proxy controls HOW upstream "
         "would be reached; cache_only guarantees it ISN'T.",
     )
-    signing_key: str = Field(
-        default="",
-        description="ASCII-armored GPG private key for provider signing. "
-        "If set, imported on first use and used to sign all provider SHA256SUMS. "
-        "If empty, a key is auto-generated on first provider upload. "
-        "Set via TERRAPOD_REGISTRY__SIGNING_KEY env var or K8s Secret.",
-    )
     provider_cache: ProviderCacheConfig = Field(default_factory=ProviderCacheConfig)
     binary_cache: BinaryCacheConfig = Field(default_factory=BinaryCacheConfig)
     platform_tools: PlatformToolsConfig = Field(default_factory=PlatformToolsConfig)
