@@ -243,10 +243,7 @@ func cmdFlood(ctx context.Context, args []string) error {
 	fmt.Printf("\nflood: draining (%s poll, %s timeout)…\n", *poll, *timeout)
 	fmt.Printf("  %-8s %8s %8s %8s %8s %8s\n", "t", "queued", "running", "done", "errored", "drain/s")
 	var lastDone int
-	for {
-		if ctx.Err() != nil {
-			break
-		}
+	for ctx.Err() == nil {
 		var queuedN, runningN, doneN, erroredN int
 		// Poll statuses concurrently to keep the sample near-instant.
 		statuses := make([]string, len(runs))

@@ -236,7 +236,7 @@ jobs:
       - name: golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
         with:
-          version: v2.12.2
+          version: v2.16.0
           working-directory: provider
           args: --config=../.golangci.yml
 
@@ -280,7 +280,7 @@ jobs:
       - name: golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
         with:
-          version: v2.12.2
+          version: v2.16.0
           working-directory: go-terrapod
           args: --config=../.golangci.yml
 
@@ -324,7 +324,7 @@ jobs:
       - name: golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
         with:
-          version: v2.12.2
+          version: v2.16.0
           working-directory: migrate
           args: --config=../.golangci.yml
 
@@ -367,7 +367,7 @@ jobs:
       - name: golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
         with:
-          version: v2.12.2
+          version: v2.16.0
           working-directory: publish
           args: --config=../.golangci.yml
 
@@ -409,7 +409,7 @@ jobs:
       - name: golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
         with:
-          version: v2.12.2
+          version: v2.16.0
           working-directory: query
           args: --config=../.golangci.yml
 
@@ -450,7 +450,7 @@ jobs:
       - name: golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
         with:
-          version: v2.12.2
+          version: v2.16.0
           working-directory: mcp
           args: --config=../.golangci.yml
 
@@ -3344,6 +3344,40 @@ jobs:
             --title "$version" \
             --latest="$latest" \
             --notes-file /tmp/release-notes.md
+
+          # `make_latest=false` only says "do not force THIS one"; it elects no
+          # replacement, so GitHub falls back to picking by publish date — and the
+          # patch just published is the most recent, so it takes the badge back.
+          #
+          # Observed on v1.5.5: this step logged "v1.5.5 is not the newest release
+          # (v1.6.0 is)", passed --latest=false, ran last of all the release jobs,
+          # and /releases/latest still returned v1.5.5 until it was corrected by
+          # hand (#1466).
+          #
+          # So promote the highest release positively. A no-op when it already holds
+          # the badge, which keeps the ordinary case quiet.
+          if [ "$latest" != "true" ]; then
+            echo "::notice::re-electing $highest as the latest release"
+            # Warn rather than fail. A failure here would fail release-finalize,
+            # and Cleanup Tag would then DELETE the tag — losing a complete,
+            # correct release over a badge. The release is already published and
+            # sound at this point; a wrong badge is visible and fixable by hand,
+            # a deleted tag is not.
+            gh release edit "$highest" --latest=true \
+              || echo "::warning::could not re-elect $highest as latest; $version may hold the badge — fix with: gh release edit $highest --latest=true"
+          fi
+
+          # Read the badge back rather than trusting the edit. GitHub documents
+          # that a release flagged as a pre-release cannot be set as latest, and
+          # `gh release edit` exits 0 whether or not the badge actually moved --
+          # so an absent signal would read as a passing one, which is how #1374
+          # went unnoticed in the first place. One call, and it turns a
+          # documented constraint into a checked one on every release.
+          actual=$(gh api "/repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name 2>/dev/null || echo "<unreadable>")
+          if [ "$actual" = "$highest" ]; then
+            echo "::notice::Latest badge verified: $actual"
+          else
+            echo "::warning::Latest badge is $actual, expected $highest — fix with: gh release edit $highest --latest=true"
 
           gh release upload "$version" \
             dist/terrapod-${chart_version}.tgz \
