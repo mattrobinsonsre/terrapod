@@ -1,8 +1,9 @@
 # Pulumi workspaces and runs
 
-> **This page documents the 2.0 line.** Pulumi support ships in **2.0**, which is
-> in pre-release; it is **not** in the stable 1.11.x line. If you installed the
-> stable line, nothing here applies yet.
+**This page documents the 2.0 line.** Pulumi support ships in **2.0**. It is
+**not** in the 1.11.x line, which is held under extended support until at least
+2027-03-17, so if you run 1.11.x nothing here applies until you upgrade — see
+[Upgrading to 2.0](upgrading-to-2.0.md).
 
 Terrapod is a Terraform and OpenTofu orchestrator that also runs Pulumi. A
 Pulumi workspace is coerced into the same flow as every other workspace — one

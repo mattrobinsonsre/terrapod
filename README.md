@@ -5,7 +5,7 @@
      NUMBER, so Checkov's 3.x outranked Terrapod's 1.x/2.x and the badge showed
      Checkov's version. Terrapod's releases are all v-prefixed and Checkov's are
      not, so the filter separates them exactly. The badge includes pre-releases, so
-     while 2.0 is unreleased it may show a 2.0 tag rather than the stable line. -->
+     a later pre-release of a future major may hold it ahead of the stable line. -->
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL%202.0-brightgreen.svg)](LICENSE) [![Latest release](https://img.shields.io/github/v/release/mattrobinsonsre/terrapod?sort=semver&include_prereleases&filter=v*&label=release)](https://github.com/mattrobinsonsre/terrapod/releases/latest)
 
 **A free, open-source alternative to Terraform Enterprise — on your own Kubernetes,
@@ -60,9 +60,10 @@ tears it down.
 
 One caveat worth reading before you blame the software. `make eval` installs the
 chart *from your clone* against released images, and the two are versioned
-independently. The images default to `latest`, which is currently the 2.0 release
-candidate, so you get 2.0 images whichever branch you cloned. Set `TERRAPOD_VERSION`
-to pin them to a release that matches.
+independently. The images default to `latest`, which tracks the newest published
+release of any line — so a 1.11.x patch can take it, and a clone of `main` then
+gets 2.0 templates driving a 1.x API. Set `TERRAPOD_VERSION` to pin them to a
+release that matches what you cloned.
 
 ![Signing in, the workspace list, and a completed run showing its changes, monthly cost, AI risk verdict, policy result and security scan](docs/images/eval-demo.gif)
 
@@ -175,9 +176,11 @@ See [known limitations](docs/known-limitations.md) for the full list, and the
 
 ## Which version
 
-The stable line is **1.11.x**, which is what `helm install` gives you. **2.0 is in
-pre-release**; it extends the same workspace, RBAC and audit model to Pulumi programs
-and Ansible playbooks.
+The stable line is **2.0.x**, which is what `helm install` gives you. It extends the
+same workspace, RBAC and audit model to Pulumi programs and Ansible playbooks.
+**1.11.x is held under extended support until at least 2027-03-17** for estates that
+need an unhurried path across the major — see
+[Upgrading to 2.0](docs/upgrading-to-2.0.md).
 
 Within a major version, seven surfaces carry a SemVer promise, each pinned by a
 committed snapshot that fails CI on a breaking change: the CLI-facing API, the runner

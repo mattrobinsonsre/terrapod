@@ -1,11 +1,10 @@
 # Ansible Credentials
 
-> **This page documents the 2.0 line.** Ansible support ships in **2.0**, which
-> is in pre-release; it is **not** in the stable 1.11.x line, so
-> `configure_enabled` and everything on this page is refused by a 1.11.x API as
-> an unknown attribute. If you installed the stable line, nothing here applies
-> yet. See the [Which version](../README.md#which-version) for which line
-> is which.
+**This page documents the 2.0 line.** Ansible support ships in **2.0**. It is
+**not** in the 1.11.x line, which is held under extended support until at least
+2027-03-17, so `configure_enabled` and everything on this page is refused by a
+1.11.x API as an unknown attribute. If you run 1.11.x, nothing here applies until
+you upgrade — see [Upgrading to 2.0](upgrading-to-2.0.md).
 
 A [configure operation](runners.md#what-a-configure-actually-runs) runs the
 workspace's playbooks against real hosts, so it needs two things no
