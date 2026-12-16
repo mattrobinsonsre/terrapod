@@ -151,6 +151,39 @@ _jwks_cache: tuple[tuple[str, ...], dict[str, list[dict[str, str]]]] | None = No
 _prepared_keys: dict[str, object] = {}
 
 
+def unusable_reason(pem: str) -> str | None:
+    """Why `load_private_key` would refuse this stored PEM, or None if it accepts it.
+
+    The invariant this exists to hold: **every row in `_keys` must be one
+    `load_private_key` accepts**, because `get_jwks` and `sign_identity_token` both
+    call it on `private_key_pem` straight out of the row. `init_oidc_signing` did
+    not check, so a stored key the floor refuses sailed through STARTUP and failed
+    at the first JWKS fetch and the first mint instead -- pod Ready, no error in
+    the log, `/.well-known/jwks.json` answering 500 and every federated run losing
+    its credential.
+
+    That was reachable by the DEFAULT path rather than an exotic one: Terrapod
+    generated 2048-bit keys until 2.0 raised the floor to 3072 (#2788), and
+    `docs/security-hardening.md` recommends letting it generate its own. So the
+    affected set was the RECOMMENDED configuration among deployments that had
+    enabled the issuer.
+
+    Deliberately phrased as "what the loader refuses" rather than "is it below the
+    floor". The floor is one of three refusals -- non-RSA and a small public
+    exponent are the others -- and a predicate naming only the one that happened to
+    bite is the recorded shape of a gate written for one instance of its own class.
+    Reusing the loader rather than re-deriving its rules also means a fourth
+    refusal is covered the day it is added.
+    """
+    try:
+        load_private_key(pem)
+    except ValueError as e:
+        return str(e)
+    except Exception as e:  # unparseable, wrong format, truncated column
+        return f"{type(e).__name__}: {e}"
+    return None
+
+
 def generate_private_key() -> rsa.RSAPrivateKey:
     # No `nosemgrep` here: the rule's threshold is 3072 and both constants clear
     # it, so a directive would suppress nothing while shadowing a future drop
@@ -444,6 +477,23 @@ async def init_oidc_signing(db: AsyncSession) -> list[SigningKey]:
         .all()
     )
 
+    # Exclude any stored row the loader would refuse, BEFORE the mint decision
+    # below, so "there is no usable key" and "there is no key at all" take the same
+    # path. The rows are left in place rather than retired or deleted: retiring one
+    # would keep it inside the grace window and therefore still PUBLISHED, which is
+    # the failure rather than the fix, and deleting it would lose the record of a
+    # key that was once live. Re-filtering it on every startup is idempotent.
+    unusable = [(row, reason) for row in rows if (reason := unusable_reason(row.private_key_pem))]
+    if unusable:
+        for row, reason in unusable:
+            logger.warning(
+                "Excluding an unusable OIDC issuer signing key",
+                kid=row.kid,
+                reason=reason,
+            )
+        excluded = {row.id for row, _ in unusable}
+        rows = [row for row in rows if row.id not in excluded]
+
     if not rows:
         key = generate_private_key()
         kid = compute_kid(key)
@@ -451,7 +501,21 @@ async def init_oidc_signing(db: AsyncSession) -> list[SigningKey]:
         db.add(row)
         await db.commit()
         rows = [row]
-        logger.info("Generated and stored a new OIDC issuer signing key", kid=kid)
+        if unusable:
+            # The upgrade case. Loud, because the kid CHANGES: a federation target
+            # that cached the old JWKS re-fetches within its TTL, and a token
+            # already signed by the excluded key stops verifying. Both are
+            # survivable -- run identity tokens live 900s -- and both are better
+            # than publishing a trust root the clouds cannot use.
+            logger.warning(
+                "Minted a replacement OIDC issuer signing key: every stored key was "
+                "unusable, so the issuer would otherwise have published a trust root "
+                "it cannot sign with",
+                kid=kid,
+                replaced=[row.kid for row, _ in unusable],
+            )
+        else:
+            logger.info("Generated and stored a new OIDC issuer signing key", kid=kid)
     else:
         # Release the advisory lock (held on this transaction) now the read is
         # done; nothing was written.

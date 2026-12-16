@@ -211,7 +211,7 @@ first — most rows do not apply to most deployments.
 | [Grant `admin` / `audit` deliberately](#an-idp-group-can-no-longer-grant-admin-or-audit) — the entry's `SELECT` runs on your current release | your administrators get their role from an IdP group name | a bare group name stops granting a built-in role at the upgrade, and the grant is what you would need in order to put it back |
 | [Supply a CA bundle, or pin `ssl_mode: require`](#cloud-iam-database-auth-verifies-the-server-by-default) | `database.auth_mode` is one of the cloud-IAM modes **and** you have not set `database.ssl_mode` | the mode becomes `verify-full`, and verification needs CA material the system trust store may not carry — the API then cannot reach its database at all. **This is the one row whose own section does not frame it as a sequencing step**; it reads as a configuration note and has the blast radius of one |
 | [Rotate your static encryption KEK to generated material](#a-weak-supplied-secret-now-fails-startup-and-the-kek-has-a-remedy-now) | `encryption.enabled: true`, `encryption.provider: static`, and the key is a passphrase somebody typed | `require_strong_secrets` defaults **on** from 2.0 and the refusal happens at provider construction, so the pod does not start. You cannot fix it forward by editing the key: the KEK derives from it, so a new value leaves every wrapped DEK unreadable. The rotation tool ships in 2.0, so **run it from the 2.0 image before you point the deployment at it**, or set the flag false to buy time |
-| [Replace a supplied OIDC issuer signing key below 3072 bits](#the-oidc-issuer-signing-key-floor-rises-from-2048-to-3072-bits) | `auth.oidc_issuer.enabled: true` **and** you supply the key yourself through `api.oidcSigningKey.existingSecret` (or `nextExistingSecret`) | the floor rises from 2048 to 3072 and the refusal is at startup, so **the API does not start** — the same shape as the KEK row above. Terrapod GENERATES 4096 and that is the size to supply, but 3072 is accepted, so only a key below 3072 needs replacing. A key Terrapod generated for itself needs nothing. The staging path works on your current release: publish a 4096-bit key as `nextExistingSecret`, wait out `key_propagation_seconds` so the clouds refetch the JWKS, promote it to `existingSecret`, then upgrade |
+| [Replace a supplied OIDC issuer signing key below 3072 bits](#the-oidc-issuer-signing-key-floor-rises-from-2048-to-3072-bits) | `auth.oidc_issuer.enabled: true` **and** you supply the key yourself through `api.oidcSigningKey.existingSecret` (or `nextExistingSecret`) | the floor rises from 2048 to 3072 and the refusal is at startup, so **the API does not start** — the same shape as the KEK row above. Terrapod GENERATES 4096 and that is the size to supply, but 3072 is accepted, so only a key below 3072 needs replacing. A key Terrapod generated for ITSELF needs nothing from you -- a stored one below the floor is excluded and replaced automatically on the next startup, which changes the `kid`. The staging path works on your current release: publish a 4096-bit key as `nextExistingSecret`, wait out `key_propagation_seconds` so the clouds refetch the JWKS, promote it to `existingSecret`, then upgrade |
 | [Upgrade every listener in every pool first, or set `require_listener_proof_of_possession: false`](#listeners-must-prove-they-hold-their-certificates-private-key) | you run server-side execution and a pool may still hold a pre-2.0 listener image | a listener that does not sign gets `401` on every call including the event stream, so **the pool goes quiet rather than noisy**: nothing connects, nothing claims a run, and no error says why |
 
 ### Before you upgrade, or something breaks quietly
@@ -634,10 +634,26 @@ Terrapod generates (#2788).
 it. Refusing a standards-compliant 3072-bit key would take the fleet down for a key that
 works everywhere, and a startup refusal is only for what cannot work at all.
 
-**Most deployments have nothing to do.** It fires only when the issuer is enabled *and* you
-supply the key. A key Terrapod generated for itself is already at the new size after its next
-rotation, and an existing generated key keeps working: the floor is checked when a supplied
-PEM is loaded, not against what is already in the table.
+**Most deployments have nothing to do**, and the two cases are handled differently.
+
+**A key you SUPPLY below 3072 bits fails startup**, by name, as below. That is the row in the
+table above and the only one that needs action from you before upgrading.
+
+**A key Terrapod GENERATED for itself is handled for you**, from 2.0.1. Terrapod generated
+2048-bit keys until 2.0 raised the floor, and `docs/security-hardening.md` recommends letting
+it generate its own -- so a stored key below the floor was the RECOMMENDED configuration among
+deployments that had enabled the issuer, not an exotic one. On the first startup after the
+upgrade such a key is excluded from the published set and a 4096-bit replacement is minted in
+its place, logged as `Minted a replacement OIDC issuer signing key`. The old row is left in the
+table rather than deleted.
+
+The one consequence worth knowing: **the `kid` changes**. A federation target that cached the
+JWKS re-fetches within its TTL (we publish a 300s `Cache-Control`), and a run identity token
+already signed by the excluded key stops verifying. Run tokens live 900s, so the window is
+short and self-healing -- and both are better than the alternative, which is what 2.0.0 did:
+publish a trust root the issuer cannot sign with, so `/.well-known/jwks.json` answers 500 and
+every federated run loses its credential, with the pod reporting Ready and nothing in the log
+to say why.
 
 > **If you supply a key below 3072 bits, the API does not start.** The refusal is by name, at
 > startup, exactly as it already is for a non-RSA or odd-exponent key — a Secret is not
