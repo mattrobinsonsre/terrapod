@@ -297,8 +297,25 @@ func cmdBench(ctx context.Context, args []string) error {
 		go func(w int) {
 			defer wg.Done()
 			local := make([]sample, 0, 4096)
-			rng := uint64(w*2654435761 + 1) // cheap deterministic per-worker PRNG
-			next := func(mod int) int { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; return int(rng % uint64(mod)) }
+			// Widen BEFORE multiplying: `uint64(w*2654435761 + 1)` does the
+			// arithmetic in int and converts the result, so the conversion is of a
+			// value that can overflow. `w` is a worker index and cannot in
+			// practice, but the shape is the finding and the fix is also clearer.
+			rng := uint64(w)*2654435761 + 1 // #nosec G115 — w is a loop index in [0, *conc)
+			next := func(mod int) int {
+				rng ^= rng << 13
+				rng ^= rng >> 7
+				rng ^= rng << 17
+				// Guard rather than convert blind. This is not only the conversion
+				// finding: `next(len(ids))` with an empty `ids` would be `rng % 0`,
+				// which panics, and a negative `mod` would convert to an enormous
+				// uint64. Both are unreachable today and neither is guaranteed by
+				// anything the callers state.
+				if mod <= 0 {
+					return 0
+				}
+				return int(rng % uint64(mod)) // #nosec G115 — mod > 0 is checked above
+			}
 			for time.Now().Before(deadline) {
 				if ctx.Err() != nil {
 					break
