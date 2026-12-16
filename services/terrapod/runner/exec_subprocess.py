@@ -551,6 +551,9 @@ def _redact(buf: bytes) -> bytes:
     return buf
 
 
+redact = _redact
+
+
 class StreamRedactor:
     """Redact a byte stream chunk by chunk, holding back a possible partial secret.
 
