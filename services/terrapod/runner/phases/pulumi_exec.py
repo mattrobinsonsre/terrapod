@@ -51,15 +51,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import httpx
 import structlog
 
+from terrapod.api.prefixes import NATIVE_PREFIX
+
 logger = structlog.get_logger("runner.pulumi_exec")
 
-#: The runner reaches the API on the DEPRECATED alias, deliberately. A runner
-#: image may lag the API by design (the N-2 skew guarantee), so it may be talking
-#: to a server on either side of #1528 and only the alias is served by both. This
-#: mirrors `platform_tool.py`, which reaches the API the same way. The literal is
-#: repeated rather than imported because the runner image ships no `api/` package
-#: to import `prefixes` from.
-_API_PREFIX = "/api/terrapod/v1"
+#: The runner reaches the API on the CANONICAL prefix (#2822). It used to use the
+#: deprecated alias deliberately -- a runner image may lag the API by design, and
+#: before 2.0 the alias was the one spelling served by both sides of #1528. Within
+#: 2.x that is no longer true: skew is bounded to minors inside one major and every
+#: 2.x API mounts the canonical prefix, so the reason for the alias is spent.
+#:
+#: It is IMPORTED rather than repeated, which this comment used to deny. #2822 added
+#: `COPY services/terrapod/api/prefixes.py` to `docker/Dockerfile.runner`, so one
+#: producer serves the whole runner and the next prefix move is one edit.
+_API_PREFIX = NATIVE_PREFIX
 
 
 #: How much of a failed setup command's output to carry into the error. Enough

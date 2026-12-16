@@ -10,7 +10,7 @@ results-POST failure here just means "no result recorded", which the server
 turns into a block for enforced workspaces and a no-op for advisory/off ones.
 
 Flow:
-  1. GET /api/terrapod/v1/runs/{run_id}/security-scan-config →
+  1. GET /api/v1/runs/{run_id}/security-scan-config →
      {enabled, enforcement_level, engine, severity_threshold, skip_rules}.
      On failure or ``enabled=false`` → return None (skip).
   2. Run the configured engine(s) against the resolved plan JSON:
@@ -21,7 +21,7 @@ Flow:
          tolerated).
   3. Normalise findings to a common shape and compute the outcome against the
      severity threshold.
-  4. POST results to /api/terrapod/v1/runs/{run_id}/security-scan-results
+  4. POST results to /api/v1/runs/{run_id}/security-scan-results
      (idempotent — the API does ON CONFLICT DO NOTHING on run_id).
 
 Severity model: scanners that don't rate a finding (Checkov OSS omits severity
@@ -82,7 +82,7 @@ def fetch_scan_config(
     if not cfg.has_api:
         return None
 
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/security-scan-config"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/security-scan-config"
     headers = {"Authorization": f"Bearer {cfg.auth_token}"} if cfg.auth_token else {}
 
     own_client = client is None
@@ -296,7 +296,7 @@ def post_scan_result(
     if not cfg.has_api:
         return False
 
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/security-scan-results"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/security-scan-results"
     headers = {"Authorization": f"Bearer {cfg.auth_token}"} if cfg.auth_token else {}
     body = {
         "engine": engine,

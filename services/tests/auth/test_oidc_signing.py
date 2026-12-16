@@ -130,8 +130,20 @@ class TestLoading:
         key is accepted is a different property, and
         `test_a_stronger_than_required_key_is_accepted` is where it belongs."""
         assert isinstance(key, rsa.RSAPrivateKey)
-        assert key.key_size == oidc_signing._RSA_KEY_SIZE
-        assert oidc_signing._RSA_KEY_SIZE == 4096
+        assert key.key_size == oidc_signing._RSA_GENERATED_KEY_SIZE
+        assert oidc_signing._RSA_GENERATED_KEY_SIZE == 4096
+
+    def test_generation_clears_the_floor(self):
+        """The single-door property, kept by assertion now that the two numbers
+        differ (#2788).
+
+        One constant used to drive both generation and the refusal, which made this
+        true by identity -- and also refused a standards-compliant 3072-bit key an
+        operator supplied, at startup, outside the tolerant try. Splitting them buys
+        that back and costs this assertion: whatever either number becomes, we must
+        not generate a key our own floor would refuse."""
+        assert oidc_signing._RSA_GENERATED_KEY_SIZE >= oidc_signing._RSA_MIN_KEY_SIZE
+        assert oidc_signing._RSA_MIN_KEY_SIZE == 3072
 
     def test_an_operator_supplied_key_under_2048_bits_is_refused(self):
         """Nothing downstream would complain about a 1024-bit key.
@@ -140,12 +152,16 @@ class TestLoading:
         is invisible until someone factors it -- which is exactly why this has
         to be refused at the door rather than reported anywhere later. Only an
         operator-supplied key can be this small; ours is 4096 by construction.
+
+        1024 rather than 2048 or 3072: the floor is 3072, and this test is about a
+        key that is weak by any measure rather than about the boundary. The boundary
+        itself is `test_a_stronger_than_required_key_is_accepted` from above.
         """
         # A deliberately weak key, generated so the validator can be seen to
         # refuse it. It signs nothing and leaves no test.
         # nosemgrep: python.cryptography.security.insufficient-rsa-key-size.insufficient-rsa-key-size
         weak = rsa.generate_private_key(public_exponent=65537, key_size=1024)
-        with pytest.raises(ValueError, match="at least 4096 bits"):
+        with pytest.raises(ValueError, match="at least 3072 bits"):
             oidc_signing.load_private_key(oidc_signing.serialize_private_key(weak))
 
     def test_an_operator_supplied_key_with_a_small_exponent_is_refused(self):
@@ -154,16 +170,19 @@ class TestLoading:
         because 65537 is the only exponent in use."""
         # The size must CLEAR the floor, or `load_private_key` refuses on size
         # before it ever reaches the exponent branch and this asserts nothing about
-        # the exponent. At 2048 against the 4096 floor it failed exactly that way.
-        # No nosemgrep needed: 4096 does not trip insufficient-rsa-key-size.
-        odd = rsa.generate_private_key(public_exponent=3, key_size=4096)
+        # the exponent. At 2048 against the old 4096 floor it failed exactly that
+        # way. 3072 rather than 4096 now the floor is 3072: it is the cheapest size
+        # that clears it, and keygen cost climbs steeply (measured 287ms at 3072
+        # against 1178ms at 4096 -- this file generates several).
+        # No nosemgrep needed: 3072 does not trip insufficient-rsa-key-size.
+        odd = rsa.generate_private_key(public_exponent=3, key_size=3072)
         with pytest.raises(ValueError, match="public exponent 65537"):
             oidc_signing.load_private_key(oidc_signing.serialize_private_key(odd))
 
     def test_a_stronger_than_required_key_is_accepted(self):
         """The rule is a floor, not an equality. An operator who wants more than
         we generate is not doing anything wrong, and a check written as
-        `!= _RSA_KEY_SIZE` would refuse them -- so pin the direction.
+        `!= _RSA_MIN_KEY_SIZE` would refuse them -- so pin the direction.
 
         5120 rather than 6144 or 8192: any size above the floor proves the
         direction, and RSA keygen cost climbs steeply and variably with it --
@@ -405,7 +424,7 @@ class TestTheOverlappingSuppliedKey:
             with pytest.raises(ValueError) as exc:
                 oidc_signing.validate_configured_signing_key()
         assert "signing_key_pem_next" in str(exc.value)
-        assert "at least 4096 bits" in str(exc.value)
+        assert "at least 3072 bits" in str(exc.value)
 
     def test_rotation_is_still_refused(self, key):
         """Staging is the operator's, so rotation stays theirs. The endpoint must

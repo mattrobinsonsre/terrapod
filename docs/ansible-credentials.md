@@ -4,7 +4,7 @@
 > is in pre-release; it is **not** in the stable 1.11.x line, so
 > `configure_enabled` and everything on this page is refused by a 1.11.x API as
 > an unknown attribute. If you installed the stable line, nothing here applies
-> yet. See the [Status note in the README](../README.md#terrapod) for which line
+> yet. See the [Which version](../README.md#which-version) for which line
 > is which.
 
 A [configure operation](runners.md#what-a-configure-actually-runs) runs the

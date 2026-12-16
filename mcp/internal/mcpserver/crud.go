@@ -541,7 +541,7 @@ func registerCRUD(s *mcp.Server, c *terrapod.Client) {
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "terrapod_variable_list",
-		Description: "List a workspace's variables (terraform + env). Sensitive values are masked by the server (never returned). Use to inspect config before a run or before setting a variable.",
+		Description: "List a workspace's variables — EVERY category, not just terraform and env: git_http_auth, git_ssh_auth, ansible_machine_auth and ansible_vault_auth come back too. Sensitive values are masked by the server (never returned), but a row's PRESENCE is what tells you a credential of that name already exists. Read this before terrapod_variable_set, which upserts on (category, key) and would otherwise replace a working credential silently.",
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in variableListIn) (*mcp.CallToolResult, variableListOut, error) {
 		if in.WorkspaceID == "" {

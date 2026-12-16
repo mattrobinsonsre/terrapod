@@ -1102,6 +1102,8 @@ async def merge_pull_request(
     strategy: str,
     commit_title: str = "",
     commit_message: str = "",
+    *,
+    sha: str = "",
 ) -> PRMergeResult:
     """Merge a PR via GitHub's merge API.
 
@@ -1113,13 +1115,16 @@ async def merge_pull_request(
     422 = "PR is not mergeable" per GitHub's own gate. 405 = "merge method
     not allowed by repo settings" (e.g. repo disables squash). Both come
     back as `merged=False` with the provider's error message in
-    `error_reason`.
+    `error_reason`. A non-empty `sha` pins the merge to that head, and a
+    head that has moved since comes back the same way as a 409.
     """
     if strategy not in ("merge", "squash", "rebase"):
         return PRMergeResult(merged=False, error_reason=f"invalid strategy {strategy!r}")
     token = await _api_call_token(conn)
     api_url = _api_url(conn)
     payload: dict = {"merge_method": strategy}
+    if sha:
+        payload["sha"] = sha
     if commit_title:
         payload["commit_title"] = commit_title
     if commit_message:

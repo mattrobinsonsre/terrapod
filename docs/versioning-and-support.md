@@ -143,24 +143,40 @@ rolling upgrade or live in a separate, independently-upgraded cluster.
   anyone deciding it, so the provider and go-terrapod each carry a test refusing
   one. Widening this pair is a decision to take here first.
 
-  **These consumers also have a FLOOR, independent of the pair: Terrapod 1.7.0.**
-  They address the canonical `/api/v1` prefix, which Terrapod began mounting in
-  1.7.0, so against anything older every native call answers 404. It is strictly
-  more permissive than the same-MAJOR rule above and is recorded separately
-  because it is a property of the consumer's own code rather than of the version
-  pair — an unpinned source build is subject to it too. It exists because these
-  consumers moved off the deprecated `/api/terrapod/v1` alias (#2497), which
-  reached further back; the alias is removed from the server at v2.1.0, so the
-  move had to happen before then either way, and a 2.x consumer reaching a 1.6
-  server was never something this page promised.
+  **These consumers also have a FLOOR, independent of the pair: Terrapod 2.0.0.**
+  They address the canonical `/api/v1` prefix, which Terrapod mounts from 2.0.0,
+  so against anything older every native call answers 404. It is recorded
+  separately from the same-MAJOR rule above because it is a property of the
+  consumer's own code rather than of the version pair — an unpinned source build
+  is subject to it too. It exists because these consumers moved off the
+  deprecated `/api/terrapod/v1` alias (#2497). The alias is not removed at v2.1.0 --
+  that date is the sunset FLOOR, the earliest it may stop working, and an alias is
+  removed only in a MAJOR (see [deprecations](deprecations.md)). The move happened
+  anyway, because a consumer that addresses the canonical prefix needs no window.
+
+  **The floor means a 2.x consumer cannot address a 1.x server, including the
+  held 1.11.x line.** That is a real narrowing and is stated rather than implied:
+  no 1.x release serves `/api/v1` at all. Measured across every release branch in
+  this repository, v1.1 through v1.11, the literal appears in zero Python files
+  on each — on the 1.x line `/api/terrapod/v1` *is* the canonical native prefix
+  and `/api/v2` is the permanent TFE surface, not an alias. The rename landed
+  wholly on `main` (#1529). To migrate *from* a 1.11 deployment, use a
+  1.11-era `terrapod-migrate`.
+
+  This paragraph used to put the floor at 1.7.0 and add that "no supported
+  pairing is affected: 2.0.x and the held 1.11.x line both mount `/api/v1`".
+  Neither was true of any 1.x release, and it failed in the reassuring direction
+  — a reader checked the page, saw no problem, and did not look (#2819).
 
   `go-terrapod`'s `MinimumAPIVersion` is the floor, and `VersionCheck` reports a
   target below it naming the prefix and the version. That matters because the
   alternative way to learn it is a 404 on every call, which names neither; and it
   has real teeth in `terrapod-migrate`, whose gate **refuses** rather than warning
   (the provider warns and proceeds, deliberately). The same-major rule means no
-  supported pairing is affected: 2.0.x and the held 1.11.x line both mount
-  `/api/v1`. Adopting a 404-fallback to reach further back is the helper #2469
+  supported pairing is affected, because a 2.x consumer is only ever paired with a
+  2.x server and every 2.x server mounts `/api/v1`. The 1.11.x line does NOT -- which
+  is the whole reason the floor exists, and is stated above rather than contradicted
+  here. Adopting a 404-fallback to reach further back is the helper #2469
   removed, and is refused for the reasons above.
 - **API ↔ runner / listener:** a runner or listener image is **forward-compatible
   with a newer API across at least 2 minor versions** (`N-2`). You can upgrade the

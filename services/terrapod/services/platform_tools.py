@@ -1,25 +1,36 @@
 """Platform-scoped third-party tools: where to fetch them and how to check them (#1208).
 
-`opa`, `trivy` and `checkov` used to be baked into Terrapod's published images.
+`opa`, `trivy`, `checkov` and `syft` used to be baked into Terrapod's published
+images.
 This module is what replaced that: the per-tool knowledge of the upstream asset
 layout, so the same pull-through cache that serves terraform/tofu/terragrunt can
 serve these too and the version becomes an operator-set Helm value.
 
-Three things differ from the CLI tools in `artifact_verification`:
+Two things differ from the CLI tools in `artifact_verification`:
 
-**No signatures exist.** None of the three publishes a GPG-signed SHA256SUMS, so
-there is no `signature` level to offer — only `checksum`. That is not a
-regression: the Dockerfiles that used to bake these in checked a checksum and
-nothing more. The material each publishes differs in strength and the table below
-says so rather than flattening it:
+**No GPG-signed SHA256SUMS exists**, so none of the four goes down the manifest
+path those tools use. That is NOT the same as "no signature exists", which this
+paragraph used to say and which stopped being true when #2589 added
+`platform_tool_signatures`: `platform_tools.verify` offers `off | checksum |
+signature` and **defaults to `signature`**. Three of the four publish signing
+material in some other shape, and `verify_platform_tool` checks it. The material
+differs per tool and the table says so rather than flattening it:
 
-    opa      a sibling <asset>.sha256 next to every asset      publisher-published
-    trivy    one trivy_<version>_checksums.txt per release     publisher-published
-    checkov  nothing — only the GitHub release API's digest    registry-computed
+    opa      a sibling <asset>.sha256 next to every asset      checksum only
+    trivy    <name>_<ver>_checksums.txt.sigstore.json          Sigstore bundle
+    syft     the same shape                                    Sigstore bundle
+    checkov  our OWN build attestation (checkov-build.yml)     GitHub attestations API
 
-Checkov's is genuinely weaker: a digest GitHub computed over whatever was
-uploaded, not something the publisher signed or even wrote down. It is the only
-material that exists, and pretending otherwise would be worse than saying so.
+Checkov is the interesting one: upstream stopped publishing binaries, so its
+come from Terrapod's own release, and `checkov-build.yml` has attested the build
+all along. The GitHub release API's digest — a digest GitHub computed over
+whatever was uploaded, not something a publisher signed — is what the CHECKSUM
+step uses; the attestation is the second opinion on top of it.
+
+**OPA degrades to its checksum, and that is not a weaker setting.** Upstream
+publishes nothing to verify, so refusing it would make the tool uninstallable to
+no benefit. The outcome is RECORDED per tool, so `signature` never silently means
+`checksum` — which is the whole point of the level rather than a detail of it.
 
 **No partial-version resolution.** These are pinned exactly in Helm, one version
 per deployment. There is no `1.19` → `1.19.0` step and no `allow_prerelease`

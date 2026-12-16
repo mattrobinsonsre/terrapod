@@ -710,7 +710,7 @@ def _run_apply_phase(
     # storage emits presigned URLs at the deployment's public hostname
     # (e.g. terrapod.local in dev), which the runner pod can't reach
     # from inside the cluster. `download_to_file` rewrites those back
-    # to TP_API_URL for the /api/terrapod/v1/storage/ path prefix.
+    # to TP_API_URL for the storage path prefix, either spelling.
     # Cloud-backend redirects (S3 / GCS / Azure) are passed through
     # untouched. Using raw `httpx.get(follow_redirects=True)` here used
     # to silently 502 in Tilt because the filesystem URL is
@@ -722,7 +722,7 @@ def _run_apply_phase(
 
         headers = {"Authorization": f"Bearer {cfg.auth_token}"} if cfg.auth_token else {}
         result = _download_to_file(
-            f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/plan-file",
+            f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/plan-file",
             plan_file,
             headers=headers,
             api_url=cfg.api_url,
@@ -1843,7 +1843,7 @@ def _fetch_pulumi_plan(cfg, plan_file: str) -> bool:  # type: ignore[no-untyped-
     dest = Path(plan_file)
     headers = {"Authorization": f"Bearer {cfg.auth_token}"} if cfg.auth_token else {}
     result = _download_to_file(
-        f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/plan-file",
+        f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/plan-file",
         dest,
         headers=headers,
         api_url=cfg.api_url,

@@ -211,7 +211,7 @@ first — most rows do not apply to most deployments.
 | [Grant `admin` / `audit` deliberately](#an-idp-group-can-no-longer-grant-admin-or-audit) — the entry's `SELECT` runs on your current release | your administrators get their role from an IdP group name | a bare group name stops granting a built-in role at the upgrade, and the grant is what you would need in order to put it back |
 | [Supply a CA bundle, or pin `ssl_mode: require`](#cloud-iam-database-auth-verifies-the-server-by-default) | `database.auth_mode` is one of the cloud-IAM modes **and** you have not set `database.ssl_mode` | the mode becomes `verify-full`, and verification needs CA material the system trust store may not carry — the API then cannot reach its database at all. **This is the one row whose own section does not frame it as a sequencing step**; it reads as a configuration note and has the blast radius of one |
 | [Rotate your static encryption KEK to generated material](#a-weak-supplied-secret-now-fails-startup-and-the-kek-has-a-remedy-now) | `encryption.enabled: true`, `encryption.provider: static`, and the key is a passphrase somebody typed | `require_strong_secrets` defaults **on** from 2.0 and the refusal happens at provider construction, so the pod does not start. You cannot fix it forward by editing the key: the KEK derives from it, so a new value leaves every wrapped DEK unreadable. The rotation tool ships in 2.0, so **run it from the 2.0 image before you point the deployment at it**, or set the flag false to buy time |
-| [Replace a supplied OIDC issuer signing key below 4096 bits](#the-oidc-issuer-signing-key-floor-rises-from-2048-to-4096-bits) | `auth.oidc_issuer.enabled: true` **and** you supply the key yourself through `api.oidcSigningKey.existingSecret` (or `nextExistingSecret`) | the floor rises from 2048 to 4096 and the refusal is at startup, so **the API does not start** — the same shape as the KEK row above. A key Terrapod generated for itself needs nothing. The staging path works on your current release: publish a 4096-bit key as `nextExistingSecret`, wait out `key_propagation_seconds` so the clouds refetch the JWKS, promote it to `existingSecret`, then upgrade |
+| [Replace a supplied OIDC issuer signing key below 3072 bits](#the-oidc-issuer-signing-key-floor-rises-from-2048-to-3072-bits) | `auth.oidc_issuer.enabled: true` **and** you supply the key yourself through `api.oidcSigningKey.existingSecret` (or `nextExistingSecret`) | the floor rises from 2048 to 3072 and the refusal is at startup, so **the API does not start** — the same shape as the KEK row above. Terrapod GENERATES 4096 and that is the size to supply, but 3072 is accepted, so only a key below 3072 needs replacing. A key Terrapod generated for itself needs nothing. The staging path works on your current release: publish a 4096-bit key as `nextExistingSecret`, wait out `key_propagation_seconds` so the clouds refetch the JWKS, promote it to `existingSecret`, then upgrade |
 | [Upgrade every listener in every pool first, or set `require_listener_proof_of_possession: false`](#listeners-must-prove-they-hold-their-certificates-private-key) | you run server-side execution and a pool may still hold a pre-2.0 listener image | a listener that does not sign gets `401` on every call including the event stream, so **the pool goes quiet rather than noisy**: nothing connects, nothing claims a run, and no error says why |
 
 ### Before you upgrade, or something breaks quietly
@@ -623,23 +623,29 @@ condition to test before warming an ecosystem.
 If your code logged or displayed a "switched off" state from this field, that
 state no longer exists.
 
-### The OIDC issuer signing key floor rises from 2048 to 4096 bits
+### The OIDC issuer signing key floor rises from 2048 to 3072 bits
 
-`generate_private_key` produces a 4096-bit key from 2.0, and `load_private_key` refuses
-anything below that — so the floor applies to **a key you supplied**, not just to the one
+`generate_private_key` produces a **4096-bit** key from 2.0, and `load_private_key` refuses
+anything below **3072** — so the floor applies to **a key you supplied**, not just to the one
 Terrapod generates (#2788).
+
+**The two numbers are deliberately different.** We generate 4096 and recommend you supply
+4096; the floor sits at 3072 because that is NIST's post-2030 minimum and every cloud accepts
+it. Refusing a standards-compliant 3072-bit key would take the fleet down for a key that
+works everywhere, and a startup refusal is only for what cannot work at all.
 
 **Most deployments have nothing to do.** It fires only when the issuer is enabled *and* you
 supply the key. A key Terrapod generated for itself is already at the new size after its next
 rotation, and an existing generated key keeps working: the floor is checked when a supplied
 PEM is loaded, not against what is already in the table.
 
-> **If you supply a 2048-bit key, the API does not start.** The refusal is by name, at
+> **If you supply a key below 3072 bits, the API does not start.** The refusal is by name, at
 > startup, exactly as it already is for a non-RSA or odd-exponent key — a Secret is not
 > transient, so no retry can fix it.
 
-The remedy runs entirely on your current release, because 1.x already accepts a 4096-bit key
-and already has the staging mechanism:
+The remedy runs entirely on your current release, because 1.x already accepts a larger key and
+already has the staging mechanism. 4096 below because that is the recommended size; 3072 would
+also be accepted:
 
 ```zsh
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out oidc-next.pem
@@ -652,10 +658,11 @@ the clouds refetch the JWKS, then promote it to `existingSecret` and clear the `
 upgrade. Doing it in that order means no federated run ever presents a token signed by a key
 the clouds have not fetched.
 
-**Why 4096 rather than 3072**, since the usual recommendation is 3072: the key signs tokens a
-cloud exchanges for real credentials and its public half is published for anyone to fetch, so
-the margin is worth more here than the ~1s of keygen it costs once per key. **It is classical
-margin only.** Shor factors 2048 and 4096 alike, and a post-quantum signature is not available
+**Why generate 4096 when 3072 is the usual recommendation, and why accept 3072 anyway**: the
+key signs tokens a cloud exchanges for real credentials and its public half is published for
+anyone to fetch, so the margin is worth the ~1s of keygen it costs once per key — measured at
+1178ms against 287ms for 3072. That is a reason to GENERATE 4096; it is not a reason to REFUSE
+3072, which no standard considers weak. **It is classical margin only.** Shor factors 2048 and 4096 alike, and a post-quantum signature is not available
 to this key at all — ML-DSA has registered JOSE algorithms, but AWS enumerates exactly
 RS256/384/512 and ES256/384/512 for an OIDC provider, so the issuer is pinned to what the
 relying party accepts. That is the opposite of the listener CA, where both ends are Terrapod's
@@ -838,6 +845,21 @@ because our own runner and listener images construct it directly and are expecte
 to lag the API by minors". Both prefixes are mounted from one helper and there is
 no switch that turns the alias off, so a route cannot exist on one and not the
 other.
+
+**All three now say so in their response headers.** Until 2.0 only
+`/api/terrapod/v1` emitted `Deprecation: true` and a `Sunset` date;
+[docs/deprecations.md](deprecations.md) listed a floor for all three and told
+automated clients to act on the headers, so a `go-tfe` client on `/api/v2` had no
+notice whatsoever (#2817). If you have tooling that watches for the signal, expect
+it to start reporting `/api/v2` and `/v1/providers` after this upgrade — that is
+the signal arriving, not the removal, and nothing about those paths has changed.
+
+**Move your own consumers during 2.0 rather than at the removal.** The aliases are
+removed in a later major, not at the floor the table states. Terrapod's own
+consumers have already moved: the runner and listener images call `/api/v1`, and so
+does the HA peer link — both in 2.0. What is left is yours. The floor is a floor and
+not a schedule — see [deprecations.md](deprecations.md) — and the practical
+consequence for you is that there is more notice than the date suggests, not less.
 
 **Nothing breaks when you upgrade, and there is no step to take first.** Move your
 own scripts, `curl` calls and dashboards onto `/api/v1` and `/api/tfe/v2` at

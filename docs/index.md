@@ -135,6 +135,7 @@ Browser / CLI  ──▶  Ingress  ──▶  Next.js (BFF)  ──▶  FastAPI 
 - **BFF pattern** -- Next.js is the single ingress entry point; browser never talks to the API directly
 - **Responsive, mobile-first web UI** -- every surface adapts from desktop tables to touch-friendly card layouts on phones (one viewport-driven implementation, no separate mobile app)
 
+<img src="images/mobile-workspaces.png" alt="The workspace list on a phone: each workspace a card with its status, engine and last run" width="280">
 <img src="images/mobile-run-overview.png" alt="A run overview on a phone: status, then changes, cost, AI analysis, policy checks, security scan and runner resources as cards" width="280">
 
 *A run's whole verdict at 412px -- the width the Playwright responsive suite

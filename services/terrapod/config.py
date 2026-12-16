@@ -1505,7 +1505,8 @@ class PlatformToolsConfig(BaseModel):
     """Platform-scoped third-party tools, pull-through cached rather than
     vendored into Terrapod's published images (#1208).
 
-    `opa`, `trivy` and `checkov` used to be baked into the api/runner images.
+    `opa`, `trivy`, `checkov` and `syft` used to be baked into the api/runner
+    images (syft arrived later, with the artifact ledger in #2589).
     Scanners read their embedded build information and reported every module
     they vendor against *Terrapod's* artifacts, including code paths Terrapod
     never executes — that was the entire content of the accepted-risk register.
@@ -1525,7 +1526,7 @@ class PlatformToolsConfig(BaseModel):
     """
 
     opa_version: str = Field(
-        default="1.23.0",
+        default="1.23.2",
         description="OPA version used for policy evaluation on the runner and Rego "
         "syntax validation on the API. Exact version — no partial resolution. "
         "Review this at every minor release.",
@@ -1536,7 +1537,7 @@ class PlatformToolsConfig(BaseModel):
         "(only fetched when trivy is the selected engine). Exact version.",
     )
     checkov_version: str = Field(
-        default="3.4.14",
+        default="3.4.15",
         description="Checkov version used for IaC security scanning on the runner "
         "(the default engine). Exact version.",
     )
@@ -4314,11 +4315,16 @@ class Settings(BaseSettings):
     )
 
     # Whether weak secret material is fatal at startup rather than a warning
-    # (GHSA-hc47-q72v-4vcm). Opt-in, and default OFF on this line deliberately:
-    # a deployment already running on a typed passphrase would otherwise refuse
-    # to start on a patch upgrade, and its data is encrypted under that very
-    # passphrase, so refusing to boot is worse than the weakness. Turn it on
-    # once `token_signing_key` is set and the static KEK is generated material.
+    # (GHSA-hc47-q72v-4vcm). **ON by default from 2.0** -- see the field's own
+    # description for the two changes that made that safe.
+    #
+    # This comment said "default OFF on this line deliberately" until #2811. That
+    # was true of the 1.x lines, where a deployment already running on a typed
+    # passphrase would have refused to start on a PATCH upgrade with its data
+    # encrypted under that very passphrase. On 2.0 the flip is deliberate and is
+    # a documented breaking change: a typed static KEK must be rotated with
+    # `python -m terrapod.cli.kek_rotate` BEFORE upgrading, or the pod does not
+    # start.
     # See terrapod/secret_strength.py.
     require_strong_secrets: bool = Field(
         default=True,

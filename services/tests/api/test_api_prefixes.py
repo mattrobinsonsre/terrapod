@@ -15,13 +15,16 @@ from __future__ import annotations
 
 import ast
 import pathlib
+import re
 
 import pytest
 
 from terrapod.api.prefixes import (
+    DEPRECATED_PREFIX_SUNSETS,
     NATIVE_LEGACY_PREFIX,
     NATIVE_PREFIX,
     PEER_PREFIX,
+    TFE_PREFIX,
     canonical_path,
 )
 
@@ -164,15 +167,48 @@ class TestTheDecisionsMadeOnPaths:
 
 
 class TestPeerCalls:
-    def test_node_to_node_urls_stay_on_the_legacy_prefix(self) -> None:
-        """HA replication must survive a rolling upgrade.
+    def test_node_to_node_urls_are_on_the_canonical_prefix(self) -> None:
+        """Flipped in 2.0 (#2817), on this test's own stated condition.
 
-        A peer on an older release does not serve `/api/v1`. Pointing replication
-        at the canonical prefix would 404 against it — and a failed replication
-        call is a silent divergence between nodes, not a visible error. This flips
-        only once every supported release serves the canonical prefix.
+        It used to assert `PEER_PREFIX == NATIVE_LEGACY_PREFIX`, because "a peer on
+        an older release does not serve `/api/v1`" and a failed replication call is
+        a silent divergence rather than a visible error — flipping "only once every
+        supported release serves the canonical prefix".
+
+        That condition is met. Skew between a pair is bounded to MINOR versions
+        inside one major (`versionsCompatible` refuses a major mismatch outright),
+        and every 2.x node serves `/api/v1`. A 1.x peer is a different major, which
+        no skew guarantee here promised — and on that line `/api/terrapod/v1` is
+        the canonical prefix, not an alias.
+
+        The silence the old reason worried about is addressed rather than
+        dismissed: `ha_role._observe` now reports a peer 404 at WARNING, naming it
+        as a prefix mismatch rather than letting it read as an unreachable peer.
         """
-        assert PEER_PREFIX == NATIVE_LEGACY_PREFIX
+        assert PEER_PREFIX == NATIVE_PREFIX
+        assert PEER_PREFIX != NATIVE_LEGACY_PREFIX
+
+    def test_a_peer_404_is_not_reported_as_an_unreachable_peer(self) -> None:
+        """The half of the old reason that still holds, made loud.
+
+        Both outcomes return `None`, so without this they are indistinguishable
+        and a prefix mismatch looks like a peer that is down. That is exactly the
+        "silent divergence" the flipped comment was protecting against.
+        """
+        src = (
+            pathlib.Path(__file__).resolve().parents[2] / "terrapod/services/ha_role.py"
+        ).read_text()
+        assert "httpx.HTTPStatusError" in src, (
+            "a peer 404 must be caught separately from a transport error, or the "
+            "two collapse into the same None and the mismatch is silent"
+        )
+        assert "status_code == 404" in src
+        # At WARNING, not INFO: an operator filtering to warnings is the audience.
+        warn = src.split("status_code == 404")[1][:400]
+        assert "logger.warning" in warn, (
+            "the 404 branch must log at WARNING; at INFO it is indistinguishable "
+            "from the ordinary probe-failed line it sits beside"
+        )
 
     def test_no_ha_module_hardcodes_a_prefix(self) -> None:
         """So the flip above is one edit, not a hunt."""
@@ -277,6 +313,96 @@ class TestTheDeprecationSignal:
     than none: it tells operators to automate against a header that never comes.
     """
 
+    def test_the_map_covers_every_legacy_prefix_constant(self) -> None:
+        """The map IS the gate's subject, so the map needs its own gate.
+
+        A derived subject is blind in one direction: delete an entry and the
+        parametrised test below simply runs one case fewer and PASSES, which is
+        the set-shrinking failure a `>=` floor cannot see either. So this
+        asserts EQUALITY against a set derived from somewhere else -- every
+        module-level `*_LEGACY_PREFIX` constant in `prefixes.py`.
+
+        That makes both directions fail loudly: a fourth alias added without a
+        sunset entry, and an entry removed from under the test.
+        """
+        import terrapod.api.prefixes as prefixes
+
+        declared = {
+            value
+            for name, value in vars(prefixes).items()
+            if name.endswith("_LEGACY_PREFIX") and isinstance(value, str)
+        }
+        assert declared, (
+            "no *_LEGACY_PREFIX constants found -- if they were renamed, teach "
+            "this test the new shape; do NOT drop the check, or the map below "
+            "stops being held to anything"
+        )
+        assert set(DEPRECATED_PREFIX_SUNSETS) == declared, (
+            "DEPRECATED_PREFIX_SUNSETS and the *_LEGACY_PREFIX constants "
+            f"disagree.\n  map:      {sorted(DEPRECATED_PREFIX_SUNSETS)}\n"
+            f"  declared: {sorted(declared)}\n"
+            "A prefix declared deprecated and absent from the map emits no "
+            "Deprecation and no Sunset -- which is #2817 exactly."
+        )
+
+    @pytest.mark.parametrize("prefix", sorted(DEPRECATED_PREFIX_SUNSETS))
+    async def test_every_deprecated_prefix_is_signalled(self, prefix: str) -> None:
+        """DERIVED from `DEPRECATED_PREFIX_SUNSETS`, never a list of its own.
+
+        The middleware used to name ONE prefix by hand -- the native alias -- so
+        `/api/v2` and `/v1/providers` emitted no `Deprecation` and no `Sunset` at
+        all, for the whole window, while docs/deprecations.md documented a floor
+        for all three and told automated clients to act on the headers (#2817).
+        A `go-tfe` client on `/api/v2` had no notice whatsoever.
+
+        A list here would reproduce that exactly: it is a second place to
+        remember, and the first one was already forgotten. Reading the map means
+        a fourth deprecated prefix is covered the day it is added.
+        """
+        from httpx import ASGITransport, AsyncClient
+
+        from terrapod.api.app import create_application
+
+        app = create_application()
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as c:
+            r = await c.get(f"{prefix}/__no_such_route__")
+
+        assert r.headers.get("deprecation") == "true", (
+            f"{prefix} is in DEPRECATED_PREFIX_SUNSETS and emits no Deprecation "
+            f"header; headers were {dict(r.headers)}"
+        )
+        want = DEPRECATED_PREFIX_SUNSETS[prefix].strftime("%d %b %Y")
+        assert want in r.headers.get("sunset", ""), (
+            f"{prefix} must advertise its own sunset ({want}), got "
+            f"{r.headers.get('sunset')!r} -- a shared constant that stops being "
+            f"per-prefix is how one floor silently moves the others"
+        )
+
+    @pytest.mark.parametrize("prefix", [NATIVE_PREFIX, TFE_PREFIX])
+    async def test_no_canonical_prefix_is_signalled(self, prefix: str) -> None:
+        """The other direction, and the one a careless fix breaks.
+
+        The obvious way to make the test above pass for three prefixes is to
+        mark everything, and then a client reads the canonical path as going
+        away too. `/api/v1` is also a string PREFIX of nothing here, but it is
+        the one most likely to be caught by a loosened matcher.
+        """
+        from httpx import ASGITransport, AsyncClient
+
+        from terrapod.api.app import create_application
+
+        app = create_application()
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as c:
+            r = await c.get(f"{prefix}/__no_such_route__")
+
+        assert "deprecation" not in r.headers, (
+            f"{prefix} is canonical and must carry no deprecation signal; "
+            f"headers were {dict(r.headers)}"
+        )
+        assert "sunset" not in r.headers
+
     async def test_the_alias_advertises_its_sunset(self) -> None:
         from httpx import ASGITransport, AsyncClient
 
@@ -327,7 +453,33 @@ class TestTheDeprecationSignal:
             "stopped copying it, this guard went quiet rather than red"
         )
         doc = doc_path.read_text()
-        assert NATIVE_ALIAS_SUNSET.isoformat() in doc, (
+
+        # NOT `date in doc`, which is what this asserted until #2811 and is why
+        # the header drifted six weeks past its own documented floor without the
+        # gate noticing: the table row names SUPERSEDED floors too, as history
+        # ("The previous floor was v2.0.0 / 2026-11-03 and has passed"), so a
+        # substring search over the whole page is satisfied by a date the page is
+        # explicitly telling you is no longer the answer. The claim in the
+        # docstring above is about the CURRENT floor, so the assertion has to be
+        # about the current floor: the FIRST ISO date in the native alias row's
+        # Removal cell, which is where the live value is stated before any note.
+        row = next((ln for ln in doc.splitlines() if ln.startswith("| `/api/terrapod/v1/")), None)
+        assert row is not None, (
+            "the /api/terrapod/v1 row is gone from docs/deprecations.md — if the "
+            "table was restructured this guard went quiet rather than red"
+        )
+        cells = row.split("|")
+        # This needs cell 3 to EXIST and nothing more; a table that gains a column
+        # on the right is not this test's business, so a lower bound is what is
+        # meant rather than a coverage floor. A column inserted to the LEFT would
+        # move Removal out of cell 3, and the date assertion below catches that:
+        # cell 3 would hold a version or a path and match no date at all. That is
+        # the other direction, and it is covered there rather than by this count.
+        assert len(cells) > 3, f"unexpected row shape: {row[:120]!r}"
+        dates = re.findall(r"\d{4}-\d{2}-\d{2}", cells[3])
+        assert dates, f"no date in the Removal cell: {cells[3][:120]!r}"
+        assert dates[0] == NATIVE_ALIAS_SUNSET.isoformat(), (
             f"the alias advertises a sunset of {NATIVE_ALIAS_SUNSET.isoformat()} "
-            "but docs/deprecations.md does not mention that date"
+            f"but docs/deprecations.md states the current floor as {dates[0]} — "
+            "one of the two is stale, and the header is what clients act on"
         )

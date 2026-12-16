@@ -1,10 +1,10 @@
-"""Ansible inventory: the seven structures, each addressable (#1967, #1968, #1929).
+"""Ansible inventory: the eight structures, each addressable (#1967, #1968, #1929).
 
 Native surface only. None of this is on the TFE-compatible prefix: no
 `terraform`, `tofu` or `tfci` invocation consumes it, so by the rule in
 `docs/tfe-cli-surface.md` it belongs under the Terrapod-native prefix.
 
-## One route shape, seven structures
+## One route shape, eight structures
 
 Ansible's inventory has one-to-many and many-to-many mappings, so each
 structure is its own addressable resource: hosts, groups, the memberships

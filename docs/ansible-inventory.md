@@ -4,7 +4,7 @@
 > is in pre-release; it is **not** in the stable 1.11.x line, so
 > `configure_enabled` and everything on this page is refused by a 1.11.x API as
 > an unknown attribute. If you installed the stable line, nothing here applies
-> yet. See the [Status note in the README](../README.md#terrapod) for which line
+> yet. See the [Which version](../README.md#which-version) for which line
 > is which.
 
 A Terrapod workspace carries **one inventory**, made of the structures ansible's
@@ -363,7 +363,8 @@ A Redis entry does back it, and it is deliberately invisible. The key is
 content-addressed — an equality token over the rows, plus the resolved commit —
 so a write **supersedes** the entry rather than needing to invalidate it. There
 is nothing for an operator to tune and nothing to flush. Invalidating on write
-would instead mean a call site in every one of the eight structures' writers, and
+would instead mean a call site in every one of the seven structures' writers that
+feed resolution (approved host keys do not), and
 missing one is a silent stale read.
 
 **It fails closed.** A resolution that cannot be performed is refused, never

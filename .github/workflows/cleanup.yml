@@ -68,6 +68,8 @@ jobs:
           - mirror/postgres
           - mirror/redis
           - mirror/registry
+          - mirror/alpine
+          - mirror/debian
           - mirror/alpine-helm
           - mirror/moby-buildkit
           - mirror/localstack-localstack

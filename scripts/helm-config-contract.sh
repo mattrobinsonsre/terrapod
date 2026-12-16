@@ -16,7 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-HELM_IMAGE="${HELM_IMAGE:-alpine/helm:3.17.2}"
+HELM_IMAGE="${HELM_IMAGE:-alpine/helm:4.3.1}"
 PY_IMAGE="${PY_IMAGE:-python:3.14-slim}"
 RENDER_DIR=".helmrender"
 PROFILES=(values.yaml values-local.yaml values-eval.yaml)

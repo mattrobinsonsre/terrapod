@@ -372,7 +372,7 @@ def materialise(
     so a password delivered this way exists on the Job's shared volume and in no
     durable surface.
     """
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/artifacts/resolved-inventory"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/artifacts/resolved-inventory"
     headers = {"Authorization": f"Bearer {cfg.auth_token}"} if cfg.auth_token else {}
 
     # The raw download lands in the ORCHESTRATOR's own temp space, deliberately:

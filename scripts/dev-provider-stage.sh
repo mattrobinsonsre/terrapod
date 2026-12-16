@@ -56,7 +56,7 @@ spec:
   restartPolicy: Never
   containers:
     - name: stage
-      image: postgres:16-alpine
+      image: ${POSTGRES_IMAGE:-postgres:16-alpine}
       command: ["sh", "-c", "sleep 3600"]
       volumeMounts:
         - name: cache

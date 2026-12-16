@@ -1,6 +1,6 @@
 """Resolving a path segment that is either a capability or a bare id.
 
-Four endpoints are reached by a client that sends no `Authorization` header,
+Five capability kinds, over six routes, are reached by a client that sends no `Authorization` header,
 because the client constructs the request itself rather than going through its
 authenticated request builder:
 
@@ -11,7 +11,7 @@ authenticated request builder:
 * `/configuration-versions/{id}/upload` and `/state-versions/{id}/content` —
   go-tfe's foreign-PUT path, likewise unauthenticated by construction.
 
-So those four cannot simply be auth-gated. Until now the path segment was a bare
+So none of them can simply be auth-gated. The five kinds are in `auth/capability_urls.py` -- plan-log, apply-log, configure-log, cv-upload, sv-upload -- and the configure log is the one this docstring omitted until #2811; it carries ansible's full output across a fleet. Until now the path segment was a bare
 resource UUID, which is not a secret: it appears in UI links, audit rows,
 notification payloads and PR comments, so anyone who learned a run id could read
 that run's logs, and anyone who learned a configuration-version id could upload

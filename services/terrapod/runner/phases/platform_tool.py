@@ -157,11 +157,11 @@ def _tree_member(root: Path, spec: _Unpack) -> Path:
 
 
 def _versions_url(cfg: RunnerConfig) -> str:
-    return f"{cfg.api_url}/api/terrapod/v1/platform-tools"
+    return f"{cfg.api_base}/platform-tools"
 
 
 def _cache_url(cfg: RunnerConfig, tool: str, version: str) -> str:
-    return f"{cfg.api_url}/api/terrapod/v1/binary-cache/{tool}/{version}/{cfg.os}/{cfg.arch}"
+    return f"{cfg.api_base}/binary-cache/{tool}/{version}/{cfg.os}/{cfg.arch}"
 
 
 def fetch_versions(cfg: RunnerConfig, *, client: httpx.Client | None = None) -> dict[str, str]:

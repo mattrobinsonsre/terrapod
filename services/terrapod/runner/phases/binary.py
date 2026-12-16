@@ -49,10 +49,7 @@ class BinaryDownloadError(RuntimeError):
 
 
 def _binary_cache_url(cfg: RunnerConfig) -> str:
-    return (
-        f"{cfg.api_url}/api/terrapod/v1/binary-cache/"
-        f"{cfg.backend}/{cfg.version}/{cfg.os}/{cfg.arch}"
-    )
+    return f"{cfg.api_base}/binary-cache/{cfg.backend}/{cfg.version}/{cfg.os}/{cfg.arch}"
 
 
 def _upstream_url(cfg: RunnerConfig) -> str:

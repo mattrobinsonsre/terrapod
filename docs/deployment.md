@@ -146,7 +146,11 @@ listener:
   enabled: true
   replicas: 1
   name: "production-listener"
-  existingSecret: terrapod-listener-credentials  # K8s Secret with join_token key
+  existingSecret: terrapod-listener-join  # K8s Secret with a join_token key.
+  # NOT `terrapod-listener-credentials`: that name is the chart's own, described
+  # just below, and pointing `existingSecret` at it makes the listener patch its
+  # certificate into the Secret holding your join token -- which the re-join path
+  # then deletes, taking the token with it.
   # All pods of this listener Deployment share one identity/name and
   # coordinate via a single K8s Secret (`<release>-listener-credentials`)
   # in the release namespace, where the X.509 cert is stored and rotated
@@ -506,7 +510,9 @@ The listener joins an agent pool on startup using the join token, then connects 
 3. Store the raw token in a Kubernetes Secret:
 
 ```zsh
-kubectl create secret generic terrapod-listener-credentials \
+# NOT `terrapod-listener-credentials` -- that is the chart's own Secret, which the
+# listener writes its issued certificate into and may delete to force a re-join.
+kubectl create secret generic terrapod-listener-join \
   --namespace terrapod \
   --from-literal=join_token="<raw-token-from-step-2>"
 ```
@@ -517,7 +523,7 @@ kubectl create secret generic terrapod-listener-credentials \
 listener:
   enabled: true
   name: "my-listener"
-  existingSecret: terrapod-listener-credentials
+  existingSecret: terrapod-listener-join
 ```
 
 ### Runners
@@ -866,7 +872,7 @@ Note: Filesystem storage uses a PVC with `ReadWriteOnce` access mode, which limi
 
 Terrapod requires PostgreSQL 14+. Use a managed service (RDS, Cloud SQL, Azure Database) for production.
 
-> **Evaluation/dev shortcut:** set `postgresql.deploy=true` (and `redis.deploy=true`) to have the chart run a single in-cluster PostgreSQL (PVC-backed) and Redis instead of providing connection URLs. This is what the [`make eval`](../README.md#quick-evaluation) quickstart uses. It is single-replica with no HA and no backups — **never** use it for production; provide a managed datastore via `postgresql.url` / `redis.url` (or `existingSecret`) there.
+> **Evaluation/dev shortcut:** set `postgresql.deploy=true` (and `redis.deploy=true`) to have the chart run a single in-cluster PostgreSQL (PVC-backed) and Redis instead of providing connection URLs. This is what the [`make eval`](../README.md#try-it-in-one-command) quickstart uses. It is single-replica with no HA and no backups — **never** use it for production; provide a managed datastore via `postgresql.url` / `redis.url` (or `existingSecret`) there.
 
 ### Connection URL
 

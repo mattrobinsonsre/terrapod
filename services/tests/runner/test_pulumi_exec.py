@@ -230,8 +230,7 @@ class TestThePluginProxyAuthenticates:
             "the shim did not carry the run's token — this is the 401 the CLI got"
         )
         assert seen["url"] == (
-            f"{API}/api/terrapod/v1/package-cache/pulumi"
-            "/pulumi-resource-random-v4.21.2-linux-arm64.tar.gz"
+            f"{API}/api/v1/package-cache/pulumi/pulumi-resource-random-v4.21.2-linux-arm64.tar.gz"
         )
 
     def test_the_body_length_is_forwarded(self) -> None:

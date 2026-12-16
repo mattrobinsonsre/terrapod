@@ -22,7 +22,7 @@ while upstream is still reachable, then seal the node.
 
 | Cache | Filled by | Lives in | Inspect | Evict by hand |
 |---|---|---|---|---|
-| **CLI binaries** (`tofu`, `terraform`, `terragrunt`, `pulumi`, the language runtimes `node`, `go` and `dotnet` that a Pulumi program may need, and the platform tools `opa`, `trivy` and `checkov`) | a run resolving its engine version; a policy evaluation or a security scan resolving `opa`, `trivy` or `checkov` | object storage under `cache/binaries/` **and** the `cached_binaries` table | `GET /api/v1/admin/binary-cache` | `DELETE /api/v1/admin/binary-cache/{tool}/{version}` |
+| **CLI binaries** (`tofu`, `terraform`, `terragrunt`, `pulumi`, the language runtimes `node`, `go` and `dotnet` that a Pulumi program may need, and the platform tools `opa`, `trivy`, `checkov` and `syft`) | a run resolving its engine version; a policy evaluation or a security scan resolving `opa`, `trivy` or `checkov` | object storage under `cache/binaries/` **and** the `cached_binaries` table | `GET /api/v1/admin/binary-cache` | `DELETE /api/v1/admin/binary-cache/{tool}/{version}` |
 | **Provider binaries** | `terraform init` / `tofu init` through the [provider network mirror](registry.md#provider-caching-network-mirror) | object storage under `cache/providers/` **and** the `cached_provider_packages` table | `GET /api/v1/admin/provider-cache` | `DELETE /api/v1/admin/provider-cache/{hostname}/{namespace}/{type}/{version}` |
 | **Package cache** — PyPI, npm, Go modules, NuGet, Ansible Galaxy, Pulumi plugins | a Pulumi program resolving its language SDK; a configure installing collections; `ansible-builder`. See [Package proxies](package-cache.md) | object storage under `cache/packages/` **and** the `cached_package_files` table — one table for all six ecosystems | [`GET /api/v1/admin/package-cache`](#the-package-cache) | one artifact, or in bulk by ecosystem and age |
 | **VCS archive cache** | a poll cycle or a run fetching a configuration version from a VCS connection | **object storage only** — `vcs_archives/{connection}/{owner}/{repo}/{sha}-{paths_hash}.tar.gz`, and that key *is* the record | [`GET /api/v1/admin/vcs-archive-cache`](#the-vcs-archive-cache) | one archive by key, or in bulk by connection and age |
@@ -801,8 +801,13 @@ fetch, so it is not refused while sealed — see
 [Uploading a vetted artifact](package-cache.md#uploading-a-vetted-artifact). It
 is a different claim from a warm rather than a convenient substitute: the record
 says the artifact was vetted and supplied by a named person rather than fetched
-and verified against what a registry published. It does not apply to the binary
-or provider caches, which have no upload path.
+and verified against what a registry published. The binary and provider caches
+take an upload too — `POST /api/v1/admin/binary-cache/artifacts` and
+`.../provider-cache/artifacts`, which is the posture that works **while sealed**
+and is the recovery path when an engine binary or a provider has been evicted
+from a node that cannot reach upstream. See [Uploading into the binary and
+provider caches](#uploading-into-the-binary-and-provider-caches) above; this
+paragraph said they had no upload path until #2599 added one.
 
 The VCS archive cache is unaffected. Sealing forbids reaching a package registry,
 not reaching your own VCS, so an evicted archive is re-fetched by the next poll

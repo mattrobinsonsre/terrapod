@@ -504,8 +504,10 @@ class TestPlatformToolsShareTheCache:
         assert await list_available_versions(tool) == [configured_version(tool)]
 
     async def test_sha256sums_are_refused_rather_than_404ing(self) -> None:
-        """None of the three publishes a signed manifest. Saying so beats a
-        not-found that reads like a merely-cold cache."""
+        """No platform tool publishes a GPG-signed SHA256SUMS manifest, so this
+        path refuses rather than 404ing -- a not-found reads like a merely-cold
+        cache. Note this is only the MANIFEST path: trivy, syft and checkov each
+        publish signing material in another shape, checked elsewhere."""
         from terrapod.services.binary_cache_service import get_or_cache_sums
 
         with pytest.raises(ValueError, match="no GPG-signed SHA256SUMS"):

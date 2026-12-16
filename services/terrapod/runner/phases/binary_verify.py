@@ -79,7 +79,7 @@ def _artifact_name(tool: str, version: str, os_: str, arch: str) -> str:
 
 
 def _cache_sums_urls(cfg: RunnerConfig, tool: str, version: str) -> tuple[str, str]:
-    base = f"{cfg.api_url}/api/terrapod/v1/binary-cache/{tool}/{version}"
+    base = f"{cfg.api_base}/binary-cache/{tool}/{version}"
     return f"{base}/sha256sums", f"{base}/sha256sums.sig"
 
 

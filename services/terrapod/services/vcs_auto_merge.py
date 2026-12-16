@@ -400,7 +400,7 @@ async def _execute_merge(conn: VCSConnection, sess: PRSession, strategy: str) ->
             reason=_sanitize_reason(f"unsupported VCS provider ({conn.provider})"),
         )
     try:
-        result = await merge_fn(conn, owner, repo, sess.pr_number, strategy)
+        result = await merge_fn(conn, owner, repo, sess.pr_number, strategy, sha=sess.head_sha)
     except Exception as e:
         logger.warning(
             "auto_merge: provider call raised",

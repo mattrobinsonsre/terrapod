@@ -4,10 +4,16 @@
 name and asks whoever answers who they are. If the answer is itself, it owns
 the name and is the leader.
 
-**Unauthenticated by necessity.** The probe runs before any trust exists
-between nodes — peer authentication is a later phase, and a node must be able
-to ask this question of a name that may route to either side. What it discloses
-is an operator-chosen node name and a role, neither of which is a secret. The
+**Unauthenticated.** A node must be able to ask this question of a shared name
+that may route to either side. What it discloses is an operator-chosen node name
+and a role, neither of which is a secret.
+
+This used to say "peer authentication is a later phase", which stopped being true
+with #1108: the peer link is credentialed end to end by a `client_credentials`
+grant minting a `kind="peer"` token, and the probing node holds that secret. So
+the two reasons above are the whole of why this route is open, NOT the absence of
+a mechanism to gate it with — whether it should now be gated is a live question
+rather than a closed one. The
 response is `no-store` so a CDN or WAF in front of the external name cannot
 pin leadership to a stale answer.
 

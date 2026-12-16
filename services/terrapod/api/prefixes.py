@@ -46,7 +46,7 @@ NATIVE_LEGACY_PREFIX = "/api/terrapod/v1"
 #:
 #: Kept here rather than in the middleware so the header and the docs have one
 #: source; a header promising a date the docs contradict is worse than none.
-NATIVE_ALIAS_SUNSET = date(2026, 11, 3)
+NATIVE_ALIAS_SUNSET = date(2027, 2, 2)
 
 
 #: The TFE V2 compatibility surface — canonical (#1528).
@@ -72,6 +72,29 @@ MIRROR_PREFIX = f"{NATIVE_PREFIX}/provider-mirror"
 
 #: The former location, still served.
 MIRROR_LEGACY_PREFIX = "/v1/providers"
+
+
+#: Every deprecated prefix, mapped to the date its `Sunset` header advertises.
+#:
+#: DERIVED FROM, rather than restated beside, the middleware that emits the
+#: signal. Before this map the middleware named ONE prefix by hand -- the native
+#: alias -- so `/api/v2` and `/v1/providers` emitted no `Deprecation` and no
+#: `Sunset` at all, while docs/deprecations.md documented a floor for all three
+#: and told automated clients to act on those headers (#2817). The gap was not a
+#: bug anyone wrote; it was two prefixes arriving after a hand-written list.
+#:
+#: So a fourth deprecated prefix is signalled by adding it here, and
+#: `test_every_deprecated_prefix_is_signalled` reads this map rather than a list
+#: of its own -- a list would reproduce exactly the failure above.
+#:
+#: All three share a date because docs/deprecations.md gives them one floor. They
+#: are separate entries rather than one constant because a floor is per-prefix:
+#: moving one must not silently move the others.
+DEPRECATED_PREFIX_SUNSETS: dict[str, date] = {
+    NATIVE_LEGACY_PREFIX: NATIVE_ALIAS_SUNSET,
+    TFE_LEGACY_PREFIX: NATIVE_ALIAS_SUNSET,
+    MIRROR_LEGACY_PREFIX: NATIVE_ALIAS_SUNSET,
+}
 
 
 def metric_path(path: str) -> str:
@@ -193,14 +216,32 @@ def prefix_of(path: str) -> str:
 #: 404 they cannot recover from, and in both cases the failure is quiet: silent
 #: divergence between nodes, or a runner that cannot fetch its config.
 #:
-#: Deliberately the legacy alias, and deliberately not the canonical one. A peer
-#: may be running an older release that does not serve `/api/v1` yet — replication
-#: is exactly the path that must survive a rolling upgrade, and a 404 there is a
-#: silent divergence between nodes rather than a loud failure.
+#: FLIPPED to the canonical prefix in 2.0 (#2817), on the condition this comment
+#: set itself: "only once every supported release serves the canonical prefix".
+#: That condition is met, and it is met for BOTH consumers above rather than for
+#: one of them:
 #:
-#: Flip this to NATIVE_PREFIX only once the support window has passed and every
-#: supported release serves the canonical prefix. See docs/deprecations.md.
-LAGGING_CONSUMER_PREFIX = NATIVE_LEGACY_PREFIX
+#: * **HA peers.** Skew between a pair is bounded to MINOR versions inside one
+#:   major — `versionsCompatible` refuses a major mismatch outright, before any
+#:   window applies, and docs/ha-operations.md defers to "the same skew rules that
+#:   govern runners and listeners against the API". Every 2.x node serves
+#:   `/api/v1`, so a 2.x peer cannot be handed a prefix it does not serve.
+#: * **Runner Jobs.** The worry was that "a runner already deployed has the matcher
+#:   it shipped with", which is true and is why `download.py` keeps BOTH storage
+#:   spellings — asserted by `test_runner_prefix_is_canonical`, not assumed. Every
+#:   2.x runner therefore resolves a canonical presigned URL.
+#:
+#: A 1.x peer or runner is a different MAJOR, which no skew guarantee here ever
+#: promised — on the 1.x line `/api/terrapod/v1` is the canonical prefix, not an
+#: alias, so that pairing was never within the window this condition was about.
+#:
+#: The half of the old reason that still holds, and why this stays ONE constant:
+#: the two sides must agree on one prefix, and a mismatch is QUIET — silent
+#: divergence between nodes, or a runner that cannot fetch its config. #2817 also
+#: makes a peer 404 loud, so the one window where this could still bite (a
+#: cross-major rolling upgrade, which is not a supported pairing) reports itself
+#: instead of looking like an unreachable peer.
+LAGGING_CONSUMER_PREFIX = NATIVE_PREFIX
 
 #: Kept as the name the HA modules read; same value, same reason.
 PEER_PREFIX = LAGGING_CONSUMER_PREFIX

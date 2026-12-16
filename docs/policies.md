@@ -493,7 +493,7 @@ the set name is retained for display).
     config:
       registry:
         platform_tools:
-          opa_version: "1.23.0"
+          opa_version: "1.23.2"
   ```
 
   One version for the whole deployment — there is no per-policy-set

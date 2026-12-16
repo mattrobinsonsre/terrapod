@@ -3,7 +3,7 @@
 Port of `tp_evaluate_policies` in docker/runner-entrypoint.sh.
 
 Flow:
-  1. GET /api/terrapod/v1/runs/{run_id}/policy-bundle — bounded retries.
+  1. GET /api/v1/runs/{run_id}/policy-bundle — bounded retries.
      Bundle-fetch failure after retries is FATAL (refuses to proceed
      is safer than silently skipping the gate).
   2. If the bundle has zero applicable policy sets, return — nothing
@@ -21,7 +21,7 @@ Flow:
        - Aggregate per-set outcome: `errored` if any policy errored,
          else `failed` if any policy denied, else `passed`.
   5. POST the aggregated results to
-     /api/terrapod/v1/runs/{run_id}/policy-results with bounded retries
+     /api/v1/runs/{run_id}/policy-results with bounded retries
      (the API enforces ON CONFLICT DO NOTHING on (run_id,
      policy_set_id) so retries are idempotent).
 """
@@ -170,7 +170,7 @@ def fetch_policy_bundle(
     if not cfg.has_api:
         return {"policy_sets": []}
 
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/policy-bundle"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/policy-bundle"
     headers = {"Authorization": f"Bearer {cfg.auth_token}"} if cfg.auth_token else {}
 
     own_client = client is None
@@ -505,7 +505,7 @@ def post_results(
     if not cfg.has_api:
         return False
 
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/policy-results"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/policy-results"
     headers = {"Authorization": f"Bearer {cfg.auth_token}"} if cfg.auth_token else {}
 
     own_client = client is None

@@ -32,6 +32,7 @@ import time
 
 import httpx
 
+from terrapod.api.prefixes import NATIVE_PREFIX
 from terrapod.auth.listener_pop import (
     NONCE_HEADER,
     SIGNATURE_HEADER,
@@ -641,7 +642,7 @@ class RunnerListener:
         await arequest_with_retry(
             self._http_client,
             "POST",
-            f"/api/terrapod/v1/listeners/listener-{self.identity.listener_id}/heartbeat",
+            f"{NATIVE_PREFIX}/listeners/listener-{self.identity.listener_id}/heartbeat",
             idempotent=True,  # idempotent presence upsert — safe to retry on timeout/5xx
             json={
                 "capacity": self._max_concurrent,
@@ -737,7 +738,7 @@ class RunnerListener:
            HTTP roundtrip + Redis subscribe) and guarantees no stale
            subscription survives indefinitely.
         """
-        url = f"{self.identity.api_url}/api/terrapod/v1/listeners/listener-{self.identity.listener_id}/events"
+        url = f"{self.identity.api_url}{NATIVE_PREFIX}/listeners/listener-{self.identity.listener_id}/events"
         logger.info("SSE connecting", url=url)
 
         async with self._sse_client.stream(
@@ -970,7 +971,7 @@ class RunnerListener:
             response = await arequest_with_retry(
                 self._http_client,
                 "GET",
-                f"/api/terrapod/v1/listeners/listener-{self.identity.listener_id}/runs/next",
+                f"{NATIVE_PREFIX}/listeners/listener-{self.identity.listener_id}/runs/next",
                 headers_factory=self._sign_headers,
             )
 
@@ -1289,7 +1290,7 @@ class RunnerListener:
             await arequest_with_retry(
                 self._http_client,
                 "POST",
-                f"/api/terrapod/v1/listeners/listener-{self.identity.listener_id}"
+                f"{NATIVE_PREFIX}/listeners/listener-{self.identity.listener_id}"
                 f"/runs/run-{run_id}/job-launched",
                 idempotent=True,  # idempotent upsert of the run's job_name — safe to retry
                 json={"job_name": job_name, "job_namespace": namespace},
@@ -1362,7 +1363,7 @@ class RunnerListener:
             await arequest_with_retry(
                 self._http_client,
                 "PATCH",
-                f"/api/terrapod/v1/listeners/listener-{self.identity.listener_id}/runs/run-{run_id}",
+                f"{NATIVE_PREFIX}/listeners/listener-{self.identity.listener_id}/runs/run-{run_id}",
                 idempotent=True,  # idempotent status set (errored) — safe to retry on timeout/5xx
                 json={"status": "errored", "error_message": error_message},
                 headers_factory=self._sign_headers,
@@ -1459,7 +1460,7 @@ class RunnerListener:
             await arequest_with_retry(
                 self._http_client,
                 "POST",
-                f"/api/terrapod/v1/listeners/listener-{self.identity.listener_id}"
+                f"{NATIVE_PREFIX}/listeners/listener-{self.identity.listener_id}"
                 f"/runs/run-{run_id}/job-status",
                 idempotent=True,  # idempotent status report — safe to retry on timeout/5xx
                 json=body,
@@ -1513,7 +1514,7 @@ class RunnerListener:
             await arequest_with_retry(
                 self._http_client,
                 "PUT",  # PUT is idempotent by spec — retries on all transient failures
-                f"/api/terrapod/v1/listeners/listener-{self.identity.listener_id}"
+                f"{NATIVE_PREFIX}/listeners/listener-{self.identity.listener_id}"
                 f"/runs/run-{run_id}/log-stream",
                 params={"phase": phase},
                 content=log_bytes,
@@ -1577,7 +1578,7 @@ class RunnerListener:
         response = await arequest_with_retry(
             self._http_client,
             "POST",
-            f"/api/terrapod/v1/listeners/listener-{self.identity.listener_id}"
+            f"{NATIVE_PREFIX}/listeners/listener-{self.identity.listener_id}"
             f"/runs/run-{run_id}/runner-token",
             idempotent=True,  # per-run token mint is safe/repeatable — retry on timeout/5xx
             json=body,

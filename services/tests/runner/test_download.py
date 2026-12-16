@@ -221,12 +221,34 @@ class TestRedirectRewrite:
         )
 
     def test_different_host_filesystem_path_rewritten(self) -> None:
+        """The DEPRECATED spelling, kept because an API can still mint it.
+
+        A 2.x API from before #2817 presigns on `/api/terrapod/v1/storage/`, and
+        a newer runner against an older API inside one major is a supported
+        pairing -- so this is backward compatibility with a real skew, not with
+        a hypothetical one.
+        """
         result = dl._maybe_rewrite_redirect(
             "https://terrapod.local/api/terrapod/v1/storage/abc?sig=xyz",
             "https://api.internal/x",
             "https://api.internal",
         )
         assert result == "https://api.internal/api/terrapod/v1/storage/abc?sig=xyz"
+
+    def test_the_canonical_spelling_is_rewritten_too(self) -> None:
+        """The spelling an API mints from #2817 onward -- now the dominant case.
+
+        `_is_filesystem_storage_path` was covered for both spellings, but the
+        END-TO-END rewrite was only ever driven with the alias. That was fine
+        while the alias was what we minted; it is the wrong half to leave
+        untested now that canonical is.
+        """
+        result = dl._maybe_rewrite_redirect(
+            "https://terrapod.local/api/v1/storage/abc?sig=xyz",
+            "https://api.internal/x",
+            "https://api.internal",
+        )
+        assert result == "https://api.internal/api/v1/storage/abc?sig=xyz"
 
     def test_empty_api_url_passes_through(self) -> None:
         loc = "https://terrapod.local/api/terrapod/v1/storage/abc"

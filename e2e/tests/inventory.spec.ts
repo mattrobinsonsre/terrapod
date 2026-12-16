@@ -13,7 +13,7 @@
  * test became TRUE for every workspace in the deployment. The gate is
  * `configure-enabled` now, and this is the test that catches it going wrong.
  *
- * The rest cover what the tab is now for. The inventory is seven structures,
+ * The rest cover what the tab is now for. The inventory is eight structures,
  * each its own addressable resource, so the premise is PER-ROW EDITING: one
  * host, one group, one membership, one nesting, one variable at a time. The
  * earlier read-only panel is gone, and so is its "declared by Terraform, so

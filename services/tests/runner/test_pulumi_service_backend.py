@@ -40,6 +40,10 @@ TOKEN = "runtok:run-1:3600:0:sig"
 #: Modernising this to `/api/v1` would send every lagging runner's backend calls
 #: to a path its server does not serve, which presents as a Pulumi run that
 #: cannot reach its state at all.
+CANON_PREFIX = "/api/v1"
+#: The deprecated alias, kept only as the thing the backend must NOT use. The
+#: file used to build every expectation from it, which is why it is named
+#: rather than inlined in the one negative assertion (#2817).
 ALIAS_PREFIX = "/api/terrapod/v1"
 
 
@@ -47,19 +51,28 @@ class TestTheBackendEnv:
     def test_it_points_the_cli_at_terrapods_pulumi_surface(self) -> None:
         env = pulumi_exec.service_backend_env(API, TOKEN)
         assert env == {
-            "PULUMI_BACKEND_URL": f"{API}{ALIAS_PREFIX}/pulumi",
+            "PULUMI_BACKEND_URL": f"{API}{CANON_PREFIX}/pulumi",
             "PULUMI_ACCESS_TOKEN": TOKEN,
         }
 
-    def test_the_deprecated_alias_is_the_prefix_on_purpose(self) -> None:
+    def test_the_canonical_prefix_is_the_one_used(self) -> None:
         """Pinned on its own so the reason survives a tidy-up.
 
-        `/api/v1` is canonical and this is not it. A runner lags the API by
-        design, so the alias is the only prefix both sides of #1528 serve.
+        This used to assert the DEPRECATED alias, on the stated grounds that "a
+        runner lags the API by design, so the alias is the only prefix both
+        sides of #1528 serve". That reason was about a runner spanning the
+        rename, and within 2.x it has expired: skew is bounded to minors inside
+        one major (`versionsCompatible` refuses a major mismatch outright), and
+        every 2.x API serves `/api/v1`. A 1.x API is a different major, which
+        this pairing never promised (#2817).
+
+        The half of the old reason that still holds is that a runner and the API
+        must agree on ONE prefix -- which is why this is a single constant
+        rather than a string per call site.
         """
         url = pulumi_exec.service_backend_env(API, TOKEN)["PULUMI_BACKEND_URL"]
-        assert url == f"{API}/api/terrapod/v1/pulumi"
-        assert "/api/v1/pulumi" not in url
+        assert url == f"{API}/api/v1/pulumi"
+        assert ALIAS_PREFIX not in url
 
     def test_the_plugin_override_goes_through_the_shim(self) -> None:
         """The prefix the two once had to agree on is now the shim's business.
@@ -75,17 +88,17 @@ class TestTheBackendEnv:
 
         proxy = pulumi_exec.CacheProxy(API, TOKEN, "pulumi")
         try:
-            assert proxy._upstream == f"{API}{ALIAS_PREFIX}/package-cache/pulumi"
+            assert proxy._upstream == f"{API}{CANON_PREFIX}/package-cache/pulumi"
         finally:
             proxy.stop()
 
     def test_a_trailing_slash_does_not_double_up(self) -> None:
         env = pulumi_exec.service_backend_env(f"{API}/", TOKEN)
-        assert env["PULUMI_BACKEND_URL"] == f"{API}{ALIAS_PREFIX}/pulumi"
+        assert env["PULUMI_BACKEND_URL"] == f"{API}{CANON_PREFIX}/pulumi"
 
     def test_no_api_means_no_backend_at_all(self) -> None:
         """A run with no API was never going to store state, and naming a
-        backend at `/api/terrapod/v1/pulumi` with no host in front of it would
+        backend at `/api/v1/pulumi` with no host in front of it would
         fail later and less legibly than leaving the CLI its default."""
         assert pulumi_exec.service_backend_env("", TOKEN) == {}
 
@@ -94,7 +107,7 @@ class TestTheBackendEnv:
         unauthenticated call to Terrapod is refused by Terrapod, which is a far
         better failure than a run silently checkpointing somewhere else."""
         env = pulumi_exec.service_backend_env(API, "")
-        assert env == {"PULUMI_BACKEND_URL": f"{API}{ALIAS_PREFIX}/pulumi"}
+        assert env == {"PULUMI_BACKEND_URL": f"{API}{CANON_PREFIX}/pulumi"}
         assert "PULUMI_ACCESS_TOKEN" not in env
 
     def test_the_two_env_helpers_agree_on_the_token(self) -> None:

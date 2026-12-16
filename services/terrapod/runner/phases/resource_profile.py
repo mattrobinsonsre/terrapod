@@ -97,7 +97,7 @@ def post_profile(
         failure_reason=failure_reason,
         phase=cfg.phase,
     )
-    url = f"{cfg.api_url}/api/terrapod/v1/runs/{cfg.run_id}/resource-profile"
+    url = f"{cfg.api_base}/runs/{cfg.run_id}/resource-profile"
     headers = {"Authorization": f"Bearer {cfg.auth_token}"} if cfg.auth_token else {}
 
     own_client = client is None

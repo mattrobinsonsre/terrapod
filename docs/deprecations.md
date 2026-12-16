@@ -51,12 +51,27 @@ headers (per the IETF Deprecation draft and [RFC 8594](https://www.rfc-editor.or
 | Header | Example | Meaning |
 |---|---|---|
 | `Deprecation` | `true` | This endpoint is deprecated. |
-| `Sunset` | `Wed, 30 Jun 2027 00:00:00 GMT` | The date on/after which it may stop working (removed in a MAJOR). |
+| `Sunset` | `Tue, 02 Feb 2027 00:00:00 GMT` | The date on/after which it may stop working (removed in a MAJOR). |
 | `Link` | `<https://…/docs/deprecations.md>; rel="deprecation"; type="text/html"` | Where to read what to use instead. |
 
 Automated clients should surface a `Deprecation: true` response as a warning in
 their logs and plan a migration before the `Sunset` date. Nothing breaks at the
 moment the header appears — it is advance notice.
+
+**All three deprecated prefixes emit the signal.** Until 2.0 only
+`/api/terrapod/v1` did: `/api/v2` and `/v1/providers` were listed in the table
+below with a floor, and this page told clients to act on headers that never
+arrived for them, so a `go-tfe` client on `/api/v2` had no notice at all (#2817).
+The middleware now derives its subject from the same map the tests read, so a
+fourth deprecated prefix is signalled by being added to it rather than by someone
+remembering to extend a list.
+
+Check it against a running deployment rather than taking this page's word for it:
+
+```sh
+curl -sI https://terrapod.example.com/api/v2/ | grep -iE 'deprecation|sunset'
+curl -sI https://terrapod.example.com/api/v1/ | grep -iE 'deprecation|sunset'  # none — canonical
+```
 
 ## Removed without a deprecation window (v1.9.0)
 
@@ -298,8 +313,8 @@ and run-task callback URLs are now generated on `/api/v1`.
 
 | Consumer | Action |
 |---|---|
-| Runner + listener images | Nothing **yet**. The shipped images still call the alias by design — they are expected to lag the API — so they move to `/api/v1` in a later 1.x minor, before the sunset. |
-| `go-terrapod`, `terraform-provider-terrapod`, `terrapod-mcp`, `terrapod-migrate` | **Done** — these address `/api/v1` and no longer carry an alias literal (#2497), so nothing is waiting on you. The one consequence to know about: because they address the canonical prefix with no fallback, **their minimum Terrapod is 1.7.0** — see [Component version skew](versioning-and-support.md#component-version-skew). `go-terrapod`'s version probe reports a target below it by name rather than letting every call 404. |
+| Runner + listener images | **Done in 2.0.** They used to call the alias by design, because they are expected to lag the API; skew is bounded to minors inside one major, so every 2.x runner and listener addresses `/api/v1`. `download.py` still accepts a presigned URL on either spelling, because it follows a URL it was handed and an older 2.x API mints the alias. |
+| `go-terrapod`, `terraform-provider-terrapod`, `terrapod-mcp`, `terrapod-migrate` | **Done** — these address `/api/v1` and no longer carry an alias literal (#2497), so nothing is waiting on you. The one consequence to know about: because they address the canonical prefix with no fallback, **their minimum Terrapod is 2.0.0** — see [Component version skew](versioning-and-support.md#component-version-skew). `go-terrapod`'s version probe reports a target below it by name rather than letting every call 404. |
 | Your own scripts / `curl` / dashboards | Change `/api/terrapod/v1` to `/api/v1` |
 | `values.yaml` | Nothing |
 

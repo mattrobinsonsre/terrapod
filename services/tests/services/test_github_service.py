@@ -1105,3 +1105,61 @@ class TestPullRequestAuthor:
         mock_request.return_value = self._pr(None)
 
         assert (await get_pull_request(_mock_conn(), "acme", "infra", 7)).author_user_id == ""
+
+
+class TestMergeIsPinnedToTheHead:
+    """#2805: the merge names the head the gate evaluated, so a later push is refused."""
+
+    @staticmethod
+    def _resp(status, body):
+        r = MagicMock()
+        r.status_code = status
+        r.json = MagicMock(return_value=body)
+        r.text = str(body)
+        return r
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("strategy", ["merge", "squash", "rebase"])
+    @patch("terrapod.services.github_service._api_call_token")
+    @patch("terrapod.services.github_service._github_request")
+    async def test_the_payload_carries_the_given_sha(self, req, token, strategy):
+        from terrapod.services.github_service import merge_pull_request
+
+        token.return_value = "t"
+        req.return_value = self._resp(200, {"merged": True, "sha": "m" * 40})
+
+        await merge_pull_request(_mock_conn(), "acme", "infra", 7, strategy, sha="a" * 40)
+
+        assert req.await_args.args[:2] == (
+            "PUT",
+            "https://api.github.com/repos/acme/infra/pulls/7/merge",
+        )
+        assert req.await_args.kwargs["json"] == {"merge_method": strategy, "sha": "a" * 40}
+
+    @pytest.mark.asyncio
+    @patch("terrapod.services.github_service._api_call_token")
+    @patch("terrapod.services.github_service._github_request")
+    async def test_an_empty_sha_is_not_sent(self, req, token):
+        from terrapod.services.github_service import merge_pull_request
+
+        token.return_value = "t"
+        req.return_value = self._resp(200, {"merged": True, "sha": "m" * 40})
+
+        await merge_pull_request(_mock_conn(), "acme", "infra", 7, "merge", sha="")
+
+        assert "sha" not in req.await_args.kwargs["json"]
+
+    @pytest.mark.asyncio
+    @patch("terrapod.services.github_service._api_call_token")
+    @patch("terrapod.services.github_service._github_request")
+    async def test_a_moved_head_reads_as_not_merged_with_the_reason(self, req, token):
+        from terrapod.services.github_service import merge_pull_request
+
+        token.return_value = "t"
+        msg = "Head branch was modified. Review and try the merge again."
+        req.return_value = self._resp(409, {"message": msg})
+
+        result = await merge_pull_request(_mock_conn(), "acme", "infra", 7, "merge", sha="a" * 40)
+
+        assert result.merged is False
+        assert result.error_reason == f"409: {msg}"

@@ -129,7 +129,8 @@ printf 'FROM alpine:3.20\nCOPY --from=gcr.io/go-containerregistry/crane:latest /
   && echo "  built tp-airgap-crane:local" \
   || echo "  could not build the crane client; the OCI row will report it"
 
-printf 'FROM python:3.12-slim\nRUN pip install --no-cache-dir --quiet ansible-core\n' \
+printf 'FROM %s\nRUN pip install --no-cache-dir --quiet ansible-core\n' \
+  "${AIRGAP_PY_IMAGE:-python:3.12-slim}" \
   | docker build -q -t tp-airgap-ansible:local - >/dev/null 2>&1 \
   && echo "  built tp-airgap-ansible:local" \
   || echo "  could not build the ansible client; the Galaxy row will report it"
@@ -206,7 +207,7 @@ surface_split "OCI registry" tp-airgap-crane:local "
   crane digest web:3000/airgap/app:v1 --insecure
 "
 
-surface "PyPI" python:3.12-slim "
+surface "PyPI" "${AIRGAP_PY_IMAGE:-python:3.12-slim}" "
   pip install --no-cache-dir --quiet --disable-pip-version-check \
     --index-url 'http://tp:$TOKEN@web:3000$PREFIX/pypi/simple/' \
     --trusted-host web six

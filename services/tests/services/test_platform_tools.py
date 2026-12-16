@@ -1,6 +1,6 @@
 """Platform-tool fetch + verification (#1208).
 
-These three tools were baked into the published images until this landed, so the
+These tools were baked into the published images until this landed, so the
 tests worth having are the ones that pin what replaced that guarantee: the right
 asset for a platform, the publisher's checksum actually checked, and a mismatch
 refusing to cache. A silently-wrong asset name or a verification step that

@@ -4,7 +4,7 @@
 > is in pre-release; it is **not** in the stable 1.11.x line, so
 > `configure_enabled` and everything on this page is refused by a 1.11.x API as
 > an unknown attribute. If you installed the stable line, nothing here applies
-> yet. See the [Status note in the README](../README.md#terrapod) for which line
+> yet. See the [Which version](../README.md#which-version) for which line
 > is which.
 
 Terrapod runs Ansible as a **configure operation**: a first-class thing a
@@ -372,8 +372,8 @@ Then press **Configure** on the run page, or turn on a trigger
 `configure_after_apply` for an apply). The run goes `queued` → `configuring` →
 `applied`, and its **Hosts** tab carries one row per host.
 
-→ Each step in full: [the seven
-structures](ansible-inventory.md#the-seven-structures) and [managing them as
+→ Each step in full: [the eight
+structures](ansible-inventory.md#the-eight-structures) and [managing them as
 code](ansible-inventory.md#managing-it-as-code); [turning a configure
 on](ansible-configure.md#turning-it-on) and [what `default-limit`
 means](ansible-configure.md#default-limit-is-the-blast-radius-and-empty-means-everything);

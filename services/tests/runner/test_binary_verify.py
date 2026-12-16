@@ -115,7 +115,7 @@ def test_checksum_level_skips_signature(monkeypatch, artifact):
 def test_url_source_follows_binary_source():
     cfg = _cfg()
     cache_sums, cache_sig = bv._cache_sums_urls(cfg, "terraform", "1.9.8")
-    assert cache_sums.startswith("https://tp.example/api/terrapod/v1/binary-cache/")
+    assert cache_sums.startswith("https://tp.example/api/v1/binary-cache/")
     up_sums, up_sig = bv._upstream_sums_urls("terraform", "1.9.8")
     assert up_sums.startswith("https://releases.hashicorp.com/")
     assert bv._upstream_sums_urls("tofu", "1.12.3")[1].endswith(".gpgsig")

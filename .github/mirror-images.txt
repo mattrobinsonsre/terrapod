@@ -18,6 +18,33 @@
 #
 # Adding an image here is not enough on its own — wire the override at the call
 # site too, or the mirror copy sits unused.
+#
+# AND A NEW ENTRY CANNOT BE CONSUMED BY THE PULL REQUEST THAT ADDS IT. The push
+# steps below are gated `github.event_name != 'pull_request'`, so on a PR this
+# workflow only VALIDATES that the source tag exists upstream — it publishes
+# nothing. The mirror copy appears on the next scheduled run, or on a
+# `workflow_dispatch` against the branch, which is the way to unblock a PR that
+# needs its new base immediately. Nothing warns about the ordering: the mirror
+# check goes GREEN on the PR while the image is absent, and the failure surfaces
+# as `<dst>: not found` from the image build instead (#2790).
+#
+# AND A TAG THAT CREATES A NEW PACKAGE IS NOT ANONYMOUSLY PULLABLE STRAIGHT AWAY.
+# Adding a tag to a package that already exists (python:3.12-slim -> mirror/python)
+# is pullable the moment the sync finishes. A tag that creates a NEW package
+# (alpine:3.21 -> mirror/alpine, debian:trixie-slim -> mirror/debian) has a window
+# where CI fails with "failed to fetch anonymous token ... 403 Forbidden" while the
+# package already reports visibility: public. Measured 2026-12-14: ~15 minutes.
+#
+# `docker manifest inspect` CANNOT see this, because a local daemon is logged in to
+# GHCR -- it answers for an AUTHENTICATED pull and CI needs an anonymous one. The
+# check that discriminates requests the anonymous token from ghcr.io/token with the
+# repository:<owner>/mirror/<pkg>:pull scope and then GETs the manifest with it.
+# Run it against a package known to work as a control: a malformed scope also
+# returns 403, and reads as a private package.
+#
+# A new package ALSO needs adding to cleanup.yml's matrix, or its versions
+# accumulate with nothing to remove them. check_ghcr_cleanup.py enforces that, and
+# is what caught it here rather than anyone remembering.
 
 # The Ansible execution-environment matrix (#2154) builds each ansible-core line
 # on the newest python that line declares, which spans 3.10 to 3.15. Mirrored for
@@ -30,15 +57,28 @@ python:3.12-slim
 python:3.13-slim
 python:3.14-slim
 python:3.15-slim
-node:26-alpine
+node:26-trixie-slim
 node:24-alpine
 postgres:16-alpine
 redis:7-alpine
 registry:2
-alpine/helm:3.17.2
+alpine/helm:4.3.1
 semgrep/semgrep:1.117
 localstack/localstack:4
 moby/buildkit:buildx-stable-1
+
+# A throwaway `sh` for file operations inside `scripts/git-source-gate.sh`, which
+# runs on every pull request. Mirrored because the gate that catches an unmirrored
+# reference read workflow files only until #2802, so these three pulls sat
+# unchecked -- the exact rate-limit exposure #1186 exists to prevent, in a place
+# the gate could not see.
+alpine:3.21
+
+# The base of the ssh and git target fixtures, which #2801 moved off Alpine. Both
+# gates that build them run on every pull request, so this was two bare Docker Hub
+# pulls per run until #2802 -- introduced by that migration and invisible to the
+# mirror gate, whose scope did not reach Dockerfiles.
+debian:trixie-slim
 
 # Not on Docker Hub — the source registry is part of the reference. The five
 # E2E shards each pull this, and at 0.91GB compressed that is the largest single

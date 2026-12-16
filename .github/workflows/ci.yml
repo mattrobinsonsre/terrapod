@@ -80,7 +80,7 @@ env:
   # Refreshed by .github/workflows/mirror-images.yml from .github/mirror-images.txt.
   MIRROR: ghcr.io/mattrobinsonsre/mirror
   PYTHON_BASE_IMAGE: ghcr.io/mattrobinsonsre/mirror/python:3.14-slim
-  NODE_BASE_IMAGE: ghcr.io/mattrobinsonsre/mirror/node:26-alpine
+  NODE_BASE_IMAGE: ghcr.io/mattrobinsonsre/mirror/node:26-trixie-slim
   NODE_IMAGE: ghcr.io/mattrobinsonsre/mirror/node:24-alpine
   POSTGRES_IMAGE: ghcr.io/mattrobinsonsre/mirror/postgres:16-alpine
   REDIS_IMAGE: ghcr.io/mattrobinsonsre/mirror/redis:7-alpine
@@ -95,7 +95,16 @@ env:
   # thing to watch when bumping either.
   PLAYWRIGHT_IMAGE: ghcr.io/mattrobinsonsre/mirror/mcr.microsoft.com-playwright:v1.58.2-noble
   LOCALSTACK_IMAGE: ghcr.io/mattrobinsonsre/mirror/localstack-localstack:4
-  HELM_IMAGE: ghcr.io/mattrobinsonsre/mirror/alpine-helm:3.17.2
+  HELM_IMAGE: ghcr.io/mattrobinsonsre/mirror/alpine-helm:4.3.1
+  # Read by scripts/git-source-gate.sh (a throwaway `sh` for file ops) and by
+  # scripts/airgap-gate.sh (the client image for its PyPI and Galaxy surfaces).
+  # Both sat on bare Docker Hub references until #2802, because the gate that
+  # catches one read workflow files only. AIRGAP_PY_IMAGE is separate from
+  # PY_IMAGE on purpose: that one is 3.14-slim and the air-gap client pins 3.12.
+  ALPINE_IMAGE: ghcr.io/mattrobinsonsre/mirror/alpine:3.21
+  # Passed as --build-arg BASE_IMAGE by the ssh and git target gates.
+  DEBIAN_BASE_IMAGE: ghcr.io/mattrobinsonsre/mirror/debian:trixie-slim
+  AIRGAP_PY_IMAGE: ghcr.io/mattrobinsonsre/mirror/python:3.12-slim
   PY_IMAGE: ghcr.io/mattrobinsonsre/mirror/python:3.14-slim
   SEMGREP_IMAGE: ghcr.io/mattrobinsonsre/mirror/semgrep-semgrep:1.117
   BUILDKIT_IMAGE: ghcr.io/mattrobinsonsre/mirror/moby-buildkit:buildx-stable-1
@@ -478,6 +487,14 @@ jobs:
       - name: (docs-audit) Every Go module declares the same toolchain
         run: python3 scripts/docs-audit/check_go_directives.py
 
+      # The SDK's MinimumAPIVersion gates three consumers and `terrapod-migrate`
+      # REFUSES on it rather than warning, so a floor that drifts from the page
+      # stating it is acted on by an operator who read the page. It drifted once:
+      # the constant and the docs both said 1.7.0, agreeing with each other and
+      # with nothing else, while no 1.x release serves `/api/v1` at all (#2819).
+      - name: (docs-audit) The SDK floor and the documented floor agree
+        run: python3 scripts/docs-audit/check_sdk_floor.py
+
       # The largest defect class measured over a six-week window -- 24 of 230 fix
       # items -- was a gate that could not fail, or measured something other than
       # its name claimed, and every instance was a set growing while the gate's
@@ -613,6 +630,15 @@ jobs:
       # (#2361).
       - name: (docs-audit) mirrored images are pulled from the mirror
         run: python3 scripts/docs-audit/check_mirror_consumption.py
+
+      # The five shipped images were four Debian and one Alpine, so a single
+      # advisory split into "affects four of the five" and a reader had to know
+      # which was which. #2790 consolidated them; this is what stops a sixth
+      # image, or a changed base, reintroducing the split silently. It reads the
+      # package-manager and user idiom as a proxy for the distro, because a
+      # docs-audit job has no docker to read /etc/os-release with.
+      - name: (docs-audit) the shipped images are one Linux distro family
+        run: python3 scripts/docs-audit/check_image_distro.py
 
       # The run task webhook body is something we SEND, so no route,
       # attribute or response snapshot describes it, and the doc example is
@@ -1656,13 +1682,13 @@ jobs:
       - name: (helm-lint) Helm lint (default values)
         run: |
           docker run --rm -v "$PWD:/chart" -w /chart \
-            "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+            "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             lint helm/terrapod --values helm/terrapod/values.yaml
 
       - name: (helm-lint) Helm lint (local dev values)
         run: |
           docker run --rm -v "$PWD:/chart" -w /chart \
-            "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+            "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             lint helm/terrapod --values helm/terrapod/values.yaml --values helm/terrapod/values-local.yaml
 
       - run: scripts/helm-config-contract.sh
@@ -2144,7 +2170,7 @@ jobs:
                     paths: ["secret/apps"]
                     revoke_leases: true
           EOF
-          docker run --rm -v "$PWD:/chart" -v /tmp:/tmp -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          docker run --rm -v "$PWD:/chart" -v /tmp:/tmp -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
             --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
             --set redis.url=redis://redis:6379 \
@@ -2216,7 +2242,7 @@ jobs:
                     auth: { method: kubernetes, mount: kubernetes, role: terrapod }
           EOF
           render() {
-            docker run --rm -v "$PWD:/chart" -v /tmp:/tmp -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+            docker run --rm -v "$PWD:/chart" -v /tmp:/tmp -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
               template terrapod helm/terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379 "$@"
@@ -2331,7 +2357,7 @@ jobs:
                     - name: silent-idp
                       metadata_url: https://quiet-idp.example.com/metadata
           EOF
-          docker run --rm -v "$PWD:/chart" -v /tmp:/tmp -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          docker run --rm -v "$PWD:/chart" -v /tmp:/tmp -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
             --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
             --set redis.url=redis://redis:6379 \
@@ -2388,7 +2414,7 @@ jobs:
           # wins — the failure is invisible until someone notices retention
           # didn't do what they configured. Grep the RENDERED output, not the
           # template text, which is what catches a missing render line.
-          docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
             --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
             --set redis.url=redis://redis:6379 > /tmp/rendered.yaml
@@ -2435,7 +2461,7 @@ jobs:
           # It renders on its own, not under notifications: run-task callbacks
           # use it too, so an operator who nulls out notifications must keep a
           # tightened guard rather than silently fall back to the default.
-          docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
             --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
             --set redis.url=redis://redis:6379 \
@@ -2456,7 +2482,7 @@ jobs:
           # it, so the SAME release name in two namespaces must still render
           # distinct names, or one install silently breaks the other (#1181).
           render() {
-            docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+            docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
               template terrapod helm/terrapod --namespace "$1" \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379 \
@@ -2533,7 +2559,7 @@ jobs:
             sseRetryInterval: 1000000
           YAML
           out=$(docker run --rm -v "$PWD:/chart" -v /tmp/big-values.yaml:/tmp/big-values.yaml -w /chart \
-            "${HELM_IMAGE:-alpine/helm:3.17.2}" template terrapod helm/terrapod \
+            "${HELM_IMAGE:-alpine/helm:4.3.1}" template terrapod helm/terrapod \
               --namespace terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379 \
@@ -2547,7 +2573,7 @@ jobs:
 
       - name: (helm-smoke) Stock install renders a working stack (web + Ingress + bootstrap)
         run: |
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --namespace terrapod \
               --set ingress.enabled=true \
@@ -2600,7 +2626,7 @@ jobs:
 
       - name: (helm-smoke) Bootstrap seeds several agent pools without exposing a token (#1411)
         run: |
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --namespace terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
@@ -2630,7 +2656,7 @@ jobs:
           # OCI registry originally shipped a flag NOTHING read, so `enabled: false`
           # stopped two scheduled tasks while /v2/ went on serving push, pull and
           # mirror. A missing render line reinstates exactly that.
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --namespace terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
@@ -2649,7 +2675,7 @@ jobs:
                      registry.provider_cache.enabled \
                      registry.package_cache.enabled \
                      registry.package_cache.pypi.enabled; do
-            if docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+            if docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
                  template terrapod helm/terrapod \
                    --namespace terrapod \
                    --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
@@ -2662,7 +2688,7 @@ jobs:
           # And the two flags that legitimately survive must still be settable, or
           # this check could be satisfied by refusing everything.
           for key in registry.oci.gc.enabled registry.module_interface.enabled; do
-            docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+            docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
               template terrapod helm/terrapod \
                 --namespace terrapod \
                 --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
@@ -2675,7 +2701,7 @@ jobs:
 
       - name: (helm-smoke) OCI garbage collection renders into config.yaml (#1419)
         run: |
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --namespace terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
@@ -2693,7 +2719,7 @@ jobs:
 
       - name: (helm-smoke) The cached-image staleness threshold is operator-settable (#1425)
         run: |
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --namespace terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
@@ -2703,7 +2729,7 @@ jobs:
           # 0 means "never re-check", and Helm's `with` treats 0 as empty — so a
           # template using it drops the key and the code default wins, turning
           # "never expire" into "expire daily". Asserted because it is silent.
-          zero=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          zero=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --namespace terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
@@ -2725,7 +2751,7 @@ jobs:
           # presence of the key: a render line that dropped the value would still
           # satisfy a key-only grep while the default won.
           render() {
-            docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+            docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
               template terrapod helm/terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379 "$@"
@@ -2785,7 +2811,7 @@ jobs:
           # and the general settings are left intact beside it. An override that
           # REPLACED them would satisfy a one-sided check while silently dropping
           # the operator's general selector for configure Jobs.
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
             --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
             --set redis.url=redis://redis:6379 \
@@ -2820,7 +2846,7 @@ jobs:
           esac
           # Absent (the default) must render nothing at all, so an existing
           # deployment's runners.yaml is byte-identical.
-          plain=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          plain=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
             --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
             --set redis.url=redis://redis:6379)
@@ -2832,7 +2858,7 @@ jobs:
 
       - name: (helm-smoke) Local dev values render
         run: |
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --values helm/terrapod/values.yaml \
               --values helm/terrapod/values-local.yaml)
@@ -2849,7 +2875,7 @@ jobs:
           # BOTH directions, because either half alone restores the breakage.
           echo "$out" | grep -q "name: storage-rewrite" \
             && { echo "FAIL: the dev profile renders the storage-rewrite init container; it cannot work under next dev (#2639)"; exit 1; }
-          prod=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          prod=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod --values helm/terrapod/values.yaml)
           echo "$prod" | grep -q "name: storage-rewrite" \
             || { echo "FAIL: the production profile does NOT render the storage-rewrite init container; the rewrite would point at a reserved .invalid host (#2639)"; exit 1; }
@@ -3057,7 +3083,7 @@ jobs:
 
       - name: (helm-smoke) Declining the node read is supported (#1128)
         run: |
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --values helm/terrapod/values.yaml \
               --values helm/terrapod/values-local.yaml \
@@ -3070,7 +3096,7 @@ jobs:
 
       - name: (helm-smoke) Per-class object-store policy renders, and a typo is refused (#1151)
         run: |
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --values helm/terrapod/values.yaml \
               --set api.config.ha.blobs.classes.state=copy \
@@ -3087,7 +3113,7 @@ jobs:
           # operator believes they configured, silently on the default. The
           # schema refuses it here; HABlobsConfig refuses it again at startup for
           # the paths the chart never sees.
-          if docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          if docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
                template terrapod helm/terrapod \
                  --values helm/terrapod/values.yaml \
                  --set api.config.ha.blobs.classes.stat=copy >/dev/null 2>&1; then
@@ -3100,7 +3126,7 @@ jobs:
           set -euo pipefail
           L=api.config.storage.locations
           render() {
-            docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+            docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
               template terrapod helm/terrapod --values helm/terrapod/values.yaml "$@"
           }
           out=$(render --set "$L.eu-west.backend=s3" --set "$L.eu-west.s3.bucket=eu-bucket") \
@@ -3114,24 +3140,31 @@ jobs:
           grep -q "config.yaml:" <<<"$empty" || { echo "FAIL: the no-locations render has no API config (#2547)"; exit 1; }
           if grep -q "locations:" <<<"$empty"; then echo "FAIL: no locations must render no locations key (#2547)"; exit 1; fi
           # Each refusal must be the schema's, for the stated reason (`set|expected error text`).
+          # The expected substrings are Helm 4's wording (#2824). Each matches the
+          # REASON and never the path, because Helm 4 reports a nondeterministic,
+          # unrelated path for a `propertyNames` violation reached through `not`:
+          # three runs on the same input gave '/ingress/hostname/resources/...',
+          # '/webhookIngress/tls/3/size' and '/backup/enabled/keep/size'. The
+          # reason itself ("invalid propertyName 'default'") is stable, so the
+          # assertion stays specific by matching that.
           while IFS='|' read -r bad want; do
             if err=$(render --set "$bad" 2>&1 >/dev/null); then
               echo "FAIL: values.schema.json must refuse $bad (#2547)"; exit 1
             fi
             grep -qF "$want" <<<"$err" || { echo "FAIL: $bad was refused for another reason: $err (#2547)"; exit 1; }
           done <<EOF
-          $L.default.backend=s3,$L.default.s3.bucket=b|Property name of "default" does not match
-          $L.Bad_Name.backend=s3,$L.Bad_Name.s3.bucket=b|Property name of "Bad_Name" does not match
-          $L.local.backend=filesystem|locations.local.backend must be one of the following
-          $L.eu-west.backend=s3|locations.eu-west: s3 is required
-          $L.eu-west.backend=s3,$L.eu-west.s3.region=x|locations.eu-west.s3: bucket is required
-          $L.eu-west.backend=azure,$L.eu-west.azure.account_name=a,$L.eu-west.azure.container_name=c,$L.eu-west.s3.bucket=b|locations.eu-west: Must not validate the schema (not)
+          $L.default.backend=s3,$L.default.s3.bucket=b|invalid propertyName 'default'
+          $L.Bad_Name.backend=s3,$L.Bad_Name.s3.bucket=b|invalid propertyName 'Bad_Name'
+          $L.local.backend=filesystem|value must be one of 's3', 'azure', 'gcs'
+          $L.eu-west.backend=s3|missing property 's3'
+          $L.eu-west.backend=s3,$L.eu-west.s3.region=x|missing property 'bucket'
+          $L.eu-west.backend=azure,$L.eu-west.azure.account_name=a,$L.eu-west.azure.container_name=c,$L.eu-west.s3.bucket=b|'not' failed
           EOF
           echo "storage locations render OK, bad ones refused for the right reason"
 
       - name: (helm-smoke) Eval values render (embedded Postgres/Redis)
         run: |
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --values helm/terrapod/values-eval.yaml)
           echo "$out" | grep -q "component: postgresql" || { echo "FAIL: values-eval did not render embedded Postgres"; exit 1; }
@@ -3148,7 +3181,7 @@ jobs:
 
       - name: (helm-smoke) Forward proxy + custom CA bundle render (#592)
         run: |
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379 \
@@ -3181,7 +3214,7 @@ jobs:
           for f in helm/terrapod/dashboards/*.json; do
             jq -e . "$f" > /dev/null || { echo "FAIL: invalid dashboard JSON: $f"; exit 1; }
           done
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379 \
@@ -3193,7 +3226,7 @@ jobs:
           echo "$out" | grep -q "grafana_dashboard:" || { echo "FAIL: Grafana dashboard sidecar label missing"; exit 1; }
           echo "$out" | grep -q "terrapod-overview.json:" || { echo "FAIL: dashboard ConfigMap key missing"; exit 1; }
           # Off by default: a stock render emits neither.
-          stock=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          stock=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379)
@@ -3202,7 +3235,7 @@ jobs:
 
       - name: (helm-smoke) Backup + DR-drill CronJobs render and are off by default (#545)
         run: |
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379 \
@@ -3216,7 +3249,7 @@ jobs:
           # config.yaml carries the backup settings (config-channel contract).
           echo "$out" | grep -q "retention_keep:" || { echo "FAIL: backup config not rendered into config.yaml"; exit 1; }
           # Off by default.
-          stock=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          stock=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379)
@@ -3225,7 +3258,7 @@ jobs:
 
       - name: (helm-smoke) Preflight identity-doctor Jobs render and are off by default (#571)
         run: |
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379 \
@@ -3236,7 +3269,7 @@ jobs:
           echo "$out" | grep -q "preflight-runner" || { echo "FAIL: runner-SA preflight Job missing (s3 backend)"; exit 1; }
           echo "$out" | grep -q 'helm.sh/hook' || { echo "FAIL: preflight not a Helm hook"; exit 1; }
           # Off by default.
-          stock=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          stock=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379)
@@ -3245,7 +3278,7 @@ jobs:
 
       - name: (helm-smoke) Encryption-at-rest config + secret wiring (#553)
         run: |
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379 \
@@ -3257,7 +3290,7 @@ jobs:
           # Secret values never rendered into a ConfigMap.
           echo "$out" | awk '/kind: ConfigMap/,/^---/' | grep -q "static_key\|vault_token" && { echo "FAIL: secret key leaked into ConfigMap"; exit 1; }
           # Off by default — no encryption block enabled.
-          stock=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          stock=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379)
@@ -3266,7 +3299,7 @@ jobs:
 
       - name: (helm-smoke) Control-plane PriorityClasses render and are off by default (#751)
         run: |
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379 \
@@ -3280,7 +3313,7 @@ jobs:
           # runner config carries the runner class (config-channel contract).
           echo "$out" | grep -q 'priority_class_name: "terrapod-runner"' || { echo "FAIL: runner priority_class_name not rendered"; exit 1; }
           # Off by default — no PriorityClass object, no priorityClassName default.
-          stock=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          stock=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
               --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
               --set redis.url=redis://redis:6379)
@@ -3300,7 +3333,7 @@ jobs:
           #
           # `# Source: <template>` is the signal for "did this template render at
           # all": helm drops an empty manifest entirely, marker and all.
-          H() { docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          H() { docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
                   template terrapod helm/terrapod \
                   --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
                   --set redis.url=redis://redis:6379 "$@"; }
@@ -3311,7 +3344,7 @@ jobs:
           #    runner Job as TP_API_URL — and a bare Service name resolves only
           #    from the release namespace, i.e. only while the isolation is off.
           for f in values.yaml values-local.yaml values-eval.yaml; do
-            su=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+            su=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
                    template terrapod helm/terrapod -f "helm/terrapod/$f" \
                  | grep 'server_url:' | head -1)
             case "$f:$su" in
@@ -3323,7 +3356,7 @@ jobs:
                  exit 1 ;;
             esac
           done
-          local_runner=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          local_runner=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
                            template terrapod helm/terrapod -f helm/terrapod/values-local.yaml \
                            --show-only templates/configmap-runner.yaml)
           echo "$local_runner" | grep -q 'name: TERRAPOD_ALLOW_INSECURE_TRANSPORT' || {
@@ -3392,7 +3425,7 @@ jobs:
           # --set with a recognisable value, then assert it appears in no object
           # whose kind is not Secret. Grepping for "secretKeyRef" would only show
           # that SOME path uses one; this shows no path does not.
-          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          out=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
             --set postgresql.url='postgresql+asyncpg://u:TPDBSECRET@db:5432/terrapod' \
             --set redis.url=redis://redis:6379 \
@@ -3437,7 +3470,7 @@ jobs:
 
           # An operator's own Secret must still win, and the chart must then
           # render no Secret of its own for that credential.
-          own=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          own=$(docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
             template terrapod helm/terrapod \
             --set postgresql.existingSecret=my-db --set postgresql.existingSecretKey=dsn \
             --set redis.url=redis://redis:6379 \
@@ -3458,7 +3491,7 @@ jobs:
           # with no expiry and no use limit — a permanent, unlimited credential
           # for joining a listener to the pool, and a listener in the pool
           # receives every variable the runs it claims resolve.
-          B() { docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:3.17.2}" \
+          B() { docker run --rm -v "$PWD:/chart" -w /chart "${HELM_IMAGE:-alpine/helm:4.3.1}" \
                   template terrapod helm/terrapod \
                   --set postgresql.url=postgresql+asyncpg://t:t@db:5432/terrapod \
                   --set redis.url=redis://redis:6379 \
@@ -3929,8 +3962,28 @@ jobs:
           ctx=k3d-terrapod-cli
           kubectl --context "$ctx" -n terrapod-cli wait --for=condition=available \
             deploy/terrapod-web deploy/terrapod-api --timeout=180s
-          kubectl --context "$ctx" -n terrapod-cli port-forward svc/terrapod-web 18080:3000 \
-            >/tmp/tls/pf.log 2>&1 &
+          # SUPERVISED, not fire-and-forget. This port-forward is the upstream
+          # nginx proxies to for the whole job, and a single invocation is not
+          # durable: on both runs of #2799's fix it served exactly one connection
+          # -- the readiness probe below -- and then exited with `error: lost
+          # connection to pod`, so every later request got a 502 from a stack that
+          # was provably healthy (`terrapod-web 1/1 Running 0` restarts). A 502
+          # from a healthy stack is the worst shape to debug, because every
+          # component is fine and the thing joining them is gone.
+          #
+          # The loop restarts it for as long as the job needs it. `|| true` so a
+          # non-zero exit does not end the supervisor under `bash -e`, and the
+          # restart is logged so pf.log says how many times rather than looking
+          # like one quiet session.
+          pf_supervise() {
+            while :; do
+              kubectl --context "$ctx" -n terrapod-cli \
+                port-forward svc/terrapod-web 18080:3000 >>/tmp/tls/pf.log 2>&1 || true
+              echo "--- port-forward exited; restarting" >>/tmp/tls/pf.log
+              sleep 1
+            done
+          }
+          pf_supervise &
           for i in $(seq 1 30); do
             curl -fsS -o /dev/null "http://127.0.0.1:18080/login" && break || sleep 2
           done
@@ -3997,8 +4050,32 @@ jobs:
           # Best effort: if there is no unit to stop, the assertion below is
           # what enforces the property, so this must not fail the step.
           sudo systemctl disable --now nginx || echo "note: no systemd nginx unit to stop"
+          # A stray master the unit does not own survives `disable --now`, and the
+          # stop above is best-effort, so a FAILED stop is swallowed by its own
+          # `|| echo`. Targeted by exact name, and safe here because this step is
+          # about to start its own nginx: any other one is in the way by
+          # definition (#2799).
+          sudo pkill -x nginx 2>/dev/null \
+            && echo "note: killed a stray nginx the systemd unit did not own" || true
+          # ASSERT 443 IS FREE BEFORE BINDING IT, and name the holder when it is
+          # not. #2799 was five identical `bind() ... Address already in use`
+          # lines and nothing about the listener, so each occurrence cost a
+          # diagnosis from scratch -- and the one piece of evidence that looked
+          # like it ruled out the packaged nginx turned out to be an echoed script
+          # line that never ran. This moves the failure to the point of truth.
+          if sudo ss -lntp 2>/dev/null | grep -qE ':443[[:space:]]'; then
+            echo "FAIL: something already holds 443 before nginx starts:"
+            sudo ss -lntp | grep -E ':(80|443)[[:space:]]' || true
+            exit 1
+          fi
           sudo nginx -t -c /tmp/tls/nginx.conf
-          sudo nginx -c /tmp/tls/nginx.conf
+          # The same diagnostic on the bind itself, for a failure with another
+          # cause -- `(nothing)` is then itself the finding, because it says the
+          # bind failed for a reason that is not a competing listener.
+          sudo nginx -c /tmp/tls/nginx.conf || {
+            echo "--- nginx could not start; who holds 80/443 ---"
+            sudo ss -lntp | grep -E ':(80|443)[[:space:]]' || echo "(nothing)"
+            exit 1; }
           for i in $(seq 1 30); do
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://$host/login" || true)
             [ "$code" = "200" ] && break || sleep 2
@@ -5909,8 +5986,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # Pinned to the SAME version the chart gates validate with (HELM_IMAGE at
+      # the top of this file). Unpinned, this installed whatever the action's
+      # default resolved to -- and this is the job that runs `helm package` and
+      # `helm push`, so the chart reaching operators was packaged by a version
+      # nothing had tested the chart against (#2824).
       - name: Install Helm
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
+        with:
+          version: v4.3.1
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4

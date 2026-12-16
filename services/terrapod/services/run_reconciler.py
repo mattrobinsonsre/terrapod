@@ -1000,8 +1000,8 @@ async def _check_stale(db: AsyncSession, run: Run) -> None:
     # they're actively reporting status. Background-priority + plan-only +
     # auto-scheduled = an upper bound that says "if drift hasn't decided in
     # 30 min, we want the slot back". Without it, a single workspace with
-    # a multi-hour github-provider refresh (terrapod-config: ~30 rate-limited
-    # API reads) blocks drift on that workspace indefinitely and the operator
+    # a multi-hour github-provider refresh (a GitHub organisation's worth of
+    # rate-limited API reads) blocks drift on it indefinitely and the operator
     # never sees a clear "this drift run timed out" signal. Set to 0 to
     # disable. Checked BEFORE the generic stale/launch timeouts so a
     # drift run that's stale AND over-cap is reported as "drift cap exceeded"

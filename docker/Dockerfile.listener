@@ -99,6 +99,11 @@ RUN rm -rf /usr/local/lib/python3.14/site-packages/pip \
 COPY services/terrapod/config.py ./terrapod/config.py
 COPY services/terrapod/logging_config.py ./terrapod/logging_config.py
 COPY services/terrapod/http_retry.py ./terrapod/http_retry.py
+# The canonical API prefix, so the listener has ONE producer for it rather
+# than inlining the string at every call site (#2817). Stdlib-only, so it adds
+# nothing to this image but the file.
+COPY services/terrapod/api/__init__.py ./terrapod/api/__init__.py
+COPY services/terrapod/api/prefixes.py ./terrapod/api/prefixes.py
 # The listener signs every request with its private key, so it needs the shared
 # signing helper. Only the SIGNING half runs here: verify_request's replay check
 # imports terrapod.redis.client, which this image deliberately does not ship, and

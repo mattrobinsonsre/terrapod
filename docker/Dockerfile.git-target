@@ -22,9 +22,18 @@
 # test can capture it the way `git_auth` captures a real host's;
 # `authorized_keys` is mounted, never committed, because a private key in a
 # public repository is a secret-scanner finding whatever its intended lifetime.
-FROM alpine:3.25
+# Overridable so CI can pull it from our GHCR mirror instead of Docker Hub, whose
+# anonymous pull limit is shared across runners (#1186). The default is the
+# upstream reference, so a local build needs no mirror access -- the same
+# consumption-is-opt-in form the five shipped images use. Both gates that build
+# this run on every pull request, so without the override they were two bare
+# Docker Hub pulls per run (#2802).
+ARG BASE_IMAGE=debian:trixie-slim
+FROM ${BASE_IMAGE}
 
-RUN apk add --no-cache openssh-server git \
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssh-server git \
+ && rm -rf /var/lib/apt/lists/* \
  && ssh-keygen -A
 
 # The login user. `git` rather than a name of our own, because that is the user
@@ -34,7 +43,7 @@ RUN apk add --no-cache openssh-server git \
 #
 # Deliberately NOT uid 1000: the EE runs as 1000, and a fixture that happens to
 # share the caller's uid can mask a permissions defect.
-RUN adduser -D -u 2001 -s /usr/bin/git-shell git \
+RUN useradd -u 2001 -m -s /usr/bin/git-shell git \
  && mkdir -p /home/git/.ssh \
  && chown -R git:git /home/git \
  && sed -i 's/^git:!/git:*/' /etc/shadow

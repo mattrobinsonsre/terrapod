@@ -50,6 +50,43 @@ _BIG_OFFER_CACHE: dict[str, str] = {}
 _RETRIES = 4
 _BACKOFF = 3.0  # seconds, doubled per attempt: 3, 6, 12
 
+#: Ceiling on a wait the SERVER asked for, so a hostile or mistaken header
+#: cannot park the shard. Azure's retail-prices endpoint asks for 60s; anything
+#: far beyond that is likelier a bug at the other end than a real instruction.
+_MAX_SERVER_WAIT = 120.0
+
+#: NOT paced proactively, deliberately. Azure advertises a budget alongside the
+#: wait (`x-ms-ratelimit-remaining-retailprices-requests`), so pausing before
+#: spending the last request looks like the better mitigation — but the value
+#: does not move: measured at a constant 9 across 14 consecutive live requests,
+#: so a pacer keyed on it can never fire. It would read as protection and do
+#: nothing, which is worse than its absence (#2808).
+
+
+def _server_retry_after(headers) -> float | None:
+    """How long the server asked us to wait, if it said.
+
+    Matches the standard `Retry-After` and ALSO any header whose name ends with
+    `retry-after`, because the one that matters here is vendor-prefixed:
+    Azure sends `x-ms-ratelimit-retailprices-retry-after`. A reader that knew
+    only the standard spelling would find nothing on the very endpoint this
+    exists for, and would pass review looking correct.
+    """
+    for name, value in headers.items():
+        if name.lower().endswith("retry-after"):
+            try:
+                # Clamped at BOTH ends. The upper bound is so a hostile or mistaken
+                # header cannot park the shard; the lower one is because a negative
+                # value reaches `time.sleep()` and raises `ValueError: sleep length
+                # must be non-negative`, which escapes the retry loop and fails the
+                # shard -- reported by the attribution added in #2808 as "the shard
+                # did not report" rather than as a throttle, which is the failure
+                # that change exists to prevent, arriving by its own new path.
+                return max(0.0, min(float(value), _MAX_SERVER_WAIT))
+            except (TypeError, ValueError):
+                continue  # an HTTP-date form, or junk; fall back to the ladder
+    return None
+
 
 def _urlopen_retrying(url: str, *, timeout: int = 300):
     """`urlopen` with bounded backoff on transient failures.
@@ -57,15 +94,22 @@ def _urlopen_retrying(url: str, *, timeout: int = 300):
     Retries connection errors, timeouts, and 5xx/429. A definitive 4xx is a
     real answer — a wrong URL or a withdrawn offer — so it raises immediately
     rather than burning four attempts on it.
+
+    A 429 waits as long as the server ASKED for rather than the local ladder,
+    which is the difference between recovering and not: Azure asks for 60s and
+    the ladder totals 21s across all four attempts, so every attempt lands
+    inside a window that has not reset (#2808).
     """
     req = urllib.request.Request(url, headers=_UA)
     for attempt in range(_RETRIES):
         try:
-            return urllib.request.urlopen(req, timeout=timeout)  # noqa: S310 — pinned cloud hosts
+            resp = urllib.request.urlopen(req, timeout=timeout)  # noqa: S310 — pinned cloud hosts
         except urllib.error.HTTPError as e:
             if e.code < 500 and e.code != 429:
                 raise
             last: Exception = e
+            # An HTTPError IS the response, so the throttle headers are on it.
+            server_wait = _server_retry_after(e.headers)
         except (
             urllib.error.URLError,
             TimeoutError,
@@ -73,11 +117,14 @@ def _urlopen_retrying(url: str, *, timeout: int = 300):
             ssl.SSLError,
         ) as e:
             last = e
+            server_wait = None  # no response, so nothing asked for anything
+        else:
+            return resp
         if attempt == _RETRIES - 1:
             raise RuntimeError(
                 f"giving up on {url} after {_RETRIES} attempts: {last!r}"
             ) from last
-        delay = _BACKOFF * (2**attempt)
+        delay = server_wait if server_wait is not None else _BACKOFF * (2**attempt)
         print(
             f"  transient fetch failure ({last!r}); retrying in {delay:.0f}s "
             f"[{attempt + 1}/{_RETRIES - 1}]",
