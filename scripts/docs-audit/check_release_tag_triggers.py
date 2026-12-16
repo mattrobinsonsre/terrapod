@@ -91,6 +91,21 @@ ELECTIONS = (
         "v2.0.0",
         "the final takes the badge back -- what `sort -V` gets WRONG untransformed",
     ),
+    # A 1.x PATCH PUBLISHED AFTER 2.0.0, which is the live case from 2026-12-16 and the
+    # one every case above happens not to cover: each of those lists the 1.x version
+    # BEFORE the 2.x one, so none would catch an election that keyed on input order.
+    # `sort -V` does not, which is why they pass -- this pins the scenario rather than
+    # resting on that. `v1.11.10` is included because a two-digit patch is where a
+    # lexical comparison diverges from a version one.
+    #
+    # It is not hypothetical: on 2026-12-16 both release lines computed `highest`
+    # correctly, passed `--latest=false`, and stopped -- which elects no replacement, so
+    # GitHub falls back to publish date and the patch just published takes the badge.
+    (
+        [_CHECKOV, "v2.0.0", "v1.11.9", "v1.10.14", "v1.11.10"],
+        "v2.0.0",
+        "a 1.x patch published AFTER a 2.x final must not take the badge",
+    ),
     (
         [_CHECKOV, "v2.0.0-alpha.1", "v2.0.0-rc.1"],
         "v2.0.0-rc.1",
