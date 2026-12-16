@@ -962,13 +962,6 @@ api:
         # polling is never starved.
         time_budget_seconds: 60
 
-    # GPG signing key for provider registry
-    # ASCII-armored GPG private key. If set, used to sign all provider SHA256SUMS.
-    # If empty, a key is auto-generated on first provider upload.
-    # In production, inject from K8s Secret via TERRAPOD_REGISTRY__SIGNING_KEY env var
-    # registry:
-    #   signing_key: ""
-
     # Service Catalog — no-code self-service provisioning over the module
     # registry. On by default; the catalog RBAC axis is opt-in (default
     # `none`), so no user can browse or provision until granted catalog

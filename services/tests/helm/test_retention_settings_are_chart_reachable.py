@@ -26,9 +26,9 @@ still be the model.
 
 Scoped deliberately to `ArtifactRetentionConfig` rather than to every `Settings`
 sub-model. The general inverse — "every setting is chart-reachable" — is false by
-design and would need a ledger: a secret such as `slack.bot_token` or
-`registry.signing_key` is injected via `secretKeyRef` and must never be rendered
-into a ConfigMap, and several blocks are reached through a different values path
+design and would need a ledger: a secret such as `slack.bot_token` is injected
+via `secretKeyRef` and must never be rendered into a ConfigMap, and several
+blocks are reached through a different values path
 (`runner_artifacts.plan_artifacts_max_bytes` comes from
 `.Values.runners.planArtifactsMaxBytes`) or rendered inside a `with` scope through
 a dot-relative reference. Measured across all 30 rendered blocks, this one is the

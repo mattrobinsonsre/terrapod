@@ -90,10 +90,10 @@ class TestGPGKeys:
     def test_the_private_key_never_travels(self):
         """This class discharges its encrypted-column obligation by EXCLUSION
         rather than by a decrypt/re-encrypt round trip, and that is the stronger
-        answer here: nothing on the receiving node signs. `sign_data` exists in
-        `gpg_key_service` and has no caller, because Terrapod does not re-sign.
-        Sending a signing key would widen what a compromised peer costs in
-        exchange for a capability neither node uses."""
+        answer here: nothing on the receiving node signs, because Terrapod never
+        signs at all -- it verifies a detached signature against the registered
+        key. Sending a signing key would widen what a compromised peer costs in
+        exchange for a capability neither node has."""
         # Not a key — the body is literally the word "secret". It has to LOOK
         # like one for the assertions below to mean anything, which is exactly
         # the shape the secret scanner is built to flag. The suppression has to
