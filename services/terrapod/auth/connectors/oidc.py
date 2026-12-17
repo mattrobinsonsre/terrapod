@@ -84,6 +84,51 @@ class OIDCConnector(SSOConnector):
 
         return self._jwks
 
+    async def verify_token(
+        self,
+        raw_token: str,
+        *,
+        audience: str | None = None,
+    ) -> dict:
+        """Verify a JWT against this provider's JWKS and return its claims.
+
+        Extracted from `handle_callback`, where this was five inline statements with no
+        caller of its own -- so "reuse the verification half" was not something a second
+        consumer could do without this function existing (#2782).
+
+        **It REFUSES rather than degrades.** Every failure path raises; there is no
+        variant that answers `[]` or `{}` on a bad signature. The sibling
+        `_extract_access_token_permissions` does soft-fail, deliberately, because an
+        absent permissions claim is not an authentication failure for the login flow --
+        but that makes it unusable as a gate, since a forged token and a token carrying
+        no permissions are indistinguishable in its return value. Anything authenticating
+        a caller must use THIS function.
+
+        The issuer is taken from the discovery document, falling back to the configured
+        value, so the check is against what the provider says it is rather than against a
+        string we hold. `audience` defaults to `client_id` -- the right value for an ID
+        token from the authorization-code flow -- and is overridable because a federated
+        caller presents a token minted for an audience this deployment chose, not for a
+        client registration.
+        """
+        discovery = await self._ensure_discovery()
+        expected_issuer = discovery.get("issuer", self._config.issuer_url)
+        jwks = await self._ensure_jwks()
+        expected_audience = audience if audience is not None else self._config.client_id
+        try:
+            claims = authlib_jwt.decode(
+                raw_token,
+                jwks,
+                claims_options={
+                    "iss": {"essential": True, "value": expected_issuer},
+                    "aud": {"essential": True, "value": expected_audience},
+                },
+            )
+            claims.validate(leeway=30)
+        except JoseError as e:
+            raise ValueError(f"Token validation failed for {self.name}: {e}") from e
+        return dict(claims)
+
     async def build_authorization_request(
         self,
         callback_url: str,
@@ -206,22 +251,18 @@ class OIDCConnector(SSOConnector):
 
         access_token = token_response.get("access_token", "")
 
-        # Validate ID token with JWKS
+        # Validate the ID token. One producer: `verify_token` is the only place the
+        # issuer/audience rule is written, so a second consumer cannot drift from it.
+        claims = await self.verify_token(id_token_raw)
+
+        # Both are still needed below by `_extract_access_token_permissions`, which takes
+        # them as arguments. Re-read rather than returned from `verify_token`: both are
+        # memoised on the instance, so this costs nothing, and widening the verifier's
+        # return type to carry plumbing its other callers do not want would be the wrong
+        # trade.
         discovery = await self._ensure_discovery()
         expected_issuer = discovery.get("issuer", self._config.issuer_url)
         jwks = await self._ensure_jwks()
-        try:
-            claims = authlib_jwt.decode(
-                id_token_raw,
-                jwks,
-                claims_options={
-                    "iss": {"essential": True, "value": expected_issuer},
-                    "aud": {"essential": True, "value": self._config.client_id},
-                },
-            )
-            claims.validate(leeway=30)
-        except JoseError as e:
-            raise ValueError(f"ID token validation failed for {self.name}: {e}") from e
 
         # Merge additional claims from /userinfo endpoint
         userinfo_claims = await self._fetch_userinfo(access_token)
