@@ -1610,6 +1610,74 @@ class RegistryProvider(Base):
     __table_args__ = (sa.UniqueConstraint("namespace", "name", name="uq_registry_providers"),)
 
 
+class OIDCTrustPolicy(Base):
+    """A principal this deployment will mint a token for, under a trusted issuer (#2782).
+
+    The grant half of inbound OIDC federation. The ISSUER list is Helm config -- adding
+    one is adding a root of trust -- while a policy UNDER an already-trusted issuer is
+    ordinary RBAC-governed data, because it names a pipeline inside an org the operator
+    already chose to federate with.
+
+    **The reference direction is policy -> role, never role -> policy.** Nothing is set on
+    a role to mark it OIDC-trusted; a role stays an ordinary role and does not know it is
+    referenced. So removing a policy withdraws the grant without touching the role, and a
+    role's own definition is never a place a trust relationship can hide.
+    """
+
+    __tablename__ = "oidc_trust_policies"
+    __table_args__ = (
+        UniqueConstraint("name", name="uq_oidc_trust_policies_name"),
+        Index("ix_oidc_trust_policies_issuer", "issuer"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=generate_uuid7
+    )
+    #: Operator-facing handle. Unique so a policy can be referenced in prose, an audit row
+    #: and a provider resource without carrying a uuid around.
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: The NAME of an entry in `oidc_trust.issuers`, or the reserved `self`. Stored as the
+    #: name rather than the URL: the URL is Helm's to change, and a policy that pinned it
+    #: would silently stop matching after a legitimate issuer migration.
+    #:
+    #: A name that has since left the config REFUSES at the exchange and is TOLERATED when
+    #: editing the row. Those are deliberately different: removing an issuer IS the
+    #: withdrawal of trust, so folding it would make the removal cosmetic -- but
+    #: re-validating a stored value on the edit path is how a row becomes uneditable
+    #: (#316). A stored value that is a PREFERENCE folds on read; one that is a GRANT
+    #: refuses.
+    issuer: Mapped[str] = mapped_column(String(32), nullable=False)
+    #: Claim equality conditions, ALL of which must hold. Never empty -- a condition-free
+    #: policy is "trust every repository on this issuer" written as an empty map, which is
+    #: the mistake an empty issuer list exists to prevent, one level down. Refused at the
+    #: write boundary and again by the matcher.
+    conditions: Mapped[dict[str, str]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default="{}"
+    )
+    #: The roles an exchanged token is PINNED to. Absolute: the minted token is
+    #: `service_detached`, so these are its ceiling rather than an addition to whatever
+    #: the subject already has.
+    pinned_roles: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
+    description: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    #: Set false to stop honouring a policy without deleting it -- the reversible half of
+    #: a revocation, where deleting is the irreversible one.
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now_utc
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now_utc, onupdate=now_utc
+    )
+    #: Attribution for the audit trail, and the operator question "who trusted this".
+    created_by: Mapped[str] = mapped_column(String(320), nullable=False, server_default="")
+    #: Set at the exchange so an operator can see a policy nobody uses. Rate-limited the
+    #: way `last_used_at` is elsewhere rather than written on every exchange.
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class GPGKey(Base):
     """GPG public key for provider signing verification."""
 

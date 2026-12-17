@@ -34,6 +34,7 @@ from terrapod.db.models import (
     ModuleWorkspaceLink,
     NotificationConfiguration,
     OIDCSigningKey,
+    OIDCTrustPolicy,
     PlatformRoleAssignment,
     Policy,
     PolicySet,
@@ -152,6 +153,23 @@ PLATFORM_ROLE_ASSIGNMENTS = register(
         name="platform_role_assignments",
         model=PlatformRoleAssignment,
         pk_attrs=("provider_name", "email", "role_name"),
+    )
+)
+
+# Inbound OIDC federation trust (#2782). Replicated for the same reason the role
+# assignments above are: a promoted follower that does not honour the same policies
+# refuses every CI exchange at exactly the moment a failover has already made things
+# worse. The ISSUER list is Helm config and reaches a follower through its own chart,
+# so only the grant half travels here.
+OIDC_TRUST_POLICIES = register(
+    ReplicatedClass(
+        name="oidc_trust_policies",
+        model=OIDCTrustPolicy,
+        # The MODEL primary key exactly, which the matrix gate enforces: a short key
+        # collapses sibling rows at a failover. `name` is the unique business handle
+        # and was the first thing I reached for, wrongly -- a backfill copies the id
+        # with the row, so the uuid is stable and is the real key.
+        pk_attrs=("id",),
     )
 )
 
