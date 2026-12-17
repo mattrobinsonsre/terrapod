@@ -3683,6 +3683,10 @@
           "additionalProperties": false,
           "description": "Inbound OIDC federation (#2782): external issuers whose tokens may be exchanged for a Terrapod token. Not auth.oidc_issuer, which is outbound.",
           "properties": {
+            "self_audience": {
+              "type": "string",
+              "description": "Audience a self-minted token must carry to be exchanged. Empty (the default) disables self-trust entirely. Must name this deployment alone: an audience a cloud also accepts would let a token minted for that cloud be replayed here."
+            },
             "issuers": {
               "type": "object",
               "description": "Named external issuers. EMPTY BY DEFAULT -- nothing is trusted until declared. `self` is reserved for Terrapod's own issuer, which is trusted implicitly and verified in-process.",

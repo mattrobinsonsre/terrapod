@@ -262,13 +262,59 @@ class TestRead:
         assert [d["name"] for d in data] == ["gh"]
         assert data[0]["issuer-url"] == GH_URL
 
-    async def test_self_appears_only_when_the_issuer_is_published(self):
+    async def test_self_appears_only_when_it_is_actually_AVAILABLE(self):
+        """Both halves, and the audience is REPORTED rather than blanked."""
         app, c = await _client(_user(roles=["admin"]), _db())
-        with _declared(), patch.object(settings.auth.oidc_issuer, "enabled", True):
+        with (
+            _declared(),
+            patch.object(settings.auth.oidc_issuer, "enabled", True),
+            patch.object(settings.oidc_trust, "self_audience", "https://tp.example/self"),
+        ):
             async with c:
                 r = await c.get(f"{_P}/issuers", headers=_AUTH)
-        assert [d["name"] for d in r.json()["data"]] == ["gh", "self"]
-        assert r.json()["data"][1]["is-self"] is True
+        data = r.json()["data"]
+        assert [d["name"] for d in data] == ["gh", "self"]
+        assert data[1]["is-self"] is True
+        assert data[1]["audience"] == "https://tp.example/self"
+
+    async def test_the_picker_NEVER_offers_what_the_write_would_refuse(self):
+        """THE AGREEMENT PROPERTY, and the reason this test exists at all.
+
+        This route restated the self-availability rule instead of deriving it, and drifted
+        the moment self-trust gained its second requirement (#2782 phase 6): it offered
+        `self` with no audience configured, and `validate_policy` then refused it. A picker
+        that offers a value the write rejects is the exact defect a picker exists to
+        prevent on this field.
+
+        Asserted as agreement across every combination rather than as one case, so a THIRD
+        producer of the rule fails here rather than being found by its divergence."""
+        from terrapod.services.oidc_trust_service import TrustPolicyInvalid, validate_policy
+
+        for enabled in (False, True):
+            for aud in ("", "https://tp.example/self"):
+                app, c = await _client(_user(roles=["admin"]), _db())
+                with (
+                    _declared(),
+                    patch.object(settings.auth.oidc_issuer, "enabled", enabled),
+                    patch.object(settings.oidc_trust, "self_audience", aud),
+                ):
+                    async with c:
+                        r = await c.get(f"{_P}/issuers", headers=_AUTH)
+                    offered = "self" in [d["name"] for d in r.json()["data"]]
+                    try:  # pure validation, no db
+                        validate_policy(
+                            issuer="self",
+                            conditions={"workspace_id": "w"},
+                            pinned_roles=["publisher"],
+                            known_roles={"publisher"},
+                        )
+                        accepted = True
+                    except TrustPolicyInvalid:
+                        accepted = False
+                assert offered == accepted, (
+                    f"enabled={enabled} audience={aud!r}: the picker offers self={offered} "
+                    f"while the write accepts it={accepted}"
+                )
 
     async def test_issuers_is_not_parsed_as_an_id(self):
         """FastAPI matches in declaration order, so the literal route must be declared

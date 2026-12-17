@@ -9,6 +9,7 @@ that does not clear it is refused for the wrong reason and proves nothing about 
 it was written for.
 """
 
+import contextlib
 from unittest.mock import patch
 
 import pytest
@@ -22,6 +23,7 @@ from terrapod.services.oidc_trust_service import (
 )
 
 GH_URL = "https://token.actions.githubusercontent.com"
+SELF_AUD = "https://tp.example/self"
 ROLES = {"publisher", "planner", "admin", "audit"}
 
 
@@ -30,6 +32,19 @@ def _declared(**extra):
     issuers = {"gh": TrustedIssuerConfig(issuer_url=GH_URL, audience="https://tp.example")}
     issuers.update(extra)
     return patch.object(settings.oidc_trust, "issuers", issuers)
+
+
+@contextlib.contextmanager
+def _self_available():
+    """Both halves self-trust needs, so a test about something ELSE does not have to know
+    there are two. Neither implies the other: the issuer must be published (or there are
+    no self tokens) AND an audience must be declared (or a token minted for a cloud could
+    be replayed here)."""
+    with (
+        patch.object(settings.auth.oidc_issuer, "enabled", True),
+        patch.object(settings.oidc_trust, "self_audience", SELF_AUD),
+    ):
+        yield
 
 
 def _ok(**kw):
@@ -65,15 +80,42 @@ class TestSelf:
                 validate_policy(**_ok(issuer="self", conditions={"workspace_id": "w"}))
 
     def test_self_is_available_once_the_issuer_is_published(self):
-        with _declared(), patch.object(settings.auth.oidc_issuer, "enabled", True):
+        with _declared(), _self_available():
             assert "self" in known_issuer_names()
             validate_policy(**_ok(issuer="self", conditions={"workspace_id": "w"}))
+
+    def test_self_also_requires_an_audience_to_demand(self):
+        """A self-minted token carries its CLOUD TARGET's audience, so with nothing to
+        demand, a credential minted for AWS could be replayed here for a platform token.
+        That is the audience-confusion attack `aud` exists to prevent."""
+        with _declared(), patch.object(settings.auth.oidc_issuer, "enabled", True):
+            with patch.object(settings.oidc_trust, "self_audience", ""):
+                assert "self" not in known_issuer_names()
+                with pytest.raises(TrustPolicyInvalid, match="self_audience"):
+                    validate_policy(**_ok(issuer="self", conditions={"workspace_id": "w"}))
+
+    def test_the_refusal_names_WHICH_half_is_missing(self):
+        """Both are required and they fail for different reasons, so one message covering
+        both leaves an operator changing the wrong setting."""
+        with _declared():
+            with (
+                patch.object(settings.auth.oidc_issuer, "enabled", False),
+                patch.object(settings.oidc_trust, "self_audience", SELF_AUD),
+            ):
+                with pytest.raises(TrustPolicyInvalid, match="oidc_issuer.enabled"):
+                    validate_policy(**_ok(issuer="self", conditions={"workspace_id": "w"}))
+            with (
+                patch.object(settings.auth.oidc_issuer, "enabled", True),
+                patch.object(settings.oidc_trust, "self_audience", ""),
+            ):
+                with pytest.raises(TrustPolicyInvalid, match="self_audience"):
+                    validate_policy(**_ok(issuer="self", conditions={"workspace_id": "w"}))
 
     def test_a_self_policy_must_discriminate_between_runs(self):
         """`terrapod_organization` is the literal constant `default` in a
         single-organization deployment, so conditioning only on it matches EVERY
         workspace while technically having a condition — the weak-policy shape."""
-        with _declared(), patch.object(settings.auth.oidc_issuer, "enabled", True):
+        with _declared(), _self_available():
             with pytest.raises(TrustPolicyInvalid, match="discriminates between runs"):
                 validate_policy(
                     **_ok(issuer="self", conditions={"terrapod_organization": "default"})
@@ -84,7 +126,7 @@ class TestSelf:
 
     @pytest.mark.parametrize("claim", ["workspace_id", "agent_pool_id", "sub"])
     def test_a_discriminating_claim_satisfies_it(self, claim):
-        with _declared(), patch.object(settings.auth.oidc_issuer, "enabled", True):
+        with _declared(), _self_available():
             validate_policy(**_ok(issuer="self", conditions={claim: "x"}))
 
 

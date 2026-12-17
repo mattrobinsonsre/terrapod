@@ -1148,6 +1148,32 @@ class OIDCTrustConfig(BaseModel):
     a deployment publishing no issuer has no self tokens for anything to present.
     """
 
+    #: The audience a SELF-minted token must carry to be exchangeable (#2782 phase 6).
+    #: Empty by default, and `self` is unavailable until it is set -- a grant with no
+    #: audience to demand would accept any token this deployment ever minted.
+    #:
+    #: **This is what stops a token minted for a CLOUD becoming a platform credential.**
+    #: A run's identity token carries its cloud target's audience (`sts.amazonaws.com`,
+    #: say), so without an audience check the holder of that audience -- the cloud itself,
+    #: or anything that has obtained one of those tokens -- could present it here and get
+    #: an API token. That is the audience-confusion attack `aud` exists to prevent, and it
+    #: is the whole reason this key is required rather than optional.
+    #:
+    #: It composes with the mechanism an operator already has rather than inventing a
+    #: second one: add a key to `auth.oidc_issuer.audiences` (`terrapod-self`, say) with
+    #: this value, and a run gets a token for it at the documented path alongside its
+    #: cloud ones. Pick a value that names THIS deployment and nothing else -- reusing an
+    #: audience a cloud also accepts re-opens exactly the hole above.
+    self_audience: str = Field(
+        default="",
+        description=(
+            "Audience a self-minted token must carry to be exchanged for an API token. "
+            "Empty disables self-trust entirely. Must name this deployment alone: an "
+            "audience a cloud also accepts would let a token minted for that cloud be "
+            "replayed here."
+        ),
+    )
+
     issuers: dict[str, TrustedIssuerConfig] = Field(
         default_factory=dict,
         description=(

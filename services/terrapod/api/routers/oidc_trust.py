@@ -104,7 +104,8 @@ async def list_declared_issuers(
 
     A free-text box here is how a policy comes to name an issuer that does not exist: it
     passes validation when written, and then silently refuses at the exchange months later.
-    `self` is reported only when the deployment actually publishes an issuer.
+    `self` is reported only when it is actually AVAILABLE -- which is both halves,
+    derived from `known_issuer_names()` rather than restated here.
     """
     out = [
         {
@@ -115,12 +116,20 @@ async def list_declared_issuers(
         }
         for name, cfg in sorted(settings.oidc_trust.issuers.items())
     ]
-    if settings.auth.oidc_issuer.enabled:
+    # ONE PRODUCER. This asked `oidc_issuer.enabled` directly and drifted the moment
+    # self-trust gained its second requirement (#2782 phase 6): the picker would have
+    # OFFERED `self` with no audience configured, and the write would then have refused
+    # it -- a control that can only fail, which is the defect this picker exists to
+    # prevent on the issuer field in the first place.
+    if SELF_TRUSTED_ISSUER in known_issuer_names():
         out.append(
             {
                 "name": SELF_TRUSTED_ISSUER,
                 "issuer-url": settings.auth.oidc_issuer.public_url or "",
-                "audience": "",
+                # The real audience, not "". A reader comparing this against what their
+                # pipeline presents is the point of the field; an empty string reads as
+                # "any audience", which is the one thing it must never mean here.
+                "audience": settings.oidc_trust.self_audience,
                 "is-self": True,
             }
         )

@@ -34,12 +34,15 @@ SELF_DISCRIMINATING_CLAIMS = frozenset(
 def known_issuer_names() -> set[str]:
     """Issuer names a policy may reference right now.
 
-    `self` is included only when the deployment actually PUBLISHES an issuer: with
+    `self` needs BOTH halves and neither implies the other. With
     `auth.oidc_issuer.enabled` false there are no self-signed tokens for anything to
-    present, so trusting one would be a grant with no subject.
+    present, so trusting one would be a grant with no subject. With
+    `oidc_trust.self_audience` empty there is no audience to demand, and a self token
+    carries its CLOUD TARGET's audience -- so accepting one unconditionally would let a
+    credential minted for AWS be replayed here for a platform token.
     """
     names = set(settings.oidc_trust.issuers)
-    if settings.auth.oidc_issuer.enabled:
+    if settings.auth.oidc_issuer.enabled and settings.oidc_trust.self_audience:
         names.add(SELF_TRUSTED_ISSUER)
     return names
 
@@ -65,9 +68,17 @@ def validate_policy(
     known = known_issuer_names()
     if validate_issuer and issuer not in known:
         if issuer == SELF_TRUSTED_ISSUER:
+            # Name the half that is missing. Both are required and they fail for
+            # different reasons, so one message covering both leaves an operator
+            # changing the wrong setting.
+            if not settings.auth.oidc_issuer.enabled:
+                raise TrustPolicyInvalid(
+                    "issuer: 'self' requires auth.oidc_issuer.enabled — this deployment "
+                    "publishes no issuer, so there are no self-signed tokens to trust"
+                )
             raise TrustPolicyInvalid(
-                "issuer: 'self' requires auth.oidc_issuer.enabled — this deployment "
-                "publishes no issuer, so there are no self-signed tokens to trust"
+                "issuer: 'self' requires oidc_trust.self_audience — without an audience "
+                "to demand, a token minted for a cloud target could be exchanged here"
             )
         raise TrustPolicyInvalid(
             f"issuer: {issuer!r} is not a declared issuer. Declare it in Helm under "

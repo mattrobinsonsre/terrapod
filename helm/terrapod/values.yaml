@@ -584,6 +584,17 @@ api:
     # Terrapod's own issuer is trusted implicitly under the reserved name `self` and
     # must NOT be declared here; it is verified in-process rather than fetched.
     oidc_trust:
+      # The audience a SELF-minted token must carry to be exchanged for an API
+      # token. Empty disables self-trust: a run's identity token carries its CLOUD
+      # TARGET's audience, so with nothing to demand, a credential minted for AWS
+      # could be replayed here for a platform token.
+      #
+      # It composes with the mechanism you already have: add a key to
+      # auth.oidc_issuer.audiences with this value, and a run gets a token for it
+      # alongside its cloud ones. Pick a value that names THIS deployment and
+      # nothing else -- reusing an audience a cloud also accepts re-opens the hole.
+      self_audience: ""
+      # self_audience: https://terrapod.example.com/self
       issuers: {}
       # github-actions:
       #   issuer_url: https://token.actions.githubusercontent.com
