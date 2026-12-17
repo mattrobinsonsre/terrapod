@@ -124,7 +124,16 @@ def _released_versions() -> set[str] | None:
         return None
     if out.returncode != 0:
         return None
-    return {t.strip() for t in out.stdout.splitlines() if t.strip()}
+    tags = {t.strip() for t in out.stdout.splitlines() if t.strip()}
+    # AN EMPTY SET IS "CANNOT ANSWER", NOT "NOTHING IS RELEASED", and conflating the two
+    # failed this gate in CI while it passed locally. `actions/checkout` fetches at depth 1
+    # with NO TAGS by default, so `git tag --list` there exits 0 and prints nothing -- which
+    # read as every documented version being unreleased. A repository that genuinely has no
+    # tags is indistinguishable from that shallow checkout from here, and in both cases the
+    # honest answer is that this clause cannot be evaluated, so it degrades to checking the
+    # SHAPE rather than inventing a verdict. The alternative -- requiring `fetch-depth: 0`
+    # on the job -- would slow every checkout to rescue one clause.
+    return tags or None
 
 
 def main() -> int:
@@ -207,6 +216,7 @@ def main() -> int:
 
     # clause 3 -- a documented `uses:` of ours names a version we cut
     released = _released_versions()
+    shape_only = False
     examples = 0
     docs = list(ROOT.glob("*.md")) + list((ROOT / "docs").rglob("*.md"))
     if ACTIONS_DIR.is_dir():
@@ -214,7 +224,9 @@ def main() -> int:
     for doc in sorted(docs):
         for ver in _SELF_USES.findall(doc.read_text()):
             examples += 1
-            if released is not None and ver not in released:
+            if released is None:
+                shape_only = True
+            elif ver not in released:
                 problems.append(
                     f"{doc.relative_to(ROOT)}: `uses: ...@{ver}` names a version this repo "
                     f"has not released. Our tags are immutable and there is no moving major "
@@ -227,6 +239,11 @@ def main() -> int:
             f"least {MIN_USES_EXAMPLES} -- an action nobody is shown how to use is not usable"
         )
 
+    if shape_only:
+        notes.append(
+            "no tags are visible (a shallow checkout, or a repo with none), so documented "
+            "versions were checked for SHAPE only -- `git fetch --tags` to check them fully"
+        )
     for n in notes:
         print(f"note: {n}")
     if problems:
