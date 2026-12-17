@@ -136,6 +136,9 @@ class TestLoading:
         """Exponent 3 has a history of trouble with RSA signature padding, and
         no issuer key needs one. Refused by value rather than by a floor,
         because 65537 is the only exponent in use."""
+        # The registry raised this rule's floor to 3072 bits in a post-quantum
+        # sweep. A throwaway test key signs nothing real and outlives no test.
+        # nosemgrep: python.cryptography.security.insufficient-rsa-key-size.insufficient-rsa-key-size
         odd = rsa.generate_private_key(public_exponent=3, key_size=2048)
         with pytest.raises(ValueError, match="public exponent 65537"):
             oidc_signing.load_private_key(oidc_signing.serialize_private_key(odd))
