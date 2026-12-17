@@ -317,6 +317,103 @@ func registerAct(s *mcp.Server, c *terrapod.Client) {
 		return nil, w, nil
 	})
 
+	// ── terrapod_oidc_trust_policy_create / _update / _delete ────────
+	//
+	// MUTATING rather than destructive for create and update, DESTRUCTIVE for delete:
+	// deleting withdraws a grant a live pipeline may be exchanging against right now,
+	// where `enabled: false` is the reversible way to stop honouring one. The roles a
+	// policy references are never touched by any of these -- the reference direction is
+	// policy -> role -- so a delete cannot take a role away from anybody else.
+	type oidcTrustPolicyCreateIn struct {
+		Name        string            `json:"name" jsonschema:"unique handle for the policy, so it can be named in an audit row rather than referenced by UUID"`
+		Issuer      string            `json:"issuer" jsonschema:"the NAME of an issuer the Helm chart declares, never its URL -- read terrapod_oidc_trust_issuers for the valid names. The URL is the chart's to change, so a policy pinning it would silently stop matching after a legitimate issuer migration. An undeclared name is refused: declaring an issuer is an operator's act on api.config.oidc_trust.issuers and cannot be done through the API"`
+		Conditions  map[string]string `json:"conditions" jsonschema:"claim equality conditions, ALL of which must hold, matched by EXACT EQUALITY -- never a pattern, so there is no value meaning any. A claim the presented token does not carry REFUSES. This is the inverse of login claim mapping, where an absent claim skips its rule and any one matching rule grants. AT LEAST ONE IS REQUIRED and an empty map is refused, because a policy with no conditions is trust every identity this issuer will mint. Name the claims that actually narrow the subject -- a repository id and a ref, not an organisation that every pipeline shares"`
+		PinnedRoles []string          `json:"pinned_roles" jsonschema:"the exchanged token's absolute CEILING, not an addition to whatever the subject already holds. At least one is required. A platform role (admin, audit) is REFUSED: a pipeline that can administer the platform can rewrite the trust that granted it, which is a loop no condition can close"`
+		Description string            `json:"description,omitempty" jsonschema:"free-text note for whoever reads the policy later"`
+		Enabled     *bool             `json:"enabled,omitempty" jsonschema:"omit for true. Set false to create a policy that is not yet honoured"`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "terrapod_oidc_trust_policy_create",
+		Description: "Create an inbound OIDC trust policy (#2782) — grant a CI pipeline the right to exchange its own provider's " +
+			"OIDC token for a Terrapod token pinned to named roles. Requires platform admin, because a policy grants roles " +
+			"and so reaches whatever those roles reach. READ terrapod_oidc_trust_issuers FIRST: `issuer` must be a name the " +
+			"chart declares, and an undeclared one is refused rather than created inert. CONDITIONS ARE THE WHOLE CONTROL — " +
+			"they are ANDed and matched by exact equality, so a policy is exactly as narrow as the claims it names, and " +
+			"naming only a claim every pipeline in the organisation shares grants every one of them. Prefer a repository id " +
+			"over a repository name, because a name can be re-created by someone else. The refusals are deliberate and name " +
+			"their field: no conditions, an empty condition value, no pinned roles, a platform role, an unknown role.",
+		Annotations: mutating,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in oidcTrustPolicyCreateIn) (*mcp.CallToolResult, *terrapod.OIDCTrustPolicy, error) {
+		enabled := true
+		if in.Enabled != nil {
+			enabled = *in.Enabled
+		}
+		out, err := c.CreateOIDCTrustPolicy(ctx, terrapod.CreateOIDCTrustPolicyRequest{
+			Name:        in.Name,
+			Issuer:      in.Issuer,
+			Conditions:  in.Conditions,
+			PinnedRoles: in.PinnedRoles,
+			Description: in.Description,
+			Enabled:     enabled,
+		})
+		if err != nil {
+			return errResult(err), nil, nil
+		}
+		return nil, out, nil
+	})
+
+	type oidcTrustPolicyUpdateIn struct {
+		ID          string             `json:"id" jsonschema:"the policy id, as terrapod_oidc_trust_policies reports it"`
+		Issuer      *string            `json:"issuer,omitempty" jsonschema:"omit to leave unchanged. An issuer the chart no longer declares is TOLERATED when left untouched -- so a policy whose issuer was withdrawn stays editable and can be repointed or disabled -- but supplying a new undeclared one is refused"`
+		Conditions  *map[string]string `json:"conditions,omitempty" jsonschema:"omit to leave unchanged. REPLACES the whole set rather than merging, so send every condition that should hold, not just the new one. An empty map is refused here exactly as it is on create"`
+		PinnedRoles *[]string          `json:"pinned_roles,omitempty" jsonschema:"omit to leave unchanged. REPLACES the whole list. A platform role is refused"`
+		Description *string            `json:"description,omitempty" jsonschema:"omit to leave unchanged"`
+		Enabled     *bool              `json:"enabled,omitempty" jsonschema:"omit to leave unchanged. FALSE is the reversible way to stop honouring a policy -- prefer it to deleting when the grant may be wanted again"`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "terrapod_oidc_trust_policy_update",
+		Description: "Change an inbound OIDC trust policy (#2782). Requires platform admin. ONLY THE FIELDS SENT ARE CHANGED, " +
+			"and `conditions` and `pinned_roles` REPLACE rather than merge — send the complete set, because sending one " +
+			"condition where the policy had three WIDENS it to whatever the remaining one matches. Narrowing takes effect on " +
+			"the next exchange; tokens already minted keep the roles they were pinned to until they expire, so narrowing a " +
+			"policy is not a revocation of what is already outstanding. To stop honouring a policy entirely, set " +
+			"`enabled: false` rather than deleting it: that is reversible and leaves the record in place.",
+		Annotations: mutating,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in oidcTrustPolicyUpdateIn) (*mcp.CallToolResult, *terrapod.OIDCTrustPolicy, error) {
+		out, err := c.UpdateOIDCTrustPolicy(ctx, in.ID, terrapod.UpdateOIDCTrustPolicyRequest{
+			Issuer:      in.Issuer,
+			Conditions:  in.Conditions,
+			PinnedRoles: in.PinnedRoles,
+			Description: in.Description,
+			Enabled:     in.Enabled,
+		})
+		if err != nil {
+			return errResult(err), nil, nil
+		}
+		return nil, out, nil
+	})
+
+	type oidcTrustPolicyDeleteIn struct {
+		ID string `json:"id" jsonschema:"the policy id, as terrapod_oidc_trust_policies reports it"`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "terrapod_oidc_trust_policy_delete",
+		Description: "Delete an inbound OIDC trust policy (#2782), withdrawing the grant. Requires platform admin. CONFIRM WITH " +
+			"THE USER FIRST: a pipeline may be exchanging against this policy right now, and its next exchange will be " +
+			"refused with a message that says only that the token was not accepted — the refusals are deliberately " +
+			"indistinguishable to a caller, so whoever owns that pipeline cannot tell from the error that a policy was " +
+			"removed. PREFER terrapod_oidc_trust_policy_update WITH `enabled: false`, which stops the policy being honoured, " +
+			"is reversible, and leaves the record for whoever asks later why the pipeline broke. The roles this policy " +
+			"referenced are NOT touched: the reference direction is policy to role, so nothing else loses access. Tokens " +
+			"already exchanged keep working until they expire; this stops new ones.",
+		Annotations: destructive,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in oidcTrustPolicyDeleteIn) (*mcp.CallToolResult, *struct{}, error) {
+		if err := c.DeleteOIDCTrustPolicy(ctx, in.ID); err != nil {
+			return errResult(err), nil, nil
+		}
+		return nil, &struct{}{}, nil
+	})
+
 	// ── terrapod_oidc_signing_key_rotate ─────────────────────────────
 	//
 	// Destructive rather than merely mutating: it retires the key every
