@@ -199,10 +199,36 @@ Download the artifact for your platform from the
 verify the checksum, and place the binary on your `PATH`:
 
 ```bash
-tar -xzf terrapod-publish_linux_amd64.tar.gz
+# The version you are installing. Pick it from the Releases page above.
+TP_VERSION=2.0.0
+BASE=https://github.com/mattrobinsonsre/terrapod/releases/download/v${TP_VERSION}
+ZIP=terrapod-publish_${TP_VERSION}_linux_amd64.zip      # or darwin_all, windows_amd64, ...
+
+curl -fsSLO "${BASE}/${ZIP}"
+curl -fsSLO "${BASE}/terrapod-publish_${TP_VERSION}_SHA256SUMS"
+
+# Verify BEFORE unpacking. Select this platform's line so the other platforms'
+# entries do not report as failures just because you did not download them.
+grep " ${ZIP}$" "terrapod-publish_${TP_VERSION}_SHA256SUMS" | shasum -a 256 -c -
+
+unzip -o "${ZIP}"
 sudo install terrapod-publish /usr/local/bin/
 terrapod-publish --version
 ```
+
+The checksum file is itself detached-GPG-signed by the project signing key, published
+alongside it as `terrapod-publish_<version>_SHA256SUMS.sig` with the public key as
+`signing-key.asc`. To verify provenance rather than just integrity, import that key into a
+throwaway keyring and `gpg --verify` the signature over the checksum file before the step
+above. Expect `Good signature from "Terrapod Provider Signing"` together with a
+not-certified warning, which is normal for a key you have just imported rather than
+independently trusted.
+
+Be clear about what each step buys you. The checksum proves the archive is the one the
+checksum file names. The signature proves the checksum file was signed by that key — and
+since the key is published on the same release as the thing it signs, that is integrity in
+transit rather than independent provenance. To get provenance, obtain the public key once
+from somewhere other than the release and pin it.
 
 ---
 
@@ -402,10 +428,16 @@ jobs:
           done
 
       - name: Install terrapod-publish
+        env:
+          # Pinned, not `latest` -- see the note below this workflow.
+          TP_VERSION: "2.0.0"
         run: |
-          curl -sSL -o tp.tar.gz \
-            https://github.com/mattrobinsonsre/terrapod/releases/latest/download/terrapod-publish_linux_amd64.tar.gz
-          tar -xzf tp.tar.gz
+          BASE="https://github.com/mattrobinsonsre/terrapod/releases/download/v${TP_VERSION}"
+          ZIP="terrapod-publish_${TP_VERSION}_linux_amd64.zip"
+          curl -fsSLO "${BASE}/${ZIP}"
+          curl -fsSLO "${BASE}/terrapod-publish_${TP_VERSION}_SHA256SUMS"
+          grep " ${ZIP}$" "terrapod-publish_${TP_VERSION}_SHA256SUMS" | sha256sum -c -
+          unzip -o "${ZIP}"
           sudo install terrapod-publish /usr/local/bin/
 
       - name: Publish provider
@@ -429,11 +461,16 @@ jobs:
           rm -f signing-key.asc
 ```
 
-> `releases/latest` follows the repository's **Latest** badge, and a Terrapod
-> pre-release holds that badge while it is the newest version published — so
-> during an alpha or release-candidate period this downloads the pre-release
-> build. For CI you depend on, pin the tag instead:
-> `.../releases/download/v1.11.2/terrapod-publish_linux_amd64.tar.gz`.
+**Pin the version, and verify what you downloaded.** Both are in the step above and
+both matter. `releases/latest` follows the repository's **Latest** badge, and a Terrapod
+pre-release holds that badge while it is the newest version published — so during an alpha
+or release-candidate period an unpinned fetch silently installs the pre-release build into
+a pipeline that signs and publishes your providers. And an unverified download is a
+pipeline that will run whatever the network hands it, in the one job that holds your
+signing key.
+
+Asset names carry the version and the archives are `.zip` on every platform, so the URL is
+`.../releases/download/v<version>/terrapod-publish_<version>_<os>_<arch>.zip`.
 
 The token and signing material come from repository/organization secrets.
 The signing **public** key was registered with Terrapod once, ahead of
