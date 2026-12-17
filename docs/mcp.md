@@ -21,11 +21,19 @@ the provider and the other CLIs. Download the archive for your platform, verify
 it against the `terrapod-mcp_<version>_SHA256SUMS` (signed with the project GPG
 key), and drop the `terrapod-mcp` binary somewhere on your `PATH`.
 
-Or build from source with Go:
+Or build from source. **`go install` cannot work here** and this is structural rather
+than a missing tag: `mcp/` is its own Go module and its `go.mod` carries `replace`
+directives pointing at the sibling `go-terrapod` and `query` modules in this repository,
+which `go install` refuses outright. Clone and build instead:
 
 ```sh
-go install github.com/mattrobinsonsre/terrapod/mcp/cmd/terrapod-mcp@latest
+git clone https://github.com/mattrobinsonsre/terrapod
+cd terrapod/mcp
+go build -o terrapod-mcp ./cmd/terrapod-mcp
 ```
+
+A source build reports its version as `dev`; the release archives carry the real one.
+Prefer the published archive above unless you are building a change.
 
 ## Quick start
 
