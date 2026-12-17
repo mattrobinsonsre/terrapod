@@ -26,18 +26,27 @@ one: CI runners share egress addresses, so a tight per-IP limit throttles one
 organization's legitimate pipelines long before it inconveniences an attacker who, by the
 properties above, must already hold a validly signed token to reach anything expensive.
 
-**A GENERAL "every unauthenticated route is declared" GATE WAS BUILT AND WITHDRAWN —
-measured, so nobody rebuilds it.** The route contract snapshot records that a route exists
-and nothing records whether it is authenticated, so the gap is real. But authentication
-here takes two forms: a `Depends` in the signature, and a call inside the handler, which is
+**THE WRITE HALF OF THIS IS ALREADY GATED, and this route is on its allow-list.**
+`tests/api/test_unauthenticated_write_sweep.py` drives every write operation anonymously
+and requires a 401 or a 403 unless the route is declared in `PUBLIC_WRITE_ROUTES` with the
+reason it must be reachable and what stands in for authentication. A 404 does not count,
+deliberately: the four findings it was built for all returned 404, because the handler had
+begun running and only failed on a placeholder id.
+
+**A GENERAL "every unauthenticated route is declared" gate -- covering READS too -- was
+built and withdrawn, measured, so nobody rebuilds it.** (I also initially claimed no such
+gate existed at all, which was wrong: I truncated my own grep with `head -6` and the write
+sweep was past the cut. The write-scoped version above is exactly the tractable form, and
+it is the one that matters -- an unauthenticated write is the consequential case.)
+Extending it to reads does not work, because authentication here takes two forms: a `Depends` in the signature, and a call inside the handler, which is
 what a route that must not hold a DB connection for its lifetime uses instead. Scanning the
 dependency tree alone reports **83** of this surface's routes as unauthenticated; adding a
 regex over the handler body brings it to **69**, and the great majority of those still
 authenticate -- through helpers the regex does not name. Closing that gap means an
 ever-growing list of helper names, which is a ledger of fiction, and a gate whose findings
-are mostly false positives is one people learn to regenerate without reading. The property
-is therefore asserted for THIS route specifically, in
-`tests/api/test_oidc_exchange_route.py`, rather than for the class.
+are mostly false positives is one people learn to regenerate without reading. So the reads
+are covered per route rather than as a class -- for this one, in
+`tests/api/test_oidc_exchange_route.py`.
 """
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
