@@ -240,3 +240,190 @@ class TestVouchedIdentity:
                 self._connector(),
                 {"email": "user@example.com", "email_verified": True},
             )
+
+
+@pytest.fixture(scope="module")
+def _vt_keypair():
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    # 2048 is ample for a throwaway test key and ~9x faster to generate than the 4096
+    # the issuer mints; module-scoped so the whole file pays for one.
+    # nosemgrep: python.cryptography.security.insufficient-rsa-key-size.insufficient-rsa-key-size
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+@pytest.fixture(scope="module")
+def _vt_pem(_vt_keypair):
+    from cryptography.hazmat.primitives import serialization
+
+    return _vt_keypair.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    ).decode()
+
+
+@pytest.fixture(scope="module")
+def _vt_jwks(_vt_keypair):
+    from authlib.jose import JsonWebKey
+    from cryptography.hazmat.primitives import serialization
+
+    pub_pem = _vt_keypair.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    d = JsonWebKey.import_key(pub_pem).as_dict()
+    d["kid"] = "test-kid"
+    d["alg"] = "RS256"
+    return {"keys": [d]}
+
+
+class TestVerifyToken:
+    """`verify_token` is the gate a federated caller is authenticated by (#2782).
+
+    Driven against REAL keys and REAL JWTs rather than a mocked decoder, because the
+    property that matters is that a forged or mis-audienced token is REFUSED. A test
+    that mocks `authlib_jwt.decode` asserts only that we called it.
+    """
+
+    @staticmethod
+    def _token(pem: str, *, iss: str, aud: str, extra: dict | None = None) -> str:
+        import time
+
+        import jwt as pyjwt
+
+        now = int(time.time())
+        claims = {"iss": iss, "aud": aud, "sub": "svc", "iat": now, "exp": now + 300}
+        claims.update(extra or {})
+        return pyjwt.encode(claims, pem, algorithm="RS256", headers={"kid": "test-kid"})
+
+    @pytest.fixture
+    def connector(self) -> OIDCConnector:
+        return OIDCConnector(
+            OIDCProviderConfig(
+                name="test-idp",
+                issuer_url="https://idp.example.com",
+                client_id="client-123",
+                client_secret="secret",
+                scopes=["openid"],
+            )
+        )
+
+    def _patched(self, connector, _vt_jwks):
+        return (
+            patch.object(
+                OIDCConnector,
+                "_ensure_discovery",
+                new_callable=AsyncMock,
+                return_value={"issuer": "https://idp.example.com"},
+            ),
+            patch.object(
+                OIDCConnector, "_ensure_jwks", new_callable=AsyncMock, return_value=_vt_jwks
+            ),
+        )
+
+    async def test_a_valid_token_returns_its_claims(self, connector, _vt_jwks, _vt_pem):
+        d, j = self._patched(connector, _vt_jwks)
+        with d, j:
+            claims = await connector.verify_token(
+                self._token(_vt_pem, iss="https://idp.example.com", aud="client-123")
+            )
+        assert claims["sub"] == "svc"
+
+    async def test_a_forged_signature_RAISES_rather_than_returning_empty(
+        self, connector, _vt_jwks, _vt_pem
+    ):
+        """The property the whole design rests on. A verifier that answered `{}` on a bad
+        signature would make a forged token and a claim-less one indistinguishable."""
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+
+        # nosemgrep: python.cryptography.security.insufficient-rsa-key-size.insufficient-rsa-key-size
+        other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        other_pem = other.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        ).decode()
+        d, j = self._patched(connector, _vt_jwks)
+        with d, j, pytest.raises(ValueError, match="Token validation failed"):
+            await connector.verify_token(
+                self._token(other_pem, iss="https://idp.example.com", aud="client-123")
+            )
+
+    async def test_a_wrong_issuer_is_refused(self, connector, _vt_jwks, _vt_pem):
+        d, j = self._patched(connector, _vt_jwks)
+        with d, j, pytest.raises(ValueError, match="Token validation failed"):
+            await connector.verify_token(
+                self._token(_vt_pem, iss="https://evil.example", aud="client-123")
+            )
+
+    async def test_a_wrong_audience_is_refused(self, connector, _vt_jwks, _vt_pem):
+        d, j = self._patched(connector, _vt_jwks)
+        with d, j, pytest.raises(ValueError, match="Token validation failed"):
+            await connector.verify_token(
+                self._token(_vt_pem, iss="https://idp.example.com", aud="someone-else")
+            )
+
+    async def test_the_audience_is_overridable_for_a_federated_caller(
+        self, connector, _vt_jwks, _vt_pem
+    ):
+        """A federated caller presents a token minted for an audience THIS deployment
+        chose, not for a client registration — so the default must be overridable."""
+        d, j = self._patched(connector, _vt_jwks)
+        with d, j:
+            claims = await connector.verify_token(
+                self._token(_vt_pem, iss="https://idp.example.com", aud="https://tp.example"),
+                audience="https://tp.example",
+            )
+        assert claims["sub"] == "svc"
+
+    async def test_the_issuer_comes_from_discovery_not_the_configured_value(
+        self, connector, _vt_jwks, _vt_pem
+    ):
+        """Checked against what the provider says it is, rather than a string we hold."""
+        with (
+            patch.object(
+                OIDCConnector,
+                "_ensure_discovery",
+                new_callable=AsyncMock,
+                return_value={"issuer": "https://actual.example.com"},
+            ),
+            patch.object(
+                OIDCConnector, "_ensure_jwks", new_callable=AsyncMock, return_value=_vt_jwks
+            ),
+        ):
+            claims = await connector.verify_token(
+                self._token(_vt_pem, iss="https://actual.example.com", aud="client-123")
+            )
+            assert claims["sub"] == "svc"
+
+
+class TestVerifyTokenIsTheOneProducer:
+    def test_handle_callback_verifies_through_verify_token(self):
+        """One producer: if `handle_callback` grows its own inline decode again, the
+        issuer/audience rule has two writers and they drift."""
+        import ast
+        import inspect
+        import pathlib
+
+        from terrapod.auth.connectors import oidc as mod
+
+        src = pathlib.Path(inspect.getfile(mod)).read_text()
+        tree = ast.parse(src)
+        fn = next(
+            n
+            for n in ast.walk(tree)
+            if isinstance(n, ast.AsyncFunctionDef) and n.name == "handle_callback"
+        )
+        calls = [
+            n.func.attr
+            for n in ast.walk(fn)
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+        ]
+        assert "verify_token" in calls, "handle_callback must go through verify_token"
+        body = ast.get_source_segment(src, fn) or ""
+        assert "authlib_jwt.decode" not in body, (
+            "handle_callback decodes inline again — that is a second producer of the "
+            "issuer/audience rule"
+        )
