@@ -718,6 +718,22 @@
   "oci_admin.list_untagged:meta": [
     "count"
   ],
+  "oidc_trust._policy_json": [
+    "conditions",
+    "created-at",
+    "created-by",
+    "description",
+    "enabled",
+    "issuer",
+    "issuer-declared",
+    "last-used-at",
+    "name",
+    "pinned-roles",
+    "updated-at"
+  ],
+  "oidc_trust.list_declared_issuers:meta": [
+    "total-count"
+  ],
   "onboarding._session_json": [
     "ai-assisted",
     "created-at",

@@ -1,0 +1,116 @@
+"""Validation and resolution for inbound OIDC trust policies (#2782).
+
+**Every refusal here is enforced TWICE — at this write boundary and again at the
+exchange.** That is not belt-and-braces: `allowed_repositories` was checked where input
+was accepted and unchecked where the credential was used, which is the same shape of
+hole. A policy written before an issuer was removed, or copied straight into the database,
+must not be honoured because it passed validation once.
+"""
+
+from __future__ import annotations
+
+import structlog
+
+from terrapod.auth.builtin_roles import is_platform_role
+from terrapod.config import SELF_TRUSTED_ISSUER, settings
+
+logger = structlog.get_logger(__name__)
+
+
+class TrustPolicyInvalid(ValueError):
+    """A policy a router answers 422 for, naming the field."""
+
+
+#: Claims Terrapod's own issuer mints that actually DISCRIMINATE between runs.
+#: `terrapod_organization` is deliberately absent: it is the literal constant `default`
+#: in a single-organization deployment, so a self policy conditioned only on it matches
+#: every workspace and every run while technically "having a condition". That is the
+#: `sub: repo:org/name:*` weak-policy shape in local dress.
+SELF_DISCRIMINATING_CLAIMS = frozenset(
+    {"workspace_id", "agent_pool_id", "sub", "run_id", "workspace"}
+)
+
+
+def known_issuer_names() -> set[str]:
+    """Issuer names a policy may reference right now.
+
+    `self` is included only when the deployment actually PUBLISHES an issuer: with
+    `auth.oidc_issuer.enabled` false there are no self-signed tokens for anything to
+    present, so trusting one would be a grant with no subject.
+    """
+    names = set(settings.oidc_trust.issuers)
+    if settings.auth.oidc_issuer.enabled:
+        names.add(SELF_TRUSTED_ISSUER)
+    return names
+
+
+def validate_policy(
+    *,
+    issuer: str,
+    conditions: dict,
+    pinned_roles: list,
+    known_roles: set[str],
+    validate_issuer: bool = True,
+) -> None:
+    """Refuse anything that would be a wider grant than it appears to be.
+
+    `validate_issuer=False` tolerates an issuer that has since left the chart, for the
+    EDIT path only (#316: re-validating a stored value is how a row becomes uneditable --
+    and an operator editing such a policy is most likely repointing or disabling it).
+    The exchange never passes it: there, a departed issuer MUST refuse, because removing
+    one IS the withdrawal of trust and folding it would make the removal cosmetic.
+    """
+    if not issuer:
+        raise TrustPolicyInvalid("issuer: required")
+    known = known_issuer_names()
+    if validate_issuer and issuer not in known:
+        if issuer == SELF_TRUSTED_ISSUER:
+            raise TrustPolicyInvalid(
+                "issuer: 'self' requires auth.oidc_issuer.enabled — this deployment "
+                "publishes no issuer, so there are no self-signed tokens to trust"
+            )
+        raise TrustPolicyInvalid(
+            f"issuer: {issuer!r} is not a declared issuer. Declare it in Helm under "
+            f"api.config.oidc_trust.issuers first; known: {sorted(known) or '(none)'}"
+        )
+
+    if not isinstance(conditions, dict) or not conditions:
+        raise TrustPolicyInvalid(
+            "conditions: at least one is required — a policy with none is 'trust every "
+            "identity this issuer will mint', which is what an empty issuer list exists "
+            "to prevent, one level down"
+        )
+    for claim, value in conditions.items():
+        if not isinstance(claim, str) or not claim:
+            raise TrustPolicyInvalid("conditions: every claim name must be a non-empty string")
+        if not isinstance(value, str) or not value:
+            raise TrustPolicyInvalid(
+                f"conditions: {claim!r} must be a non-empty string — matching is exact "
+                "equality, never a pattern, so there is no value that means 'any'"
+            )
+
+    if issuer == SELF_TRUSTED_ISSUER and not (set(conditions) & SELF_DISCRIMINATING_CLAIMS):
+        raise TrustPolicyInvalid(
+            "conditions: a 'self' policy must name at least one claim that "
+            f"discriminates between runs ({', '.join(sorted(SELF_DISCRIMINATING_CLAIMS))}). "
+            "terrapod_organization is the literal constant 'default' in a "
+            "single-organization deployment, so a policy conditioned only on it matches "
+            "every workspace"
+        )
+
+    if not isinstance(pinned_roles, list) or not pinned_roles:
+        raise TrustPolicyInvalid(
+            "pinned-roles: at least one is required — a token pinned to nothing can do "
+            "nothing, so an empty list is a policy that cannot be the one intended"
+        )
+    for role in pinned_roles:
+        if not isinstance(role, str) or not role:
+            raise TrustPolicyInvalid("pinned-roles: every role must be a non-empty string")
+        if is_platform_role(role):
+            raise TrustPolicyInvalid(
+                f"pinned-roles: {role!r} is a platform role and cannot be granted by "
+                "federation. A pipeline that can administer the platform can rewrite the "
+                "trust that granted it, which is a loop no condition can close"
+            )
+        if role not in known_roles:
+            raise TrustPolicyInvalid(f"pinned-roles: unknown role {role!r}")
