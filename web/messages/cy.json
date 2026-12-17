@@ -39,7 +39,8 @@
     "vault": "Statws OpenBao/Vault",
     "darkTheme": "Thema tywyll",
     "lightTheme": "Thema golau",
-    "vcsIdentities": "Hunaniaethau VCS"
+    "vcsIdentities": "Hunaniaethau VCS",
+    "oidcTrust": "Ffederasiwn OIDC"
   },
   "switcher": {
     "language": "Iaith",
@@ -4504,6 +4505,62 @@
       "drift_status": "Statws drifft",
       "locked": "Wedi''i gloi",
       "has_vcs": "Cysylltiedig â VCS"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "Ffederasiwn OIDC Sy'n Dod i Mewn",
+    "description": "Pa biblinellau CI a gaiff gyfnewid tocyn OIDC eu darparwr eu hunain am docyn Terrapod, ac ar gyfer pa rolau. Caiff y cyhoeddwyr eu hunain eu datgan yn y Helm chart, am fod ychwanegu un yn ychwanegu gwreiddyn ymddiriedaeth.",
+    "empty": "Dim polisïau ymddiriedaeth eto. Nid yw datgan cyhoeddwr yn caniatáu dim ynddo'i hun — polisi sy'n enwi'r biblinell y mae'n ymddiried ynddi.",
+    "noConditions": "dim",
+    "noIssuers": {
+      "lead": "Nid oes unrhyw gyhoeddwyr OIDC wedi'u datgan, felly ni all unrhyw biblinell ddilysu fel hyn.",
+      "detail": "Caiff cyhoeddwr ei ddatgan yn y Helm chart o dan api.config.oidc_trust.issuers. Mae ychwanegu un yn ychwanegu gwreiddyn ymddiriedaeth, felly newid i weithredwr yw hwn yn hytrach na rhywbeth y gall y dudalen hon ei wneud."
+    },
+    "issuers": {
+      "heading": "Cyhoeddwyr a ddatganwyd",
+      "hint": "Caiff polisi enwi un o'r rhain. Daw'r rhestr o'r Helm chart ac ni ellir ei newid yma."
+    },
+    "columns": {
+      "name": "Enw",
+      "issuer": "Cyhoeddwr",
+      "conditions": "Amodau",
+      "pinnedRoles": "Rolau wedi'u pinio",
+      "actions": "Gweithredoedd"
+    },
+    "badges": {
+      "issuerUndeclared": "Cyhoeddwr heb ei ddatgan",
+      "disabled": "Wedi'i analluogi"
+    },
+    "form": {
+      "name": "Enw",
+      "issuer": "Cyhoeddwr",
+      "conditions": "Amodau",
+      "conditionsLead": "Un fesul llinell, ar ffurf allwedd=gwerth. Rhaid i bob un ohonynt ddal, felly mae'r polisi hwn yn union mor gul â'r hawliadau isod — a gwrthodir hawliad nad yw'r tocyn yn ei gario.",
+      "conditionsHint": "Cymharir pob amod trwy gydraddoldeb union, felly nid oes gwerth sy'n golygu 'unrhyw un', ac ni dderbynnir patrwm. Enwch hawliadau sy'n adnabod y biblinell ei hun yn hytrach na'i sefydliad: mae amod ar rywbeth y mae pob ystorfa yn ei rannu yn caniatáu pob un ohonynt. Mae'n well defnyddio id nag enw, am y gellir dileu ystorfa a chaiff ei henw ei ail-greu gan rywun arall.",
+      "pinnedRoles": "Rolau wedi'u pinio",
+      "pinnedRolesHint": "Wedi'u gwahanu gan atalnodau. Dyma nenfwd y tocyn a gyfnewidiwyd, nid ychwanegiad at ddim. Ni ellir rhoi rolau platfform fel hyn.",
+      "description": "Disgrifiad"
+    },
+    "actions": {
+      "new": "Polisi Newydd",
+      "cancel": "Canslo",
+      "create": "Creu",
+      "creating": "Wrthi'n creu…",
+      "enable": "Galluogi",
+      "disable": "Analluogi",
+      "delete": "Dileu"
+    },
+    "confirm": {
+      "enable": "Dechrau anrhydeddu \"{name}\" eto? Bydd piblinellau sy'n cyfateb iddo yn gallu cyfnewid tocyn.",
+      "disable": "Rhoi'r gorau i anrhydeddu \"{name}\"? Gwrthodir piblinellau sy'n cyfateb iddo nes y caiff ei alluogi eto.",
+      "delete": "Dileu \"{name}\" yn barhaol? Gwrthodir unrhyw biblinell sy'n ei ddefnyddio ar ei chyfnewidiad nesaf, ac ni fydd y gwall yn dweud wrth ei pherchennog fod polisi wedi'i dynnu. Mae analluogi yn lle hynny yn gildroadwy."
+    },
+    "errors": {
+      "load": "Methwyd llwytho'r polisïau ymddiriedaeth",
+      "create": "Methwyd creu'r polisi",
+      "createStatus": "Methwyd creu'r polisi ({status})",
+      "toggle": "Methwyd newid y polisi",
+      "delete": "Methwyd dileu'r polisi"
     }
   }
 }

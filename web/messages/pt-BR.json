@@ -39,7 +39,8 @@
     "vault": "Status do OpenBao/Vault",
     "darkTheme": "Tema escuro",
     "lightTheme": "Tema claro",
-    "vcsIdentities": "Identidades VCS"
+    "vcsIdentities": "Identidades VCS",
+    "oidcTrust": "Federação OIDC"
   },
   "switcher": {
     "language": "Idioma",
@@ -4504,6 +4505,62 @@
       "drift_status": "Status de drift",
       "locked": "Bloqueado",
       "has_vcs": "VCS conectado"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "Federação OIDC de entrada",
+    "description": "Quais pipelines de CI podem trocar o token OIDC do provedor deles por um token do Terrapod, e para quais funções. Os próprios emissores são declarados no chart do Helm, porque adicionar um é adicionar uma raiz de confiança.",
+    "empty": "Nenhuma política de confiança ainda. Declarar um emissor não concede nada por si só: uma política nomeia o pipeline em que confia.",
+    "noConditions": "nenhuma",
+    "noIssuers": {
+      "lead": "Nenhum emissor OIDC está declarado, então nenhum pipeline consegue se autenticar por esse caminho.",
+      "detail": "Um emissor é declarado no chart do Helm, em api.config.oidc_trust.issuers. Adicionar um é adicionar uma raiz de confiança, então é uma mudança do operador e não algo que esta página possa fazer."
+    },
+    "issuers": {
+      "heading": "Emissores declarados",
+      "hint": "Uma política pode nomear um deles. A lista vem do chart do Helm e não pode ser alterada aqui."
+    },
+    "columns": {
+      "name": "Nome",
+      "issuer": "Emissor",
+      "conditions": "Condições",
+      "pinnedRoles": "Funções fixadas",
+      "actions": "Ações"
+    },
+    "badges": {
+      "issuerUndeclared": "Emissor não declarado",
+      "disabled": "Desativada"
+    },
+    "form": {
+      "name": "Nome",
+      "issuer": "Emissor",
+      "conditions": "Condições",
+      "conditionsLead": "Uma por linha, no formato key=value. Todas precisam valer, então esta política é exatamente tão restrita quanto as reivindicações abaixo — e uma reivindicação que o token não carrega é recusada.",
+      "conditionsHint": "Cada condição é comparada por igualdade exata, então não existe valor que signifique qualquer um, e um padrão não é aceito. Nomeie reivindicações que identifiquem o pipeline, e não a organização dele: uma condição sobre algo que todo repositório compartilha concede todos eles. Prefira um id a um nome, porque um repositório pode ser excluído e seu nome recriado por outra pessoa.",
+      "pinnedRoles": "Funções fixadas",
+      "pinnedRolesHint": "Separadas por vírgulas. Este é o teto do token trocado, não um acréscimo a nada. Funções da plataforma não podem ser concedidas por esse caminho.",
+      "description": "Descrição"
+    },
+    "actions": {
+      "new": "Nova política",
+      "cancel": "Cancelar",
+      "create": "Criar",
+      "creating": "Criando…",
+      "enable": "Ativar",
+      "disable": "Desativar",
+      "delete": "Excluir"
+    },
+    "confirm": {
+      "enable": "Voltar a honrar \"{name}\"? Os pipelines que corresponderem a ela poderão trocar um token.",
+      "disable": "Parar de honrar \"{name}\"? Os pipelines que corresponderem a ela serão recusados até ela ser ativada de novo.",
+      "delete": "Excluir \"{name}\" permanentemente? Qualquer pipeline que a use será recusado na próxima troca, e o erro não vai dizer ao dono dele que uma política foi removida. Desativar, em vez disso, é reversível."
+    },
+    "errors": {
+      "load": "Não foi possível carregar as políticas de confiança",
+      "create": "Não foi possível criar a política",
+      "createStatus": "Não foi possível criar a política ({status})",
+      "toggle": "Não foi possível alterar a política",
+      "delete": "Não foi possível excluir a política"
     }
   }
 }

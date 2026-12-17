@@ -39,7 +39,8 @@
     "vault": "Status of OpenBao/Vault",
     "darkTheme": "Dark, the theme is",
     "lightTheme": "Light, the theme is",
-    "vcsIdentities": "Identities VCS"
+    "vcsIdentities": "Identities VCS",
+    "oidcTrust": "Federation, OIDC"
   },
   "switcher": {
     "language": "Language",
@@ -4504,6 +4505,62 @@
       "drift_status": "Status, drift",
       "locked": "Locked",
       "has_vcs": "Connected, VCS"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "Federation, Inbound OIDC",
+    "description": "Which CI pipelines their own provider's OIDC token for a Terrapod token may exchange, and for which roles. In the Helm chart, the issuers themselves declared are, because adding one, adding a root of trust is.",
+    "empty": "No trust policies yet, there are. By itself, declaring an issuer grants nothing — the pipeline it trusts, a policy names.",
+    "noConditions": "none",
+    "noIssuers": {
+      "lead": "No OIDC issuers declared are, so authenticate this way, no pipeline can.",
+      "detail": "In the Helm chart under api.config.oidc_trust.issuers, an issuer declared is. Adding one, adding a root of trust is, so an operator's change it is, rather than something this page can do."
+    },
+    "issuers": {
+      "heading": "issuers, Declared",
+      "hint": "One of these, a policy may name. From the Helm chart the list comes, and changed here it cannot be."
+    },
+    "columns": {
+      "name": "Name",
+      "issuer": "Issuer",
+      "conditions": "Conditions",
+      "pinnedRoles": "roles, Pinned",
+      "actions": "Actions"
+    },
+    "badges": {
+      "issuerUndeclared": "Declared, the issuer is not",
+      "disabled": "Disabled"
+    },
+    "form": {
+      "name": "Name",
+      "issuer": "Issuer",
+      "conditions": "Conditions",
+      "conditionsLead": "One per line, as key=value. Hold, all of them must, so exactly as narrow as the claims below, this policy is — and a claim the token does not carry, refused it is.",
+      "conditionsHint": "By exact equality, each condition is matched, so no value meaning any there is, and accepted, a pattern is not. Claims that identify the pipeline rather than its organisation, name: a condition on something every repository shares, every one of them it grants. An id to a name, prefer, because deleted a repository can be, and its name by somebody else re-created.",
+      "pinnedRoles": "roles, Pinned",
+      "pinnedRolesHint": "Comma-separated. The exchanged token's ceiling this is, not an addition to anything. Granted this way, platform roles cannot be.",
+      "description": "Description"
+    },
+    "actions": {
+      "new": "policy, New",
+      "cancel": "Cancel",
+      "create": "Create",
+      "creating": "Creating, it is…",
+      "enable": "Enable",
+      "disable": "Disable",
+      "delete": "Delete"
+    },
+    "confirm": {
+      "enable": "Honouring \"{name}\" again, start? Exchange a token, pipelines matching it will be able to.",
+      "disable": "Honouring \"{name}\", stop? Refused, pipelines matching it will be, until enabled again it is.",
+      "delete": "\"{name}\" permanently, delete? On its next exchange, refused any pipeline using it will be, and that a policy was removed, the error will not tell its owner. Reversible, disabling instead is."
+    },
+    "errors": {
+      "load": "Trust policies, load I could not",
+      "create": "The policy, create I could not",
+      "createStatus": "The policy, create I could not ({status})",
+      "toggle": "The policy, change I could not",
+      "delete": "The policy, delete I could not"
     }
   }
 }

@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vault Dotlh",
     "darkTheme": "Hurgh Qogh",
     "lightTheme": "wov Qogh",
-    "vcsIdentities": "VCS ngu''meH pongmey"
+    "vcsIdentities": "VCS ngu''meH pongmey",
+    "oidcTrust": "OIDC voqghach"
   },
   "switcher": {
     "language": "Hol",
@@ -4504,6 +4505,62 @@
       "drift_status": "chIch Doch",
       "locked": "ngaQ",
       "has_vcs": "VCS rarlu'"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "'elbogh OIDC voqghach",
+    "description": "Terrapod token je'meH nobwI'chaj OIDC token lo'laHbogh CI pipelinemey ngu'lu', 'ej patlhmey ngu'lu' je. Helm chartDaq nobwI'mey maqlu', 'ej wa' chelDI' voqghach mung chellu'.",
+    "empty": "DaH voqghach chutmey tu'lu'be'. nobwI' maqlu'chugh, pagh noblu' neH — voqbogh pipeline pong chut.",
+    "noConditions": "pagh",
+    "noIssuers": {
+      "lead": "OIDC nobwI'mey maqlu'be', vaj mIwvam lo'taHvIS ngu'eghlaHbe' pipeline.",
+      "detail": "Helm chart api.config.oidc_trust.issuers bIngDaq nobwI' maqlu'. wa' chelDI' voqghach mung chellu', vaj vumwI' choH 'oH; ghItlhvam ta'laHbe'."
+    },
+    "issuers": {
+      "heading": "maqlu'bogh nobwI'mey",
+      "hint": "wa' Dochvam pong chut. Helm chartvo' tetlh ghoS, 'ej naDev tetlh choHlu'laHbe'."
+    },
+    "columns": {
+      "name": "pong",
+      "issuer": "nobwI'",
+      "conditions": "poQmey",
+      "pinnedRoles": "ngaQmoHlu'bogh patlhmey",
+      "actions": "vangmey"
+    },
+    "badges": {
+      "issuerUndeclared": "nobwI' maqlu'be'",
+      "disabled": "chu'Ha'lu'pu'"
+    },
+    "form": {
+      "name": "pong",
+      "issuer": "nobwI'",
+      "conditions": "poQmey",
+      "conditionsLead": "wa' ghItlh, wa' poQ: key=value. Hoch poQmey taHnIS, vaj bIng tlhobmey rur chutvam veH — 'ej token qengbe'bogh tlhob lajQo'lu'.",
+      "conditionsHint": "Hoch poQ rapbej lo'lu'. vaj Hoch 'oSbogh valur tu'lu'be', 'ej tem lajlu'be'. nughDaj ngu'be'bogh 'ach pipeline ngu'bogh tlhobmey yIpong: Hoch qawHaq ghajbogh Doch poQlu'chugh, Hoch qawHaqmey noblu'. pong yIlo'Qo'; id yIlo', qawHaq Qaw'lu'laH 'ej latlh nuv pongDaj chenqa'moHlaH.",
+      "pinnedRoles": "ngaQmoHlu'bogh patlhmey",
+      "pinnedRolesHint": "HIvje' chevlu'. je'lu'bogh token veH 'oH; chelghach 'oHbe'. mIwvam lo'taHvIS pat patlhmey noblu'laHbe'.",
+      "description": "QIj"
+    },
+    "actions": {
+      "new": "chut chu'",
+      "cancel": "qIl",
+      "create": "chenmoH",
+      "creating": "chenmoHtaH…",
+      "enable": "chu'",
+      "disable": "chu'Ha'",
+      "delete": "Qaw'"
+    },
+    "confirm": {
+      "enable": "\"{name}\" Davoqqa' 'e' DaneH'a'? rurbogh pipelinemey token je'laH.",
+      "disable": "\"{name}\" DavoqHa' 'e' DaneH'a'? chu'qa'lu'pa', rurbogh pipelinemey lajQo'lu'.",
+      "delete": "reH \"{name}\" DaQaw' 'e' DaneH'a'? lo'bogh Hoch pipeline je'qa'DI' lajQo'lu', 'ej chut teqlu'pu' 'e' ghajwI'Daj ja'be' Qagh. chu'Ha'ghach choHqa'lu'laH."
+    },
+    "errors": {
+      "load": "voqghach chutmey laDlaHbe'",
+      "create": "chut chenmoHlaHbe'",
+      "createStatus": "chut chenmoHlaHbe' ({status})",
+      "toggle": "chut choHlaHbe'",
+      "delete": "chut Qaw'laHbe'"
     }
   }
 }

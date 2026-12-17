@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vault-status",
     "darkTheme": "Mørkt tema",
     "lightTheme": "Lyst tema",
-    "vcsIdentities": "VCS-identiteter"
+    "vcsIdentities": "VCS-identiteter",
+    "oidcTrust": "OIDC-føderasjon"
   },
   "switcher": {
     "language": "Språk",
@@ -4504,6 +4505,62 @@
       "drift_status": "Driftstatus",
       "locked": "Låst",
       "has_vcs": "Koblet til VCS"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "Innkommende OIDC-føderasjon",
+    "description": "Hvilke CI-pipelines som kan bytte sin egen providers OIDC-token mot et Terrapod-token, og for hvilke roller. Utstederne selv deklareres i Helm-chartet, fordi det å legge til en er å legge til et tillitsanker.",
+    "empty": "Ingen tillitsregler ennå. Å deklarere en utsteder gir ingenting i seg selv – en regel navngir pipelinen den stoler på.",
+    "noConditions": "ingen",
+    "noIssuers": {
+      "lead": "Ingen OIDC-utstedere er deklarert, så ingen pipeline kan autentisere seg på denne måten.",
+      "detail": "En utsteder deklareres i Helm-chartet under api.config.oidc_trust.issuers. Å legge til en er å legge til et tillitsanker, så det er en endring operatøren gjør, og ikke noe denne siden kan gjøre."
+    },
+    "issuers": {
+      "heading": "Deklarerte utstedere",
+      "hint": "En regel kan navngi en av disse. Listen kommer fra Helm-chartet og kan ikke endres her."
+    },
+    "columns": {
+      "name": "Navn",
+      "issuer": "Utsteder",
+      "conditions": "Betingelser",
+      "pinnedRoles": "Fastsatte roller",
+      "actions": "Handlinger"
+    },
+    "badges": {
+      "issuerUndeclared": "Utsteder ikke deklarert",
+      "disabled": "Deaktivert"
+    },
+    "form": {
+      "name": "Navn",
+      "issuer": "Utsteder",
+      "conditions": "Betingelser",
+      "conditionsLead": "Én per linje, som nøkkel=verdi. Alle må være oppfylt, så denne regelen er nøyaktig like snever som claimene nedenfor – og et claim tokenet ikke bærer, blir avvist.",
+      "conditionsHint": "Hver betingelse matches på nøyaktig likhet, så det finnes ingen verdi som betyr hva som helst, og et mønster godtas ikke. Navngi claim som identifiserer selve pipelinen framfor organisasjonen dens: en betingelse på noe alle repositorier deler, gir tilgang til hvert eneste av dem. Foretrekk en id framfor et navn, for et repositorium kan slettes og navnet opprettes på nytt av noen andre.",
+      "pinnedRoles": "Fastsatte roller",
+      "pinnedRolesHint": "Kommaseparert. Dette er taket for det byttede tokenet, ikke et tillegg til noe. Plattformroller kan ikke tildeles på denne måten.",
+      "description": "Beskrivelse"
+    },
+    "actions": {
+      "new": "Ny regel",
+      "cancel": "Avbryt",
+      "create": "Opprett",
+      "creating": "Oppretter …",
+      "enable": "Aktiver",
+      "disable": "Deaktiver",
+      "delete": "Slett"
+    },
+    "confirm": {
+      "enable": "Begynne å honorere «{name}» igjen? Pipelines som matcher den, vil kunne bytte et token.",
+      "disable": "Slutte å honorere «{name}»? Pipelines som matcher den, blir avvist til den aktiveres igjen.",
+      "delete": "Slette «{name}» permanent? Enhver pipeline som bruker den, blir avvist ved neste bytte, og feilen vil ikke fortelle eieren at en regel ble fjernet. Å deaktivere i stedet kan angres."
+    },
+    "errors": {
+      "load": "Kunne ikke laste tillitsregler",
+      "create": "Kunne ikke opprette regelen",
+      "createStatus": "Kunne ikke opprette regelen ({status})",
+      "toggle": "Kunne ikke endre regelen",
+      "delete": "Kunne ikke slette regelen"
     }
   }
 }

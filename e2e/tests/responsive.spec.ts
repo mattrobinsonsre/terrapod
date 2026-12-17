@@ -3542,4 +3542,33 @@ test.describe('Autodiscovery rule propagation (#2621 item 50)', () => {
     await expect(page.getByRole('button', { name: /^Propagate to/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
   });
+
+});
+
+test.describe('Inbound OIDC federation (#2782)', () => {
+  test('the OIDC federation page fits a phone and its actions are real buttons', async ({ page }) => {
+    await page.goto('/admin/oidc-trust');
+    await expect(page.locator('h1:has-text("Inbound OIDC Federation")')).toBeVisible({ timeout: 15_000 });
+
+    // The baseline guard. The page carries issuer URLs and condition pills, none of which
+    // wrap on their own, which is why every field box is `min-w-0` -- a fieldset or a grid
+    // child keeps an intrinsic minimum otherwise and overflows the viewport rather than
+    // shrinking (#719).
+    await expectNoHorizontalPageScroll(page);
+
+    // The one action available with no issuer declared, and it must be a real button with
+    // a real tap target rather than a coloured run of text.
+    const newButton = page.getByRole('button', { name: 'New policy' });
+    await expect(newButton).toBeVisible();
+    const box = await newButton.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+
+    // The explanation of the default state has to be readable at this width too: it names
+    // a chart key, which is long and unbreakable, and it is the only thing telling an
+    // operator where the issuer list actually lives.
+    await expect(page.getByText(/api\.config\.oidc_trust\.issuers/)).toBeVisible();
+    await expectNoHorizontalPageScroll(page);
+  });
+
 });

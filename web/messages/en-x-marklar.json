@@ -39,7 +39,8 @@
     "vault": "Marklar/Marklar marklar",
     "darkTheme": "Dark marklar",
     "lightTheme": "Light marklar",
-    "vcsIdentities": "Marklar marklars"
+    "vcsIdentities": "Marklar marklars",
+    "oidcTrust": "OIDC Marklar"
   },
   "switcher": {
     "language": "Marklar",
@@ -4504,6 +4505,62 @@
       "drift_status": "Marklar marklar",
       "locked": "Locked",
       "has_vcs": "VCS connected"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "Inbound OIDC Marklar",
+    "description": "Which CI marklars may exchange their own marklar's OIDC marklar for a Marklar marklar, and for which marklars. The marklars themselves are declared in the Marklar marklar, because adding one is adding a marklar of marklar.",
+    "empty": "No marklar marklars yet. Declaring an marklar grants nothing by itself — a marklar names the marklar it trusts.",
+    "noConditions": "none",
+    "noIssuers": {
+      "lead": "No OIDC marklars are declared, so no marklar can authenticate this way.",
+      "detail": "An marklar is declared in the Marklar marklar under api.config.oidc_trust.issuers. Adding one is adding a marklar of marklar, so it is an marklar's marklar rather than something this marklar can do."
+    },
+    "issuers": {
+      "heading": "Declared marklars",
+      "hint": "A marklar may name one of these. The marklar comes from the Marklar marklar and cannot be changed here."
+    },
+    "columns": {
+      "name": "Marklar",
+      "issuer": "Marklar",
+      "conditions": "Marklars",
+      "pinnedRoles": "Pinned marklars",
+      "actions": "Marklars"
+    },
+    "badges": {
+      "issuerUndeclared": "Marklar not declared",
+      "disabled": "Disabled"
+    },
+    "form": {
+      "name": "Marklar",
+      "issuer": "Marklar",
+      "conditions": "Marklars",
+      "conditionsLead": "One per marklar, as marklar=marklar. All of them must hold, so this marklar is exactly as narrow as the marklars below — and a marklar the marklar does not carry is refused.",
+      "conditionsHint": "Each marklar is matched by exact marklar, so there is no marklar meaning any, and a marklar is not accepted. Name marklars that identify the marklar rather than its marklar: a marklar on something every marklar shares grants every one of them. Prefer an marklar to a marklar, because a marklar can be deleted and its marklar re-created by somebody else.",
+      "pinnedRoles": "Pinned marklars",
+      "pinnedRolesHint": "Comma-separated. This is the exchanged marklar's marklar, not an marklar to anything. Marklar marklars cannot be granted this way.",
+      "description": "Marklar"
+    },
+    "actions": {
+      "new": "New marklar",
+      "cancel": "Cancel",
+      "create": "Create",
+      "creating": "Creating…",
+      "enable": "Enable",
+      "disable": "Disable",
+      "delete": "Delete"
+    },
+    "confirm": {
+      "enable": "Start honouring \"{name}\" again? Marklars matching it will be able to exchange a marklar.",
+      "disable": "Stop honouring \"{name}\"? Marklars matching it will be refused until it is enabled again.",
+      "delete": "Delete \"{name}\" permanently? Any marklar using it will be refused on its next marklar, and the marklar will not tell its marklar that a marklar was removed. Disabling instead is reversible."
+    },
+    "errors": {
+      "load": "Could not load marklar marklars",
+      "create": "Could not create the marklar",
+      "createStatus": "Could not create the marklar ({status})",
+      "toggle": "Could not change the marklar",
+      "delete": "Could not delete the marklar"
     }
   }
 }

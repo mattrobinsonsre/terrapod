@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vault-Status",
     "darkTheme": "Dunkles Design",
     "lightTheme": "Helles Design",
-    "vcsIdentities": "VCS-Identitäten"
+    "vcsIdentities": "VCS-Identitäten",
+    "oidcTrust": "OIDC-Föderation"
   },
   "switcher": {
     "language": "Sprache",
@@ -4504,6 +4505,62 @@
       "drift_status": "Drift-Status",
       "locked": "Gesperrt",
       "has_vcs": "Mit VCS verbunden"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "Eingehende OIDC-Föderation",
+    "description": "Welche CI-Pipelines das OIDC-Token ihres eigenen Providers gegen ein Terrapod-Token eintauschen dürfen und für welche Rollen. Die Issuer selbst werden im Helm-Chart deklariert, denn einen hinzuzufügen heißt, einen Vertrauensanker hinzuzufügen.",
+    "empty": "Noch keine Vertrauensrichtlinien. Einen Issuer zu deklarieren gewährt für sich genommen nichts — eine Richtlinie benennt die Pipeline, der sie vertraut.",
+    "noConditions": "keine",
+    "noIssuers": {
+      "lead": "Es sind keine OIDC-Issuer deklariert, daher kann sich auf diesem Weg keine Pipeline authentifizieren.",
+      "detail": "Ein Issuer wird im Helm-Chart unter api.config.oidc_trust.issuers deklariert. Einen hinzuzufügen heißt, einen Vertrauensanker hinzuzufügen, daher ist es eine Änderung des Betreibers und nichts, was diese Seite leisten kann."
+    },
+    "issuers": {
+      "heading": "Deklarierte Issuer",
+      "hint": "Eine Richtlinie kann einen davon benennen. Die Liste stammt aus dem Helm-Chart und kann hier nicht geändert werden."
+    },
+    "columns": {
+      "name": "Name",
+      "issuer": "Issuer",
+      "conditions": "Bedingungen",
+      "pinnedRoles": "Fixierte Rollen",
+      "actions": "Aktionen"
+    },
+    "badges": {
+      "issuerUndeclared": "Issuer nicht deklariert",
+      "disabled": "Deaktiviert"
+    },
+    "form": {
+      "name": "Name",
+      "issuer": "Issuer",
+      "conditions": "Bedingungen",
+      "conditionsLead": "Eine pro Zeile, als Schlüssel=Wert. Alle müssen zutreffen, diese Richtlinie ist also genau so eng wie die untenstehenden Claims — und ein Claim, den das Token nicht trägt, führt zur Ablehnung.",
+      "conditionsHint": "Jede Bedingung wird auf exakte Gleichheit geprüft, es gibt also keinen Wert mit der Bedeutung „beliebig“, und ein Muster wird nicht akzeptiert. Benennen Sie Claims, die die Pipeline selbst identifizieren und nicht ihre Organisation: Eine Bedingung auf etwas, das alle Repositorys teilen, gewährt jedem einzelnen davon Zugriff. Ziehen Sie eine ID einem Namen vor, denn ein Repository kann gelöscht und sein Name von jemand anderem neu angelegt werden.",
+      "pinnedRoles": "Fixierte Rollen",
+      "pinnedRolesHint": "Kommagetrennt. Dies ist die Obergrenze des eingetauschten Tokens, keine Erweiterung von irgendetwas. Plattformrollen können auf diesem Weg nicht gewährt werden.",
+      "description": "Beschreibung"
+    },
+    "actions": {
+      "new": "Neue Richtlinie",
+      "cancel": "Abbrechen",
+      "create": "Erstellen",
+      "creating": "Wird erstellt…",
+      "enable": "Aktivieren",
+      "disable": "Deaktivieren",
+      "delete": "Löschen"
+    },
+    "confirm": {
+      "enable": "\"{name}\" wieder berücksichtigen? Passende Pipelines können dann ein Token eintauschen.",
+      "disable": "\"{name}\" nicht mehr berücksichtigen? Passende Pipelines werden abgelehnt, bis die Richtlinie wieder aktiviert wird.",
+      "delete": "\"{name}\" endgültig löschen? Jede Pipeline, die sie nutzt, wird beim nächsten Eintausch abgelehnt, und der Fehler wird ihrem Besitzer nicht mitteilen, dass eine Richtlinie entfernt wurde. Deaktivieren ist stattdessen umkehrbar."
+    },
+    "errors": {
+      "load": "Vertrauensrichtlinien konnten nicht geladen werden",
+      "create": "Die Richtlinie konnte nicht erstellt werden",
+      "createStatus": "Die Richtlinie konnte nicht erstellt werden ({status})",
+      "toggle": "Die Richtlinie konnte nicht geändert werden",
+      "delete": "Die Richtlinie konnte nicht gelöscht werden"
     }
   }
 }

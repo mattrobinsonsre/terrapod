@@ -18,6 +18,7 @@
     "executionHooks": "Execution Hooks",
     "policySets": "Policy Sets",
     "providerTemplates": "Provider Templates",
+    "oidcTrust": "OIDC Federation",
     "catalogAdmin": "Catalog Admin",
     "cache": "Caches",
     "auditLog": "Audit Log",
@@ -714,6 +715,62 @@
         "cancel": "Cancel",
         "confirm": "Delete"
       }
+    }
+  },
+  "adminOidcTrust": {
+    "title": "Inbound OIDC Federation",
+    "description": "Which CI pipelines may exchange their own provider's OIDC token for a Terrapod token, and for which roles. The issuers themselves are declared in the Helm chart, because adding one is adding a root of trust.",
+    "empty": "No trust policies yet. Declaring an issuer grants nothing by itself — a policy names the pipeline it trusts.",
+    "noConditions": "none",
+    "noIssuers": {
+      "lead": "No OIDC issuers are declared, so no pipeline can authenticate this way.",
+      "detail": "An issuer is declared in the Helm chart under api.config.oidc_trust.issuers. Adding one is adding a root of trust, so it is an operator's change rather than something this page can do."
+    },
+    "issuers": {
+      "heading": "Declared issuers",
+      "hint": "A policy may name one of these. The list comes from the Helm chart and cannot be changed here."
+    },
+    "columns": {
+      "name": "Name",
+      "issuer": "Issuer",
+      "conditions": "Conditions",
+      "pinnedRoles": "Pinned roles",
+      "actions": "Actions"
+    },
+    "badges": {
+      "issuerUndeclared": "Issuer not declared",
+      "disabled": "Disabled"
+    },
+    "form": {
+      "name": "Name",
+      "issuer": "Issuer",
+      "conditions": "Conditions",
+      "conditionsLead": "One per line, as key=value. All of them must hold, so this policy is exactly as narrow as the claims below — and a claim the token does not carry is refused.",
+      "conditionsHint": "Each condition is matched by exact equality, so there is no value meaning any, and a pattern is not accepted. Name claims that identify the pipeline rather than its organisation: a condition on something every repository shares grants every one of them. Prefer an id to a name, because a repository can be deleted and its name re-created by somebody else.",
+      "pinnedRoles": "Pinned roles",
+      "pinnedRolesHint": "Comma-separated. This is the exchanged token's ceiling, not an addition to anything. Platform roles cannot be granted this way.",
+      "description": "Description"
+    },
+    "actions": {
+      "new": "New policy",
+      "cancel": "Cancel",
+      "create": "Create",
+      "creating": "Creating…",
+      "enable": "Enable",
+      "disable": "Disable",
+      "delete": "Delete"
+    },
+    "confirm": {
+      "enable": "Start honouring \"{name}\" again? Pipelines matching it will be able to exchange a token.",
+      "disable": "Stop honouring \"{name}\"? Pipelines matching it will be refused until it is enabled again.",
+      "delete": "Delete \"{name}\" permanently? Any pipeline using it will be refused on its next exchange, and the error will not tell its owner that a policy was removed. Disabling instead is reversible."
+    },
+    "errors": {
+      "load": "Could not load trust policies",
+      "create": "Could not create the policy",
+      "createStatus": "Could not create the policy ({status})",
+      "toggle": "Could not change the policy",
+      "delete": "Could not delete the policy"
     }
   },
   "adminUsers": {
