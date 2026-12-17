@@ -329,6 +329,18 @@ data:
       {{- end }}
     {{- end }}
     {{- if .Values.api.config.registry }}
+    {{- $trustedIssuers := ((.Values.api.config.oidc_trust).issuers | default dict) }}
+    oidc_trust:
+    {{- if $trustedIssuers }}
+      issuers:
+      {{- range $name, $iss := $trustedIssuers }}
+        {{ $name | quote }}:
+          issuer_url: {{ $iss.issuer_url | quote }}
+          audience: {{ $iss.audience | quote }}
+      {{- end }}
+    {{- else }}
+      issuers: {}
+    {{- end }}
     registry:
       {{- with .Values.api.config.registry.content_allowlist }}
       content_allowlist:
