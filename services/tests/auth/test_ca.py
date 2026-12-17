@@ -79,6 +79,9 @@ class TestCertificateAuthorityLoad:
     def test_rejects_non_ed25519_key(self):
         from cryptography.hazmat.primitives.asymmetric import rsa
 
+        # The registry raised this rule's floor to 3072 bits in a post-quantum
+        # sweep. A throwaway test key signs nothing real and outlives no test.
+        # nosemgrep: python.cryptography.security.insufficient-rsa-key-size.insufficient-rsa-key-size
         rsa_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         ca = CertificateAuthority.generate()
         cert_pem = serialize_certificate(ca.ca_cert)
