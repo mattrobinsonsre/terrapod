@@ -1806,15 +1806,23 @@ def test_refusal_predicate_ignores_an_unrelated_400():
 
 async def test_call_model_retries_with_auto_and_learns(_no_learned_refusals):
     """End to end: the first attempt is refused, the second succeeds with `auto`,
-    and the model is recorded so the next summary pays no wasted request."""
+    and the model is recorded so the next summary pays no wasted request.
+
+    The model name is fictional ON PURPOSE. Naming a real one couples this to
+    LiteLLM's model map -- and that is not hypothetical: an earlier version named
+    `claude-sonnet-5-5`, passed against the developer venv's older LiteLLM, and failed
+    in CI, where the locked 1.103.11 map already flags it. The first request was
+    therefore ALREADY `auto` and the forced-then-refused path this test exists for was
+    never exercised. A name the map cannot know is what keeps the two independent.
+    """
     args = '{"description":"ok","risk_level":"low","risk_factors":[]}'
     good = _fake_response(tool_calls=[_fake_tool_call(args)])
     refusal = litellm.UnsupportedParamsError(
-        message="claude-sonnet-5-5 does not support forced tool use", status_code=400
+        message="test-model-refuses does not support forced tool use", status_code=400
     )
     call = AsyncMock(side_effect=[refusal, good])
     with (
-        patch.object(summariser.settings.ai_summary, "model", "claude-sonnet-5-5"),
+        patch.object(summariser.settings.ai_summary, "model", "test-model-refuses"),
         patch("terrapod.services.summariser.litellm.acompletion", call),
     ):
         parsed, *_ = await summariser._call_model(
@@ -1827,7 +1835,29 @@ async def test_call_model_retries_with_auto_and_learns(_no_learned_refusals):
     assert call.await_count == 2
     assert call.await_args_list[0].kwargs["tool_choice"] != "auto"
     assert call.await_args_list[1].kwargs["tool_choice"] == "auto"
-    assert "claude-sonnet-5-5" in summariser._FORCED_TOOL_CHOICE_REFUSED
+    assert "test-model-refuses" in summariser._FORCED_TOOL_CHOICE_REFUSED
+
+
+async def test_a_known_refusing_model_pays_no_wasted_request(_no_learned_refusals):
+    """The other half, and the one the map actually delivers for most deployments:
+    when the refusal is known UP FRONT, the first request is already `auto` and there
+    is no retry to pay for."""
+    args = '{"description":"ok","risk_level":"low","risk_factors":[]}'
+    call = AsyncMock(return_value=_fake_response(tool_calls=[_fake_tool_call(args)]))
+    with (
+        patch.object(summariser.settings.ai_summary, "model", "test-model-known"),
+        patch.object(summariser, "_refuses_forced_tool_choice", return_value=True),
+        patch("terrapod.services.summariser.litellm.acompletion", call),
+    ):
+        parsed, *_ = await summariser._call_model(
+            kind="plan_summary",
+            system_message="s",
+            user_message="u",
+            max_output_tokens=1024,
+        )
+    assert parsed["description"] == "ok"
+    assert call.await_count == 1
+    assert call.await_args_list[0].kwargs["tool_choice"] == "auto"
 
 
 async def test_call_model_does_not_retry_an_unrelated_error(_no_learned_refusals):
