@@ -48,6 +48,7 @@ import (
 	moduleAutodiscoveryRuleRes "github.com/mattrobinsonsre/terrapod/provider/internal/resources/module_autodiscovery_rule"
 	moduleWorkspaceLinkRes "github.com/mattrobinsonsre/terrapod/provider/internal/resources/module_workspace_link"
 	notificationConfigRes "github.com/mattrobinsonsre/terrapod/provider/internal/resources/notification_configuration"
+	oidcTrustPolicyRes "github.com/mattrobinsonsre/terrapod/provider/internal/resources/oidc_trust_policy"
 	policyRes "github.com/mattrobinsonsre/terrapod/provider/internal/resources/policy"
 	policySetRes "github.com/mattrobinsonsre/terrapod/provider/internal/resources/policy_set"
 	providerTemplateRes "github.com/mattrobinsonsre/terrapod/provider/internal/resources/provider_template"
@@ -224,6 +225,7 @@ func (p *terrapodProvider) Resources(_ context.Context) []func() resource.Resour
 		registryProviderRes.NewResource,
 		moduleWorkspaceLinkRes.NewResource,
 		gpgKeyRes.NewResource,
+		oidcTrustPolicyRes.NewResource,
 		// Ansible inventory: seven of the eight structures an inventory has, one
 		// resource each (#1968), so a second concern can contribute a host to
 		// a group, or a variable to a host, without owning the thing it

@@ -60,6 +60,15 @@ PUBLIC_WRITE_ROUTES: dict[str, str] = {
     "/api/terrapod/v1/auth/token": "one-time authorization code, consumed once",
     "/api/v1/auth/saml/acs": "signed SAML assertion from the IdP",
     "/api/terrapod/v1/auth/saml/acs": "signed SAML assertion from the IdP",
+    # The presented federated OIDC token IS the credential: the caller has no Terrapod
+    # credential yet, which is the entire point. What stands in for authentication is the
+    # token's own signature, verified against an issuer the HELM CHART declares -- not
+    # against anything the request names. Selecting that issuer is free (a base64 decode
+    # and a dict lookup), so a malformed token or an undeclared issuer is refused before
+    # any fetch or query; and every refusal answers one message, so the endpoint cannot be
+    # used to enumerate which issuers are declared or which principals are trusted. #2782.
+    "/api/v1/auth/oidc-exchange": "signature verified against a chart-declared issuer",
+    "/api/terrapod/v1/auth/oidc-exchange": "signature verified against a chart-declared issuer",
     # The join token IS the credential: a listener has none until it joins, and
     # exchanges the token for a certificate here.
     "/api/v1/agent-pools/join": "join token, hashed at rest, exchanged for a cert",

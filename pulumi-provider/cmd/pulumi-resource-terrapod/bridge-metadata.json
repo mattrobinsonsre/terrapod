@@ -20,6 +20,7 @@
             "terrapod_module_autodiscovery_rule": {},
             "terrapod_module_workspace_link": {},
             "terrapod_notification_configuration": {},
+            "terrapod_oidc_trust_policy": {},
             "terrapod_policy": {},
             "terrapod_policy_set": {},
             "terrapod_provider_template": {},

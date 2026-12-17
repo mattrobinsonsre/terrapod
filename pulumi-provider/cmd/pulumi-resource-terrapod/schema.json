@@ -4102,6 +4102,166 @@
                 "type": "object"
             }
         },
+        "terrapod:index/oidcTrustPolicy:OidcTrustPolicy": {
+            "properties": {
+                "conditions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "description": "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a policy with none is \"trust every identity this issuer will mint\"."
+                },
+                "createdAt": {
+                    "type": "string",
+                    "description": "Creation timestamp."
+                },
+                "createdBy": {
+                    "type": "string",
+                    "description": "Who created it."
+                },
+                "description": {
+                    "type": "string",
+                    "description": "Free-text note."
+                },
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Set false to stop honouring the policy without deleting it — the reversible half of a revocation."
+                },
+                "issuer": {
+                    "type": "string",
+                    "description": "Name of an entry in api.config.oidc_trust.issuers, or the reserved \"self\". Not the issuer URL."
+                },
+                "issuerDeclared": {
+                    "type": "boolean",
+                    "description": "Whether the issuer this policy names is still declared in the chart. A policy whose issuer has been removed is kept and refused at the exchange, because removing an issuer IS the withdrawal of trust — so this is how an inert policy is visible without diffing against the values file."
+                },
+                "lastUsedAt": {
+                    "type": "string",
+                    "description": "When a token was last exchanged under it, so an unused policy is visible."
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Unique handle, so the policy can be referenced in an audit row and a resource address without carrying a UUID around."
+                },
+                "pinnedRoles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "The exchanged token's absolute ceiling, not an addition to anything the subject already holds. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the trust that granted it."
+                },
+                "updatedAt": {
+                    "type": "string",
+                    "description": "Update timestamp."
+                }
+            },
+            "required": [
+                "conditions",
+                "createdAt",
+                "createdBy",
+                "description",
+                "enabled",
+                "issuer",
+                "issuerDeclared",
+                "lastUsedAt",
+                "name",
+                "pinnedRoles",
+                "updatedAt"
+            ],
+            "inputProperties": {
+                "conditions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "description": "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a policy with none is \"trust every identity this issuer will mint\"."
+                },
+                "description": {
+                    "type": "string",
+                    "description": "Free-text note."
+                },
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Set false to stop honouring the policy without deleting it — the reversible half of a revocation."
+                },
+                "issuer": {
+                    "type": "string",
+                    "description": "Name of an entry in api.config.oidc_trust.issuers, or the reserved \"self\". Not the issuer URL."
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Unique handle, so the policy can be referenced in an audit row and a resource address without carrying a UUID around."
+                },
+                "pinnedRoles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "The exchanged token's absolute ceiling, not an addition to anything the subject already holds. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the trust that granted it."
+                }
+            },
+            "requiredInputs": [
+                "conditions",
+                "issuer",
+                "pinnedRoles"
+            ],
+            "stateInputs": {
+                "description": "Input properties used for looking up and filtering OidcTrustPolicy resources.\n",
+                "properties": {
+                    "conditions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "description": "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a policy with none is \"trust every identity this issuer will mint\"."
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "description": "Creation timestamp."
+                    },
+                    "createdBy": {
+                        "type": "string",
+                        "description": "Who created it."
+                    },
+                    "description": {
+                        "type": "string",
+                        "description": "Free-text note."
+                    },
+                    "enabled": {
+                        "type": "boolean",
+                        "description": "Set false to stop honouring the policy without deleting it — the reversible half of a revocation."
+                    },
+                    "issuer": {
+                        "type": "string",
+                        "description": "Name of an entry in api.config.oidc_trust.issuers, or the reserved \"self\". Not the issuer URL."
+                    },
+                    "issuerDeclared": {
+                        "type": "boolean",
+                        "description": "Whether the issuer this policy names is still declared in the chart. A policy whose issuer has been removed is kept and refused at the exchange, because removing an issuer IS the withdrawal of trust — so this is how an inert policy is visible without diffing against the values file."
+                    },
+                    "lastUsedAt": {
+                        "type": "string",
+                        "description": "When a token was last exchanged under it, so an unused policy is visible."
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Unique handle, so the policy can be referenced in an audit row and a resource address without carrying a UUID around."
+                    },
+                    "pinnedRoles": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "The exchanged token's absolute ceiling, not an addition to anything the subject already holds. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the trust that granted it."
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "description": "Update timestamp."
+                    }
+                },
+                "type": "object"
+            }
+        },
         "terrapod:index/policy:Policy": {
             "properties": {
                 "createdAt": {
