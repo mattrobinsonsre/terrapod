@@ -184,9 +184,27 @@ async def set_role_assignments(
     role_names = attrs.get("roles", [])
     # Optional: pin these assignments to one IdP subject. Stored verbatim -- it is an
     # opaque provider-issued string and transforming it would stop it matching.
-    subject = attrs.get("subject") or None
+    #
+    # ABSENT IS NOT "CLEAR". The attribute being missing means "leave the pin as it is";
+    # only an explicit `null` removes one. This write deletes and recreates every row for
+    # the pair, so reading an absent attribute as None silently un-pinned a pinned grant
+    # and collapsed `subject_matches` to `subject IS NULL` -- i.e. anyone who could
+    # authenticate as the address at that provider inherited the role, which is the whole
+    # of what the pin prevents (GHSA-3m8x-ff8g-7x8c). The admin UI sends no `subject`,
+    # because it shows the pin read-only, so every routine role edit through it removed
+    # the pin.
+    #
+    # Fixed on the SERVER rather than only in the UI, deliberately: absent-means-keep
+    # fails closed for every other client that omits it, including an operator's own
+    # script, where a UI fix would protect one caller and leave the rest.
+    subject_supplied = "subject" in attrs
+    subject = attrs.get("subject")
     if subject is not None and not isinstance(subject, str):
         raise HTTPException(status_code=422, detail="Subject must be a string")
+    if isinstance(subject, str) and not subject:
+        # An empty string is the explicit clear, since JSON `null` and a missing key are
+        # hard to tell apart through some clients. `null` clears too.
+        subject = None
 
     if not email:
         raise HTTPException(status_code=422, detail="Email is required")
@@ -205,6 +223,10 @@ async def set_role_assignments(
     # input to how live credentials are handled, and after the delete there is
     # nothing left to compare against.
     previous: set[str] = set()
+    # The pin carried by the rows being replaced, so an update that does not mention
+    # `subject` keeps it. Recovered from the rows already being loaded below rather than
+    # by a second query.
+    existing_subject: str | None = None
 
     existing_platform = await db.execute(
         select(PlatformRoleAssignment).where(
@@ -214,6 +236,8 @@ async def set_role_assignments(
     )
     for pra in existing_platform.scalars().all():
         previous.add(pra.role_name)
+        if existing_subject is None:
+            existing_subject = pra.subject
         await db.delete(pra)
 
     existing_custom = await db.execute(
@@ -224,7 +248,13 @@ async def set_role_assignments(
     )
     for ra in existing_custom.scalars().all():
         previous.add(ra.role_name)
+        if existing_subject is None:
+            existing_subject = ra.subject
         await db.delete(ra)
+
+    # Absent means keep; supplied (including an explicit clear) wins.
+    if not subject_supplied:
+        subject = existing_subject
 
     # Create new assignments
     for rn in role_names:
