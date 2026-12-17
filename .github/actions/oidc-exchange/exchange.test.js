@@ -12,7 +12,11 @@ const { Final, withRetry, mintWorkflowToken, exchange, emit, resolveInputs, run 
 
 const NOSLEEP = () => Promise.resolve()
 const JWT = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJyZXBvOm8vcjpyZWY6cmVmcy9oZWFkcy9tYWluIn0.sig'
-const APITOK = 'at-abc.tpod.0123456789abcdef'
+// Structurally a Terrapod token so the fixture reads like the real thing, but with no
+// entropy in the secret half -- a random-looking one is flagged by the secret scan,
+// correctly: a token-shaped high-entropy literal in a repository is worth a question
+// whoever wrote it, and the answer must not be an allowlist entry for a fixture.
+const APITOK = 'at-example.tpod.EXAMPLE-NOT-A-REAL-TOKEN'
 
 const res = (status, body) => ({
   status, ok: status >= 200 && status < 300, json: async () => body

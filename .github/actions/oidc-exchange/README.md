@@ -4,8 +4,8 @@ Exchange a GitHub Actions workflow's OIDC token for a short-lived Terrapod API t
 pipeline needs no long-lived credential in its secrets.
 
 The operator side — declaring the issuer and writing the trust policy that decides which
-pipelines are accepted and what roles they get — is in
-[Inbound OIDC Federation](../../../docs/oidc-federation.md). This is only the client half.
+pipelines are accepted and what roles they get — is under **OIDC Trust Policies** in
+[the API reference](../../../docs/api-reference.md). This is only the client half.
 
 ## Use it
 
