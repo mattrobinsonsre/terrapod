@@ -152,14 +152,76 @@ Buildkite, CircleCI and any other platform that issues OIDC tokens work the same
 declare the issuer, read which claims it publishes, and condition on the ones that identify
 the pipeline rather than the account. No Terrapod change is needed for a new platform.
 
+### Terrapod itself (`self`)
+
+A run can exchange the token **this** deployment signed for an API token, so it can call back
+with roles you pinned instead of carrying a long-lived one. `self` is the one issuer name
+that is not in the `issuers` map, and its token is verified **in process** against the key
+set this deployment publishes.
+
+That is not an optimisation. A pod cannot fetch its own discovery document — egress permits
+5432, 6379, 443 and 53 only, API-to-API is not an admitted ingress peer, and the public
+hostname commonly resolves to loopback inside the cluster — so the ordinary path would hang
+or fail on a token Terrapod can verify from memory. It also means self-trust is the one form
+that works when your issuer is not publicly reachable, which is the limitation the last
+section of this page describes.
+
+It needs **both** of these, and neither implies the other:
+
+| | why |
+|---|---|
+| `api.config.auth.oidc_issuer.enabled` | with no issuer published there are no self-signed tokens, so the grant would have no subject |
+| `api.config.oidc_trust.self_audience` | **this is the security control** — see below |
+
+**Why the audience is mandatory rather than optional.** A run's identity token carries its
+*cloud target's* audience — `sts.amazonaws.com`, say, when the run federates to AWS. With
+nothing to demand, whoever holds that audience, including the cloud itself or anything that
+has obtained one of those tokens, could present it here and receive a platform credential.
+That is the audience-confusion attack `aud` exists to prevent. There is no safe default, so
+the default is off and `self` is unavailable until you set it.
+
+It uses the mechanism you already have. `auth.oidc_issuer.audiences` is a per-key catalogue,
+so add a key carrying the same value:
+
+```yaml
+api:
+  config:
+    auth:
+      oidc_issuer:
+        enabled: true
+        audiences:
+          terrapod-self: ["https://terrapod.example.com/self"]
+    oidc_trust:
+      self_audience: "https://terrapod.example.com/self"
+```
+
+A run then gets a token for it at `<token dir>/terrapod-self/token`, alongside its cloud
+ones, and exchanges that.
+
+**Pick a value that names this deployment and nothing else.** Reusing an audience a cloud
+also accepts re-opens exactly the hole above — the check compares the value, so it is not
+satisfied by an audience merely being present.
+
+Condition a `self` policy on a claim that tells runs apart (`workspace_id`, `agent_pool_id`
+or `sub`). A policy matching only "a token from this deployment" would grant its roles to
+every run, and is refused for that reason. Both halves are checked at the exchange as well as
+when you write the policy, so removing the audience stops an existing policy working — the
+same way removing an issuer does.
+
 ## What this does not fix, stated plainly
 
 **Verifying a federated token needs outbound reach to the issuer.** Terrapod fetches the
 issuer's discovery document and its JWKS, because that fetch is how it learns which keys to
 trust. Terrapod optimises for outbound-only networking, so that is consistent with the rest
 of the product — but an installation whose API cannot reach the issuer at all **cannot use
-this**, and a long-lived API token remains its answer. There is no air-gapped variant,
-because there is no way to verify a signature from an issuer you cannot fetch keys from.
+this** for an external pipeline, and a long-lived API token remains its answer there. There
+is no air-gapped variant for an external issuer, because there is no way to verify a
+signature from an issuer you cannot fetch keys from.
+
+`self` is the exception, and the only one. A token this deployment signed is verified in
+process against the key set it publishes, so self-trust needs no reach at all — which is why
+an air-gapped installation can still replace its runs' long-lived API tokens even though it
+cannot federate with anything outside.
 
 **An exchanged token is bounded by RBAC, not by workspace.** It reaches whatever its pinned
 roles reach. Scoping an exchange to a single workspace, or to plan-only, is not built.
