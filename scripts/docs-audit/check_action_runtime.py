@@ -124,16 +124,36 @@ def _released_versions() -> set[str] | None:
         return None
     if out.returncode != 0:
         return None
-    tags = {t.strip() for t in out.stdout.splitlines() if t.strip()}
-    # AN EMPTY SET IS "CANNOT ANSWER", NOT "NOTHING IS RELEASED", and conflating the two
-    # failed this gate in CI while it passed locally. `actions/checkout` fetches at depth 1
-    # with NO TAGS by default, so `git tag --list` there exits 0 and prints nothing -- which
-    # read as every documented version being unreleased. A repository that genuinely has no
-    # tags is indistinguishable from that shallow checkout from here, and in both cases the
-    # honest answer is that this clause cannot be evaluated, so it degrades to checking the
-    # SHAPE rather than inventing a verdict. The alternative -- requiring `fetch-depth: 0`
-    # on the job -- would slow every checkout to rescue one clause.
-    return tags or None
+    return {t.strip() for t in out.stdout.splitlines() if t.strip()}
+
+
+def _tags_are_trustworthy() -> bool:
+    """Is this checkout complete enough for "not in the tag list" to MEAN anything?
+
+    THE QUESTION IS COMPLETENESS, NOT EMPTINESS, and getting that wrong cost two CI cycles.
+    The first attempt asked whether the tag set was empty -- but `actions/checkout` fetches
+    at depth 1, and a shallow fetch can bring down SOME tags (those pointing at the commits
+    it did fetch) while leaving the rest behind. A partial set is worse than an empty one:
+    empty is obviously unusable, whereas partial looks like an answer and produces a
+    confident FALSE verdict about a version that is released and simply was not fetched.
+
+    `--is-shallow-repository` is the direct question and git answers it without a network
+    call. A shallow checkout cannot be trusted here however many tags it happens to carry.
+    """
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--is-shallow-repository"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if out.returncode != 0:
+        return False
+    return out.stdout.strip() == "false"
 
 
 def main() -> int:
@@ -215,7 +235,7 @@ def main() -> int:
         notes.append("no JavaScript actions found; only the composite clause was exercised")
 
     # clause 3 -- a documented `uses:` of ours names a version we cut
-    released = _released_versions()
+    released = _released_versions() if _tags_are_trustworthy() else None
     shape_only = False
     examples = 0
     docs = list(ROOT.glob("*.md")) + list((ROOT / "docs").rglob("*.md"))
@@ -231,7 +251,8 @@ def main() -> int:
                     f"{doc.relative_to(ROOT)}: `uses: ...@{ver}` names a version this repo "
                     f"has not released. Our tags are immutable and there is no moving major "
                     f"alias, so an example pins an exact release -- and one that does not "
-                    f"exist reads as usable and is not."
+                    f"exist reads as usable and is not. "
+                    f"({len(released)} tag(s) were visible here.)"
                 )
     if examples < MIN_USES_EXAMPLES:
         problems.append(
@@ -241,8 +262,15 @@ def main() -> int:
 
     if shape_only:
         notes.append(
-            "no tags are visible (a shallow checkout, or a repo with none), so documented "
-            "versions were checked for SHAPE only -- `git fetch --tags` to check them fully"
+            "this checkout is shallow (or git could not answer), so its tag list is not "
+            "known to be complete and documented versions were checked for SHAPE only. A "
+            "PARTIAL tag list is worse than none: it looks like an answer and would call a "
+            "released version missing. `git fetch --unshallow --tags` to check them fully."
+        )
+    elif released is not None:
+        sample = ", ".join(sorted(released)[-3:])
+        notes.append(
+            f"documented versions checked against {len(released)} tag(s); newest: {sample}"
         )
     for n in notes:
         print(f"note: {n}")
