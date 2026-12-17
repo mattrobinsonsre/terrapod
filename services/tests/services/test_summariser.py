@@ -2,10 +2,12 @@
 
 import io
 import pathlib
+import sys
 import tarfile
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import litellm
 import pytest
 
 from terrapod.services import summariser
@@ -1689,3 +1691,188 @@ class TestBuildFollowupHistoryModeSwitch:
         roles = [m["role"] for m in history]
         assert roles[-1] == "user"
         assert roles[-1] and history[-1]["content"] == "q"
+
+
+# ── forced tool_choice: models that refuse it (#2870) ──────────────────
+
+
+@pytest.fixture(autouse=False)
+def _no_learned_refusals():
+    """Module-level learning state must not leak between tests."""
+    saved = set(summariser._FORCED_TOOL_CHOICE_REFUSED)
+    summariser._FORCED_TOOL_CHOICE_REFUSED.clear()
+    try:
+        yield
+    finally:
+        summariser._FORCED_TOOL_CHOICE_REFUSED.clear()
+        summariser._FORCED_TOOL_CHOICE_REFUSED.update(saved)
+
+
+def _kwargs_for(model: str, **extra):
+    with (
+        patch.object(summariser.settings.ai_summary, "model", model),
+        patch.object(summariser.settings.ai_summary, "api_base", ""),
+        patch.object(summariser.settings.ai_summary.auth, "api_key", ""),
+        patch.object(summariser.settings.ai_summary.auth, "aws_region", "us-east-1"),
+        patch.object(summariser.settings.ai_summary.auth, "aws_role_arn", ""),
+        patch.object(summariser.settings.ai_summary.auth, "aws_session_name", "x"),
+        patch.object(summariser.settings.ai_summary.auth, "aws_external_id", ""),
+    ):
+        return summariser._build_litellm_kwargs(
+            kind="plan_summary",
+            system_message="sys",
+            user_message="usr",
+            max_output_tokens=100,
+            **extra,
+        )
+
+
+def test_a_model_known_to_refuse_forcing_gets_auto(_no_learned_refusals):
+    """The whole point of #2870: a model that 400s on a forcing choice must be
+    asked with `auto` instead, not have every summary fail."""
+    summariser._FORCED_TOOL_CHOICE_REFUSED.add("refuses-me")
+    assert _kwargs_for("refuses-me")["tool_choice"] == "auto"
+
+
+def test_a_model_with_no_known_objection_is_still_forced(_no_learned_refusals):
+    """The downgrade must be narrow. Forcing is what guarantees the schema, so a
+    model that has never refused keeps it."""
+    kw = _kwargs_for("bedrock/anthropic.claude-opus-4-8")
+    assert kw["tool_choice"] == {
+        "type": "function",
+        "function": {"name": "submit_plan_summary"},
+    }
+
+
+def test_force_tool_choice_false_always_yields_auto(_no_learned_refusals):
+    """`force_tool_choice` is the retry's lever; False must win regardless of what
+    the model map says."""
+    assert (
+        _kwargs_for("bedrock/anthropic.claude-opus-4-8", force_tool_choice=False)["tool_choice"]
+        == "auto"
+    )
+
+
+def test_the_model_map_is_consulted_in_both_directions(_no_learned_refusals):
+    """LiteLLM's own map is the first source.
+
+    Asserted by patching the predicate rather than by naming models: WHICH models it
+    flags is a dataset LiteLLM ships and moves -- 1.103.1 flags 13 and 1.103.11 flags
+    47 -- so a test naming one would pass on the version that happens to be installed
+    and fail on the other. What must hold is that we ask it and honour both answers.
+    """
+    from litellm.llms.anthropic.common_utils import AnthropicModelInfo
+
+    # `create=True` because the predicate landed in LiteLLM 1.103.x and a developer
+    # venv may hold an older resolution than the committed lock the images build
+    # from. Creating it makes this exercise the real code path on both.
+    with patch.object(
+        AnthropicModelInfo, "forced_tool_use_unsupported", create=True, return_value=True
+    ):
+        assert summariser._refuses_forced_tool_choice("any-model") is True
+    with patch.object(
+        AnthropicModelInfo, "forced_tool_use_unsupported", create=True, return_value=False
+    ):
+        assert summariser._refuses_forced_tool_choice("any-model") is False
+
+
+def test_an_unavailable_map_degrades_to_assuming_supported(_no_learned_refusals):
+    """The import is LiteLLM-internal, so a future version may move it. Failing to
+    answer must cost one retry, never break every summary -- so it degrades to
+    `False` and lets the runtime refusal path do the work."""
+    with patch.dict(sys.modules, {"litellm.llms.anthropic.common_utils": None}):
+        assert summariser._refuses_forced_tool_choice("claude-sonnet-5-5") is False
+
+
+def test_refusal_predicate_matches_litellm_and_a_provider_400():
+    unsupported = litellm.UnsupportedParamsError(
+        message="x does not support forced tool use", status_code=400
+    )
+    assert summariser._is_forced_tool_choice_refusal(unsupported) is True
+
+    provider = RuntimeError("tool_choice: may not be used with this model")
+    provider.status_code = 400
+    assert summariser._is_forced_tool_choice_refusal(provider) is True
+
+
+def test_refusal_predicate_ignores_an_unrelated_400():
+    """Narrow on purpose -- retrying every 400 would re-send requests a provider
+    rejected for reasons a downgrade cannot fix."""
+    other = RuntimeError("max_tokens is too large")
+    other.status_code = 400
+    assert summariser._is_forced_tool_choice_refusal(other) is False
+    assert summariser._is_forced_tool_choice_refusal(RuntimeError("boom")) is False
+
+
+async def test_call_model_retries_with_auto_and_learns(_no_learned_refusals):
+    """End to end: the first attempt is refused, the second succeeds with `auto`,
+    and the model is recorded so the next summary pays no wasted request.
+
+    The model name is fictional ON PURPOSE. Naming a real one couples this to
+    LiteLLM's model map -- and that is not hypothetical: an earlier version named
+    `claude-sonnet-5-5`, passed against the developer venv's older LiteLLM, and failed
+    in CI, where the locked 1.103.11 map already flags it. The first request was
+    therefore ALREADY `auto` and the forced-then-refused path this test exists for was
+    never exercised. A name the map cannot know is what keeps the two independent.
+    """
+    args = '{"description":"ok","risk_level":"low","risk_factors":[]}'
+    good = _fake_response(tool_calls=[_fake_tool_call(args)])
+    refusal = litellm.UnsupportedParamsError(
+        message="test-model-refuses does not support forced tool use", status_code=400
+    )
+    call = AsyncMock(side_effect=[refusal, good])
+    with (
+        patch.object(summariser.settings.ai_summary, "model", "test-model-refuses"),
+        patch("terrapod.services.summariser.litellm.acompletion", call),
+    ):
+        parsed, *_ = await summariser._call_model(
+            kind="plan_summary",
+            system_message="s",
+            user_message="u",
+            max_output_tokens=1024,
+        )
+    assert parsed["description"] == "ok"
+    assert call.await_count == 2
+    assert call.await_args_list[0].kwargs["tool_choice"] != "auto"
+    assert call.await_args_list[1].kwargs["tool_choice"] == "auto"
+    assert "test-model-refuses" in summariser._FORCED_TOOL_CHOICE_REFUSED
+
+
+async def test_a_known_refusing_model_pays_no_wasted_request(_no_learned_refusals):
+    """The other half, and the one the map actually delivers for most deployments:
+    when the refusal is known UP FRONT, the first request is already `auto` and there
+    is no retry to pay for."""
+    args = '{"description":"ok","risk_level":"low","risk_factors":[]}'
+    call = AsyncMock(return_value=_fake_response(tool_calls=[_fake_tool_call(args)]))
+    with (
+        patch.object(summariser.settings.ai_summary, "model", "test-model-known"),
+        patch.object(summariser, "_refuses_forced_tool_choice", return_value=True),
+        patch("terrapod.services.summariser.litellm.acompletion", call),
+    ):
+        parsed, *_ = await summariser._call_model(
+            kind="plan_summary",
+            system_message="s",
+            user_message="u",
+            max_output_tokens=1024,
+        )
+    assert parsed["description"] == "ok"
+    assert call.await_count == 1
+    assert call.await_args_list[0].kwargs["tool_choice"] == "auto"
+
+
+async def test_call_model_does_not_retry_an_unrelated_error(_no_learned_refusals):
+    """A retry on anything else would double every genuine failure."""
+    call = AsyncMock(side_effect=RuntimeError("upstream exploded"))
+    with (
+        patch.object(summariser.settings.ai_summary, "model", "test-model"),
+        patch("terrapod.services.summariser.litellm.acompletion", call),
+    ):
+        with pytest.raises(RuntimeError, match="upstream exploded"):
+            await summariser._call_model(
+                kind="plan_summary",
+                system_message="s",
+                user_message="u",
+                max_output_tokens=1024,
+            )
+    assert call.await_count == 1
+    assert not summariser._FORCED_TOOL_CHOICE_REFUSED
