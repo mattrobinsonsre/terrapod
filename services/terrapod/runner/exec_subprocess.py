@@ -525,7 +525,7 @@ def redact_file(path: str | os.PathLike[str]) -> bool:
     return True
 
 
-def _redact(buf: bytes) -> bytes:
+def redact(buf: bytes) -> bytes:
     """Strip every registered secret from `buf`, by both mechanisms.
 
     Substrings first: a value long enough for that is also long enough that a
@@ -551,7 +551,7 @@ def _redact(buf: bytes) -> bytes:
     return buf
 
 
-redact = _redact
+_redact = redact
 
 
 class StreamRedactor:
