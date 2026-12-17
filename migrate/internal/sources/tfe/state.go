@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"strings"
 
 	"github.com/hashicorp/go-tfe"
@@ -92,7 +93,7 @@ func fetchSignedURL(ctx context.Context, url, address, token string) ([]byte, er
 	if err != nil {
 		return nil, err
 	}
-	if token != "" && address != "" && strings.HasPrefix(url, strings.TrimRight(address, "/")+"/") {
+	if token != "" && sameOrigin(req.URL, address) {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	resp, err := http.DefaultClient.Do(req)
@@ -113,4 +114,22 @@ func fetchSignedURL(ctx context.Context, url, address, token string) ([]byte, er
 		return nil, fmt.Errorf("state body exceeds %d-byte safety cap; refusing to migrate", maxStateBytes)
 	}
 	return raw, nil
+}
+
+func sameOrigin(u *neturl.URL, address string) bool {
+	a, err := neturl.Parse(address)
+	if err != nil || a.Host == "" || u.User != nil {
+		return false
+	}
+	return strings.EqualFold(u.Scheme, a.Scheme) && strings.EqualFold(hostPort(u), hostPort(a))
+}
+
+func hostPort(u *neturl.URL) string {
+	if p := u.Port(); p != "" {
+		return u.Hostname() + ":" + p
+	}
+	if strings.EqualFold(u.Scheme, "http") {
+		return u.Hostname() + ":80"
+	}
+	return u.Hostname() + ":443"
 }
