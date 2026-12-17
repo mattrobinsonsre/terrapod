@@ -1,0 +1,46 @@
+name: Terrapod OIDC exchange
+description: |
+  Exchange this workflow's OIDC token for a short-lived Terrapod API token, so a
+  pipeline needs no long-lived credential in its secrets.
+
+  Requires `permissions: id-token: write` on the job. The returned token is
+  registered for log masking before it is ever written to an output.
+
+inputs:
+  host:
+    description: Terrapod base URL, e.g. https://terrapod.example.com (no trailing path)
+    required: true
+  audience:
+    description: |
+      The audience to mint the workflow's OIDC token for. Must equal the `audience`
+      the chart declares for this issuer, or the exchange is refused. Mutually
+      exclusive with `token`.
+    required: false
+    default: ''
+  token:
+    description: |
+      A pre-minted OIDC token to exchange, for a caller that already has one.
+      Mutually exclusive with `audience`.
+    required: false
+    default: ''
+  retries:
+    description: Attempts for each outbound call. Transient failures only; a 4xx is final.
+    required: false
+    default: '3'
+
+outputs:
+  token:
+    description: The Terrapod API token. Masked in logs; treat it as a secret.
+  expires-at:
+    description: RFC3339 expiry, so a long job can tell whether it must re-exchange.
+  pinned-roles:
+    description: JSON array of the roles the token is pinned to.
+  policies:
+    description: JSON array of the trust policies that granted it.
+
+# node24 deliberately, and this file is the ONE place the runtime is named -- see
+# check_action_runtime.py, which pins it. There is no `dist/`: the action has no
+# dependencies, so there is nothing to bundle and nothing to keep in sync.
+runs:
+  using: node24
+  main: index.js
