@@ -4777,6 +4777,57 @@ A policy names a role; nothing is set on the role. So removing a policy withdraw
 grant without touching the role, and a role's own definition is never a place a trust
 relationship can hide.
 
+### Trusting this deployment's own issuer (`self`)
+
+`self` is the one issuer name that is not in the `issuers` map: it is Terrapod's own,
+and a token it signed is verified **in process** against the key set it publishes. That
+is not an optimisation — a pod cannot fetch its own discovery document. Egress permits
+5432, 6379, 443 and 53 only, API-to-API is not an admitted ingress peer, and the public
+hostname commonly resolves to loopback inside the cluster, so the ordinary outbound path
+would hang or fail on a token this deployment can verify from memory. Self-trust is also
+the only form that works in a deployment whose issuer is not publicly reachable.
+
+It needs **both** of these, and neither implies the other:
+
+| | why |
+|---|---|
+| `api.config.auth.oidc_issuer.enabled` | with no issuer published there are no self-signed tokens, so trusting one would be a grant with no subject |
+| `api.config.oidc_trust.self_audience` | **this is the security control.** A run's identity token carries its *cloud target's* audience, so with nothing to demand, a credential minted for AWS could be replayed here for a platform token |
+
+That second row is the whole reason the key is required rather than optional, and it is
+the classic audience-confusion attack `aud` exists to prevent. The holder of the audience
+— the cloud itself, or anything that has obtained one of those tokens — would otherwise
+be able to present it to the exchange.
+
+It composes with the mechanism you already have rather than adding a second one. Add a
+key to `auth.oidc_issuer.audiences` carrying this value:
+
+```yaml
+api:
+  config:
+    auth:
+      oidc_issuer:
+        enabled: true
+        audiences:
+          terrapod-self: ["https://terrapod.example.com/self"]
+    oidc_trust:
+      self_audience: "https://terrapod.example.com/self"
+```
+
+A run then gets a token for it at `<token dir>/terrapod-self/token`, alongside its cloud
+ones, and can exchange that for an API token scoped by a `self` policy.
+
+**Pick a value that names this deployment and nothing else.** Reusing an audience a cloud
+also accepts re-opens exactly the hole above, and the check compares the value — it is not
+satisfied merely by an audience being present.
+
+A `self` policy's conditions must name at least one claim that discriminates between runs
+(`workspace_id`, `agent_pool_id` or `sub`); a policy that merely matches "a token from
+this deployment" would grant its roles to every run. Both halves are enforced at the
+exchange as well as at the write, so a policy written while an audience was configured
+stops working if it is removed — the same way a policy whose issuer has left the chart
+does.
+
 ### List OIDC Trust Policies
 
 ```

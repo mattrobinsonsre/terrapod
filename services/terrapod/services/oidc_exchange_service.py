@@ -89,6 +89,24 @@ def _declared_issuer_for(issuer_url: str) -> tuple[str, TrustedIssuerConfig]:
     two issuers to the chart and one to every provider that publishes either.
     """
     wanted = issuer_url.rstrip("/")
+
+    # SELF FIRST, and it short-circuits rather than resolving to a declared entry. A pod
+    # cannot fetch its own discovery document -- egress permits 5432/6379/443/53 only,
+    # API->API is not an admitted ingress peer, and the public host commonly resolves to
+    # loopback inside the cluster -- so the ordinary path would hang or fail on a token
+    # this deployment itself signed and can verify from memory.
+    from terrapod.api.routers.oidc_issuer import issuer_url as own_issuer_url
+
+    if settings.auth.oidc_issuer.enabled and own_issuer_url().rstrip("/") == wanted:
+        if not settings.oidc_trust.self_audience:
+            # The audience-confusion refusal, enforced here as well as at the write
+            # boundary: a policy written while an audience was configured must not keep
+            # working after it is removed, the same way a departed issuer does not.
+            raise ExchangeRefused("self-trust needs oidc_trust.self_audience", iss=issuer_url)
+        return SELF_TRUSTED_ISSUER, TrustedIssuerConfig(
+            issuer_url=own_issuer_url(), audience=settings.oidc_trust.self_audience
+        )
+
     for name, cfg in settings.oidc_trust.issuers.items():
         if cfg.issuer_url.rstrip("/") == wanted:
             return name, cfg
@@ -120,6 +138,45 @@ async def _matching_policies(
     return [p for p in rows if claims_satisfy(claims, dict(p.conditions or {}))]
 
 
+class _SelfVerifier:
+    """Verifies a token THIS deployment signed, from memory.
+
+    Deliberately not the connector: there is nothing to fetch. `get_jwks()` is the key set
+    this deployment publishes, held in process, so a self exchange makes no network call at
+    all -- which is what makes it work in a deployment whose issuer is not publicly
+    reachable, the one case the outbound path cannot serve.
+
+    The audience is still DEMANDED, and that is the whole security content of this class. A
+    run's identity token carries its cloud target's audience, so without this check the
+    holder of that audience could replay it here for a platform credential.
+    """
+
+    async def verify_token(self, raw_token: str, *, audience: str | None = None) -> dict:
+        from authlib.jose import JsonWebKey
+        from authlib.jose import jwt as authlib_jwt
+
+        from terrapod.api.routers.oidc_issuer import issuer_url as own_issuer_url
+        from terrapod.auth.oidc_signing import get_jwks, signing_keys_loaded
+
+        if not signing_keys_loaded():
+            # Not a refusal of the caller: the deployment has not finished starting, or
+            # the issuer was enabled without a key. Distinguished so the log says which.
+            raise ExchangeRefused("self-trust: no signing keys are loaded")
+        if not audience:
+            raise ExchangeRefused("self-trust: no audience to demand")
+
+        claims = authlib_jwt.decode(
+            raw_token,
+            JsonWebKey.import_key_set(get_jwks()),
+            claims_options={
+                "iss": {"essential": True, "value": own_issuer_url()},
+                "aud": {"essential": True, "value": audience},
+            },
+        )
+        claims.validate(leeway=30)
+        return dict(claims)
+
+
 async def exchange(db: AsyncSession, raw_token: str, *, verifier_factory) -> dict:
     """Verify a federated token and mint a Terrapod token for the roles it is granted.
 
@@ -131,10 +188,11 @@ async def exchange(db: AsyncSession, raw_token: str, *, verifier_factory) -> dic
     issuer_url = _unverified_issuer(raw_token)
     issuer_name, cfg = _declared_issuer_for(issuer_url)
 
-    if issuer_name == SELF_TRUSTED_ISSUER:  # pragma: no cover -- phase 6
-        raise ExchangeRefused("self-trust short-circuit is not implemented yet")
-
-    verifier = verifier_factory(issuer_name, cfg)
+    verifier = (
+        _SelfVerifier()
+        if issuer_name == SELF_TRUSTED_ISSUER
+        else verifier_factory(issuer_name, cfg)
+    )
     try:
         claims = await verifier.verify_token(raw_token, audience=cfg.audience)
     except ExchangeRefused:
