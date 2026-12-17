@@ -718,6 +718,12 @@
   "oci_admin.list_untagged:meta": [
     "count"
   ],
+  "oidc_exchange.exchange_oidc_token": [
+    "expires-at",
+    "pinned-roles",
+    "policies",
+    "token"
+  ],
   "oidc_trust._policy_json": [
     "conditions",
     "created-at",

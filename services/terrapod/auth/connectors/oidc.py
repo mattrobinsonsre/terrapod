@@ -19,6 +19,7 @@ from terrapod.auth.idp_groups import roles_from_idp_groups
 from terrapod.auth.pkce import s256_challenge
 from terrapod.auth.sso import AuthenticatedIdentity, AuthorizationRequest, SSOConnector
 from terrapod.config import OIDCProviderConfig
+from terrapod.http_retry import arequest_with_retry
 from terrapod.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -62,7 +63,20 @@ class OIDCConnector(SSOConnector):
 
         discovery_url = self._config.issuer_url.rstrip("/") + "/.well-known/openid-configuration"
         async with httpx.AsyncClient() as client:
-            resp = await client.get(discovery_url)
+            resp = await arequest_with_retry(
+                client,
+                "GET",
+                discovery_url,
+                # A LATENCY-SENSITIVE budget, not the default one. This sits inline before
+                # an inbound federation exchange can be answered, so the caller is a CI job
+                # waiting on a request -- the default policy would make a slow issuer look
+                # like a hung pipeline. Two attempts and a short delay is enough to ride
+                # out a reset connection without turning one into a timeout.
+                retries=2,
+                base_delay=0.2,
+                max_delay=1.0,
+                timeout=10.0,
+            )
             resp.raise_for_status()
             self._discovery = resp.json()
 
@@ -78,7 +92,15 @@ class OIDCConnector(SSOConnector):
         jwks_uri = discovery["jwks_uri"]
 
         async with httpx.AsyncClient() as client:
-            resp = await client.get(jwks_uri)
+            resp = await arequest_with_retry(
+                client,
+                "GET",
+                jwks_uri,
+                retries=2,
+                base_delay=0.2,
+                max_delay=1.0,
+                timeout=10.0,
+            )
             resp.raise_for_status()
             self._jwks = JsonWebKey.import_key_set(resp.json())
 

@@ -1,8 +1,4 @@
 {
-  "services/terrapod/auth/connectors/oidc.py": [
-    "client.get",
-    "client.post"
-  ],
   "services/terrapod/runner/download.py": [
     "client.get",
     "client.stream"
