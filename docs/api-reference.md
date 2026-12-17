@@ -4761,6 +4761,115 @@ to that axis. The workspace axis is also promoted to the top level as
 
 ---
 
+## OIDC Trust Policies
+
+Inbound OIDC federation: the principals this deployment will mint a token for, under an
+issuer the chart has declared. Distinct from
+[per-workspace cloud identity](cloud-identity.md), which is the **outbound** direction —
+Terrapod publishing a discovery document for a cloud to federate *to*.
+
+The split is deliberate. The **issuer list is Helm configuration**
+(`api.config.oidc_trust.issuers`), because adding one is adding a root of trust. A
+**policy** under an already-trusted issuer is ordinary RBAC-governed data, because it
+names a pipeline inside an organization the operator already chose to federate with.
+
+A policy names a role; nothing is set on the role. So removing a policy withdraws the
+grant without touching the role, and a role's own definition is never a place a trust
+relationship can hide.
+
+### List OIDC Trust Policies
+
+```
+GET /api/v1/oidc-trust-policies
+```
+
+**Required permission:** Platform `admin` or `audit`.
+
+Each policy reports `issuer-declared`: whether the issuer it names is **still** in the
+chart. A policy whose issuer has been removed is kept and refused at the exchange —
+removing an issuer *is* the withdrawal of trust — so this is how an operator sees which
+policies are inert without diffing each row against their values file.
+
+### List Declared Issuers
+
+```
+GET /api/v1/oidc-trust-policies/issuers
+```
+
+**Required permission:** Platform `admin` or `audit`.
+
+What the chart declares, so a client can offer a choice rather than a free-text box. A
+free-text issuer is how a policy comes to name one that does not exist: it passes
+validation when written and refuses at the exchange months later.
+
+`self` appears only when this deployment publishes its own issuer
+(`api.config.auth.oidc_issuer.enabled`). With the issuer off there are no self-signed
+tokens for anything to present, so trusting one would be a grant with no subject.
+
+### Create an OIDC Trust Policy
+
+```
+POST /api/v1/oidc-trust-policies
+```
+
+**Required permission:** Platform `admin`. A policy grants roles, so whoever can write one
+can grant whatever those roles reach.
+
+```json
+{
+  "data": {
+    "attributes": {
+      "name": "release-publisher",
+      "issuer": "github-actions",
+      "conditions": { "repository_id": "123456", "ref": "refs/heads/main" },
+      "pinned-roles": ["registry-publisher"]
+    }
+  }
+}
+```
+
+**`conditions` are ALL required to hold**, and matching is exact equality — never a
+pattern, so there is no value meaning "any". Every claim named must be present on the
+presented token: an absent claim **refuses**. That is the opposite of how login claim
+mapping works, where an absent claim skips its rule and any one matching rule grants, and
+the inversion is the point — a trust policy *is* the authentication.
+
+**`pinned-roles` is the exchanged token's ceiling**, not an addition to anything the
+subject already holds.
+
+Refused with `422`, naming the field:
+
+| | |
+|---|---|
+| an issuer the chart has not declared | the message lists what is known |
+| `conditions` empty | "trust every identity this issuer will mint", written as an empty map |
+| a condition value that is empty or not a string | matching is exact equality |
+| `pinned-roles` empty | a token pinned to nothing can do nothing |
+| a platform role (`admin`, `audit`) in `pinned-roles` | a pipeline that can administer the platform can rewrite the trust that granted it — a loop no condition can close |
+| an unknown role | |
+| a `self` policy conditioned only on `terrapod_organization` | that claim is the literal constant `default` in a single-organization deployment, so it matches every workspace while technically being a condition |
+
+### Update an OIDC Trust Policy
+
+```
+PATCH /api/v1/oidc-trust-policies/{id}
+```
+
+**Required permission:** Platform `admin`.
+
+Validates **what was sent**, not the merged row. A policy whose issuer has since left the
+chart stays editable — not least so it can be repointed or disabled — while still being
+refused at the exchange. Supplying a *new* bad issuer is refused as on create.
+
+### Delete an OIDC Trust Policy
+
+```
+DELETE /api/v1/oidc-trust-policies/{id}
+```
+
+**Required permission:** Platform `admin`. Returns `204`. Set `enabled: false` instead for
+the reversible half of a revocation.
+
 ## Role Assignments
 
 ### List Assignments
