@@ -20,7 +20,9 @@ HTTP POST to a custom URL. Optionally signed with HMAC-SHA512 for payload verifi
 
 HTTP POST to a Slack incoming webhook URL. No token needed — standard Slack webhooks handle authentication via the URL itself.
 
-The message is a `Run notification for <workspace>` line followed by two colored attachment cards: the run card (author, `Run <id>` linked to the run, the run message, a `Terrapod` footer) and a status bar colored by trigger — red for `run:errored`, green for `run:completed`, amber for `run:needs_attention` and `run:drift_detected`, blue otherwise. Verification sends the run card only.
+The message is a `Run notification for <workspace>` line plus a single attachment, colored by trigger — red for `run:errored`, green for `run:completed`, amber for `run:needs_attention` and `run:drift_detected`, blue otherwise. Inside the attachment, Block Kit carries `Run <id>` linked to the run and the run message, over a context line reading `<status> · triggered by <user> · <time>`. The timestamp renders in each reader's own timezone. A verification notification has no run to link to, so it carries the message alone.
+
+The attachment exists only to carry `color`, which is the one attachment field with no Block Kit equivalent; everything else is Block Kit. The top-level line is not a duplicate of the card — screen readers default to it and do not read interior blocks.
 
 - **Required**: `url` (Slack webhook URL)
 

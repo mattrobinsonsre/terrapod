@@ -2,7 +2,7 @@
 
 Supports three destination types:
 - generic: HTTP POST with optional HMAC-SHA512 signature
-- slack: Slack webhook POST (colored attachment layout)
+- slack: Slack webhook POST (Block Kit inside a colour attachment)
 - email: SMTP via aiosmtplib
 """
 
@@ -186,8 +186,8 @@ async def deliver_generic(
         return {"status": 0, "body": str(e)[:500], "success": False}
 
 
-# Status-bar colours for the Slack attachment, keyed by trigger. Anything not
-# listed (created / planning / applying / planned) gets the neutral blue.
+# Colours for the attachment, keyed by trigger. Anything not listed (created /
+# planning / applying / planned) gets the neutral blue.
 _SLACK_TRIGGER_COLORS = {
     "run:needs_attention": "#E8A317",
     "run:drift_detected": "#E8A317",
@@ -195,12 +195,24 @@ _SLACK_TRIGGER_COLORS = {
     "run:errored": "#E01E5A",
 }
 _SLACK_DEFAULT_COLOR = "#2563EB"
-_SLACK_RUN_COLOR = "#5C4EE5"
+
+
+def _slack_escape(text: str) -> str:
+    """Escape the three characters Slack reads as markup in mrkdwn text."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def build_slack_payload(payload: dict) -> dict:
-    """Render a notification payload as a Slack webhook body in the colored
-    attachment layout (run card + status bar), as HCP Terraform did."""
+    """Render a notification payload as a Slack webhook body.
+
+    One attachment, carrying `color` and nothing else -- it is the only
+    attachment field Slack does not list as legacy, and the only one with no
+    Block Kit equivalent. The content is Block Kit inside it, which is the
+    hybrid Slack's own migration guide recommends for keeping the colour bar.
+
+    The top-level `text` is not a duplicate of the card: screen readers default
+    to it and do not read interior blocks.
+    """
     notif = payload.get("notifications", [{}])[0]
     message = notif.get("message", "Notification from Terrapod")
     trigger = notif.get("trigger", "")
@@ -211,48 +223,52 @@ def build_slack_payload(payload: dict) -> dict:
     run_message = (payload.get("run_message") or "").strip()
     created_by = payload.get("run_created_by") or ""
 
-    ws_label = f"<{run_url}|{workspace_name}>" if run_url and workspace_name else workspace_name
-    head = f"Run notification for {ws_label}" if workspace_name else message
+    head = f"Run notification for {workspace_name}" if workspace_name else message
+    color = _SLACK_TRIGGER_COLORS.get(trigger, _SLACK_DEFAULT_COLOR)
 
-    ts = None
-    updated = notif.get("run_updated_at") or payload.get("run_created_at")
-    if updated:
-        from datetime import datetime
+    if not run_id:  # verification / non-run events: no run to link to
+        lines = [f"*{_slack_escape(message)}*"]
+        if run_message:
+            lines.append(_slack_escape(run_message))
+        blocks: list[dict] = [
+            {"type": "section", "text": {"type": "mrkdwn", "text": "\n".join(lines)}}
+        ]
+        return {"text": head, "attachments": [{"color": color, "blocks": blocks}]}
 
-        try:
-            ts = int(datetime.fromisoformat(updated.replace("Z", "+00:00")).timestamp())
-        except ValueError:
-            ts = None
-
-    run_title = f"Run {run_id}" if run_id else message
-    run_att: dict = {
-        "color": _SLACK_RUN_COLOR,
-        "title": run_title,
-        "fallback": message,
-        "footer": "Terrapod",
-    }
-    if run_url and run_id:
-        run_att["title_link"] = run_url
-    if created_by:
-        run_att["author_name"] = created_by
+    run_label = _slack_escape(f"Run {run_id}")
+    headline = f"*<{run_url}|{run_label}>*" if run_url else f"*{run_label}*"
     if run_message:
-        run_att["text"] = run_message
-    if ts:
-        run_att["ts"] = ts
+        headline = f"{headline}\n{_slack_escape(run_message)}"
+    blocks = [{"type": "section", "text": {"type": "mrkdwn", "text": headline}}]
 
-    if not run_id:  # verification / non-run events: one card is enough
-        return {"text": head, "attachments": [run_att]}
+    # Status first so the word matching the colour is the one read aloud, then
+    # who and when. `<!date^...>` renders in each reader's own timezone and
+    # replaces the legacy `ts` field.
+    context = [run_status.replace("_", " ").title() if run_status else trigger]
+    if created_by:
+        context.append(f"triggered by {_slack_escape(created_by)}")
+    stamp = _slack_timestamp(notif.get("run_updated_at") or payload.get("run_created_at"))
+    if stamp:
+        context.append(stamp)
+    blocks.append(
+        {"type": "context", "elements": [{"type": "mrkdwn", "text": " · ".join(context)}]}
+    )
 
-    status_text = run_status.replace("_", " ").title() if run_status else trigger
-    status_att: dict = {
-        "color": _SLACK_TRIGGER_COLORS.get(trigger, _SLACK_DEFAULT_COLOR),
-        "title": f"Run {status_text}" if run_status else message,
-        "fallback": message,
-    }
-    if ts:
-        status_att["ts"] = ts
+    return {"text": head, "attachments": [{"color": color, "blocks": blocks}]}
 
-    return {"text": head, "attachments": [run_att, status_att]}
+
+def _slack_timestamp(value: str | None) -> str:
+    """Render an RFC3339 string as Slack's `<!date^...>` token, or "" if it
+    cannot be parsed -- a notification is worth more than its timestamp."""
+    if not value:
+        return ""
+    from datetime import datetime
+
+    try:
+        epoch = int(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp())
+    except ValueError:
+        return ""
+    return f"<!date^{epoch}^{{date_short_pretty}} at {{time}}|{_slack_escape(value)}>"
 
 
 async def deliver_slack(
@@ -260,7 +276,7 @@ async def deliver_slack(
     payload: dict,
     timeout: int = 30,
 ) -> dict:
-    """Deliver to a Slack webhook URL as colored attachments."""
+    """Deliver to a Slack webhook URL as Block Kit in a colour attachment."""
     slack_payload = build_slack_payload(payload)
 
     try:

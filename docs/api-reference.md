@@ -6350,7 +6350,7 @@ Cascades: revokes all sessions, deletes all role assignments.
 
 ## Notification Configurations
 
-Workspace-scoped notifications that fire on run lifecycle events. Three destination types: **generic** (webhook with HMAC-SHA512 signing), **slack** (colored attachment cards), and **email** (SMTP).
+Workspace-scoped notifications that fire on run lifecycle events. Three destination types: **generic** (webhook with HMAC-SHA512 signing), **slack** (Block Kit, coloured by trigger), and **email** (SMTP).
 
 ### Create Notification Configuration
 
