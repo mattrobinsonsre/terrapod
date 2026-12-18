@@ -17,7 +17,7 @@ from terrapod.config import SELF_TRUSTED_ISSUER, settings
 logger = structlog.get_logger(__name__)
 
 
-class TrustPolicyInvalid(ValueError):
+class GrantInvalid(ValueError):
     """A policy a router answers 422 for, naming the field."""
 
 
@@ -51,11 +51,11 @@ def known_issuer_names() -> set[str]:
     return names
 
 
-def validate_policy(
+def validate_grant(
     *,
     issuer: str,
     conditions: dict,
-    pinned_roles: list,
+    roles: list,
     known_roles: set[str],
     validate_issuer: bool = True,
 ) -> None:
@@ -68,7 +68,7 @@ def validate_policy(
     one IS the withdrawal of trust and folding it would make the removal cosmetic.
     """
     if not issuer:
-        raise TrustPolicyInvalid("issuer: required")
+        raise GrantInvalid("issuer: required")
     known = known_issuer_names()
     if validate_issuer and issuer not in known:
         if issuer == SELF_TRUSTED_ISSUER:
@@ -76,37 +76,37 @@ def validate_policy(
             # different reasons, so one message covering both leaves an operator
             # changing the wrong setting.
             if not settings.auth.oidc_issuer.enabled:
-                raise TrustPolicyInvalid(
+                raise GrantInvalid(
                     "issuer: 'self' requires auth.oidc_issuer.enabled — this deployment "
                     "publishes no issuer, so there are no self-signed tokens to trust"
                 )
-            raise TrustPolicyInvalid(
+            raise GrantInvalid(
                 "issuer: 'self' requires oidc_trust.self_trust — trusting tokens this "
                 "deployment signed is a trust root, so it is off until an operator "
                 "turns it on"
             )
-        raise TrustPolicyInvalid(
+        raise GrantInvalid(
             f"issuer: {issuer!r} is not a declared issuer. Declare it in Helm under "
             f"api.config.oidc_trust.issuers first; known: {sorted(known) or '(none)'}"
         )
 
     if not isinstance(conditions, dict) or not conditions:
-        raise TrustPolicyInvalid(
+        raise GrantInvalid(
             "conditions: at least one is required — a policy with none is 'trust every "
             "identity this issuer will mint', which is what an empty issuer list exists "
             "to prevent, one level down"
         )
     for claim, value in conditions.items():
         if not isinstance(claim, str) or not claim:
-            raise TrustPolicyInvalid("conditions: every claim name must be a non-empty string")
+            raise GrantInvalid("conditions: every claim name must be a non-empty string")
         if not isinstance(value, str) or not value:
-            raise TrustPolicyInvalid(
+            raise GrantInvalid(
                 f"conditions: {claim!r} must be a non-empty string — matching is exact "
                 "equality, never a pattern, so there is no value that means 'any'"
             )
 
     if issuer == SELF_TRUSTED_ISSUER and not (set(conditions) & SELF_DISCRIMINATING_CLAIMS):
-        raise TrustPolicyInvalid(
+        raise GrantInvalid(
             "conditions: a 'self' policy must name at least one claim that "
             f"discriminates between runs ({', '.join(sorted(SELF_DISCRIMINATING_CLAIMS))}). "
             "terrapod_organization is the literal constant 'default' in a "
@@ -114,19 +114,19 @@ def validate_policy(
             "every workspace"
         )
 
-    if not isinstance(pinned_roles, list) or not pinned_roles:
-        raise TrustPolicyInvalid(
-            "pinned-roles: at least one is required — a token pinned to nothing can do "
+    if not isinstance(roles, list) or not roles:
+        raise GrantInvalid(
+            "roles: at least one is required — a token pinned to nothing can do "
             "nothing, so an empty list is a policy that cannot be the one intended"
         )
-    for role in pinned_roles:
+    for role in roles:
         if not isinstance(role, str) or not role:
-            raise TrustPolicyInvalid("pinned-roles: every role must be a non-empty string")
+            raise GrantInvalid("roles: every role must be a non-empty string")
         if is_platform_role(role):
-            raise TrustPolicyInvalid(
-                f"pinned-roles: {role!r} is a platform role and cannot be granted by "
+            raise GrantInvalid(
+                f"roles: {role!r} is a platform role and cannot be granted by "
                 "federation. A pipeline that can administer the platform can rewrite the "
                 "trust that granted it, which is a loop no condition can close"
             )
         if role not in known_roles:
-            raise TrustPolicyInvalid(f"pinned-roles: unknown role {role!r}")
+            raise GrantInvalid(f"roles: unknown role {role!r}")

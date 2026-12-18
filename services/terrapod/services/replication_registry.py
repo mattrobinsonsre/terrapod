@@ -33,8 +33,8 @@ from terrapod.db.models import (
     ModuleAutodiscoveryRule,
     ModuleWorkspaceLink,
     NotificationConfiguration,
+    OIDCGrant,
     OIDCSigningKey,
-    OIDCTrustPolicy,
     PlatformRoleAssignment,
     Policy,
     PolicySet,
@@ -163,8 +163,8 @@ PLATFORM_ROLE_ASSIGNMENTS = register(
 # so only the grant half travels here.
 OIDC_TRUST_POLICIES = register(
     ReplicatedClass(
-        name="oidc_trust_policies",
-        model=OIDCTrustPolicy,
+        name="oidc_grants",
+        model=OIDCGrant,
         # The MODEL primary key exactly, which the matrix gate enforces: a short key
         # collapses sibling rows at a failover. `name` is the unique business handle
         # and was the first thing I reached for, wrongly -- a backfill copies the id
@@ -661,7 +661,8 @@ CONFIGURATION_VERSIONS = register(
 #
 # Both carry identity, never entitlement -- RBAC is re-checked live on every
 # action -- so replicating them grants a promoted node nothing the leader did
-# not already honour. `pinned_roles` is a ceiling, so it cannot widen either.
+# not already honour. A grant's `roles` are the whole of what the exchanged token
+# carries, and replication copies them verbatim, so it cannot widen either.
 #
 # Registered after `users` and `roles`, which they key into by email and by
 # name. Neither has an `EncryptedText` column: a login, an email and a role

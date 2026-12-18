@@ -96,14 +96,23 @@ async def exchange_oidc_token(
 ):
     attrs = (payload.get("data") or {}).get("attributes") or {}
     raw = attrs.get("token")
+    # REQUIRED, as `RoleArn` is to AWS and `role=` is to Vault. Naming the grant selects
+    # among what the token already satisfies and can never widen it, so the rule that
+    # nothing the caller sends steers the trust decision is untouched.
+    grant = attrs.get("grant")
     if not isinstance(raw, str) or not raw:
         # The one refusal that is NOT the generic message, because it describes the
         # request's shape rather than the deployment's trust configuration -- it leaks
         # nothing and a client that sent the wrong body otherwise cannot tell.
         raise HTTPException(status_code=422, detail="token: required")
+    if not isinstance(grant, str) or not grant:
+        # Also NOT the generic refusal: a caller that named no grant has made a request
+        # shape error, which tells them nothing about this deployment's configuration.
+        # Only decisions ABOUT a presented token collapse into the single message.
+        raise HTTPException(status_code=422, detail="grant: required")
 
     try:
-        result = await exchange(db, raw, verifier_factory=_verifier_factory)
+        result = await exchange(db, raw, grant=grant, verifier_factory=_verifier_factory)
     except ExchangeRefused as exc:
         logger.warning(
             "OIDC exchange refused",
@@ -126,10 +135,10 @@ async def exchange_oidc_token(
                 # column -- so this goes through the one producer rather than recomputing
                 # it, which is what keeps it in step with the kind-aware cap.
                 "expires-at": serialization.rfc3339(token_expires_at(token)),
-                "pinned-roles": result["roles"],
-                # Which policies granted it, so a pipeline's own log records what it was
-                # issued under rather than leaving an operator to re-derive it.
-                "policies": [p.name for p in result["policies"]],
+                "roles": result["roles"],
+                # The grant it was issued under, so a pipeline's own log records that
+                # rather than leaving an operator to re-derive it.
+                "grant": result["grant"].name,
             },
         }
     }

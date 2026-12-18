@@ -17,7 +17,7 @@ from httpx import ASGITransport, AsyncClient
 
 from terrapod.api.app import create_application as create_app
 from terrapod.config import TrustedIssuerConfig, settings
-from terrapod.db.models import OIDCTrustPolicy
+from terrapod.db.models import OIDCGrant
 from terrapod.db.session import get_db
 
 _BASE = "http://test"
@@ -39,20 +39,24 @@ def _declared():
     )
 
 
-def _policy(**kw):
+def _grant(**kw):
     kw.setdefault("id", uuid.uuid4())
     kw.setdefault("name", "gh-publish")
     kw.setdefault("issuer", "gh")
     kw.setdefault("conditions", {"repository_id": "123"})
-    kw.setdefault("pinned_roles", ["publisher"])
+    kw.setdefault("roles", ["publisher"])
     kw.setdefault("enabled", True)
-    return OIDCTrustPolicy(**kw)
+    return OIDCGrant(**kw)
 
 
 def _db(policies=()):
     db = AsyncMock()
     res = MagicMock()
-    res.scalars.return_value.all.return_value = list(policies)
+    rows = list(policies)
+    # `_assumed_grant` asks for ONE row, so the fake answers that shape; the
+    # name/issuer/enabled filtering is SQL and the conditions check is Python.
+    res.scalar_one_or_none.return_value = rows[0] if rows else None
+    res.scalars.return_value.all.return_value = rows
     db.execute.return_value = res
     db.add = MagicMock()
 
@@ -91,15 +95,20 @@ class TestItNeedsNoCredential:
     async def test_no_authorization_header_is_required(self):
         """The whole point: the caller has no Terrapod credential yet. A 401 naming the
         presented token is the refusal — never a 401 asking for authentication."""
-        c = await _client(_db([_policy()]))
+        c = await _client(_db([_grant()]))
         with _declared(), _patched_verifier({"iss": GH, "sub": "repo:o/n", "repository_id": "123"}):
             async with c:
-                r = await c.post(_EX, json={"data": {"attributes": {"token": _jwt({"iss": GH})}}})
+                r = await c.post(
+                    _EX,
+                    json={
+                        "data": {"attributes": {"token": _jwt({"iss": GH}), "grant": "gh-publish"}}
+                    },
+                )
         assert r.status_code == 200
         attrs = r.json()["data"]["attributes"]
         assert attrs["token"], "the raw token is returned once"
-        assert attrs["pinned-roles"] == ["publisher"]
-        assert attrs["policies"] == ["gh-publish"]
+        assert attrs["roles"] == ["publisher"]
+        assert attrs["grant"] == "gh-publish"
 
 
 class TestEveryRefusalIsTheSameMessage:
@@ -117,10 +126,12 @@ class TestEveryRefusalIsTheSameMessage:
     )
     async def test_the_body_is_identical(self, token, claims, raises, label):
         tok = token or _jwt({"iss": "https://evil.example" if label == "undeclared issuer" else GH})
-        c = await _client(_db([_policy()]))
+        c = await _client(_db([_grant()]))
         with _declared(), _patched_verifier(claims, raises):
             async with c:
-                r = await c.post(_EX, json={"data": {"attributes": {"token": tok}}})
+                r = await c.post(
+                    _EX, json={"data": {"attributes": {"token": tok, "grant": "gh-publish"}}}
+                )
         assert r.status_code == 401, label
         assert r.json()["detail"] == "The presented token was not accepted", label
 
@@ -139,11 +150,13 @@ class TestItIsServedOnBothPrefixes:
     async def test_the_deprecated_alias_serves_it_too(self):
         """Mounted through `include_terrapod`; mounting at the prefix directly would
         silently drop the alias, which is a removal for a lagging client."""
-        c = await _client(_db([_policy()]))
+        c = await _client(_db([_grant()]))
         with _declared(), _patched_verifier({"iss": GH, "sub": "s", "repository_id": "123"}):
             async with c:
                 r = await c.post(
                     "/api/terrapod/v1/auth/oidc-exchange",
-                    json={"data": {"attributes": {"token": _jwt({"iss": GH})}}},
+                    json={
+                        "data": {"attributes": {"token": _jwt({"iss": GH}), "grant": "gh-publish"}}
+                    },
                 )
         assert r.status_code == 200

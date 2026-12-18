@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from terrapod.config import TrustedIssuerConfig, settings
-from terrapod.db.models import OIDCTrustPolicy
+from terrapod.db.models import OIDCGrant
 from terrapod.services.oidc_exchange_service import (
     ExchangeRefused,
     _declared_issuer_for,
@@ -35,20 +35,34 @@ def _declared(**extra):
     return patch.object(settings.oidc_trust, "issuers", issuers)
 
 
-def _policy(**kw):
+def _grant(**kw):
     kw.setdefault("id", uuid.uuid4())
     kw.setdefault("name", "gh-publish")
     kw.setdefault("issuer", "gh")
     kw.setdefault("conditions", {"repository_id": "123"})
-    kw.setdefault("pinned_roles", ["publisher"])
+    kw.setdefault("roles", ["publisher"])
     kw.setdefault("enabled", True)
-    return OIDCTrustPolicy(**kw)
+    return OIDCGrant(**kw)
 
 
-def _db(policies=()):
+#: The grant every fixture writes and every exchange names. A constant rather than a
+#: literal per call, so a test that means "name the wrong grant" has to say so.
+GRANT = "gh-publish"
+
+
+def _db(grants=()):
+    """A fake whose query answers ONE row, as `_assumed_grant`'s does.
+
+    The name/issuer/enabled filtering is SQL, so the fake models only whether the query
+    found a row: `_db([_grant()])` is "that grant exists and is yours", `_db([])` is "no
+    such enabled grant for this issuer". The conditions check is Python and is genuinely
+    exercised either way.
+    """
     db = AsyncMock()
     res = MagicMock()
-    res.scalars.return_value.all.return_value = list(policies)
+    rows = list(grants)
+    res.scalar_one_or_none.return_value = rows[0] if rows else None
+    res.scalars.return_value.all.return_value = rows
     db.execute.return_value = res
     db.add = MagicMock()
     return db
@@ -102,7 +116,9 @@ class TestGarbageCostsNothing:
         called = []
         with _declared():
             with pytest.raises(ExchangeRefused):
-                await exchange(db, "not-a-jwt", verifier_factory=lambda *a: called.append(a))
+                await exchange(
+                    db, "not-a-jwt", grant=GRANT, verifier_factory=lambda *a: called.append(a)
+                )
         db.execute.assert_not_awaited()
         assert called == []
 
@@ -114,6 +130,7 @@ class TestGarbageCostsNothing:
                 await exchange(
                     db,
                     _jwt({"iss": "https://evil.example"}),
+                    grant=GRANT,
                     verifier_factory=lambda *a: called.append(a),
                 )
         db.execute.assert_not_awaited()
@@ -122,12 +139,13 @@ class TestGarbageCostsNothing:
 
 class TestVerification:
     async def test_a_failed_verification_is_refused(self):
-        db = _db([_policy()])
+        db = _db([_grant()])
         with _declared():
             with pytest.raises(ExchangeRefused, match="verification failed"):
                 await exchange(
                     db,
                     _jwt({"iss": GH}),
+                    grant=GRANT,
                     verifier_factory=_verifier(raises=ValueError("bad signature")),
                 )
         # and no policy was even consulted
@@ -136,105 +154,135 @@ class TestVerification:
     async def test_the_declared_audience_is_what_is_demanded(self):
         """Not the token's own `aud`, and not a client registration — the audience this
         deployment chose for that issuer."""
-        db = _db([_policy()])
+        db = _db([_grant()])
         v = MagicMock()
         v.verify_token = AsyncMock(return_value={"iss": GH, "sub": "s", "repository_id": "123"})
         with _declared():
-            await exchange(db, _jwt({"iss": GH}), verifier_factory=lambda n, c: v)
+            await exchange(db, _jwt({"iss": GH}), grant=GRANT, verifier_factory=lambda n, c: v)
         assert v.verify_token.await_args.kwargs["audience"] == AUD
 
     async def test_a_verified_token_with_no_subject_is_refused(self):
-        db = _db([_policy()])
+        db = _db([_grant()])
         with _declared():
             with pytest.raises(ExchangeRefused, match="no usable `sub`"):
                 await exchange(
                     db,
                     _jwt({"iss": GH}),
+                    grant=GRANT,
                     verifier_factory=_verifier({"iss": GH, "repository_id": "123"}),
                 )
 
 
-class TestThePolicyMatch:
-    async def test_a_matching_policy_mints_a_detached_token(self):
-        db = _db([_policy()])
+class TestTheAssumedGrant:
+    async def test_the_named_grant_mints_a_detached_token(self):
+        db = _db([_grant()])
         with _declared():
             out = await exchange(
                 db,
                 _jwt({"iss": GH}),
+                grant=GRANT,
                 verifier_factory=_verifier({"iss": GH, "sub": "repo:o/n", "repository_id": "123"}),
             )
         tok = out["token"]
         assert tok.kind == "service_detached"
         assert tok.bound_to is None, "an exchanged token must own nothing, or it can rotate itself"
+        # `pinned_roles`, not `roles`: the GRANT confers `roles`, and the minted token
+        # stores them in `api_tokens.pinned_roles` -- a different column, shipped since
+        # #495, whose own rename is a separate expand/contract arc. The two names
+        # differing here is deliberate until that lands.
         assert tok.pinned_roles == ["publisher"]
         assert tok.identity_subject == "repo:o/n"
         assert tok.identity_provider == "oidc-trust:gh"
+        assert out["grant"].name == GRANT
         assert out["raw"]
 
-    async def test_a_non_matching_policy_is_refused(self):
-        db = _db([_policy(conditions={"repository_id": "999"})])
+    async def test_a_grant_whose_conditions_do_not_hold_is_refused(self):
+        db = _db([_grant(conditions={"repository_id": "999"})])
         with _declared():
-            with pytest.raises(ExchangeRefused, match="no enabled policy matches"):
+            with pytest.raises(ExchangeRefused, match="does not satisfy the grant"):
                 await exchange(
                     db,
                     _jwt({"iss": GH}),
+                    grant=GRANT,
                     verifier_factory=_verifier({"iss": GH, "sub": "s", "repository_id": "123"}),
                 )
 
     async def test_every_condition_must_hold(self):
-        """AND, not OR: a policy naming two conditions must not match a token satisfying
+        """AND, not OR: a grant naming two conditions must not match a token satisfying
         one. This is the inversion from login claim mapping."""
-        db = _db([_policy(conditions={"repository_id": "123", "ref": "refs/heads/main"})])
+        db = _db([_grant(conditions={"repository_id": "123", "ref": "refs/heads/main"})])
         with _declared():
-            with pytest.raises(ExchangeRefused, match="no enabled policy matches"):
+            with pytest.raises(ExchangeRefused, match="does not satisfy the grant"):
                 await exchange(
                     db,
                     _jwt({"iss": GH}),
+                    grant=GRANT,
                     verifier_factory=_verifier({"iss": GH, "sub": "s", "repository_id": "123"}),
                 )
 
-    async def test_matching_policies_union_their_roles(self):
-        """Each policy is an independent grant the operator wrote, so a subject
-        satisfying two legitimately holds both — the way two role assignments union.
-        First-match-wins would make the answer depend on row order."""
-        db = _db(
-            [
-                _policy(name="a", pinned_roles=["publisher"]),
-                _policy(name="b", pinned_roles=["planner", "publisher"]),
-            ]
-        )
+    async def test_no_grant_of_that_name_is_refused(self):
+        """The query found nothing: no such grant, not for this issuer, or disabled. One
+        message for all three -- distinguishing them would enumerate the deployment's
+        trust configuration for an unauthenticated caller."""
+        db = _db([])
+        with _declared():
+            with pytest.raises(ExchangeRefused, match="no enabled grant of that name"):
+                await exchange(
+                    db,
+                    _jwt({"iss": GH}),
+                    grant="not-a-grant",
+                    verifier_factory=_verifier({"iss": GH, "sub": "s", "repository_id": "123"}),
+                )
+
+    async def test_the_token_carries_ONLY_the_named_grants_roles(self):
+        """The regression guard for the union that used to be here.
+
+        Every matching grant's roles were merged, so a subject satisfying two held the
+        union -- a set nobody wrote, which widened silently whenever a new grant was
+        added that an existing pipeline also happened to satisfy. The caller now names
+        one and gets exactly its roles.
+        """
+        db = _db([_grant(name=GRANT, roles=["publisher"]), _grant(name="b", roles=["admin-ish"])])
         with _declared():
             out = await exchange(
                 db,
                 _jwt({"iss": GH}),
+                grant=GRANT,
                 verifier_factory=_verifier({"iss": GH, "sub": "s", "repository_id": "123"}),
             )
-        assert out["roles"] == ["planner", "publisher"]
-        assert [p.name for p in out["policies"]] == ["a", "b"]
+        assert out["roles"] == ["publisher"]
+        assert "admin-ish" not in out["roles"]
 
-    async def test_a_policy_pinning_nothing_is_refused_rather_than_minting(self):
-        """Unreachable through the API — the write boundary refuses an empty pin — so a
-        row here was written around it. Refusing beats minting a token that can do
-        nothing and looks like it should."""
-        db = _db([_policy(pinned_roles=[])])
-        with _declared():
-            with pytest.raises(ExchangeRefused, match="pin no roles"):
-                await exchange(
-                    db,
-                    _jwt({"iss": GH}),
-                    verifier_factory=_verifier({"iss": GH, "sub": "s", "repository_id": "123"}),
-                )
+    async def test_the_query_filters_on_the_grants_NAME(self):
+        """Read off the WHERE clause, not the statement.
 
-    async def test_the_query_is_scoped_to_the_issuer_and_to_enabled(self):
-        """A policy under a DIFFERENT issuer must not be reachable with this issuer's
-        token, and `enabled: false` is the reversible half of a revocation."""
-        db = _db([_policy()])
+        `str(select(Model))` renders every column of the table, so asserting the name
+        appears in the statement passes with the name filter deleted. The clause renders
+        the predicate alone and discriminates exactly.
+        """
+        db = _db([_grant()])
         with _declared():
             await exchange(
                 db,
                 _jwt({"iss": GH}),
+                grant=GRANT,
                 verifier_factory=_verifier({"iss": GH, "sub": "s", "repository_id": "123"}),
             )
         clause = str(db.execute.await_args.args[0].whereclause)
-        assert "oidc_trust_policies.issuer" in clause
-        assert "enabled" in clause
+        assert "oidc_grants.name" in clause, clause
+        assert "oidc_grants.issuer" in clause, clause
+        assert "oidc_grants.enabled" in clause, clause
+
+    async def test_a_grant_conferring_nothing_is_refused_rather_than_minting(self):
+        """Unreachable through the API -- the write boundary refuses an empty role list --
+        so a row here was written around it. Refusing beats minting a token that can do
+        nothing and looks like it should."""
+        db = _db([_grant(roles=[])])
+        with _declared():
+            with pytest.raises(ExchangeRefused, match="confers no roles"):
+                await exchange(
+                    db,
+                    _jwt({"iss": GH}),
+                    grant=GRANT,
+                    verifier_factory=_verifier({"iss": GH, "sub": "s", "repository_id": "123"}),
+                )

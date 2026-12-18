@@ -15,12 +15,12 @@ from httpx import ASGITransport, AsyncClient
 from terrapod.api.app import create_application as create_app
 from terrapod.api.dependencies import AuthenticatedUser, get_current_user
 from terrapod.config import TrustedIssuerConfig, settings
-from terrapod.db.models import OIDCTrustPolicy
+from terrapod.db.models import OIDCGrant
 from terrapod.db.session import get_db
 
 _BASE = "http://test"
 _AUTH = {"Authorization": "Bearer dummy"}
-_P = "/api/v1/oidc-trust-policies"
+_P = "/api/v1/oidc-grants"
 GH_URL = "https://token.actions.githubusercontent.com"
 
 
@@ -45,14 +45,14 @@ def _policy(**kw):
     kw.setdefault("name", "gh-publish")
     kw.setdefault("issuer", "gh")
     kw.setdefault("conditions", {"repository_id": "123"})
-    kw.setdefault("pinned_roles", ["publisher"])
+    kw.setdefault("roles", ["publisher"])
     kw.setdefault("description", "")
     kw.setdefault("enabled", True)
     kw.setdefault("created_by", "someone@example.com")
     kw.setdefault("created_at", datetime.now(UTC))
     kw.setdefault("updated_at", datetime.now(UTC))
     kw.setdefault("last_used_at", None)
-    return OIDCTrustPolicy(**kw)
+    return OIDCGrant(**kw)
 
 
 def _db(*, rows=None, scalar=None, get=None, roles=("publisher", "planner")):
@@ -115,7 +115,7 @@ class TestTheGates:
                                 "name": "x",
                                 "issuer": "gh",
                                 "conditions": {"a": "1"},
-                                "pinned-roles": ["publisher"],
+                                "roles": ["publisher"],
                             }
                         }
                     },
@@ -137,7 +137,7 @@ class TestCreate:
                                 "name": "gh-publish",
                                 "issuer": "gh",
                                 "conditions": {"repository_id": "123"},
-                                "pinned-roles": ["publisher"],
+                                "roles": ["publisher"],
                             }
                         }
                     },
@@ -161,12 +161,12 @@ class TestCreate:
                                 "name": "n",
                                 "issuer": "gh",
                                 "conditions": {"a": "1"},
-                                "pinned-roles": ["publisher"],
+                                "roles": ["publisher"],
                             }
                         }
                     },
                 )
-        assert r.json()["data"]["id"].startswith("otp-")
+        assert r.json()["data"]["id"].startswith("ogr-")
 
     @pytest.mark.parametrize(
         "attrs,fragment",
@@ -176,24 +176,24 @@ class TestCreate:
                     "name": "n",
                     "issuer": "nope",
                     "conditions": {"a": "1"},
-                    "pinned-roles": ["publisher"],
+                    "roles": ["publisher"],
                 },
                 "not a declared issuer",
             ),
             (
-                {"name": "n", "issuer": "gh", "conditions": {}, "pinned-roles": ["publisher"]},
+                {"name": "n", "issuer": "gh", "conditions": {}, "roles": ["publisher"]},
                 "at least one is required",
             ),
             (
-                {"name": "n", "issuer": "gh", "conditions": {"a": "1"}, "pinned-roles": []},
+                {"name": "n", "issuer": "gh", "conditions": {"a": "1"}, "roles": []},
                 "at least one is required",
             ),
             (
-                {"name": "n", "issuer": "gh", "conditions": {"a": "1"}, "pinned-roles": ["admin"]},
+                {"name": "n", "issuer": "gh", "conditions": {"a": "1"}, "roles": ["admin"]},
                 "platform role",
             ),
             (
-                {"name": "n", "issuer": "gh", "conditions": {"a": "1"}, "pinned-roles": ["ghost"]},
+                {"name": "n", "issuer": "gh", "conditions": {"a": "1"}, "roles": ["ghost"]},
                 "unknown role",
             ),
             (
@@ -201,7 +201,7 @@ class TestCreate:
                     "name": "  ",
                     "issuer": "gh",
                     "conditions": {"a": "1"},
-                    "pinned-roles": ["publisher"],
+                    "roles": ["publisher"],
                 },
                 "name",
             ),
@@ -230,7 +230,7 @@ class TestCreate:
                                 "name": "gh-publish",
                                 "issuer": "gh",
                                 "conditions": {"a": "1"},
-                                "pinned-roles": ["publisher"],
+                                "roles": ["publisher"],
                             }
                         }
                     },
@@ -284,13 +284,13 @@ class TestRead:
 
         This route restated the self-availability rule instead of deriving it, and drifted
         the moment self-trust gained its second requirement (#2782 phase 6): it offered
-        `self` with no audience configured, and `validate_policy` then refused it. A picker
+        `self` with no audience configured, and `validate_grant` then refused it. A picker
         that offers a value the write rejects is the exact defect a picker exists to
         prevent on this field.
 
         Asserted as agreement across every combination rather than as one case, so a THIRD
         producer of the rule fails here rather than being found by its divergence."""
-        from terrapod.services.oidc_trust_service import TrustPolicyInvalid, validate_policy
+        from terrapod.services.oidc_trust_service import GrantInvalid, validate_grant
 
         for enabled in (False, True):
             for self_trust in (False, True):
@@ -304,14 +304,14 @@ class TestRead:
                         r = await c.get(f"{_P}/issuers", headers=_AUTH)
                     offered = "self" in [d["name"] for d in r.json()["data"]]
                     try:  # pure validation, no db
-                        validate_policy(
+                        validate_grant(
                             issuer="self",
                             conditions={"workspace_id": "w"},
-                            pinned_roles=["publisher"],
+                            roles=["publisher"],
                             known_roles={"publisher"},
                         )
                         accepted = True
-                    except TrustPolicyInvalid:
+                    except GrantInvalid:
                         accepted = False
                 assert offered == accepted, (
                     f"enabled={enabled} self_trust={self_trust}: offers self={offered} "
@@ -330,7 +330,7 @@ class TestRead:
     async def test_an_unparseable_id_is_a_404(self):
         app, c = await _client(_user(roles=["admin"]), _db(get=None))
         async with c:
-            r = await c.get(f"{_P}/otp-not-a-uuid", headers=_AUTH)
+            r = await c.get(f"{_P}/ogr-not-a-uuid", headers=_AUTH)
         assert r.status_code == 404
 
 
@@ -343,7 +343,7 @@ class TestUpdate:
         with _declared():
             async with c:
                 r = await c.patch(
-                    f"{_P}/otp-{p.id}",
+                    f"{_P}/ogr-{p.id}",
                     headers=_AUTH,
                     json={"data": {"attributes": {"enabled": False}}},
                 )
@@ -357,7 +357,7 @@ class TestUpdate:
         with _declared():
             async with c:
                 r = await c.patch(
-                    f"{_P}/otp-{p.id}",
+                    f"{_P}/ogr-{p.id}",
                     headers=_AUTH,
                     json={"data": {"attributes": {"issuer": "nope"}}},
                 )
@@ -371,7 +371,7 @@ class TestUpdate:
         with _declared():
             async with c:
                 r = await c.patch(
-                    f"{_P}/otp-{p.id}",
+                    f"{_P}/ogr-{p.id}",
                     headers=_AUTH,
                     json={"data": {"attributes": {"conditions": {}}}},
                 )
@@ -384,9 +384,9 @@ class TestUpdate:
         with _declared():
             async with c:
                 r = await c.patch(
-                    f"{_P}/otp-{p.id}",
+                    f"{_P}/ogr-{p.id}",
                     headers=_AUTH,
-                    json={"data": {"attributes": {"pinned-roles": ["admin"]}}},
+                    json={"data": {"attributes": {"roles": ["admin"]}}},
                 )
         assert r.status_code == 422
 
@@ -397,6 +397,6 @@ class TestDelete:
         db = _db(get=p)
         app, c = await _client(_user(roles=["admin"]), db)
         async with c:
-            r = await c.delete(f"{_P}/otp-{p.id}", headers=_AUTH)
+            r = await c.delete(f"{_P}/ogr-{p.id}", headers=_AUTH)
         assert r.status_code == 204
         db.delete.assert_awaited_once()

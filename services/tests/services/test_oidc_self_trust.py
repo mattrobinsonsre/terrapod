@@ -13,7 +13,7 @@ import pytest
 
 from terrapod.auth import oidc_signing
 from terrapod.config import SELF_IDENTITY_URI, TrustedIssuerConfig, settings
-from terrapod.db.models import OIDCTrustPolicy
+from terrapod.db.models import OIDCGrant
 from terrapod.services.oidc_exchange_service import ExchangeRefused, exchange
 from terrapod.services.oidc_trust_service import known_issuer_names
 
@@ -63,21 +63,29 @@ def _self_on(**over):
     )
 
 
-def _policy(conditions=None, roles=None):
-    return OIDCTrustPolicy(
+#: The grant every fixture here writes and every exchange names.
+GRANT = "self-publish"
+
+
+def _grant(conditions=None, roles=None):
+    return OIDCGrant(
         id=uuid.uuid4(),
         name="self-publish",
         issuer="self",
         conditions=conditions or {"workspace_id": "ws-1"},
-        pinned_roles=roles or ["publisher"],
+        roles=roles or ["publisher"],
         enabled=True,
     )
 
 
-def _db(policies=()):
+def _db(grants=()):
     db = AsyncMock()
     res = MagicMock()
-    res.scalars.return_value.all.return_value = list(policies)
+    rows = list(grants)
+    # `_assumed_grant` asks for ONE row; the name/issuer/enabled filtering is SQL, so
+    # the fake models only whether the query found one.
+    res.scalar_one_or_none.return_value = rows[0] if rows else None
+    res.scalars.return_value.all.return_value = rows
     db.execute.return_value = res
     db.add = MagicMock()
 
@@ -115,7 +123,9 @@ class TestItVerifiesInMemory:
         factory would raise if it were reached."""
         e, u, t = _self_on()
         with e, u, t:
-            out = await exchange(_db([_policy()]), _mint(SELF_AUD), verifier_factory=_never_called)
+            out = await exchange(
+                _db([_grant()]), _mint(SELF_AUD), grant=GRANT, verifier_factory=_never_called
+            )
         assert out["roles"] == ["publisher"]
         assert out["token"].kind == "service_detached"
         assert out["token"].identity_provider == "oidc-trust:self"
@@ -131,8 +141,9 @@ class TestItVerifiesInMemory:
         with e, u, t:
             with pytest.raises(ExchangeRefused):
                 await exchange(
-                    _db([_policy()]),
+                    _db([_grant()]),
                     _mint("sts.amazonaws.com"),
+                    grant=GRANT,
                     verifier_factory=_never_called,
                 )
 
@@ -170,7 +181,7 @@ class TestTheTwoHalves:
             patch.object(settings.oidc_trust, "issuers", {}),
         ):
             with pytest.raises(ExchangeRefused, match="oidc_issuer.enabled"):
-                await exchange(_db([_policy()]), tok, verifier_factory=_never_called)
+                await exchange(_db([_grant()]), tok, grant=GRANT, verifier_factory=_never_called)
 
     async def test_with_NO_audience_configured_it_is_refused_at_the_exchange(self, loaded):
         """Enforced here as well as at the write boundary: a policy written while an
@@ -179,7 +190,9 @@ class TestTheTwoHalves:
         e, u, t = _self_on(self_trust=False)
         with e, u, t:
             with pytest.raises(ExchangeRefused, match="not enabled"):
-                await exchange(_db([_policy()]), _mint(SELF_AUD), verifier_factory=_never_called)
+                await exchange(
+                    _db([_grant()]), _mint(SELF_AUD), grant=GRANT, verifier_factory=_never_called
+                )
 
     async def test_no_signing_keys_is_distinguished_in_the_log(self, loaded):
         """Not a refusal of the caller — the deployment has not finished starting, or the
@@ -196,17 +209,18 @@ class TestTheTwoHalves:
         e, u, t = _self_on()
         with e, u, t:
             with pytest.raises(ExchangeRefused, match="signing keys"):
-                await exchange(_db([_policy()]), tok, verifier_factory=_never_called)
+                await exchange(_db([_grant()]), tok, grant=GRANT, verifier_factory=_never_called)
 
 
 class TestThePolicyStillApplies:
     async def test_a_non_matching_condition_refuses(self, loaded):
         e, u, t = _self_on()
         with e, u, t:
-            with pytest.raises(ExchangeRefused, match="no enabled policy matches"):
+            with pytest.raises(ExchangeRefused, match="does not satisfy the grant"):
                 await exchange(
-                    _db([_policy(conditions={"workspace_id": "ws-OTHER"})]),
+                    _db([_grant(conditions={"workspace_id": "ws-OTHER"})]),
                     _mint(SELF_AUD),
+                    grant=GRANT,
                     verifier_factory=_never_called,
                 )
 
@@ -234,7 +248,9 @@ class TestADeclaredEntryCannotCollideWithSelf:
         verified in memory, with the outbound verifier never reached."""
         e, u, t = _self_on()
         with e, u, t, _declared(ISS):
-            out = await exchange(_db([_policy()]), _mint(SELF_AUD), verifier_factory=_never_called)
+            out = await exchange(
+                _db([_grant()]), _mint(SELF_AUD), grant=GRANT, verifier_factory=_never_called
+            )
         assert out["token"].identity_provider == "oidc-trust:self"
 
     def test_the_config_REFUSES_a_declared_entry_at_the_sentinel(self):

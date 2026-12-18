@@ -6,12 +6,12 @@ shapes, attribute names or status codes here MUST be matched there.
 Native surface only. A trust policy is not a Terraform concept and no CLI consumes it, so
 it does not belong on `/api/tfe/v2` (the rule in docs/tfe-cli-surface.md).
 
-    GET    /api/v1/oidc-trust-policies            — list (admin or audit)
-    POST   /api/v1/oidc-trust-policies            — create (admin)
-    GET    /api/v1/oidc-trust-policies/issuers    — the issuers Helm has declared
-    GET    /api/v1/oidc-trust-policies/{id}       — show (admin or audit)
-    PATCH  /api/v1/oidc-trust-policies/{id}       — update (admin)
-    DELETE /api/v1/oidc-trust-policies/{id}       — delete (admin)
+    GET    /api/v1/oidc-grants            — list (admin or audit)
+    POST   /api/v1/oidc-grants            — create (admin)
+    GET    /api/v1/oidc-grants/issuers    — the issuers Helm has declared
+    GET    /api/v1/oidc-grants/{id}       — show (admin or audit)
+    PATCH  /api/v1/oidc-grants/{id}       — update (admin)
+    DELETE /api/v1/oidc-grants/{id}       — delete (admin)
 
 **Admin, not a workspace capability.** A policy grants roles, so whoever can write one can
 grant whatever those roles reach. That is platform-level by construction, and the same
@@ -30,30 +30,30 @@ from terrapod.api.dependencies import AuthenticatedUser, require_admin, require_
 from terrapod.api.ids import parse_id_for
 from terrapod.api.pagination import paginate
 from terrapod.config import SELF_IDENTITY_URI, SELF_TRUSTED_ISSUER, settings
-from terrapod.db.models import OIDCTrustPolicy, Role
+from terrapod.db.models import OIDCGrant, Role
 from terrapod.db.session import get_db
 from terrapod.logging_config import get_logger
 from terrapod.services.oidc_trust_service import (
-    TrustPolicyInvalid,
+    GrantInvalid,
     known_issuer_names,
-    validate_policy,
+    validate_grant,
 )
 
-router = APIRouter(tags=["oidc-trust-policies"])
+router = APIRouter(tags=["oidc-grants"])
 logger = get_logger(__name__)
 
-_TYPE = "oidc-trust-policies"
+_TYPE = "oidc-grants"
 
 
-def _policy_json(p: OIDCTrustPolicy) -> dict:
+def _grant_json(p: OIDCGrant) -> dict:
     return {
         "type": _TYPE,
-        "id": f"otp-{p.id}",
+        "id": f"ogr-{p.id}",
         "attributes": {
             "name": p.name,
             "issuer": p.issuer,
             "conditions": dict(p.conditions or {}),
-            "pinned-roles": list(p.pinned_roles or []),
+            "roles": list(p.roles or []),
             "description": p.description or "",
             "enabled": bool(p.enabled),
             # Whether the issuer this policy names is STILL declared. A policy whose
@@ -74,29 +74,27 @@ async def _known_roles(db: AsyncSession) -> set[str]:
     return {r[0] for r in rows}
 
 
-async def _load(db: AsyncSession, policy_id: str) -> OIDCTrustPolicy:
-    pid = parse_id_for(policy_id, _TYPE)
-    p = await db.get(OIDCTrustPolicy, pid)
+async def _load(db: AsyncSession, grant_id: str) -> OIDCGrant:
+    pid = parse_id_for(grant_id, _TYPE)
+    p = await db.get(OIDCGrant, pid)
     if p is None:
-        raise HTTPException(status_code=404, detail="OIDC trust policy not found")
+        raise HTTPException(status_code=404, detail="OIDC grant not found")
     return p
 
 
-@router.get("/oidc-trust-policies")
+@router.get("/oidc-grants")
 async def list_policies(
     request: Request,
     user: AuthenticatedUser = Depends(require_admin_or_audit),
     db: AsyncSession = Depends(get_db),
 ):
-    rows = (
-        (await db.execute(select(OIDCTrustPolicy).order_by(OIDCTrustPolicy.name))).scalars().all()
-    )
-    items = [_policy_json(p) for p in rows]
+    rows = (await db.execute(select(OIDCGrant).order_by(OIDCGrant.name))).scalars().all()
+    items = [_grant_json(p) for p in rows]
     page, meta = paginate(items, request)
     return {"data": page, "meta": meta}
 
 
-@router.get("/oidc-trust-policies/issuers")
+@router.get("/oidc-grants/issuers")
 async def list_declared_issuers(
     user: AuthenticatedUser = Depends(require_admin_or_audit),
 ):
@@ -136,16 +134,16 @@ async def list_declared_issuers(
     return {"data": out, "meta": {"total-count": len(out)}}
 
 
-@router.get("/oidc-trust-policies/{policy_id}")
+@router.get("/oidc-grants/{grant_id}")
 async def show_policy(
-    policy_id: str = Path(...),
+    grant_id: str = Path(...),
     user: AuthenticatedUser = Depends(require_admin_or_audit),
     db: AsyncSession = Depends(get_db),
 ):
-    return {"data": _policy_json(await _load(db, policy_id))}
+    return {"data": _grant_json(await _load(db, grant_id))}
 
 
-@router.post("/oidc-trust-policies", status_code=201)
+@router.post("/oidc-grants", status_code=201)
 async def create_policy(
     payload: dict = Body(...),
     user: AuthenticatedUser = Depends(require_admin),
@@ -159,26 +157,26 @@ async def create_policy(
 
     issuer = attrs.get("issuer") or ""
     conditions = attrs.get("conditions")
-    pinned = attrs.get("pinned-roles")
+    pinned = attrs.get("roles")
     try:
-        validate_policy(
+        validate_grant(
             issuer=issuer,
             conditions=conditions if conditions is not None else {},
-            pinned_roles=pinned if pinned is not None else [],
+            roles=pinned if pinned is not None else [],
             known_roles=await _known_roles(db),
         )
-    except TrustPolicyInvalid as exc:
+    except GrantInvalid as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    existing = await db.scalar(select(OIDCTrustPolicy).where(OIDCTrustPolicy.name == name))
+    existing = await db.scalar(select(OIDCGrant).where(OIDCGrant.name == name))
     if existing is not None:
         raise HTTPException(status_code=409, detail=f"name: {name!r} already exists")
 
-    p = OIDCTrustPolicy(
+    p = OIDCGrant(
         name=name,
         issuer=issuer,
         conditions=conditions,
-        pinned_roles=pinned,
+        roles=pinned,
         description=attrs.get("description") or "",
         enabled=bool(attrs.get("enabled", True)),
         created_by=user.email or "",
@@ -187,19 +185,19 @@ async def create_policy(
     await db.flush()
     await db.commit()
     logger.info(
-        "OIDC trust policy created",
+        "OIDC grant created",
         policy=name,
         issuer=issuer,
         condition_count=len(conditions or {}),
-        pinned_roles=list(pinned or []),
+        roles=list(pinned or []),
         actor=user.email,
     )
-    return {"data": _policy_json(p)}
+    return {"data": _grant_json(p)}
 
 
-@router.patch("/oidc-trust-policies/{policy_id}")
+@router.patch("/oidc-grants/{grant_id}")
 async def update_policy(
-    policy_id: str = Path(...),
+    grant_id: str = Path(...),
     payload: dict = Body(...),
     user: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
@@ -212,25 +210,25 @@ async def update_policy(
     the exchange. Those are deliberately different answers to deliberately different
     questions.
     """
-    p = await _load(db, policy_id)
+    p = await _load(db, grant_id)
     attrs = (payload.get("data") or {}).get("attributes") or {}
 
     supplied_issuer = "issuer" in attrs
     supplied_conditions = "conditions" in attrs
-    supplied_roles = "pinned-roles" in attrs
+    supplied_roles = "roles" in attrs
 
     if supplied_issuer or supplied_conditions or supplied_roles:
         try:
-            validate_policy(
+            validate_grant(
                 issuer=attrs.get("issuer") if supplied_issuer else p.issuer,
                 conditions=attrs.get("conditions") if supplied_conditions else p.conditions,
-                pinned_roles=attrs.get("pinned-roles") if supplied_roles else p.pinned_roles,
+                roles=attrs.get("roles") if supplied_roles else p.roles,
                 known_roles=await _known_roles(db),
                 # Only the dimensions the caller touched are held to the live config; an
                 # untouched issuer that has left the chart is tolerated here.
                 validate_issuer=supplied_issuer,
             )
-        except TrustPolicyInvalid as exc:
+        except GrantInvalid as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     if supplied_issuer:
@@ -238,7 +236,7 @@ async def update_policy(
     if supplied_conditions:
         p.conditions = attrs["conditions"]
     if supplied_roles:
-        p.pinned_roles = attrs["pinned-roles"]
+        p.roles = attrs["roles"]
     if "description" in attrs:
         p.description = attrs["description"] or ""
     if "enabled" in attrs:
@@ -247,19 +245,19 @@ async def update_policy(
         p.enabled = attrs["enabled"]
 
     await db.commit()
-    logger.info("OIDC trust policy updated", policy=p.name, actor=user.email)
-    return {"data": _policy_json(p)}
+    logger.info("OIDC grant updated", policy=p.name, actor=user.email)
+    return {"data": _grant_json(p)}
 
 
-@router.delete("/oidc-trust-policies/{policy_id}", status_code=204)
+@router.delete("/oidc-grants/{grant_id}", status_code=204)
 async def delete_policy(
-    policy_id: str = Path(...),
+    grant_id: str = Path(...),
     user: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    p = await _load(db, policy_id)
+    p = await _load(db, grant_id)
     name = p.name
     await db.delete(p)
     await db.commit()
-    logger.info("OIDC trust policy deleted", policy=name, actor=user.email)
+    logger.info("OIDC grant deleted", policy=name, actor=user.email)
     return None
