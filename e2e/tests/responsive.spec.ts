@@ -2189,6 +2189,29 @@ test.describe('AI policy gate (#1766)', () => {
 })
 
 test.describe('Per-workspace run identity (#1901)', () => {
+  // This block's premise is the issuer OFF and the deployment catalogue EMPTY, which it
+  // states below and which used to be the e2e stack's configuration. #2782 changed that:
+  // it enables the issuer and puts the self sentinel in the catalogue so self-trust is
+  // exercisable end to end. That is a DIFFERENT feature's switch, and flipping it broke
+  // two assertions here -- the issuer-disabled notice, and an inherited entry appearing
+  // where this block asserts every entry is workspace-owned.
+  //
+  // So the premise is restored by stubbing the probe these surfaces read, rather than by
+  // depending on the stack. That is where it should have been: an assertion about the
+  // DEFAULT state should not be at the mercy of what another feature needs the stack to
+  // be configured as.
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/oidc/audience-defaults', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: { attributes: { 'issuer-enabled': false, audiences: {} } },
+        }),
+      }),
+    )
+  })
+
   // The mobile guard for the three surfaces #1901 adds the audience editor to.
   // The value is a MAP of provider configuration -> audiences, so each entry is
   // a card holding its own key, a provenance badge and its own list of rows,
@@ -2252,19 +2275,10 @@ test.describe('Per-workspace run identity (#1901)', () => {
     await expect(page.getByRole('button', { name: 'Add audience' }).first()).toBeVisible()
     await expectNoHorizontalPageScroll(page)
 
-    // The issuer-off state, which this stack no longer has: #2782 enables the issuer
-    // so self-trust is exercisable, and that is a DIFFERENT feature's switch. Stubbed
-    // rather than configured, so the assertion survives whatever the stack does --
-    // `issuerEnabled` comes from `GET /api/terrapod/v1/oidc/audience-defaults`.
-    await page.route('**/oidc/audience-defaults', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: { attributes: { 'issuer-enabled': false, audiences: {} } } }),
-      }),
-    )
-    await page.reload()
-    await expect(page.getByTestId('oidc-issuer-disabled')).toBeVisible({ timeout: 15_000 })
+    // The issuer is off for this block (see the beforeEach), so the editor says it is
+    // inert rather than letting an operator configure something that can never be
+    // minted for.
+    await expect(page.getByTestId('oidc-issuer-disabled')).toBeVisible()
     await expectNoHorizontalPageScroll(page)
 
     // A row's action is a real button with a tap target, not bare coloured
