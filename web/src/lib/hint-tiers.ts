@@ -75,6 +75,12 @@ export const HINT_LEADS: Record<string, string> = {
   // consequence -- every condition must hold, and an absent claim refuses -- while the
   // advice on WHICH claims to name goes behind the icon.
   'form.conditionsHint': 'form.conditionsLead',
+  // The grant's own ceiling. The lead carries the unit and what blank means; the
+  // detail carries the consequence a reader cannot guess -- that an over-long
+  // request is SHORTENED rather than refused, so the pipeline learns the limit
+  // only from the token it got back. `tokenTtlHint` needs no entry: at 156
+  // characters it is under `LONG` and reads whole.
+  'form.tokenMaxTtlHint': 'form.tokenMaxTtlLead',
   // A hover `title` until now, which `AGENTS.md` forbids for explanation: it is
   // unreachable on touch and invisible to a keyboard. 257 characters of it.
   'fields.configDirectoryTitle': 'fields.configDirectoryLead',

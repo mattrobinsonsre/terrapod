@@ -78,7 +78,13 @@ test.describe('Inbound OIDC federation', () => {
     // `self` requires a claim that tells runs apart — a grant matching only "a token
     // from this deployment" grants its roles to every run and is refused for that reason.
     await page.getByLabel('Conditions').fill('workspace_id=ws-e2e-one');
-    await page.getByLabel('Roles', { exact: true }).fill(role);
+    // Roles is a PICKER, not a free-text list: tick the role rather than typing it.
+    // Asserted as a checkbox rather than by label alone, so that if the control ever
+    // goes back to a text field this fails on the CONTROL rather than on a timeout.
+    await page.getByRole('checkbox', { name: role, exact: true }).check();
+    // The lifetime fields are optional and in seconds; set the default so the read-back
+    // below exercises the number input in both directions.
+    await page.getByLabel('Default lifetime').fill('900');
     await page.getByRole('button', { name: 'Create' }).click();
 
     const row = page.locator('tr', { hasText: name });
@@ -96,6 +102,16 @@ test.describe('Inbound OIDC federation', () => {
 
     // The conditions read back in the same notation they were written in.
     await expect(page.getByLabel('Conditions')).toHaveValue('workspace_id=ws-e2e-one');
+
+    // The picker reads back TICKED, and the lifetime reads back as the number that was
+    // written. Both are the edit path's own code -- a grant loaded for editing has to
+    // repopulate them from the response -- and neither is covered anywhere else.
+    await expect(page.getByRole('checkbox', { name: role, exact: true })).toBeChecked();
+    await expect(page.getByLabel('Default lifetime')).toHaveValue('900');
+    // Left blank on create, so it must read back EMPTY rather than as the inherited
+    // value -- the server does not resolve a default into the stored column, and a form
+    // that showed one would write it on the next save.
+    await expect(page.getByLabel('Maximum lifetime')).toHaveValue('');
     await page.getByLabel('Conditions').fill('workspace_id=ws-e2e-two\nagent_pool_id=ap-e2e');
     await page.getByRole('button', { name: 'Save changes' }).click();
 

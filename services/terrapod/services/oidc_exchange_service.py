@@ -36,7 +36,7 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from terrapod.auth.api_tokens import create_api_token
+from terrapod.auth.api_tokens import create_api_token, effective_service_token_cap_hours
 from terrapod.auth.oidc_trust_matcher import claims_satisfy
 from terrapod.config import (
     SELF_IDENTITY_URI,
@@ -48,21 +48,44 @@ from terrapod.db.models import OIDCGrant
 
 logger = structlog.get_logger(__name__)
 
-#: One hour, and currently NOT shortenable by any means.
+
+def _lifespan_seconds_for(grant: OIDCGrant, requested: int | None) -> int:
+    """How long the minted token lasts, in seconds. Three tiers, each clamped by the one above.
+
+        platform maximum   auth.service_token_max_ttl_hours
+        grant maximum      token_max_ttl_seconds, else the platform's
+        grant default      token_ttl_seconds, else one hour
+        requested          duration-seconds on the request, else the grant's default
+
+    The clamps are not belt-and-braces. `token_expires_at` does NOT bound a per-token
+    lifespan by the kind's cap (#2890) -- there the cap is a default, not a maximum -- so
+    without a `min()` here a grant row written around the write boundary would mint a token
+    outliving the maximum the operator set.
+
+    A requested duration above the grant's maximum is CLAMPED, not refused, which is a
+    deliberate divergence from AWS (`DurationSeconds` above `MaxSessionDuration` is a
+    ValidationError there). This endpoint's refusals are one indistinguishable message by
+    design, and refusing a long request would tell an unauthenticated caller exactly what
+    the ceiling is. The caller reads what they actually got from `expires-at`.
+    """
+    platform_max = effective_service_token_cap_hours() * 3600
+    grant_max = min(grant.token_max_ttl_seconds or platform_max, platform_max)
+    default = min(grant.token_ttl_seconds or DEFAULT_TOKEN_TTL_SECONDS, grant_max)
+    wanted = requested if requested and requested > 0 else default
+    return min(wanted, grant_max)
+
+
+#: The default lifetime, in SECONDS, when a grant names none of its own. One hour, which is
+#: what it has always been, so a grant written before the column existed is unaffected.
 #:
-#: This used to say `create_api_token` clamps to the service-kind cap, so an operator
-#: wanting shorter lowers `auth.service_token_max_ttl_hours`. That was false, and false
-#: in the direction that matters: `token_expires_at` is
-#: `lifespan_hours if lifespan_hours is not None else cap` with no `min()`, and its own
-#: docstring says the per-token lifespan TAKES PRECEDENCE over the kind's cap. The
-#: exchange sets `lifespan_hours` explicitly, so the cap never reaches an exchanged
-#: token at all -- an operator following that instruction would lower the setting and
-#: believe they had shortened something.
-#:
-#: A CI job is the consumer and the ones that run longer than this re-exchange, so the
-#: value is defensible; what was wrong was the claim about how to change it. Making it
-#: per-grant is tracked on #2782.
-EXCHANGED_TOKEN_LIFESPAN_HOURS = 1
+#: This constant used to be in hours and used to claim that `create_api_token` clamps it to
+#: the service-kind cap, so an operator wanting shorter lowers
+#: `auth.service_token_max_ttl_hours`. That was false in the direction that matters:
+#: `token_expires_at` takes a per-token lifespan in PREFERENCE to the kind's cap, with no
+#: `min()`, so the cap never reached an exchanged token and an operator following that
+#: instruction would lower the setting and believe they had shortened something (#2890).
+#: The clamp now lives in `_lifespan_seconds_for`, where it is real.
+DEFAULT_TOKEN_TTL_SECONDS = 3600
 
 #: What a caller is told, always, whatever actually went wrong.
 REFUSAL = "The presented token was not accepted"
@@ -214,8 +237,19 @@ class _SelfVerifier:
         return dict(claims)
 
 
-async def exchange(db: AsyncSession, raw_token: str, *, grant: str, verifier_factory) -> dict:
+async def exchange(
+    db: AsyncSession,
+    raw_token: str,
+    *,
+    grant: str,
+    duration: int | None = None,
+    verifier_factory,
+) -> dict:
     """Verify a federated token and mint a Terrapod token carrying the grant's roles.
+
+    `duration` is the lifetime the caller asks for, in seconds, and is optional: absent
+    takes the grant's default. It is CLAMPED to the grant's maximum rather than refused,
+    because refusing would tell an unauthenticated caller what that maximum is.
 
     `grant` is the one the caller is assuming, by name -- required, as `RoleArn` is to AWS
     and `role=` is to Vault. It selects among what the token already satisfies and can
@@ -267,7 +301,7 @@ async def exchange(db: AsyncSession, raw_token: str, *, grant: str, verifier_fac
         identity_subject=subject,
         kind="service_detached",
         description=f"Assumed the {assumed.name} grant",
-        lifespan_hours=EXCHANGED_TOKEN_LIFESPAN_HOURS,
+        lifespan_seconds=_lifespan_seconds_for(assumed, duration),
         pinned_roles=roles,
     )
     logger.info(

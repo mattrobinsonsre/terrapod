@@ -29,6 +29,7 @@ from terrapod.api import serialization
 from terrapod.api.dependencies import AuthenticatedUser, require_admin, require_admin_or_audit
 from terrapod.api.ids import parse_id_for
 from terrapod.api.pagination import paginate
+from terrapod.auth.builtin_roles import BUILTIN_ROLES
 from terrapod.config import SELF_IDENTITY_URI, SELF_TRUSTED_ISSUER, settings
 from terrapod.db.models import OIDCGrant, Role
 from terrapod.db.session import get_db
@@ -61,6 +62,10 @@ def _grant_json(p: OIDCGrant) -> dict:
             # issuer IS the withdrawal of trust -- so the operator needs to see which ones
             # are inert rather than having to diff the row against their values file.
             "issuer-declared": p.issuer in known_issuer_names(),
+            # Null means "inherit the default", resolved at the exchange rather than
+            # copied in here, so lowering the default moves every inheriting grant.
+            "token-ttl-seconds": p.token_ttl_seconds,
+            "token-max-ttl-seconds": p.token_max_ttl_seconds,
             "created-at": serialization.rfc3339_or_empty(p.created_at),
             "updated-at": serialization.rfc3339_or_empty(p.updated_at),
             "created-by": p.created_by or "",
@@ -70,8 +75,24 @@ def _grant_json(p: OIDCGrant) -> dict:
 
 
 async def _known_roles(db: AsyncSession) -> set[str]:
+    """Every role a grant may name: the custom roles, PLUS the built-ins.
+
+    The built-ins have no row -- `capabilities_for_builtin` holds them in code and role
+    create refuses their names -- so a table-only query silently refused `admin`, `audit`
+    and `everyone` as "unknown". That is the wrong answer: federating into an
+    administrator role is the ordinary way a pipeline provisions the platform it runs on,
+    and it is what AWS and Vault both allow.
+
+    `admin` is deliberately reachable, and the consequence is stated rather than refused:
+    a pipeline holding it can rewrite the very grant that conferred it. What bounds that
+    is the pair this feature already has -- only a platform admin may write a grant, and
+    the grant's conditions decide which workload may assume it -- not withholding the role.
+    An operator who needs an admin pipeline and cannot have one simply puts a static admin
+    token in CI instead, which is worse in every respect: it does not expire, it is not
+    bound to a repository or a branch, and it leaves no issuer in the audit trail.
+    """
     rows = (await db.execute(select(Role.name))).all()
-    return {r[0] for r in rows}
+    return {r[0] for r in rows} | set(BUILTIN_ROLES)
 
 
 async def _load(db: AsyncSession, grant_id: str) -> OIDCGrant:
@@ -158,12 +179,18 @@ async def create_grant(
     issuer = attrs.get("issuer") or ""
     conditions = attrs.get("conditions")
     pinned = attrs.get("roles")
+    # `in attrs` rather than truthiness: an explicit null means "inherit", and the
+    # validator only sees what the caller actually sent.
+    ttl = attrs.get("token-ttl-seconds") if "token-ttl-seconds" in attrs else None
+    max_ttl = attrs.get("token-max-ttl-seconds") if "token-max-ttl-seconds" in attrs else None
     try:
         validate_grant(
             issuer=issuer,
             conditions=conditions if conditions is not None else {},
             roles=pinned if pinned is not None else [],
             known_roles=await _known_roles(db),
+            token_ttl_seconds=ttl,
+            token_max_ttl_seconds=max_ttl,
         )
     except GrantInvalid as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -179,6 +206,8 @@ async def create_grant(
         roles=pinned,
         description=attrs.get("description") or "",
         enabled=bool(attrs.get("enabled", True)),
+        token_ttl_seconds=ttl,
+        token_max_ttl_seconds=max_ttl,
         created_by=user.email or "",
     )
     db.add(p)
@@ -216,14 +245,26 @@ async def update_grant(
     supplied_issuer = "issuer" in attrs
     supplied_conditions = "conditions" in attrs
     supplied_roles = "roles" in attrs
+    supplied_ttl = "token-ttl-seconds" in attrs
+    supplied_max_ttl = "token-max-ttl-seconds" in attrs
 
-    if supplied_issuer or supplied_conditions or supplied_roles:
+    if supplied_issuer or supplied_conditions or supplied_roles or supplied_ttl or supplied_max_ttl:
         try:
             validate_grant(
                 issuer=attrs.get("issuer") if supplied_issuer else p.issuer,
                 conditions=attrs.get("conditions") if supplied_conditions else p.conditions,
                 roles=attrs.get("roles") if supplied_roles else p.roles,
                 known_roles=await _known_roles(db),
+                # The stored sibling is passed where the caller did not send it, so
+                # setting only one of the pair is still held to the other.
+                token_ttl_seconds=attrs.get("token-ttl-seconds")
+                if supplied_ttl
+                else p.token_ttl_seconds,
+                token_max_ttl_seconds=(
+                    attrs.get("token-max-ttl-seconds")
+                    if supplied_max_ttl
+                    else p.token_max_ttl_seconds
+                ),
                 # Only the dimensions the caller touched are held to the live config; an
                 # untouched issuer that has left the chart is tolerated here.
                 validate_issuer=supplied_issuer,
@@ -237,6 +278,12 @@ async def update_grant(
         p.conditions = attrs["conditions"]
     if supplied_roles:
         p.roles = attrs["roles"]
+    # An explicit null clears either back to inheriting -- the only way to undo one --
+    # where omitting the key leaves it alone.
+    if supplied_ttl:
+        p.token_ttl_seconds = attrs["token-ttl-seconds"]
+    if supplied_max_ttl:
+        p.token_max_ttl_seconds = attrs["token-max-ttl-seconds"]
     if "description" in attrs:
         p.description = attrs["description"] or ""
     if "enabled" in attrs:

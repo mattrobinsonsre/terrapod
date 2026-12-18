@@ -24,6 +24,7 @@ func newGrantFixture(t *testing.T) (*Client, *[]byte, *[]string) {
 		const one = `{"data":{"id":"ogr-aaa","type":"oidc-grants","attributes":{
 		  "name":"gh-publish","issuer":"gh","conditions":{"repository_id":"123"},
 		  "roles":["publisher"],"enabled":true,"issuer-declared":true,
+		  "token-ttl-seconds":1800,"token-max-ttl-seconds":7200,
 		  "created-by":"a@example.com"}}}`
 		switch {
 		case r.URL.Path == "/api/v1/oidc-grants/issuers":
@@ -33,10 +34,12 @@ func newGrantFixture(t *testing.T) (*Client, *[]byte, *[]string) {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/oidc-grants":
 			_, _ = w.Write([]byte(`{"data":[{"id":"ogr-aaa","type":"oidc-grants","attributes":{
 			  "name":"gh-publish","issuer":"gh","conditions":{"repository_id":"123"},
-			  "roles":["publisher"],"enabled":true,"issuer-declared":true}},
+			  "roles":["publisher"],"enabled":true,"issuer-declared":true,
+			  "token-ttl-seconds":1800,"token-max-ttl-seconds":7200}},
 			  {"id":"ogr-bbb","type":"oidc-grants","attributes":{
 			  "name":"stale","issuer":"gone","conditions":{"sub":"x"},
-			  "roles":["planner"],"enabled":true,"issuer-declared":false}}]}`))
+			  "roles":["planner"],"enabled":true,"issuer-declared":false,
+			  "token-ttl-seconds":null,"token-max-ttl-seconds":null}}]}`))
 		case r.Method == http.MethodPost:
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(one))
@@ -238,5 +241,186 @@ func TestDeleteOIDCGrantHitsTheRightPath(t *testing.T) {
 	}
 	if len(*paths) != 1 || (*paths)[0] != "DELETE /api/v1/oidc-grants/ogr-aaa" {
 		t.Fatalf("wrong path: %v", *paths)
+	}
+}
+
+// ── token-ttl-seconds / token-max-ttl-seconds (#2782) ────────────────
+//
+// A grant may name the DEFAULT lifetime of the token it mints and its own CEILING on
+// that lifetime, mirroring Vault's `token_ttl` / `token_max_ttl` pair. Both are
+// nullable and null means inherit -- one hour for the default, the platform maximum
+// for the ceiling -- so every test below is about the difference between a value, an
+// absent key and an explicit null, which is the whole of what these fields carry.
+
+func TestCreateOIDCGrantSendsBothLifetimesInSeconds(t *testing.T) {
+	c, body, _ := newGrantFixture(t)
+	ttl, maxTTL := int64(1800), int64(7200)
+	if _, err := c.CreateOIDCGrant(context.Background(), CreateOIDCGrantRequest{
+		Name:               "gh-publish",
+		Issuer:             "gh",
+		Conditions:         map[string]string{"repository_id": "123"},
+		Roles:              []string{"publisher"},
+		Enabled:            true,
+		TokenTTLSeconds:    &ttl,
+		TokenMaxTTLSeconds: &maxTTL,
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	attrs := sentAttrs(t, *body)
+	for k, want := range map[string]float64{
+		"token-ttl-seconds":     1800,
+		"token-max-ttl-seconds": 7200,
+	} {
+		v, ok := attrs[k]
+		if !ok {
+			t.Fatalf("attribute %q missing from the request body", k)
+		}
+		if v != want {
+			t.Errorf("%s = %v, want %v", k, v, want)
+		}
+	}
+	// SECONDS, not hours. The field was specified in hours first and changed before it
+	// shipped, so an hours spelling on the wire would be silently accepted by a server
+	// that ignores unknown attributes and the grant would inherit the default instead
+	// of taking the lifetime the caller asked for.
+	for _, k := range []string{"token-ttl-hours", "token-max-ttl-hours"} {
+		if _, ok := attrs[k]; ok {
+			t.Errorf("%s was sent — the attributes are in SECONDS", k)
+		}
+	}
+}
+
+func TestCreateOIDCGrantOmitsAnUnsetLifetime(t *testing.T) {
+	// nil must send NOTHING rather than a zero. 0 is refused by the write boundary, so
+	// a zero on the wire would turn "inherit the default" into a 422.
+	c, body, _ := newGrantFixture(t)
+	if _, err := c.CreateOIDCGrant(context.Background(), CreateOIDCGrantRequest{
+		Name: "gh-publish", Issuer: "gh", Enabled: true,
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	attrs := sentAttrs(t, *body)
+	for _, k := range []string{"token-ttl-seconds", "token-max-ttl-seconds"} {
+		if v, ok := attrs[k]; ok {
+			t.Errorf("%s was sent as %v although it was unset", k, v)
+		}
+	}
+}
+
+func TestUpdateOIDCGrantSendsALifetimeValue(t *testing.T) {
+	c, body, _ := newGrantFixture(t)
+	ttl := int64(900)
+	p := &ttl
+	if _, err := c.UpdateOIDCGrant(context.Background(), "ogr-aaa",
+		UpdateOIDCGrantRequest{TokenTTLSeconds: &p}); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	attrs := sentAttrs(t, *body)
+	if v, ok := attrs["token-ttl-seconds"]; !ok || v != float64(900) {
+		t.Errorf("token-ttl-seconds = %v (present=%v), want 900", v, ok)
+	}
+	if _, ok := attrs["token-max-ttl-seconds"]; ok {
+		t.Error("token-max-ttl-seconds was sent although only the default was set")
+	}
+}
+
+func TestUpdateOIDCGrantClearsALifetimeWithExplicitNull(t *testing.T) {
+	// The reason these fields are double pointers. Clearing is the ONLY way to hand a
+	// grant back to the deployment default once it has named a lifetime of its own, and
+	// the server distinguishes "clear" from "leave alone" by PRESENCE -- so the
+	// attribute must be on the wire AND be null. A single pointer cannot express this
+	// at all, which is the defect this shape exists to prevent.
+	c, body, _ := newGrantFixture(t)
+	var clear *int64 // nil: send JSON null
+	if _, err := c.UpdateOIDCGrant(context.Background(), "ogr-aaa",
+		UpdateOIDCGrantRequest{TokenTTLSeconds: &clear, TokenMaxTTLSeconds: &clear}); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	// Read the RAW body, not the decoded map: `map[string]any` reports an absent key
+	// and a null key as the same zero value on a bare lookup, so only the two-result
+	// form distinguishes them -- and a reader that checked truthiness would pass here
+	// with the attribute missing entirely.
+	attrs := sentAttrs(t, *body)
+	for _, k := range []string{"token-ttl-seconds", "token-max-ttl-seconds"} {
+		v, ok := attrs[k]
+		if !ok {
+			t.Fatalf("%s absent — an omitted key leaves the stored value standing, it does not clear it", k)
+		}
+		if v != nil {
+			t.Errorf("%s = %v, want JSON null", k, v)
+		}
+	}
+}
+
+func TestUpdateOIDCGrantOmitsAnUntouchedLifetime(t *testing.T) {
+	// The other half of the same property: a nil outer pointer must send nothing, or
+	// every PATCH that did not mention a lifetime would clear it.
+	c, body, _ := newGrantFixture(t)
+	enabled := false
+	if _, err := c.UpdateOIDCGrant(context.Background(), "ogr-aaa",
+		UpdateOIDCGrantRequest{Enabled: &enabled}); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	attrs := sentAttrs(t, *body)
+	for _, k := range []string{"token-ttl-seconds", "token-max-ttl-seconds"} {
+		if _, ok := attrs[k]; ok {
+			t.Errorf("%s was sent although it was not touched — that would clear it", k)
+		}
+	}
+}
+
+func TestOIDCGrantParsesNullableLifetimes(t *testing.T) {
+	// The value/null contrast the fixture's list carries. A reader built on GetIntAttr
+	// would report BOTH grants as 0, which is a lifetime the write boundary refuses --
+	// so the second grant would read as holding a value it cannot hold.
+	c, _, _ := newGrantFixture(t)
+	list, err := c.ListOIDCGrants(context.Background())
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("want 2, got %d", len(list))
+	}
+	if list[0].TokenTTLSeconds == nil || *list[0].TokenTTLSeconds != 1800 {
+		t.Errorf("token-ttl-seconds not parsed: %v", list[0].TokenTTLSeconds)
+	}
+	if list[0].TokenMaxTTLSeconds == nil || *list[0].TokenMaxTTLSeconds != 7200 {
+		t.Errorf("token-max-ttl-seconds not parsed: %v", list[0].TokenMaxTTLSeconds)
+	}
+	if list[1].TokenTTLSeconds != nil {
+		t.Errorf("an explicit null must parse as nil (inherit), got %v", *list[1].TokenTTLSeconds)
+	}
+	if list[1].TokenMaxTTLSeconds != nil {
+		t.Errorf("an explicit null must parse as nil (inherit), got %v", *list[1].TokenMaxTTLSeconds)
+	}
+}
+
+func TestGetIntPtrAttrDistinguishesNullFromZero(t *testing.T) {
+	// The helper itself, because every nullable integer read now rests on it. Driven
+	// directly so the absent / null / zero / value cases are each pinned: zero is the
+	// one GetIntAttr cannot tell from the other two.
+	res := &Resource{Attributes: map[string]json.RawMessage{
+		"nulled": json.RawMessage("null"),
+		"zero":   json.RawMessage("0"),
+		"set":    json.RawMessage("3600"),
+		"empty":  json.RawMessage(""),
+	}}
+	if got := GetIntPtrAttr(res, "absent"); got != nil {
+		t.Errorf("absent: want nil, got %v", *got)
+	}
+	if got := GetIntPtrAttr(res, "nulled"); got != nil {
+		t.Errorf("null: want nil, got %v", *got)
+	}
+	if got := GetIntPtrAttr(res, "empty"); got != nil {
+		t.Errorf("empty raw: want nil, got %v", *got)
+	}
+	// A real 0 is a VALUE and must survive as one. Collapsing it to nil would make the
+	// helper no better than the non-zero guard it replaces.
+	got := GetIntPtrAttr(res, "zero")
+	if got == nil || *got != 0 {
+		t.Errorf("zero: want a pointer to 0, got %v", got)
+	}
+	if got := GetIntPtrAttr(res, "set"); got == nil || *got != 3600 {
+		t.Errorf("set: want 3600, got %v", got)
 	}
 }

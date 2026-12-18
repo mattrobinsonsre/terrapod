@@ -655,8 +655,9 @@ func registerObserve(s *mcp.Server, c *terrapod.Client) {
 			"EQUALITY: every claim named must be present on the presented token with exactly that value, and a claim " +
 			"the token does not carry REFUSES. That is the opposite of login claim mapping, where an absent claim " +
 			"skips its rule and any one matching rule grants — so do not reason about one from the other. `roles` is " +
-			"the whole of what the exchanged token reaches, never an addition to anything, and a platform role can " +
-			"never appear there because the write boundary refuses it. An empty list means no grant is configured, " +
+			"the whole of what the exchanged token reaches, never an addition to anything. Any role may appear there, " +
+			"`admin` included -- so read the conditions beside it, which are the only thing bounding who may assume " +
+			"it. An empty list means no grant is configured, " +
 			"which is the default: declaring an issuer in the chart grants nothing by itself. Read-only; requires " +
 			"platform admin or audit.",
 		Annotations: readOnly,

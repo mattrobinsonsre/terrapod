@@ -4525,7 +4525,9 @@
       "issuer": "Issuer",
       "conditions": "Voorwaarden",
       "roles": "Rollen",
-      "actions": "Acties"
+      "actions": "Acties",
+      "tokenTtl": "Levensduur",
+      "tokenTtlDefault": "standaard"
     },
     "badges": {
       "issuerUndeclared": "Issuer niet gedeclareerd",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "Eén per regel, als sleutel=waarde. Ze moeten allemaal gelden, dus deze toekenning is precies zo nauw als de onderstaande claims — en een claim die het token niet draagt, wordt geweigerd.",
       "conditionsHint": "Elke voorwaarde wordt op exacte gelijkheid gematcht, dus er is geen waarde die alles betekent, en een patroon wordt niet geaccepteerd. Benoem claims die de pipeline zelf identificeren in plaats van haar organisatie: een voorwaarde op iets wat elke repository deelt, verleent toegang aan allemaal. Geef de voorkeur aan een id boven een naam, want een repository kan worden verwijderd en haar naam door iemand anders opnieuw worden aangemaakt.",
       "roles": "Rollen",
-      "rolesHint": "Door komma's gescheiden. Het ingewisselde token draagt precies deze en niets anders. Platformrollen kunnen op deze manier niet worden verleend.",
+      "rolesHint": "Kies er een of meer. Het ingewisselde token draagt precies deze en niets anders. admin verlenen laat die pipeline deze toekenning zelf herschrijven, dus baken deze strak af met voorwaarden.",
       "description": "Beschrijving",
       "editingHeading": "“{name}” bewerken",
-      "nameLocked": "De naam kan niet worden gewijzigd. Al het andere aan deze toekenning wel, en de toekenning behoudt haar identiteit en haar historie — een voorwaarde hier corrigeren is dus niet hetzelfde als haar verwijderen en opnieuw beginnen."
+      "nameLocked": "De naam kan niet worden gewijzigd. Al het andere aan deze toekenning wel, en de toekenning behoudt haar identiteit en haar historie — een voorwaarde hier corrigeren is dus niet hetzelfde als haar verwijderen en opnieuw beginnen.",
+      "noRoles": "Er bestaan nog geen rollen. Maak er eerst een aan onder Rollen en schrijf daarna een toekenning.",
+      "tokenTtl": "Standaardlevensduur",
+      "tokenTtlLead": "Seconden. Leeg laten voor één uur.",
+      "tokenTtlHint": "Wat een pipeline krijgt wanneer die geen eigen duur vraagt. Een pipeline mag minder vragen, of meer tot het maximum hieronder — een standaardwaarde is geen plafond.",
+      "tokenMaxTtl": "Maximale levensduur",
+      "tokenMaxTtlLead": "Seconden. Leeg laten om het maximum van de deployment over te nemen.",
+      "tokenMaxTtlHint": "Het langste dat deze toekenning ooit uitgeeft, wat een pipeline ook vraagt. Een langer verzoek wordt hiertoe ingekort in plaats van geweigerd, zodat een pipeline aan het verlopen van het token merkt wat het kreeg en niet aan een aangekondigde grens. Een toekenning kan het maximum van de deployment alleen versmallen, nooit verruimen.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "Nieuwe toekenning",

@@ -4525,7 +4525,9 @@
       "issuer": "Issuer",
       "conditions": "Conditions",
       "roles": "Roles",
-      "actions": "Actions"
+      "actions": "Actions",
+      "tokenTtl": "Lifetime",
+      "tokenTtlDefault": "default"
     },
     "badges": {
       "issuerUndeclared": "Declared, the issuer is not",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "One per line, as key=value. Hold, all of them must, so exactly as narrow as the claims below, this grant is — and a claim the token does not carry, refused it is.",
       "conditionsHint": "By exact equality, each condition is matched, so no value meaning any there is, and accepted, a pattern is not. Claims that identify the pipeline rather than its organisation, name: a condition on something every repository shares, every one of them it grants. An id to a name, prefer, because deleted a repository can be, and its name by somebody else re-created.",
       "roles": "Roles",
-      "rolesHint": "Comma-separated. Exactly these and nothing else, the exchanged token carries. Granted this way, platform roles cannot be.",
+      "rolesHint": "Pick one or more. Exactly these and nothing else, the exchanged token carries. That pipeline to rewrite this grant, granting admin lets — so tightly with conditions, bound it.",
       "description": "Description",
       "editingHeading": "“{name}”, editing it is",
-      "nameLocked": "Changed, the name cannot be. Everything else about this grant can, and its identity and its history the grant keeps — so correcting a condition here, the same as deleting it and starting again it is not."
+      "nameLocked": "Changed, the name cannot be. Everything else about this grant can, and its identity and its history the grant keeps — so correcting a condition here, the same as deleting it and starting again it is not.",
+      "noRoles": "No roles yet, there are. Under Roles, create one before a grant you write.",
+      "tokenTtl": "Lifetime, default",
+      "tokenTtlLead": "Seconds. For one hour, blank leave it.",
+      "tokenTtlHint": "What a pipeline gets when no duration of its own it asks for. Less a pipeline may ask for, or more up to the maximum below — a ceiling, a default is not.",
+      "tokenMaxTtl": "Lifetime, maximum",
+      "tokenMaxTtlLead": "Seconds. To inherit the deployment maximum, blank leave it.",
+      "tokenMaxTtlHint": "The longest this grant will ever mint, whatever a pipeline asks for. Shortened to this rather than refused, a longer request is, so from the token's expiry a pipeline learns what it got, and not what the limit is. Narrow the deployment maximum, a grant can only — extend it, never.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "grant, New",

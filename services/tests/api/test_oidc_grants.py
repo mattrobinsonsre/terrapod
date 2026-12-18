@@ -189,10 +189,6 @@ class TestCreate:
                 "at least one is required",
             ),
             (
-                {"name": "n", "issuer": "gh", "conditions": {"a": "1"}, "roles": ["admin"]},
-                "platform role",
-            ),
-            (
                 {"name": "n", "issuer": "gh", "conditions": {"a": "1"}, "roles": ["ghost"]},
                 "unknown role",
             ),
@@ -378,7 +374,12 @@ class TestUpdate:
         assert r.status_code == 422
         assert p.conditions == {"repository_id": "123"}
 
-    async def test_a_platform_role_cannot_be_added_by_patch(self):
+    async def test_a_BUILTIN_role_CAN_be_added_by_patch(self):
+        """The write boundary is `require_admin`, so raising a grant to admin is always a
+        deliberate act by a principal who already holds it. Asserted through the ROUTE
+        rather than the validator because the route is what supplies `known_roles`, and
+        a table-only query there would refuse a built-in however permissive the validator.
+        """
         p = _policy()
         app, c = await _client(_user(roles=["admin"]), _db(get=p))
         with _declared():
@@ -388,7 +389,8 @@ class TestUpdate:
                     headers=_AUTH,
                     json={"data": {"attributes": {"roles": ["admin"]}}},
                 )
-        assert r.status_code == 422
+        assert r.status_code == 200, r.text
+        assert p.roles == ["admin"]
 
 
 class TestDelete:

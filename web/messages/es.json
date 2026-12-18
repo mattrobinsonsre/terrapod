@@ -4525,7 +4525,9 @@
       "issuer": "Emisor",
       "conditions": "Condiciones",
       "roles": "Roles",
-      "actions": "Acciones"
+      "actions": "Acciones",
+      "tokenTtl": "Vigencia",
+      "tokenTtlDefault": "predeterminado"
     },
     "badges": {
       "issuerUndeclared": "Emisor no declarado",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "Una por línea, con el formato key=value. Todas deben cumplirse, así que esta concesión es exactamente tan restringida como las reclamaciones de abajo, y una reclamación que el token no lleva se rechaza.",
       "conditionsHint": "Cada condición se compara por igualdad exacta, así que no hay ningún valor que signifique cualquiera, y no se admite ningún patrón. Nombre reclamaciones que identifiquen la canalización y no su organización: una condición sobre algo que comparte cada repositorio los concede todos. Prefiera un id a un nombre, porque un repositorio puede eliminarse y otra persona puede volver a crear su nombre.",
       "roles": "Roles",
-      "rolesHint": "Separados por comas. El token intercambiado lleva exactamente estos y nada más. Los roles de la plataforma no se pueden conceder de esta forma.",
+      "rolesHint": "Elija uno o varios. El token intercambiado lleva exactamente estos y nada más. Conceder admin permite a esa canalización reescribir la propia concesión, así que restrínjala bien con condiciones.",
       "description": "Descripción",
       "editingHeading": "Editando «{name}»",
-      "nameLocked": "El nombre no se puede cambiar. Todo lo demás de esta concesión sí, y la concesión conserva su identidad y su historial — así que corregir aquí una condición no es lo mismo que eliminar la concesión y empezar de nuevo."
+      "nameLocked": "El nombre no se puede cambiar. Todo lo demás de esta concesión sí, y la concesión conserva su identidad y su historial — así que corregir aquí una condición no es lo mismo que eliminar la concesión y empezar de nuevo.",
+      "noRoles": "Todavía no hay roles. Cree uno en Roles antes de escribir una concesión.",
+      "tokenTtl": "Vigencia predeterminada",
+      "tokenTtlLead": "Segundos. Deje en blanco para una hora.",
+      "tokenTtlHint": "Lo que recibe una canalización cuando no pide una duración propia. Una canalización puede pedir menos, o más hasta el máximo de abajo: un valor predeterminado no es un techo.",
+      "tokenMaxTtl": "Vigencia máxima",
+      "tokenMaxTtlLead": "Segundos. Deje en blanco para heredar el máximo del despliegue.",
+      "tokenMaxTtlHint": "Lo máximo que esta concesión llegará a emitir, pida lo que pida una canalización. Una petición más larga se recorta a esto en lugar de rechazarse, así que la canalización sabe qué obtuvo por la caducidad del token y no por un límite anunciado. Una concesión solo puede restringir el máximo del despliegue, nunca ampliarlo.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "Nueva concesión",

@@ -4525,7 +4525,9 @@
       "issuer": "155u3r",
       "conditions": "C0nd1710n5",
       "roles": "R0l35",
-      "actions": "4c710n5"
+      "actions": "4c710n5",
+      "tokenTtl": "L1f371m3",
+      "tokenTtlDefault": "d3f4ul7"
     },
     "badges": {
       "issuerUndeclared": "155u3r n07 d3cl4r3d",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "0n3 p3r l1n3, 45 k3y=v4lu3. 4ll 0f 7h3m mu57 h0ld, 50 7h15 gr4n7 15 3x4c7ly 45 n4rr0w 45 7h3 cl41m5 b3l0w — 4nd 4 cl41m 7h3 70k3n d035 n07 c4rry 15 r3fu53d.",
       "conditionsHint": "34ch c0nd1710n 15 m47ch3d by 3x4c7 3qu4l17y, 50 7h3r3 15 n0 v4lu3 m34n1ng 4ny, 4nd 4 p4773rn 15 n07 4cc3p73d. N4m3 cl41m5 7h47 1d3n71fy 7h3 p1p3l1n3 r47h3r 7h4n 175 0rg4n154710n: 4 c0nd1710n 0n 50m37h1ng 3v3ry r3p05170ry 5h4r35 gr4n75 3v3ry 0n3 0f 7h3m. Pr3f3r 4n 1d 70 4 n4m3, b3c4u53 4 r3p05170ry c4n b3 d3l373d 4nd 175 n4m3 r3-cr3473d by 50m3b0dy 3l53.",
       "roles": "R0l35",
-      "rolesHint": "C0mm4-53p4r473d. 7h3 3xch4ng3d 70k3n c4rr135 3x4c7ly 7h353 4nd n07h1ng 3l53. Pl47f0rm r0l35 c4nn07 b3 gr4n73d 7h15 w4y.",
+      "rolesHint": "P1ck 0n3 0r m0r3. 7h3 3xch4ng3d 70k3n c4rr135 3x4c7ly 7h353 4nd n07h1ng 3l53. Gr4n71ng 4dm1n l375 7h47 p1p3l1n3 r3wr173 7h15 gr4n7, 50 b0und 17 71gh7ly w17h c0nd1710n5.",
       "description": "D35cr1p710n",
       "editingHeading": "3d171ng “{name}”",
-      "nameLocked": "7h3 n4m3 c4nn07 b3 ch4ng3d. 3v3ry7h1ng 3l53 4b0u7 7h15 gr4n7 c4n, 4nd 7h3 gr4n7 k33p5 175 1d3n717y 4nd 175 h1570ry — 50 c0rr3c71ng 4 c0nd1710n h3r3 15 n07 7h3 54m3 45 d3l371ng 17 4nd 574r71ng 4g41n."
+      "nameLocked": "7h3 n4m3 c4nn07 b3 ch4ng3d. 3v3ry7h1ng 3l53 4b0u7 7h15 gr4n7 c4n, 4nd 7h3 gr4n7 k33p5 175 1d3n717y 4nd 175 h1570ry — 50 c0rr3c71ng 4 c0nd1710n h3r3 15 n07 7h3 54m3 45 d3l371ng 17 4nd 574r71ng 4g41n.",
+      "noRoles": "N0 r0l35 3x157 y37. Cr3473 0n3 und3r R0l35 b3f0r3 wr171ng 4 gr4n7.",
+      "tokenTtl": "D3f4ul7 l1f371m3",
+      "tokenTtlPlaceholder": "3600",
+      "tokenTtlLead": "53c0nd5. L34v3 bl4nk f0r 0n3 h0ur.",
+      "tokenTtlHint": "Wh47 4 p1p3l1n3 g375 wh3n 17 45k5 f0r n0 dur4710n 0f 175 0wn. 4 p1p3l1n3 m4y 45k f0r l355, 0r f0r m0r3 up 70 7h3 m4x1mum b3l0w — 4 d3f4ul7 15 n07 4 c31l1ng.",
+      "tokenMaxTtl": "M4x1mum l1f371m3",
+      "tokenMaxTtlPlaceholder": "86400",
+      "tokenMaxTtlLead": "53c0nd5. L34v3 bl4nk 70 1nh3r17 7h3 d3pl0ym3n7 m4x1mum.",
+      "tokenMaxTtlHint": "7h3 l0ng357 7h15 gr4n7 w1ll 3v3r m1n7, wh473v3r 4 p1p3l1n3 45k5 f0r. 4 l0ng3r r3qu357 15 5h0r73n3d 70 7h15 r47h3r 7h4n r3fu53d, 50 4 p1p3l1n3 l34rn5 wh47 17 g07 fr0m 7h3 70k3n'5 3xp1ry 4nd n07 wh47 7h3 l1m17 15. 4 gr4n7 c4n 0nly n4rr0w 7h3 d3pl0ym3n7 m4x1mum, n3v3r 3x73nd 17."
     },
     "actions": {
       "new": "N3w gr4n7",

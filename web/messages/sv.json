@@ -4525,7 +4525,9 @@
       "issuer": "Utfärdare",
       "conditions": "Villkor",
       "roles": "Roller",
-      "actions": "Åtgärder"
+      "actions": "Åtgärder",
+      "tokenTtl": "Livslängd",
+      "tokenTtlDefault": "standard"
     },
     "badges": {
       "issuerUndeclared": "Utfärdaren är inte deklarerad",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "Ett per rad, som nyckel=värde. Alla måste vara uppfyllda, så den här tilldelningen är precis lika snäv som anspråken nedan — och ett anspråk som token inte bär avvisas.",
       "conditionsHint": "Varje villkor matchas på exakt likhet, så det finns inget värde som betyder vad som helst, och ett mönster godtas inte. Namnge anspråk som identifierar själva pipelinen snarare än dess organisation: ett villkor på något som alla repositorier delar ger åtkomst till varenda en av dem. Föredra ett id framför ett namn, eftersom ett repositorium kan tas bort och dess namn skapas på nytt av någon annan.",
       "roles": "Roller",
-      "rolesHint": "Kommaseparerat. Den utbytta token bär precis dessa och inget annat. Plattformsroller kan inte tilldelas på det här sättet.",
+      "rolesHint": "Välj en eller flera. Den utbytta token bär precis dessa och inget annat. Att ge admin låter den pipelinen skriva om själva den här tilldelningen, så avgränsa den snävt med villkor.",
       "description": "Beskrivning",
       "editingHeading": "Redigerar ”{name}”",
-      "nameLocked": "Namnet kan inte ändras. Allt annat med den här tilldelningen går att ändra, och tilldelningen behåller sin identitet och sin historik — att rätta ett villkor här är alltså inte detsamma som att ta bort den och börja om."
+      "nameLocked": "Namnet kan inte ändras. Allt annat med den här tilldelningen går att ändra, och tilldelningen behåller sin identitet och sin historik — att rätta ett villkor här är alltså inte detsamma som att ta bort den och börja om.",
+      "noRoles": "Det finns inga roller ännu. Skapa en under Roller innan du skriver en tilldelning.",
+      "tokenTtl": "Standardlivslängd",
+      "tokenTtlLead": "Sekunder. Lämna tomt för en timme.",
+      "tokenTtlHint": "Vad en pipeline får när den inte ber om någon egen varaktighet. En pipeline får be om mindre, eller om mer upp till maximum nedan — ett standardvärde är inget tak.",
+      "tokenMaxTtl": "Maximal livslängd",
+      "tokenMaxTtlLead": "Sekunder. Lämna tomt för att ärva deploymentets maximum.",
+      "tokenMaxTtlHint": "Det längsta den här tilldelningen någonsin utfärdar, oavsett vad en pipeline ber om. En längre begäran kortas ned till detta i stället för att avvisas, så en pipeline får veta vad den fick av tokens utgång och inte av en angiven gräns. En tilldelning kan bara snäva in deploymentets maximum, aldrig vidga det.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "Ny tilldelning",

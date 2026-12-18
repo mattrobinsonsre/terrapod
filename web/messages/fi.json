@@ -4525,7 +4525,9 @@
       "issuer": "Myöntäjä",
       "conditions": "Ehdot",
       "roles": "Roolit",
-      "actions": "Toiminnot"
+      "actions": "Toiminnot",
+      "tokenTtl": "Voimassaolo",
+      "tokenTtlDefault": "oletus"
     },
     "badges": {
       "issuerUndeclared": "Myöntäjää ei ole määritelty",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "Yksi riviä kohden muodossa avain=arvo. Kaikkien on täytyttävä, joten tämä valtuutus on täsmälleen yhtä kapea kuin alla olevat väittämät — ja väittämä, jota tunnus ei kanna, johtaa hylkäykseen.",
       "conditionsHint": "Jokainen ehto täsmätään tarkalla yhtäsuuruudella, joten ei ole arvoa, joka tarkoittaisi mitä tahansa, eikä kuviota hyväksytä. Nimeä väittämiä, jotka tunnistavat putken eivätkä sen organisaatiota: ehto jollekin, mikä on kaikille repositorioille yhteistä, myöntää pääsyn niille kaikille. Suosi tunnistetta nimen sijaan, koska repositorio voidaan poistaa ja joku muu voi luoda sen nimen uudelleen.",
       "roles": "Roolit",
-      "rolesHint": "Pilkuin eroteltuna. Vaihdettu tunnus kantaa täsmälleen nämä eikä mitään muuta. Alustarooleja ei voi myöntää näin.",
+      "rolesHint": "Valitse yksi tai useampi. Vaihdettu tunnus kantaa täsmälleen nämä eikä mitään muuta. Jos myönnät admin-roolin, putki voi kirjoittaa tämän valtuutuksen itse uusiksi, joten rajaa se tiukasti ehdoilla.",
       "description": "Kuvaus",
       "editingHeading": "Muokataan kohdetta ”{name}”",
-      "nameLocked": "Nimeä ei voi muuttaa. Kaikkea muuta tässä valtuutuksessa voi, ja valtuutus säilyttää identiteettinsä ja historiansa — joten ehdon korjaaminen täällä ei ole sama asia kuin sen poistaminen ja alusta aloittaminen."
+      "nameLocked": "Nimeä ei voi muuttaa. Kaikkea muuta tässä valtuutuksessa voi, ja valtuutus säilyttää identiteettinsä ja historiansa — joten ehdon korjaaminen täällä ei ole sama asia kuin sen poistaminen ja alusta aloittaminen.",
+      "noRoles": "Rooleja ei ole vielä. Luo rooli Roolit-sivulla ennen valtuutuksen kirjoittamista.",
+      "tokenTtl": "Oletusvoimassaolo",
+      "tokenTtlLead": "Sekunteina. Jätä tyhjäksi, jos haluat yhden tunnin.",
+      "tokenTtlHint": "Mitä putki saa, kun se ei pyydä omaa kestoa. Putki voi pyytää vähemmän tai enemmän alla olevaan enimmäisarvoon asti — oletus ei ole yläraja.",
+      "tokenMaxTtl": "Enimmäisvoimassaolo",
+      "tokenMaxTtlLead": "Sekunteina. Jätä tyhjäksi, jos haluat periä käyttöönoton enimmäisarvon.",
+      "tokenMaxTtlHint": "Pisin, jonka tämä valtuutus koskaan myöntää, pyysipä putki mitä tahansa. Pidempi pyyntö lyhennetään tähän eikä hylätä, joten putki saa tietää tunnuksen vanhenemisesta, mitä se sai, eikä ilmoitetusta rajasta. Valtuutus voi vain kaventaa käyttöönoton enimmäisarvoa, ei koskaan laajentaa sitä.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "Uusi valtuutus",

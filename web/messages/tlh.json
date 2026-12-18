@@ -4525,7 +4525,9 @@
       "issuer": "nobwI'",
       "conditions": "poQmey",
       "roles": "patlhmey",
-      "actions": "vangmey"
+      "actions": "vangmey",
+      "tokenTtl": "yIn poH",
+      "tokenTtlDefault": "motlh"
     },
     "badges": {
       "issuerUndeclared": "nobwI' maqlu'be'",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "wa' ghItlh, wa' poQ: key=value. Hoch poQmey taHnIS, vaj bIng tlhobmey rur nobvam veH — 'ej token qengbe'bogh tlhob lajQo'lu'.",
       "conditionsHint": "Hoch poQ rapbej lo'lu'. vaj Hoch 'oSbogh valur tu'lu'be', 'ej tem lajlu'be'. nughDaj ngu'be'bogh 'ach pipeline ngu'bogh tlhobmey yIpong: Hoch qawHaq ghajbogh Doch poQlu'chugh, Hoch qawHaqmey noblu'. pong yIlo'Qo'; id yIlo', qawHaq Qaw'lu'laH 'ej latlh nuv pongDaj chenqa'moHlaH.",
       "roles": "patlhmey",
-      "rolesHint": "HIvje' chevlu'. je'lu'bogh token Dochvammey neH qeng; latlh qengbe'. mIwvam lo'taHvIS pat patlhmey noblu'laHbe'.",
+      "rolesHint": "wa' pagh law' yIwIv. je'lu'bogh token Dochvammey neH qeng; latlh qengbe'. admin Danobchugh, nobvam choHlaH pipelinevetlh, vaj poQmeymo' nobvam yIveHmoHqu'.",
       "description": "QIj",
       "editingHeading": "“{name}” choHlu'taH",
-      "nameLocked": "pong choHlaHbe'lu'. 'ach nobvam latlh Hoch choHlaHlu', 'ej rap nob 'oHtaH, qunDaj polta'lu' je — vaj naDev poQ lughmoHlu'chugh, nob Qaw'lu' 'ej taghqa'lu' rurbe' wanI'vam."
+      "nameLocked": "pong choHlaHbe'lu'. 'ach nobvam latlh Hoch choHlaHlu', 'ej rap nob 'oHtaH, qunDaj polta'lu' je — vaj naDev poQ lughmoHlu'chugh, nob Qaw'lu' 'ej taghqa'lu' rurbe' wanI'vam.",
+      "noRoles": "DaH patlhmey tu'lu'be'. nob Daqonpa', patlhmey DaqDaq wa' yIchenmoH.",
+      "tokenTtl": "yIn poH motlh",
+      "tokenTtlLead": "lupmey. wa' rep DaneHchugh, chImmoH.",
+      "tokenTtlHint": "poH poQbe'chugh pipeline, De'vam Hev. poH puS poQlaH, ghap bIng 'aqroS poQlaH — 'ach veH 'oHbe' motlh'e'.",
+      "tokenMaxTtl": "yIn poH 'aqroS",
+      "tokenMaxTtlLead": "lupmey. nISwI' 'aqroS DasuqmeH, chImmoH.",
+      "tokenMaxTtlHint": "pipeline poQbogh vay' vIqelbe': nobvam nobbogh poH tIqqu' 'oH poHvam'e'. poH tIq law' poHvam tIq puS poQlu'chugh, lajQo'lu'be'; poHvam noblu'. vaj token mevbej, 'ej nuq Hevpu' Sov pipeline; 'ach veH Sovbe'. nISwI' 'aqroS mach'eghmoHlaH neH nob; not tInmoHlaH.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "nob chu'",

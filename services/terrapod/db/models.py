@@ -244,6 +244,14 @@ class APIToken(Base):
     # Set by the rotate action; expiry basis = rotated_at or created_at.
     rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     lifespan_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: Lifetime in SECONDS, which takes precedence over `lifespan_hours` when set. Added so
+    #: a token can express a sub-hour lifetime at all: `lifespan_hours` is an integer column
+    #: in hours, so before this an hour was the floor for every token this platform mints --
+    #: which is against the whole short-lived-credential argument. NULL on every row written
+    #: before it existed, and `token_expires_at` only prefers it when set, so no existing
+    #: token's expiry moves. Replacing `lifespan_hours` needs a deprecation window and is a
+    #: separate arc (#2890).
+    lifespan_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     __table_args__ = (Index("ix_api_tokens_bound_to", "bound_to"),)
 
@@ -1667,6 +1675,28 @@ class OIDCGrant(Base):
         JSONB, nullable=False, default=list, server_default="[]"
     )
     description: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    #: The DEFAULT lifetime, in seconds, of the token this grant mints. NULL means one
+    #: hour. Vault's JWT auth role calls this `token_ttl`; AWS has no equivalent, since its
+    #: default is a fixed 3600.
+    token_ttl_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: This grant's OWN ceiling, in seconds. NULL inherits the platform maximum
+    #: (`auth.service_token_max_ttl_hours`). Vault calls this `token_max_ttl`; AWS puts it
+    #: on the role as `MaxSessionDuration`.
+    #:
+    #: Three tiers, each clamped by the one above it, which is what a single value could
+    #: not express: the platform's maximum, this grant's maximum, and the duration a
+    #: caller asks for at the exchange. A grant can only ever NARROW.
+    #:
+    #: Seconds rather than hours, and `api_tokens.lifespan_seconds` is what makes that
+    #: honest: `lifespan_hours` is an integer column in hours, so without it an hour was
+    #: the floor for every token this platform mints and a seconds field here would have
+    #: rounded silently.
+    #:
+    #: The write boundary refuses a default above this, and this above the platform's. The
+    #: exchange clamps again rather than trusting either, because `token_expires_at` does
+    #: not bound a per-token lifespan by the kind's cap (#2890), so a row written around
+    #: the API would otherwise outlive the operator's maximum.
+    token_max_ttl_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     #: Set false to stop honouring a policy without deleting it -- the reversible half of
     #: a revocation, where deleting is the irreversible one.
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")

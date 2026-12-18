@@ -4525,7 +4525,9 @@
       "issuer": "Veren",
       "conditions": "Koşullar",
       "roles": "Roller",
-      "actions": "Eylemler"
+      "actions": "Eylemler",
+      "tokenTtl": "Süre",
+      "tokenTtlDefault": "varsayılan"
     },
     "badges": {
       "issuerUndeclared": "Veren bildirilmemiş",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "Satır başına bir tane, anahtar=değer biçiminde. Hepsinin sağlanması gerekir, bu yüzden bu yetki tam olarak aşağıdaki talepler kadar dardır — ve belirtecin taşımadığı bir talep reddedilir.",
       "conditionsHint": "Her koşul tam eşitlikle eşleştirilir, bu yüzden herhangi biri anlamına gelen bir değer yoktur ve desen kabul edilmez. İşlem hattını, ait olduğu kuruluşu değil, kendisini tanımlayan talepleri adlandırın: her deponun paylaştığı bir şeye konan koşul, onların hepsine birden izin verir. Ad yerine kimliği yeğleyin, çünkü bir depo silinebilir ve adı bir başkası tarafından yeniden oluşturulabilir.",
       "roles": "Roller",
-      "rolesHint": "Virgülle ayrılmış. Değiştirilen belirteç tam olarak bunları taşır, başka hiçbir şey taşımaz. Platform rolleri bu yolla verilemez.",
+      "rolesHint": "Bir veya daha fazlasını seçin. Değiştirilen belirteç tam olarak bunları taşır, başka hiçbir şey taşımaz. admin rolünü vermek, o işlem hattının bu yetkiyi kendisinin yeniden yazmasına izin verir; bu yüzden onu koşullarla sıkıca sınırlayın.",
       "description": "Açıklama",
       "editingHeading": "\"{name}\" düzenleniyor",
-      "nameLocked": "Ad değiştirilemez. Bu yetkinin diğer her şeyi değiştirilebilir ve yetki kimliğini ve geçmişini korur — bu yüzden buradaki bir koşulu düzeltmek, onu silip baştan başlamakla aynı şey değildir."
+      "nameLocked": "Ad değiştirilemez. Bu yetkinin diğer her şeyi değiştirilebilir ve yetki kimliğini ve geçmişini korur — bu yüzden buradaki bir koşulu düzeltmek, onu silip baştan başlamakla aynı şey değildir.",
+      "noRoles": "Henüz hiç rol yok. Bir yetki yazmadan önce Roller bölümünde bir tane oluşturun.",
+      "tokenTtl": "Varsayılan süre",
+      "tokenTtlLead": "Saniye. Bir saat için boş bırakın.",
+      "tokenTtlHint": "Bir işlem hattı kendine ait bir süre istemediğinde aldığı değer. Bir işlem hattı daha azını, ya da aşağıdaki üst sınıra kadar daha fazlasını isteyebilir — varsayılan bir değer üst sınır değildir.",
+      "tokenMaxTtl": "En uzun süre",
+      "tokenMaxTtlLead": "Saniye. Dağıtımın üst sınırını devralmak için boş bırakın.",
+      "tokenMaxTtlHint": "Bir işlem hattı ne isterse istesin, bu yetkinin vereceği en uzun süre. Daha uzun bir istek reddedilmek yerine bu değere kısaltılır, böylece işlem hattı ne aldığını belirtecin sona erme zamanından öğrenir, açıklanmış bir sınırdan değil. Bir yetki dağıtımın üst sınırını yalnızca daraltabilir, asla genişletemez.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "Yeni yetki",
