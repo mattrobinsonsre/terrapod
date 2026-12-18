@@ -283,6 +283,7 @@ async def oauth_token(
         created_by=auth_code.email,
         identity_provider=auth_code.provider_name,
         identity_subject=auth_code.subject,
+        sso_roles=auth_code.sso_roles,
         kind="interactive",
         description=f"terraform login ({auth_code.provider_name})",
         lifespan_hours=settings.auth.login_token_ttl_hours or None,

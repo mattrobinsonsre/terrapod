@@ -6,7 +6,7 @@ or lists. Returns deduplicated role names.
 
 from typing import Any
 
-from terrapod.config import ClaimsToRolesMapping
+from terrapod.config import ClaimsToRolesMapping, settings
 from terrapod.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -59,3 +59,11 @@ def _matches(claim_value: Any, rule_value: str) -> bool:
     if isinstance(claim_value, list):
         return rule_value in claim_value
     return False
+
+
+def provider_claims_rules(provider_name: str) -> list[ClaimsToRolesMapping] | None:
+    """Return the claims_to_roles rules of a configured SSO provider, or None if unconfigured."""
+    for provider in (*settings.auth.sso.oidc, *settings.auth.sso.saml):
+        if provider.name == provider_name:
+            return list(provider.claims_to_roles)
+    return None

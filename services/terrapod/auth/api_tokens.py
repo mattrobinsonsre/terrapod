@@ -136,6 +136,7 @@ async def create_api_token(
     lifespan_hours: int | None = None,
     lifespan_seconds: int | None = None,
     pinned_roles: list[str] | None = None,
+    sso_roles: list[str] | None = None,
 ) -> tuple[APIToken, str]:
     """Create an API token. Returns (model, raw_token_value).
 
@@ -174,6 +175,7 @@ async def create_api_token(
         identity_provider=identity_provider,
         identity_subject=identity_subject,
         pinned_roles=pinned_roles,
+        sso_roles=sso_roles or None,
         lifespan_hours=lifespan_hours,
         # Seconds wins over hours where both are set; `token_expires_at` prefers it.
         # Threaded explicitly rather than derived from hours, because the two mean

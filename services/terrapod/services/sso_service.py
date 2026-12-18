@@ -10,7 +10,7 @@ for locally-managed users. SSO identity comes from the IdP token; we cache
 recent logins in Redis and look up role assignments by (provider, email).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -45,6 +45,7 @@ class LoginResult:
     # The IdP subject, carried so the caller can put it on the session and so a
     # subject-pinned role assignment can be matched (GHSA-3m8x-ff8g-7x8c).
     subject: str | None = None
+    sso_roles: list[str] = field(default_factory=list)
 
 
 async def process_login(
@@ -132,6 +133,8 @@ async def process_login(
         mapped = map_claims_to_roles(identity.raw_claims, claims_rules)
         roles.update(mapped)
 
+    sso_roles = sorted(roles)
+
     # Source 3: Internal role assignments from DB
     internal = await _load_internal_assignments(
         db, identity.provider_name, identity.email, identity.subject
@@ -162,6 +165,7 @@ async def process_login(
         roles=all_roles,
         provider_name=identity.provider_name,
         subject=identity.subject,
+        sso_roles=sso_roles,
     )
 
 
