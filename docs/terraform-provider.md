@@ -63,7 +63,13 @@ when the module could not be parsed), `terrapod_module_autodiscovery_rule_reposi
 origin and candidates; kept out of the rule resource so polls never change its
 state), `terrapod_oidc_audience_defaults` (the deployment-wide cloud-identity
 audience catalogue a workspace's `oidc_audiences` merges over — what a workspace
-would INHERIT if it overrode nothing), `terrapod_inventory_resolved` (what a
+would INHERIT if it overrode nothing), `terrapod_oidc_issuer` (the OIDC issuers
+this deployment trusts, which is what a `terrapod_oidc_grant`'s `issuer` may
+name — declaring one is adding a root of trust and so is Helm configuration
+rather than a resource, which leaves the resource referring to something no
+configuration in the same workspace can produce; it carries each issuer's
+`audience` too, the value a pipeline must present and which otherwise lives only
+in the chart), `terrapod_inventory_resolved` (what a
 workspace's [ansible inventory](ansible-inventory.md) resolves to — every host
 with its merged variables, each group's **direct** membership, and the nesting
 carried separately, with an optional `limit` that ansible itself expands through
