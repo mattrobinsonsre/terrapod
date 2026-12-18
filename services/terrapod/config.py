@@ -1174,9 +1174,10 @@ class AuthConfig(BaseSettings):
         default=12,
         description="Lifespan in hours of the API token minted by `terraform login` (default: 12). "
         "These are short-lived interactive credentials for a human's CLI session, distinct from "
-        "api_token_max_ttl_hours, which is the DEFAULT for a token that carries no lifespan of its "
-        "own rather than a ceiling over one that does -- this value is NOT clamped to it. "
-        "0 = no per-login lifespan (falls back to api_token_max_ttl_hours).",
+        "api_token_max_ttl_hours. It IS bounded by that cap: `create_api_token` applies "
+        "min(lifespan_hours, cap) at the mint, so a larger value here is STORED as the cap rather "
+        "than honoured. A cap of 0 means no limit and disables that clamp. 0 here = no per-login "
+        "lifespan, falling back to the cap.",
     )
     require_external_sso_for_roles: list[str] = Field(
         default_factory=list,
