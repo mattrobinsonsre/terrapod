@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vault 狀態",
     "darkTheme": "深色主題",
     "lightTheme": "淺色主題",
-    "vcsIdentities": "VCS 身分"
+    "vcsIdentities": "VCS 身分",
+    "oidcTrust": "OIDC 聯合身分"
   },
   "switcher": {
     "language": "語言",
@@ -4504,6 +4505,80 @@
       "drift_status": "漂移狀態",
       "locked": "已鎖定",
       "has_vcs": "已連線 VCS"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "入站 OIDC 聯合身分",
+    "description": "哪些 CI 流水線可以用自己 provider 的 OIDC 令牌換取 Terrapod 令牌，以及換到哪些角色。簽發者本身在 Helm chart 中宣告，因為新增一個簽發者就是新增一個信任根。",
+    "empty": "還沒有任何授權。僅僅宣告一個簽發者本身並不授予任何權限 — 指明所信任流水線的是授權。",
+    "noConditions": "無",
+    "noIssuers": {
+      "lead": "未宣告任何 OIDC 簽發者，因此沒有流水線能以這種方式進行身分驗證。",
+      "detail": "簽發者在 Helm chart 的 api.config.oidc_trust.issuers 底下宣告。新增一個簽發者就是新增一個信任根，因此這是維運人員的變更，而不是此頁面能做的事。"
+    },
+    "issuers": {
+      "heading": "已宣告的簽發者",
+      "hint": "授權可以指定其中之一。此清單來自 Helm chart，無法在此處變更。"
+    },
+    "columns": {
+      "name": "名稱",
+      "issuer": "簽發者",
+      "conditions": "條件",
+      "roles": "角色",
+      "actions": "動作",
+      "tokenTtl": "有效期",
+      "tokenTtlDefault": "預設"
+    },
+    "badges": {
+      "issuerUndeclared": "簽發者未宣告",
+      "disabled": "已停用"
+    },
+    "form": {
+      "name": "名稱",
+      "issuer": "簽發者",
+      "conditions": "條件",
+      "conditionsLead": "每行一筆，格式為 key=value。所有條件都必須成立，因此此授權收窄的程度恰好等於下面寫下的宣告 — 而令牌未攜帶的宣告會被拒絕。",
+      "conditionsHint": "每個條件都以完全相等來比對，因此沒有表示任意的值，也不接受模式。請指定能識別流水線本身而非其組織的宣告：對所有儲存庫共有的東西設條件，等於把權限給了其中每一個。優先使用 ID 而不是名稱，因為儲存庫可以被刪除，而其名稱可以被別人重新建立。",
+      "roles": "角色",
+      "rolesHint": "選擇一個或多個。換取到的令牌只攜帶這些，別無其他。授予 admin 會讓該流水線能夠改寫這筆授權本身，因此請用條件把它收得足夠窄。",
+      "description": "描述",
+      "editingHeading": "編輯「{name}」",
+      "nameLocked": "名稱無法變更。此授權的其餘一切都可以變更，而且授權仍然是同一條授權，其歷史記錄也會保留 — 因此在這裡更正某個條件，並不等同於刪除它再重新建立一個。",
+      "noRoles": "目前還沒有任何角色。請先在「角色」中建立一個，再撰寫授權。",
+      "tokenTtl": "預設有效期",
+      "tokenTtlLead": "單位為秒。留空則為一小時。",
+      "tokenTtlHint": "流水線自己不指定時長時所取得的值。流水線可以要求更短，也可以在下方的上限之內要求更長 — 預設值不是上限。",
+      "tokenMaxTtl": "最長有效期",
+      "tokenMaxTtlLead": "單位為秒。留空則繼承部署的上限。",
+      "tokenMaxTtlHint": "無論流水線要求多長，此授權簽發的最長時長。更長的請求會被收窄到這個值而不是被拒絕，因此流水線只能從令牌的過期時間得知自己拿到了什麼，而無法得知上限本身。授權只能收窄部署的上限，絕不能放寬。",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
+    },
+    "actions": {
+      "new": "新增授權",
+      "cancel": "取消",
+      "create": "建立",
+      "creating": "正在建立…",
+      "enable": "啟用",
+      "disable": "停用",
+      "delete": "刪除",
+      "edit": "編輯",
+      "save": "儲存更改",
+      "saving": "正在儲存…"
+    },
+    "confirm": {
+      "enable": "要重新讓「{name}」生效嗎？指定它的流水線將能夠換取令牌。",
+      "disable": "要停止讓「{name}」生效嗎？指定它的流水線在重新啟用之前都會被拒絕。",
+      "delete": "要永久刪除「{name}」嗎？任何正在使用它的流水線都會在下一次交換時被拒絕，而錯誤訊息不會告訴它的擁有者授權已被移除。改為停用則可以復原。"
+    },
+    "errors": {
+      "load": "無法載入授權",
+      "create": "無法建立該授權",
+      "createStatus": "無法建立該授權（{status}）",
+      "toggle": "無法變更該授權",
+      "delete": "無法刪除該授權",
+      "update": "無法更新該授權",
+      "updateStatus": "無法更新該授權（{status}）"
     }
   }
 }

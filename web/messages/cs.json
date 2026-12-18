@@ -39,7 +39,8 @@
     "vault": "Stav OpenBao/Vault",
     "darkTheme": "Tmavý motiv",
     "lightTheme": "Světlý motiv",
-    "vcsIdentities": "Identity VCS"
+    "vcsIdentities": "Identity VCS",
+    "oidcTrust": "Federace OIDC"
   },
   "switcher": {
     "language": "Jazyk",
@@ -4504,6 +4505,80 @@
       "drift_status": "Stav odchylky",
       "locked": "Uzamčeno",
       "has_vcs": "Připojeno k VCS"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "Příchozí federace OIDC",
+    "description": "Které CI pipeline smějí vyměnit OIDC token svého vlastního poskytovatele za token Terrapodu a pro které role. Samotní vydavatelé se deklarují v Helm chartu, protože přidat vydavatele znamená přidat kořen důvěry.",
+    "empty": "Zatím žádná přidělení. Deklarace vydavatele sama o sobě nic neuděluje — přidělení pojmenovává pipeline, které důvěřuje.",
+    "noConditions": "žádné",
+    "noIssuers": {
+      "lead": "Není deklarován žádný vydavatel OIDC, takže se takto nemůže ověřit žádná pipeline.",
+      "detail": "Vydavatel se deklaruje v Helm chartu pod api.config.oidc_trust.issuers. Přidat vydavatele znamená přidat kořen důvěry, takže jde o změnu pro operátora, a ne o něco, co zvládne tato stránka."
+    },
+    "issuers": {
+      "heading": "Deklarovaní vydavatelé",
+      "hint": "Přidělení může pojmenovat jednoho z nich. Seznam pochází z Helm chartu a zde jej nelze měnit."
+    },
+    "columns": {
+      "name": "Název",
+      "issuer": "Vydavatel",
+      "conditions": "Podmínky",
+      "roles": "Role",
+      "actions": "Akce",
+      "tokenTtl": "Platnost",
+      "tokenTtlDefault": "výchozí"
+    },
+    "badges": {
+      "issuerUndeclared": "Vydavatel není deklarován",
+      "disabled": "Zakázáno"
+    },
+    "form": {
+      "name": "Název",
+      "issuer": "Vydavatel",
+      "conditions": "Podmínky",
+      "conditionsLead": "Jedna na řádek, ve tvaru klíč=hodnota. Musí platit všechny, takže toto přidělení je přesně tak úzké jako claimy níže — a claim, který token nenese, je odmítnut.",
+      "conditionsHint": "Každá podmínka se porovnává na přesnou shodu, takže neexistuje hodnota znamenající cokoli a vzor se nepřijímá. Pojmenujte claimy, které identifikují pipeline, ne její organizaci: podmínka na něčem, co sdílejí všechny repozitáře, uděluje přístup každému z nich. Dejte přednost ID před názvem, protože repozitář lze smazat a jeho název může znovu vytvořit někdo jiný.",
+      "roles": "Role",
+      "rolesHint": "Vyberte jednu nebo více. Vyměněný token nese přesně tyto a nic jiného. Udělení role admin umožní této pipeline přepsat samotné toto přidělení, proto ji co nejtěsněji vymezte podmínkami.",
+      "description": "Popis",
+      "editingHeading": "Úprava „{name}“",
+      "nameLocked": "Název změnit nelze. Všechno ostatní na tomto přidělení změnit lze a přidělení si zachovává svou identitu i svou historii — takže opravit zde podmínku není totéž jako je smazat a začít znovu.",
+      "noRoles": "Zatím neexistují žádné role. Než napíšete přidělení, vytvořte roli v sekci Role.",
+      "tokenTtl": "Výchozí platnost",
+      "tokenTtlLead": "Sekundy. Ponechte prázdné pro jednu hodinu.",
+      "tokenTtlHint": "Co pipeline dostane, když si o žádnou dobu neřekne. Pipeline si může říct o méně, nebo o více až do maxima níže — výchozí hodnota není strop.",
+      "tokenMaxTtl": "Maximální platnost",
+      "tokenMaxTtlLead": "Sekundy. Ponechte prázdné pro převzetí maxima nasazení.",
+      "tokenMaxTtlHint": "Nejdelší doba, jakou kdy toto přidělení vydá, ať si pipeline řekne o cokoli. Delší požadavek je zkrácen na tuto hodnotu, nikoli odmítnut, takže se pipeline dozví, co dostala, z vypršení tokenu, a ne z oznámeného limitu. Přidělení může maximum nasazení jen zúžit, nikdy rozšířit.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
+    },
+    "actions": {
+      "new": "Nové přidělení",
+      "cancel": "Zrušit",
+      "create": "Vytvořit",
+      "creating": "Vytváření…",
+      "enable": "Povolit",
+      "disable": "Zakázat",
+      "delete": "Smazat",
+      "edit": "Upravit",
+      "save": "Uložit změny",
+      "saving": "Ukládání…"
+    },
+    "confirm": {
+      "enable": "Znovu respektovat „{name}“? Pipeline, které je pojmenovávají, budou moci vyměnit token.",
+      "disable": "Přestat respektovat „{name}“? Pipeline, které je pojmenovávají, budou odmítány, dokud je znovu nepovolíte.",
+      "delete": "Trvale smazat „{name}“? Každá pipeline, která je používá, bude při příští výměně odmítnuta a chyba jejímu vlastníkovi neřekne, že bylo přidělení odebráno. Zakázání je naproti tomu vratné."
+    },
+    "errors": {
+      "load": "Přidělení se nepodařilo načíst",
+      "create": "Přidělení se nepodařilo vytvořit",
+      "createStatus": "Přidělení se nepodařilo vytvořit ({status})",
+      "toggle": "Přidělení se nepodařilo změnit",
+      "delete": "Přidělení se nepodařilo smazat",
+      "update": "Přidělení se nepodařilo aktualizovat",
+      "updateStatus": "Přidělení se nepodařilo aktualizovat ({status})"
     }
   }
 }

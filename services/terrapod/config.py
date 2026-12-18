@@ -1093,6 +1093,161 @@ class OIDCIssuerConfig(BaseSettings):
         return self
 
 
+#: The reserved name for Terrapod's OWN issuer in `oidc_trust.issuers` (#2782).
+#: It is trusted implicitly and must never be declared: an operator entry would be a
+#: SECOND producer of the same trust root, and a fetch-based one at that -- see
+#: `TrustedIssuerConfig.issuer_url` for why a self-URL cannot be fetched.
+SELF_TRUSTED_ISSUER = "self"
+
+#: The issuer AND audience of a token this deployment mints for itself (#2782).
+#:
+#: One fixed identifier for both, and deliberately NOT a URL. Three things follow, and
+#: the third is the reason it exists:
+#:
+#: * **It cannot be invented.** This was an operator-supplied audience string whose VALUE
+#:   did no work beyond being equal to itself, while asking someone to choose it meant
+#:   they could choose one a cloud also accepts and silently re-open the
+#:   audience-confusion hole the check exists to close.
+#: * **It cannot collide with a declared issuer**, because `OIDCTrustConfig` refuses an
+#:   `issuer_url` that does not start with `https://`. That is a structural guarantee
+#:   rather than a convention, and it is what removes the whole question of precedence
+#:   between `self` and an entry naming this deployment's own URL -- there is nothing to
+#:   shadow. Declaring the real URL as an ordinary issuer is then simply a different
+#:   issuer, with no interaction.
+#: * **It needs no reachability and no issuer URL at all.** A self token is never sent to
+#:   a cloud; the only thing that validates it is `_SelfVerifier`, in process.
+#:
+#: Shaped after the relying party naming itself, which is what AWS does with
+#: `sts.amazonaws.com` and Azure with `api://AzureADTokenExchange`. Neither is a URL
+#: either; Azure's is a custom-scheme URI exactly like this one.
+SELF_IDENTITY_URI = "urn:terrapod:self"
+
+_TRUSTED_ISSUER_NAME_RE = re.compile(r"[a-z0-9-]{1,32}")
+
+
+class TrustedIssuerConfig(BaseModel):
+    """One external OIDC issuer this deployment will accept tokens FROM (#2782).
+
+    The inbound direction, and not to be confused with `auth.oidc_issuer`, which is the
+    outbound one -- Terrapod publishing a discovery document so clouds can federate TO it.
+    The two are independent: a deployment may do either, both or neither.
+    """
+
+    issuer_url: str = Field(
+        description=(
+            "The issuer's URL, matched against the `iss` claim as the provider's own "
+            "discovery document reports it. HTTPS is required: an `http://` issuer is "
+            "one whose JWKS can be substituted in transit, which defeats the signature "
+            "check entirely."
+        ),
+    )
+    audience: str = Field(
+        description=(
+            "The audience a token must carry to be accepted from this issuer. It sits on "
+            "the issuer rather than on each principal because it identifies THIS "
+            "deployment, not any one pipeline."
+        ),
+    )
+
+
+class OIDCTrustConfig(BaseModel):
+    """Which OIDC issuers this deployment federates with (#2782).
+
+    **Empty by default, and that is the security property rather than a convenience.**
+    Adding an issuer is adding a ROOT OF TRUST: whoever can add one can stand up their own
+    provider and mint themselves any identity the platform will accept. That is the same
+    class as the token signing key and the listener CA -- a deployment-level decision
+    requiring cluster access, never a platform-admin session in a browser. So it lives
+    here and not in the API, and an attacker holding an admin session cannot establish
+    persistence by trusting their own issuer.
+
+    A PRINCIPAL under an already-trusted issuer is the opposite case and is ordinary
+    RBAC-governed data in the API: it names a repository and workflow inside an issuer the
+    operator already chose, and an org adding a repository to CI should not need a Helm
+    upgrade.
+
+    Terrapod's own issuer is trusted implicitly under the reserved name `self` and must
+    not be declared here. It is only meaningful when `auth.oidc_issuer.enabled` is true --
+    a deployment publishing no issuer has no self tokens for anything to present.
+    """
+
+    #: Whether a token THIS deployment signed may be exchanged for an API token
+    #: (#2782 phase 6). Off by default, because it is a trust root.
+    #:
+    #: A switch rather than the audience string it replaced: the audience is the fixed
+    #: `SELF_IDENTITY_URI`, so there is nothing for an operator to choose and nothing for
+    #: them to choose wrongly. What they are deciding here is whether self-trust happens
+    #: at all, which is the only question that was ever theirs.
+    #:
+    #: It stays a CHART switch rather than being implied by a policy existing, because
+    #: writing a policy is RBAC-governed and enabling a trust root is the operator's.
+    self_trust: bool = Field(
+        default=False,
+        description=(
+            "Allow a token this deployment signed to be exchanged for an API token. The "
+            "issuer and audience are both the fixed urn:terrapod:self, so no cloud can "
+            "hold a token that satisfies it."
+        ),
+    )
+
+    issuers: dict[str, TrustedIssuerConfig] = Field(
+        default_factory=dict,
+        description=(
+            "Named external OIDC issuers whose tokens may be exchanged for a Terrapod "
+            "token. EMPTY BY DEFAULT -- nothing is trusted until declared, so the feature "
+            "is inert on upgrade and the exchange endpoint refuses flatly until an "
+            "operator opts in. A grant then references an issuer BY NAME."
+        ),
+    )
+
+    @field_validator("issuers")
+    @classmethod
+    def _valid_issuers(cls, v: dict[str, TrustedIssuerConfig]) -> dict[str, TrustedIssuerConfig]:
+        for name, issuer in v.items():
+            if name == SELF_TRUSTED_ISSUER:
+                raise ValueError(
+                    f"oidc_trust.issuers: {name!r} is reserved for Terrapod's own issuer, "
+                    "which is trusted implicitly and verified in-process -- declaring it "
+                    "would add a second, fetch-based producer of the same trust root"
+                )
+            if not _TRUSTED_ISSUER_NAME_RE.fullmatch(name):
+                raise ValueError(
+                    f"oidc_trust.issuers: invalid issuer name {name!r}; "
+                    "must match ^[a-z0-9-]{1,32}$"
+                )
+            if not issuer.issuer_url.startswith("https://"):
+                raise ValueError(
+                    f"oidc_trust.issuers: {name!r} has a non-https issuer_url "
+                    f"{issuer.issuer_url!r}; its JWKS could be substituted in transit"
+                )
+            if not issuer.audience:
+                raise ValueError(
+                    f"oidc_trust.issuers: {name!r} declares no audience; an absent "
+                    "audience accepts a token minted for any relying party"
+                )
+        return v
+
+    @model_validator(mode="after")
+    def _distinct_issuers(self) -> "OIDCTrustConfig":
+        """Two names for one issuer URL is an ambiguity, not a convenience.
+
+        The issuer URL IS the root of trust, so two entries naming the same one are two
+        names for the same trust relationship -- and a grant referencing either
+        would work, which makes removing one of them look like a withdrawal of trust
+        while changing nothing. Mirrors `storage.locations`'s collision refusal.
+        """
+        seen: dict[str, str] = {}
+        for name, issuer in self.issuers.items():
+            url = issuer.issuer_url.rstrip("/")
+            if url in seen:
+                raise ValueError(
+                    f"oidc_trust.issuers: {name!r} points at the same issuer as "
+                    f"{seen[url]!r} ({issuer.issuer_url})"
+                )
+            seen[url] = name
+        return self
+
+
 class AuthConfig(BaseSettings):
     """Authentication configuration."""
 
@@ -4366,6 +4521,7 @@ class Settings(BaseSettings):
 
     # Authentication
     auth: AuthConfig = Field(default_factory=AuthConfig)
+    oidc_trust: OIDCTrustConfig = Field(default_factory=OIDCTrustConfig)
 
     # Audit
     audit: AuditConfig = Field(default_factory=AuditConfig)

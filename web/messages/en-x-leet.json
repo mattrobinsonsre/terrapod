@@ -39,7 +39,8 @@
     "vault": "0p3nB40/V4ul7 5747u5",
     "darkTheme": "D4rk 7h3m3",
     "lightTheme": "L1gh7 7h3m3",
-    "vcsIdentities": "VC5 1d3n717135"
+    "vcsIdentities": "VC5 1d3n717135",
+    "oidcTrust": "01DC F3d3r4710n"
   },
   "switcher": {
     "language": "L4ngu4g3",
@@ -4504,6 +4505,80 @@
       "drift_status": "Dr1f7 5747u5",
       "locked": "L0ck3d",
       "has_vcs": "VC5 c0nn3c73d"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "1nb0und 01DC F3d3r4710n",
+    "description": "Wh1ch C1 p1p3l1n35 m4y 3xch4ng3 7h31r 0wn pr0v1d3r'5 01DC 70k3n f0r 4 73rr4p0d 70k3n, 4nd f0r wh1ch r0l35. 7h3 155u3r5 7h3m53lv35 4r3 d3cl4r3d 1n 7h3 H3lm ch4r7, b3c4u53 4dd1ng 0n3 15 4dd1ng 4 r007 0f 7ru57.",
+    "empty": "N0 gr4n75 y37. D3cl4r1ng 4n 155u3r gr4n75 n07h1ng by 1753lf — 4 gr4n7 n4m35 7h3 p1p3l1n3 17 7ru575.",
+    "noConditions": "n0n3",
+    "noIssuers": {
+      "lead": "N0 01DC 155u3r5 4r3 d3cl4r3d, 50 n0 p1p3l1n3 c4n 4u7h3n71c473 7h15 w4y.",
+      "detail": "4n 155u3r 15 d3cl4r3d 1n 7h3 H3lm ch4r7 und3r 4p1.c0nf1g.01dc_7ru57.155u3r5. 4dd1ng 0n3 15 4dd1ng 4 r007 0f 7ru57, 50 17 15 4n 0p3r470r'5 ch4ng3 r47h3r 7h4n 50m37h1ng 7h15 p4g3 c4n d0."
+    },
+    "issuers": {
+      "heading": "D3cl4r3d 155u3r5",
+      "hint": "4 gr4n7 m4y n4m3 0n3 0f 7h353. 7h3 l157 c0m35 fr0m 7h3 H3lm ch4r7 4nd c4nn07 b3 ch4ng3d h3r3."
+    },
+    "columns": {
+      "name": "N4m3",
+      "issuer": "155u3r",
+      "conditions": "C0nd1710n5",
+      "roles": "R0l35",
+      "actions": "4c710n5",
+      "tokenTtl": "L1f371m3",
+      "tokenTtlDefault": "d3f4ul7"
+    },
+    "badges": {
+      "issuerUndeclared": "155u3r n07 d3cl4r3d",
+      "disabled": "D154bl3d"
+    },
+    "form": {
+      "name": "N4m3",
+      "issuer": "155u3r",
+      "conditions": "C0nd1710n5",
+      "conditionsLead": "0n3 p3r l1n3, 45 k3y=v4lu3. 4ll 0f 7h3m mu57 h0ld, 50 7h15 gr4n7 15 3x4c7ly 45 n4rr0w 45 7h3 cl41m5 b3l0w — 4nd 4 cl41m 7h3 70k3n d035 n07 c4rry 15 r3fu53d.",
+      "conditionsHint": "34ch c0nd1710n 15 m47ch3d by 3x4c7 3qu4l17y, 50 7h3r3 15 n0 v4lu3 m34n1ng 4ny, 4nd 4 p4773rn 15 n07 4cc3p73d. N4m3 cl41m5 7h47 1d3n71fy 7h3 p1p3l1n3 r47h3r 7h4n 175 0rg4n154710n: 4 c0nd1710n 0n 50m37h1ng 3v3ry r3p05170ry 5h4r35 gr4n75 3v3ry 0n3 0f 7h3m. Pr3f3r 4n 1d 70 4 n4m3, b3c4u53 4 r3p05170ry c4n b3 d3l373d 4nd 175 n4m3 r3-cr3473d by 50m3b0dy 3l53.",
+      "roles": "R0l35",
+      "rolesHint": "P1ck 0n3 0r m0r3. 7h3 3xch4ng3d 70k3n c4rr135 3x4c7ly 7h353 4nd n07h1ng 3l53. Gr4n71ng 4dm1n l375 7h47 p1p3l1n3 r3wr173 7h15 gr4n7, 50 b0und 17 71gh7ly w17h c0nd1710n5.",
+      "description": "D35cr1p710n",
+      "editingHeading": "3d171ng “{name}”",
+      "nameLocked": "7h3 n4m3 c4nn07 b3 ch4ng3d. 3v3ry7h1ng 3l53 4b0u7 7h15 gr4n7 c4n, 4nd 7h3 gr4n7 k33p5 175 1d3n717y 4nd 175 h1570ry — 50 c0rr3c71ng 4 c0nd1710n h3r3 15 n07 7h3 54m3 45 d3l371ng 17 4nd 574r71ng 4g41n.",
+      "noRoles": "N0 r0l35 3x157 y37. Cr3473 0n3 und3r R0l35 b3f0r3 wr171ng 4 gr4n7.",
+      "tokenTtl": "D3f4ul7 l1f371m3",
+      "tokenTtlPlaceholder": "3600",
+      "tokenTtlLead": "53c0nd5. L34v3 bl4nk f0r 0n3 h0ur.",
+      "tokenTtlHint": "Wh47 4 p1p3l1n3 g375 wh3n 17 45k5 f0r n0 dur4710n 0f 175 0wn. 4 p1p3l1n3 m4y 45k f0r l355, 0r f0r m0r3 up 70 7h3 m4x1mum b3l0w — 4 d3f4ul7 15 n07 4 c31l1ng.",
+      "tokenMaxTtl": "M4x1mum l1f371m3",
+      "tokenMaxTtlPlaceholder": "86400",
+      "tokenMaxTtlLead": "53c0nd5. L34v3 bl4nk 70 1nh3r17 7h3 d3pl0ym3n7 m4x1mum.",
+      "tokenMaxTtlHint": "7h3 l0ng357 7h15 gr4n7 w1ll 3v3r m1n7, wh473v3r 4 p1p3l1n3 45k5 f0r. 4 l0ng3r r3qu357 15 5h0r73n3d 70 7h15 r47h3r 7h4n r3fu53d, 50 4 p1p3l1n3 l34rn5 wh47 17 g07 fr0m 7h3 70k3n'5 3xp1ry 4nd n07 wh47 7h3 l1m17 15. 4 gr4n7 c4n 0nly n4rr0w 7h3 d3pl0ym3n7 m4x1mum, n3v3r 3x73nd 17."
+    },
+    "actions": {
+      "new": "N3w gr4n7",
+      "cancel": "C4nc3l",
+      "create": "Cr3473",
+      "creating": "Cr3471ng…",
+      "enable": "3n4bl3",
+      "disable": "D154bl3",
+      "delete": "D3l373",
+      "edit": "3d17",
+      "save": "54v3 ch4ng35",
+      "saving": "54v1ng…"
+    },
+    "confirm": {
+      "enable": "574r7 h0n0ur1ng \"{name}\" 4g41n? P1p3l1n35 7h47 n4m3 17 w1ll b3 4bl3 70 3xch4ng3 4 70k3n.",
+      "disable": "570p h0n0ur1ng \"{name}\"? P1p3l1n35 7h47 n4m3 17 w1ll b3 r3fu53d un71l 17 15 3n4bl3d 4g41n.",
+      "delete": "D3l373 \"{name}\" p3rm4n3n7ly? 4ny p1p3l1n3 u51ng 17 w1ll b3 r3fu53d 0n 175 n3x7 3xch4ng3, 4nd 7h3 3rr0r w1ll n07 73ll 175 0wn3r 7h47 4 gr4n7 w45 r3m0v3d. D154bl1ng 1n5734d 15 r3v3r51bl3."
+    },
+    "errors": {
+      "load": "C0uld n07 l04d gr4n75",
+      "create": "C0uld n07 cr3473 7h3 gr4n7",
+      "createStatus": "C0uld n07 cr3473 7h3 gr4n7 ({status})",
+      "toggle": "C0uld n07 ch4ng3 7h3 gr4n7",
+      "delete": "C0uld n07 d3l373 7h3 gr4n7",
+      "update": "C0uld n07 upd473 7h3 gr4n7",
+      "updateStatus": "C0uld n07 upd473 7h3 gr4n7 ({status})"
     }
   }
 }

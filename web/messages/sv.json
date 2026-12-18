@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vault-status",
     "darkTheme": "Mörkt tema",
     "lightTheme": "Ljust tema",
-    "vcsIdentities": "VCS-identiteter"
+    "vcsIdentities": "VCS-identiteter",
+    "oidcTrust": "OIDC-federation"
   },
   "switcher": {
     "language": "Språk",
@@ -4504,6 +4505,80 @@
       "drift_status": "Driftstatus",
       "locked": "Låst",
       "has_vcs": "Ansluten till VCS"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "Inkommande OIDC-federation",
+    "description": "Vilka CI-pipelines som får byta sin egen providers OIDC-token mot en Terrapod-token, och för vilka roller. Utfärdarna själva deklareras i Helm-chartet, eftersom att lägga till en är att lägga till ett förtroendeankare.",
+    "empty": "Inga tilldelningar ännu. Att deklarera en utfärdare ger ingenting i sig — en tilldelning namnger den pipeline den litar på.",
+    "noConditions": "inga",
+    "noIssuers": {
+      "lead": "Inga OIDC-utfärdare är deklarerade, så ingen pipeline kan autentisera sig på det här sättet.",
+      "detail": "En utfärdare deklareras i Helm-chartet under api.config.oidc_trust.issuers. Att lägga till en är att lägga till ett förtroendeankare, så det är en ändring som operatören gör och inte något den här sidan kan göra."
+    },
+    "issuers": {
+      "heading": "Deklarerade utfärdare",
+      "hint": "En tilldelning kan namnge en av dessa. Listan kommer från Helm-chartet och kan inte ändras här."
+    },
+    "columns": {
+      "name": "Namn",
+      "issuer": "Utfärdare",
+      "conditions": "Villkor",
+      "roles": "Roller",
+      "actions": "Åtgärder",
+      "tokenTtl": "Livslängd",
+      "tokenTtlDefault": "standard"
+    },
+    "badges": {
+      "issuerUndeclared": "Utfärdaren är inte deklarerad",
+      "disabled": "Inaktiverad"
+    },
+    "form": {
+      "name": "Namn",
+      "issuer": "Utfärdare",
+      "conditions": "Villkor",
+      "conditionsLead": "Ett per rad, som nyckel=värde. Alla måste vara uppfyllda, så den här tilldelningen är precis lika snäv som anspråken nedan — och ett anspråk som token inte bär avvisas.",
+      "conditionsHint": "Varje villkor matchas på exakt likhet, så det finns inget värde som betyder vad som helst, och ett mönster godtas inte. Namnge anspråk som identifierar själva pipelinen snarare än dess organisation: ett villkor på något som alla repositorier delar ger åtkomst till varenda en av dem. Föredra ett id framför ett namn, eftersom ett repositorium kan tas bort och dess namn skapas på nytt av någon annan.",
+      "roles": "Roller",
+      "rolesHint": "Välj en eller flera. Den utbytta token bär precis dessa och inget annat. Att ge admin låter den pipelinen skriva om själva den här tilldelningen, så avgränsa den snävt med villkor.",
+      "description": "Beskrivning",
+      "editingHeading": "Redigerar ”{name}”",
+      "nameLocked": "Namnet kan inte ändras. Allt annat med den här tilldelningen går att ändra, och tilldelningen behåller sin identitet och sin historik — att rätta ett villkor här är alltså inte detsamma som att ta bort den och börja om.",
+      "noRoles": "Det finns inga roller ännu. Skapa en under Roller innan du skriver en tilldelning.",
+      "tokenTtl": "Standardlivslängd",
+      "tokenTtlLead": "Sekunder. Lämna tomt för en timme.",
+      "tokenTtlHint": "Vad en pipeline får när den inte ber om någon egen varaktighet. En pipeline får be om mindre, eller om mer upp till maximum nedan — ett standardvärde är inget tak.",
+      "tokenMaxTtl": "Maximal livslängd",
+      "tokenMaxTtlLead": "Sekunder. Lämna tomt för att ärva deploymentets maximum.",
+      "tokenMaxTtlHint": "Det längsta den här tilldelningen någonsin utfärdar, oavsett vad en pipeline ber om. En längre begäran kortas ned till detta i stället för att avvisas, så en pipeline får veta vad den fick av tokens utgång och inte av en angiven gräns. En tilldelning kan bara snäva in deploymentets maximum, aldrig vidga det.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
+    },
+    "actions": {
+      "new": "Ny tilldelning",
+      "cancel": "Avbryt",
+      "create": "Skapa",
+      "creating": "Skapar…",
+      "enable": "Aktivera",
+      "disable": "Inaktivera",
+      "delete": "Ta bort",
+      "edit": "Redigera",
+      "save": "Spara ändringar",
+      "saving": "Sparar…"
+    },
+    "confirm": {
+      "enable": "Börja tillämpa \"{name}\" igen? Pipelines som namnger den kommer att kunna byta en token.",
+      "disable": "Sluta tillämpa \"{name}\"? Pipelines som namnger den avvisas tills den aktiveras igen.",
+      "delete": "Ta bort \"{name}\" permanent? Varje pipeline som använder den avvisas vid nästa byte, och felet kommer inte att tala om för dess ägare att en tilldelning togs bort. Att inaktivera i stället går att ångra."
+    },
+    "errors": {
+      "load": "Det gick inte att läsa in tilldelningarna",
+      "create": "Det gick inte att skapa tilldelningen",
+      "createStatus": "Det gick inte att skapa tilldelningen ({status})",
+      "toggle": "Det gick inte att ändra tilldelningen",
+      "delete": "Det gick inte att ta bort tilldelningen",
+      "update": "Det gick inte att uppdatera tilldelningen",
+      "updateStatus": "Det gick inte att uppdatera tilldelningen ({status})"
     }
   }
 }

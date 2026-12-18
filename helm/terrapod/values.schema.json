@@ -3677,6 +3677,41 @@
         },
         "default_ee_resource_memory": {
           "type": "string"
+        },
+        "oidc_trust": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Inbound OIDC federation (#2782): external issuers whose tokens may be exchanged for a Terrapod token. Not auth.oidc_issuer, which is outbound.",
+          "properties": {
+            "self_trust": {
+              "type": "boolean",
+              "description": "Allow a token this deployment signed to be exchanged for an API token. Off by default -- it is a trust root. Issuer and audience are both the fixed urn:terrapod:self, which no cloud can hold and no declared issuer can collide with, so there is nothing to configure and nothing to get wrong."
+            },
+            "issuers": {
+              "type": "object",
+              "description": "Named external issuers. EMPTY BY DEFAULT -- nothing is trusted until declared. `self` is reserved for Terrapod's own issuer, which is trusted implicitly and verified in-process.",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "issuer_url",
+                  "audience"
+                ],
+                "properties": {
+                  "issuer_url": {
+                    "type": "string",
+                    "pattern": "^https://",
+                    "description": "Matched against the `iss` claim. HTTPS required."
+                  },
+                  "audience": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The audience a token must carry from this issuer."
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

@@ -189,6 +189,8 @@
   "api.config.notifications.smtp.port",
   "api.config.notifications.smtp.use_tls",
   "api.config.notifications.smtp.username",
+  "api.config.oidc_trust.issuers",
+  "api.config.oidc_trust.self_trust",
   "api.config.outbound_requests.allowed_cidrs",
   "api.config.outbound_requests.allowed_hosts",
   "api.config.outbound_requests.block_private_addresses",

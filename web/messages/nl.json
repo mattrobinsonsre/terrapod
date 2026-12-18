@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vault-status",
     "darkTheme": "Donker thema",
     "lightTheme": "Licht thema",
-    "vcsIdentities": "VCS-identiteiten"
+    "vcsIdentities": "VCS-identiteiten",
+    "oidcTrust": "OIDC-federatie"
   },
   "switcher": {
     "language": "Taal",
@@ -4504,6 +4505,80 @@
       "drift_status": "Driftstatus",
       "locked": "Vergrendeld",
       "has_vcs": "Met VCS verbonden"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "Inkomende OIDC-federatie",
+    "description": "Welke CI-pipelines het OIDC-token van hun eigen provider mogen inwisselen voor een Terrapod-token, en voor welke rollen. De issuers zelf worden in de Helm-chart gedeclareerd, want er een toevoegen betekent een vertrouwensanker toevoegen.",
+    "empty": "Nog geen toekenningen. Een issuer declareren verleent op zichzelf niets — een toekenning benoemt de pipeline die ze vertrouwt.",
+    "noConditions": "geen",
+    "noIssuers": {
+      "lead": "Er zijn geen OIDC-issuers gedeclareerd, dus geen enkele pipeline kan zich op deze manier authenticeren.",
+      "detail": "Een issuer wordt gedeclareerd in de Helm-chart onder api.config.oidc_trust.issuers. Er een toevoegen betekent een vertrouwensanker toevoegen, dus het is een wijziging van de beheerder en niet iets wat deze pagina kan doen."
+    },
+    "issuers": {
+      "heading": "Gedeclareerde issuers",
+      "hint": "Een toekenning kan er een van benoemen. De lijst komt uit de Helm-chart en kan hier niet worden gewijzigd."
+    },
+    "columns": {
+      "name": "Naam",
+      "issuer": "Issuer",
+      "conditions": "Voorwaarden",
+      "roles": "Rollen",
+      "actions": "Acties",
+      "tokenTtl": "Levensduur",
+      "tokenTtlDefault": "standaard"
+    },
+    "badges": {
+      "issuerUndeclared": "Issuer niet gedeclareerd",
+      "disabled": "Uitgeschakeld"
+    },
+    "form": {
+      "name": "Naam",
+      "issuer": "Issuer",
+      "conditions": "Voorwaarden",
+      "conditionsLead": "Eén per regel, als sleutel=waarde. Ze moeten allemaal gelden, dus deze toekenning is precies zo nauw als de onderstaande claims — en een claim die het token niet draagt, wordt geweigerd.",
+      "conditionsHint": "Elke voorwaarde wordt op exacte gelijkheid gematcht, dus er is geen waarde die alles betekent, en een patroon wordt niet geaccepteerd. Benoem claims die de pipeline zelf identificeren in plaats van haar organisatie: een voorwaarde op iets wat elke repository deelt, verleent toegang aan allemaal. Geef de voorkeur aan een id boven een naam, want een repository kan worden verwijderd en haar naam door iemand anders opnieuw worden aangemaakt.",
+      "roles": "Rollen",
+      "rolesHint": "Kies er een of meer. Het ingewisselde token draagt precies deze en niets anders. admin verlenen laat die pipeline deze toekenning zelf herschrijven, dus baken deze strak af met voorwaarden.",
+      "description": "Beschrijving",
+      "editingHeading": "“{name}” bewerken",
+      "nameLocked": "De naam kan niet worden gewijzigd. Al het andere aan deze toekenning wel, en de toekenning behoudt haar identiteit en haar historie — een voorwaarde hier corrigeren is dus niet hetzelfde als haar verwijderen en opnieuw beginnen.",
+      "noRoles": "Er bestaan nog geen rollen. Maak er eerst een aan onder Rollen en schrijf daarna een toekenning.",
+      "tokenTtl": "Standaardlevensduur",
+      "tokenTtlLead": "Seconden. Leeg laten voor één uur.",
+      "tokenTtlHint": "Wat een pipeline krijgt wanneer die geen eigen duur vraagt. Een pipeline mag minder vragen, of meer tot het maximum hieronder — een standaardwaarde is geen plafond.",
+      "tokenMaxTtl": "Maximale levensduur",
+      "tokenMaxTtlLead": "Seconden. Leeg laten om het maximum van de deployment over te nemen.",
+      "tokenMaxTtlHint": "Het langste dat deze toekenning ooit uitgeeft, wat een pipeline ook vraagt. Een langer verzoek wordt hiertoe ingekort in plaats van geweigerd, zodat een pipeline aan het verlopen van het token merkt wat het kreeg en niet aan een aangekondigde grens. Een toekenning kan het maximum van de deployment alleen versmallen, nooit verruimen.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
+    },
+    "actions": {
+      "new": "Nieuwe toekenning",
+      "cancel": "Annuleren",
+      "create": "Aanmaken",
+      "creating": "Bezig met aanmaken…",
+      "enable": "Inschakelen",
+      "disable": "Uitschakelen",
+      "delete": "Verwijderen",
+      "edit": "Bewerken",
+      "save": "Wijzigingen opslaan",
+      "saving": "Bezig met opslaan…"
+    },
+    "confirm": {
+      "enable": "\"{name}\" weer honoreren? Pipelines die haar benoemen kunnen dan een token inwisselen.",
+      "disable": "\"{name}\" niet meer honoreren? Pipelines die haar benoemen worden geweigerd totdat de toekenning weer wordt ingeschakeld.",
+      "delete": "\"{name}\" permanent verwijderen? Elke pipeline die ze gebruikt wordt bij de volgende inwisseling geweigerd, en de fout zal de eigenaar niet vertellen dat er een toekenning is verwijderd. Uitschakelen is in plaats daarvan omkeerbaar."
+    },
+    "errors": {
+      "load": "Kan de toekenningen niet laden",
+      "create": "Kan de toekenning niet aanmaken",
+      "createStatus": "Kan de toekenning niet aanmaken ({status})",
+      "toggle": "Kan de toekenning niet wijzigen",
+      "delete": "Kan de toekenning niet verwijderen",
+      "update": "Kan de toekenning niet bijwerken",
+      "updateStatus": "Kan de toekenning niet bijwerken ({status})"
     }
   }
 }

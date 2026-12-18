@@ -44,6 +44,11 @@ data terrapod_module_autodiscovery_rule_repositories.rule_id required=true optio
 data terrapod_module_autodiscovery_rule_repositories.status required=false optional=true computed=false sensitive=false type=basetypes.StringType
 data terrapod_oidc_audience_defaults.audiences required=false optional=false computed=true sensitive=false type=types.MapType[types.ListType[basetypes.StringType]]
 data terrapod_oidc_audience_defaults.issuer_enabled required=false optional=false computed=true sensitive=false type=basetypes.BoolType
+data terrapod_oidc_issuer.audience required=false optional=false computed=true sensitive=false type=basetypes.StringType
+data terrapod_oidc_issuer.issuer_url required=false optional=false computed=true sensitive=false type=basetypes.StringType
+data terrapod_oidc_issuer.name required=true optional=false computed=false sensitive=false type=basetypes.StringType
+data terrapod_oidc_issuers.issuers required=false optional=false computed=true sensitive=false type=types.ListType[types.ObjectType["audience":basetypes.StringType, "issuer_url":basetypes.StringType, "name":basetypes.StringType]]
+data terrapod_oidc_issuers.names required=false optional=false computed=true sensitive=false type=types.ListType[basetypes.StringType]
 data terrapod_role.allow_all required=false optional=false computed=true sensitive=false type=basetypes.BoolType
 data terrapod_role.allow_labels required=false optional=false computed=true sensitive=false type=types.MapType[types.ListType[basetypes.StringType]]
 data terrapod_role.allow_names required=false optional=false computed=true sensitive=false type=types.ListType[basetypes.StringType]
@@ -427,6 +432,20 @@ resource terrapod_notification_configuration.triggers required=false optional=tr
 resource terrapod_notification_configuration.updated_at required=false optional=false computed=true sensitive=false type=basetypes.StringType
 resource terrapod_notification_configuration.url required=false optional=true computed=true sensitive=false type=basetypes.StringType
 resource terrapod_notification_configuration.workspace_id required=false optional=true computed=true sensitive=false type=basetypes.StringType
+resource terrapod_oidc_grant.conditions required=true optional=false computed=false sensitive=false type=types.MapType[basetypes.StringType]
+resource terrapod_oidc_grant.created_at required=false optional=false computed=true sensitive=false type=basetypes.StringType
+resource terrapod_oidc_grant.created_by required=false optional=false computed=true sensitive=false type=basetypes.StringType
+resource terrapod_oidc_grant.description required=false optional=true computed=true sensitive=false type=basetypes.StringType
+resource terrapod_oidc_grant.enabled required=false optional=true computed=true sensitive=false type=basetypes.BoolType
+resource terrapod_oidc_grant.id required=false optional=false computed=true sensitive=false type=basetypes.StringType
+resource terrapod_oidc_grant.issuer required=true optional=false computed=false sensitive=false type=basetypes.StringType
+resource terrapod_oidc_grant.issuer_declared required=false optional=false computed=true sensitive=false type=basetypes.BoolType
+resource terrapod_oidc_grant.last_used_at required=false optional=false computed=true sensitive=false type=basetypes.StringType
+resource terrapod_oidc_grant.name required=true optional=false computed=false sensitive=false type=basetypes.StringType
+resource terrapod_oidc_grant.roles required=true optional=false computed=false sensitive=false type=types.ListType[basetypes.StringType]
+resource terrapod_oidc_grant.token_max_ttl_seconds required=false optional=true computed=false sensitive=false type=basetypes.Int64Type
+resource terrapod_oidc_grant.token_ttl_seconds required=false optional=true computed=false sensitive=false type=basetypes.Int64Type
+resource terrapod_oidc_grant.updated_at required=false optional=false computed=true sensitive=false type=basetypes.StringType
 resource terrapod_policy.created_at required=false optional=false computed=true sensitive=false type=basetypes.StringType
 resource terrapod_policy.description required=false optional=true computed=false sensitive=false type=basetypes.StringType
 resource terrapod_policy.id required=false optional=false computed=true sensitive=false type=basetypes.StringType

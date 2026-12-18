@@ -39,7 +39,8 @@
     "vault": "Stato di OpenBao/Vault",
     "darkTheme": "Tema scuro",
     "lightTheme": "Tema chiaro",
-    "vcsIdentities": "Identità VCS"
+    "vcsIdentities": "Identità VCS",
+    "oidcTrust": "Federazione OIDC"
   },
   "switcher": {
     "language": "Lingua",
@@ -4504,6 +4505,80 @@
       "drift_status": "Stato di deriva",
       "locked": "Bloccato",
       "has_vcs": "VCS connesso"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "Federazione OIDC in entrata",
+    "description": "Quali pipeline CI possono scambiare il token OIDC del proprio provider con un token Terrapod, e per quali ruoli. Gli emittenti stessi sono dichiarati nel chart Helm, perché aggiungerne uno significa aggiungere una radice di fiducia.",
+    "empty": "Ancora nessuna concessione. Dichiarare un emittente non concede nulla di per sé: una concessione indica la pipeline di cui si fida.",
+    "noConditions": "nessuna",
+    "noIssuers": {
+      "lead": "Non è dichiarato alcun emittente OIDC, quindi nessuna pipeline può autenticarsi in questo modo.",
+      "detail": "Un emittente si dichiara nel chart Helm, sotto api.config.oidc_trust.issuers. Aggiungerne uno significa aggiungere una radice di fiducia, quindi è una modifica da operatore e non qualcosa che questa pagina possa fare."
+    },
+    "issuers": {
+      "heading": "Emittenti dichiarati",
+      "hint": "Una concessione può indicarne uno. L''elenco proviene dal chart Helm e non può essere modificato qui."
+    },
+    "columns": {
+      "name": "Nome",
+      "issuer": "Emittente",
+      "conditions": "Condizioni",
+      "roles": "Ruoli",
+      "actions": "Azioni",
+      "tokenTtl": "Durata",
+      "tokenTtlDefault": "predefinito"
+    },
+    "badges": {
+      "issuerUndeclared": "Emittente non dichiarato",
+      "disabled": "Disattivato"
+    },
+    "form": {
+      "name": "Nome",
+      "issuer": "Emittente",
+      "conditions": "Condizioni",
+      "conditionsLead": "Una per riga, nella forma key=value. Devono valere tutte, quindi questa concessione è esattamente ristretta quanto le rivendicazioni qui sotto — e una rivendicazione che il token non porta viene rifiutata.",
+      "conditionsHint": "Ogni condizione è confrontata per uguaglianza esatta, quindi non esiste un valore che significhi qualsiasi, e un pattern non viene accettato. Indica rivendicazioni che identificano la pipeline anziché la sua organizzazione: una condizione su qualcosa che ogni repository condivide li concede tutti. Preferisci un id a un nome, perché un repository può essere eliminato e il suo nome ricreato da qualcun altro.",
+      "roles": "Ruoli",
+      "rolesHint": "Scegline uno o più. Il token scambiato porta esattamente questi e nient''altro. Concedere admin permette a quella pipeline di riscrivere la concessione stessa, quindi restringila bene con delle condizioni.",
+      "description": "Descrizione",
+      "editingHeading": "Modifica di «{name}»",
+      "nameLocked": "Il nome non può essere modificato. Tutto il resto di questa concessione può esserlo, e la concessione mantiene la sua identità e la sua cronologia — quindi correggere qui una condizione non equivale a eliminare la concessione e ricominciare.",
+      "noRoles": "Non esiste ancora alcun ruolo. Creane uno in Ruoli prima di scrivere una concessione.",
+      "tokenTtl": "Durata predefinita",
+      "tokenTtlLead": "Secondi. Lascia vuoto per un''ora.",
+      "tokenTtlHint": "Ciò che una pipeline ottiene quando non chiede una durata propria. Una pipeline può chiederne di meno, o di più fino al massimo qui sotto: un valore predefinito non è un tetto.",
+      "tokenMaxTtl": "Durata massima",
+      "tokenMaxTtlLead": "Secondi. Lascia vuoto per ereditare il massimo del deployment.",
+      "tokenMaxTtlHint": "La durata più lunga che questa concessione emetterà mai, qualunque cosa chieda una pipeline. Una richiesta più lunga viene ridotta a questo valore anziché rifiutata, così una pipeline scopre che cosa ha ottenuto dalla scadenza del token e non da un limite annunciato. Una concessione può solo restringere il massimo del deployment, mai estenderlo.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
+    },
+    "actions": {
+      "new": "Nuova concessione",
+      "cancel": "Annulla",
+      "create": "Crea",
+      "creating": "Creazione in corso…",
+      "enable": "Attiva",
+      "disable": "Disattiva",
+      "delete": "Elimina",
+      "edit": "Modifica",
+      "save": "Salva modifiche",
+      "saving": "Salvataggio in corso…"
+    },
+    "confirm": {
+      "enable": "Tornare a rispettare \"{name}\"? Le pipeline che la indicano potranno scambiare un token.",
+      "disable": "Smettere di rispettare \"{name}\"? Le pipeline che la indicano verranno rifiutate finché non sarà riattivata.",
+      "delete": "Eliminare definitivamente \"{name}\"? Qualsiasi pipeline che la usa verrà rifiutata al prossimo scambio, e l''errore non dirà al suo proprietario che una concessione è stata rimossa. Disattivarla invece è reversibile."
+    },
+    "errors": {
+      "load": "Impossibile caricare le concessioni",
+      "create": "Impossibile creare la concessione",
+      "createStatus": "Impossibile creare la concessione ({status})",
+      "toggle": "Impossibile modificare la concessione",
+      "delete": "Impossibile eliminare la concessione",
+      "update": "Impossibile aggiornare la concessione",
+      "updateStatus": "Impossibile aggiornare la concessione ({status})"
     }
   }
 }

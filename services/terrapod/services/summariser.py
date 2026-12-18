@@ -1220,6 +1220,64 @@ def _output_language() -> str:
     return name if name and name != "English" else ""
 
 
+#: Models a provider has refused a forcing ``tool_choice`` for, learned in this
+#: process. Purely an optimisation: without it an affected model pays one wasted
+#: request per summary until LiteLLM's model map catches up. This is NOT
+#: cross-replica state -- each replica learns independently, and a wrong entry costs
+#: only the ``auto`` path, which already works.
+_FORCED_TOOL_CHOICE_REFUSED: set[str] = set()
+
+
+def _refuses_forced_tool_choice(model: str) -> bool:
+    """True when ``model`` is known not to accept a forcing ``tool_choice`` (#2870).
+
+    Two sources, because neither is sufficient alone on the pinned LiteLLM:
+
+    * **LiteLLM's model map**, via ``AnthropicModelInfo.forced_tool_use_unsupported``.
+      Authoritative when the model is IN the map -- but that predicate is written
+      ``_get_model_capability(...) is False``, so a model ABSENT from the map answers
+      ``None`` and reads as supported. Which models are in it depends on the resolved
+      LiteLLM: measured, 1.103.1 flags 13 entries and carries no entry at all for the
+      5.5 models, where 1.103.11 flags 47 including them. Our images install from the
+      committed lock, so they get the later map; the constraint ``>=1.103.1,<1.104``
+      permits the earlier one, and a remote-map fetch can move it again at runtime.
+      So this source is necessary and not sufficient, which is why the second exists.
+    * **What a provider has already refused in this process**, recorded by
+      `_call_model`.
+
+    Never raises. The import is LiteLLM-internal and a future version may move it;
+    failing to answer must degrade to "assume supported" -- costing one retry -- rather
+    than break every summary.
+    """
+    if model in _FORCED_TOOL_CHOICE_REFUSED:
+        return True
+    try:
+        from litellm.llms.anthropic.common_utils import AnthropicModelInfo
+
+        return bool(AnthropicModelInfo.forced_tool_use_unsupported(model))
+    except Exception:
+        return False
+
+
+def _is_forced_tool_choice_refusal(exc: BaseException) -> bool:
+    """True when ``exc`` is a refusal of a forcing ``tool_choice`` (#2870).
+
+    Both shapes are matched, because which one a deployment meets depends on whether
+    LiteLLM fetched its remote model map: it refuses locally with
+    ``UnsupportedParamsError`` when the map knows, and otherwise the request reaches
+    the provider and comes back a 400.
+
+    Deliberately narrow -- a 400 must also mention ``tool_choice``. Retrying every 400
+    would re-send requests the provider rejected for reasons a downgrade cannot fix.
+    """
+    unsupported = getattr(litellm, "UnsupportedParamsError", None)
+    if unsupported is not None and isinstance(exc, unsupported):
+        return True
+    if getattr(exc, "status_code", None) != 400:
+        return False
+    return "tool_choice" in str(exc)
+
+
 def _build_litellm_kwargs(
     *,
     kind: str,
@@ -1228,6 +1286,7 @@ def _build_litellm_kwargs(
     max_output_tokens: int,
     history: list[dict] | None = None,
     use_tools: bool = True,
+    force_tool_choice: bool = True,
 ) -> dict:
     """Assemble the keyword arguments for ``litellm.acompletion``.
 
@@ -1286,7 +1345,17 @@ def _build_litellm_kwargs(
         kwargs["tools"] = [tool]
         # Force the named tool — without this, models can choose to
         # respond in plain prose and we lose the schema guarantee.
-        kwargs["tool_choice"] = {"type": "function", "function": {"name": tool_name}}
+        # Some models REFUSE a forcing choice outright (#2870). For those, ask for
+        # `auto` instead: the prompt already instructs the model to call the tool, and
+        # `_call_model` already falls back to parsing the body when one answers in
+        # prose, so the schema guarantee degrades rather than disappearing.
+        #
+        # `force_tool_choice` is an upper bound, not a command -- False always yields
+        # `auto`, True still defers to what the model is known to accept.
+        if force_tool_choice and not _refuses_forced_tool_choice(cfg.model or ""):
+            kwargs["tool_choice"] = {"type": "function", "function": {"name": tool_name}}
+        else:
+            kwargs["tool_choice"] = "auto"
 
     if cfg.api_base:
         kwargs["api_base"] = cfg.api_base
@@ -1330,14 +1399,28 @@ async def _call_model(
     if not cfg.model:
         raise RuntimeError("ai_summary.model must be set")
 
-    resp = await litellm.acompletion(
-        **_build_litellm_kwargs(
+    def _kwargs(*, force_tool_choice: bool) -> dict:
+        return _build_litellm_kwargs(
             kind=kind,
             system_message=system_message,
             user_message=user_message,
             max_output_tokens=max_output_tokens,
+            force_tool_choice=force_tool_choice,
         )
-    )
+
+    try:
+        resp = await litellm.acompletion(**_kwargs(force_tool_choice=True))
+    except Exception as e:
+        if not _is_forced_tool_choice_refusal(e):
+            raise
+        # Record it so the next summary against this model pays no wasted request.
+        _FORCED_TOOL_CHOICE_REFUSED.add(cfg.model)
+        logger.warning(
+            "Model refused a forcing tool_choice; retrying with 'auto'",
+            model=cfg.model,
+            error=str(e),
+        )
+        resp = await litellm.acompletion(**_kwargs(force_tool_choice=False))
 
     if not resp.choices:
         raise RuntimeError("model response had no choices")

@@ -813,6 +813,115 @@ class TestRoleAssignments:
     @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
     @patch("terrapod.api.app.init_redis")
     @patch("terrapod.api.app.init_db")
+    @patch("terrapod.services.role_change_propagation.get_redis_client")
+    @patch("terrapod.auth.sessions.get_redis_client")
+    async def test_a_put_that_omits_subject_keeps_the_existing_pin(
+        self, mock_sessions_redis, mock_prop_redis, *mocks
+    ):
+        """An update that does not mention `subject` must not un-pin the grant.
+
+        The write deletes and recreates every row for `(provider, email)`, so reading an
+        absent `subject` as None silently removed the pin and collapsed `subject_matches`
+        to `subject IS NULL` -- anyone who could authenticate as the address at that
+        provider then inherited the role, which is exactly what the pin prevents
+        (GHSA-3m8x-ff8g-7x8c). The admin UI sends no `subject`, because it shows the pin
+        read-only, so every routine role edit through it removed the pin.
+
+        Driven through the real route rather than the handler, deliberately: asserting on
+        a helper passes with the fix reverted, because the defect is in what the route
+        reads off the request body.
+        """
+        mock_redis = _session_store_mock()
+        mock_sessions_redis.return_value = mock_redis
+        mock_prop_redis.return_value = mock_redis
+
+        app, mock_db = _make_app(_user(roles=["admin"]))
+
+        pinned = MagicMock()
+        pinned.role_name = "deployer"
+        pinned.subject = "idp-subject-abc"
+
+        mock_result = MagicMock()
+        mock_result.scalars.return_value.all.return_value = [pinned]
+        mock_result.scalar_one_or_none.return_value = MagicMock(name="deployer")
+        mock_db.execute.return_value = mock_result
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.put(
+                "/api/terrapod/v1/role-assignments",
+                json={
+                    "data": {
+                        "attributes": {
+                            "provider-name": "github",
+                            "email": "ci@test.com",
+                            "roles": ["deployer"],
+                        }
+                    }
+                },
+                headers=_AUTH,
+            )
+        assert resp.status_code == 200
+
+        recreated = [c.args[0] for c in mock_db.add.call_args_list]
+        assert recreated, "the route recreated no assignment rows"
+        subjects = {getattr(r, "subject", None) for r in recreated}
+        assert subjects == {"idp-subject-abc"}, (
+            f"the pin was not preserved across the delete-and-recreate: {subjects}"
+        )
+
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    @patch("terrapod.services.role_change_propagation.get_redis_client")
+    @patch("terrapod.auth.sessions.get_redis_client")
+    async def test_an_explicit_null_subject_clears_the_pin(
+        self, mock_sessions_redis, mock_prop_redis, *mocks
+    ):
+        """Supplied wins, so clearing stays possible -- absent-means-keep is not a trap.
+
+        The other direction of the same rule: if absent meant keep and nothing cleared,
+        a pin would be unremovable through the API, which is the #316 shape (a stored
+        value that makes its own row uneditable).
+        """
+        mock_redis = _session_store_mock()
+        mock_sessions_redis.return_value = mock_redis
+        mock_prop_redis.return_value = mock_redis
+
+        app, mock_db = _make_app(_user(roles=["admin"]))
+
+        pinned = MagicMock()
+        pinned.role_name = "deployer"
+        pinned.subject = "idp-subject-abc"
+
+        mock_result = MagicMock()
+        mock_result.scalars.return_value.all.return_value = [pinned]
+        mock_result.scalar_one_or_none.return_value = MagicMock(name="deployer")
+        mock_db.execute.return_value = mock_result
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.put(
+                "/api/terrapod/v1/role-assignments",
+                json={
+                    "data": {
+                        "attributes": {
+                            "provider-name": "github",
+                            "email": "ci@test.com",
+                            "roles": ["deployer"],
+                            "subject": None,
+                        }
+                    }
+                },
+                headers=_AUTH,
+            )
+        assert resp.status_code == 200
+
+        recreated = [c.args[0] for c in mock_db.add.call_args_list]
+        assert recreated, "the route recreated no assignment rows"
+        assert {getattr(r, "subject", "sentinel") for r in recreated} == {None}
+
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
     async def test_set_assignments_non_admin_returns_403(self, *mocks):
         user = _user(roles=["everyone"])
         app, _ = _make_app(user)

@@ -4761,6 +4761,270 @@ to that axis. The workspace axis is also promoted to the top level as
 
 ---
 
+## OIDC Grants
+
+Inbound OIDC federation: the principals this deployment will mint a token for, under an
+issuer the chart has declared. A workload identity **assumes a grant** to obtain a
+short-lived API token. Distinct from
+[per-workspace cloud identity](cloud-identity.md), which is the **outbound** direction —
+Terrapod publishing a discovery document for a cloud to federate *to*.
+
+The split is deliberate. The **issuer list is Helm configuration**
+(`api.config.oidc_trust.issuers`), because adding one is adding a root of trust. A
+**grant** under an already-trusted issuer is ordinary RBAC-governed data, because it
+names a pipeline inside an organization the operator already chose to federate with.
+
+A grant names a role; nothing is set on the role. So removing a grant withdraws it
+without touching the role, and a role's own definition is never a place a trust
+relationship can hide.
+
+The nearest prior art is HashiCorp Vault's JWT auth **role**, which binds claims and
+confers token policies exactly as a grant binds `conditions` and confers `roles`. Terrapod
+calls the assumable thing a grant rather than a role because `Role` here is already the
+permission unit — the part AWS and Vault both call a policy. See
+[Inbound OIDC federation → Why it is called a grant](oidc-federation.md#why-it-is-called-a-grant).
+
+### Trusting this deployment's own issuer (`self`)
+
+`self` is the one issuer name that is not in the `issuers` map: it is Terrapod's own,
+and a token it signed is verified **in process** against the key set it publishes. That
+is not an optimisation — a pod cannot fetch its own discovery document. Egress permits
+5432, 6379, 443 and 53 only, API-to-API is not an admitted ingress peer, and the public
+hostname commonly resolves to loopback inside the cluster, so the ordinary outbound path
+would hang or fail on a token this deployment can verify from memory. Self-trust is also
+the only form that works in a deployment whose issuer is not publicly reachable.
+
+It needs **both** of these, and neither implies the other:
+
+| | why |
+|---|---|
+| `api.config.auth.oidc_issuer.enabled` | with no issuer published there are no self-signed tokens, so there would be no subject to assume anything |
+| `api.config.oidc_trust.self_trust` | the operator's switch. Writing a grant is RBAC-governed; turning on a trust root is the chart's |
+
+**The issuer and the audience are one fixed identifier, `urn:terrapod:self`, and it is not
+a URL.** A self token carries it as both claims, so it says exactly one thing: this
+deployment, for itself.
+
+That is the security control. A run's cloud-facing identity token carries its *cloud
+target's* audience — `sts.amazonaws.com`, say — so nothing a cloud holds can satisfy this,
+which is the classic audience-confusion attack `aud` exists to prevent. The relying party
+naming itself is the same shape as `sts.amazonaws.com` and Azure's
+`api://AzureADTokenExchange`; neither of those is a URL either.
+
+It is fixed rather than configured for three reasons. There is nothing to choose, so
+nothing to choose wrongly — this was an operator-supplied string whose value did no work
+beyond being equal to itself, and picking one a cloud also accepts silently re-opened the
+hole. It cannot collide with a declared issuer, because an `issuers` entry must carry an
+`https://` URL, so declaring this deployment's own public URL is simply a different issuer
+with no precedence to reason about. And it needs no reachability at all, because nothing
+fetches it.
+
+A run obtains one through the catalogue you already have. The key name is yours; only the
+value is fixed:
+
+```yaml
+api:
+  config:
+    auth:
+      oidc_issuer:
+        enabled: true
+        audiences:
+          terrapod-self: ["urn:terrapod:self"]
+    oidc_trust:
+      self_trust: true
+```
+
+A run then gets a token for it at `<token dir>/terrapod-self/token`, alongside its cloud
+ones, and can exchange that for an API token scoped by a `self` grant.
+
+A `self` grant's conditions must name at least one claim that discriminates between runs
+(`workspace_id`, `agent_pool_id` or `sub`); a grant that merely matches "a token from
+this deployment" would confer its roles on every run. Both halves are enforced at the
+exchange as well as at the write, so turning `self_trust` off stops an existing grant
+working — the same way a grant whose issuer has left the chart does.
+
+### Exchange a Federated Token
+
+```
+POST /api/v1/auth/oidc-exchange
+```
+
+**No authentication.** The presented token *is* the credential — a caller reaching this
+route has no Terrapod credential yet, which is the whole point.
+
+```json
+{
+  "data": {
+    "attributes": {
+      "token": "<the OIDC token the caller's own platform minted>",
+      "grant": "release-publisher"
+    }
+  }
+}
+```
+
+`token` and `grant` are **required**. `grant` names the grant being assumed, as `RoleArn`
+is to AWS and `role=` is to Vault. Naming one **selects** among what the presented token
+already satisfies and can never widen it: the named grant must still be for that token's
+issuer, must still be enabled, and every one of its conditions must still hold.
+
+`duration-seconds` is **optional** — AWS's `DurationSeconds`, Vault's `ttl` at login — and
+asks for a shorter token than the grant's own default. **A value above the grant's ceiling
+is CLAMPED to it, not refused**, which is a deliberate divergence from AWS: every refusal
+of a presented token is one indistinguishable message (below), and refusing a long request
+would tell an unauthenticated caller what the ceiling is. Read `expires-at` to see what you
+actually got; nothing in the response discloses the limit itself.
+
+Response attributes (`data.type` = `authentication-tokens`):
+
+| | |
+|---|---|
+| `token` | the API token, returned **once**, as every minted token is |
+| `expires-at` | RFC3339, and the only place a caller learns the lifetime it was actually given — a requested duration above the grant's ceiling is clamped silently |
+| `roles` | the roles it is pinned to, as an absolute ceiling |
+| `grant` | the grant it was issued under, so the job's own log records that |
+
+The minted token is `service_detached` — unbound, so it owns nothing and cannot rotate
+itself.
+
+**Every refusal of a presented token answers `401` with one body**, `The presented token
+was not accepted`, whatever went wrong: a malformed token, an undeclared issuer, a
+signature that does not verify, no grant of that name, a grant belonging to another
+issuer, a disabled grant, or conditions that do not hold. Distinguishing them would be an
+enumeration oracle for the deployment's trust configuration, reachable by anyone who can
+reach the API. The reason goes to the API log.
+
+A request omitting either attribute is the one exception, answering `422` with
+`token: required` or `grant: required` — that describes the request's shape rather than
+the deployment's configuration, so it discloses nothing.
+
+### List OIDC Grants
+
+```
+GET /api/v1/oidc-grants
+```
+
+**Required permission:** Platform `admin` or `audit`.
+
+Each grant reports `issuer-declared`: whether the issuer it names is **still** in the
+chart. A grant whose issuer has been removed is kept and refused at the exchange —
+removing an issuer *is* the withdrawal of trust — so this is how an operator sees which
+grants are inert without diffing each row against their values file.
+
+### List Declared Issuers
+
+```
+GET /api/v1/oidc-grants/issuers
+```
+
+**Required permission:** Platform `admin` or `audit`.
+
+What the chart declares, so a client can offer a choice rather than a free-text box. A
+free-text issuer is how a grant comes to name one that does not exist: it passes
+validation when written and refuses at the exchange months later.
+
+`self` appears only when **both** of these hold, and neither implies the other:
+`api.config.auth.oidc_issuer.enabled` (with the issuer off there are no self-signed tokens
+for anything to present) and `api.config.oidc_trust.self_trust` (the operator's switch).
+
+Its `issuer-url` and `audience` are both `urn:terrapod:self`. See
+[Inbound OIDC federation](oidc-federation.md#terrapod-itself-self).
+
+### Create an OIDC Grant
+
+```
+POST /api/v1/oidc-grants
+```
+
+**Required permission:** Platform `admin`. A grant confers roles, so whoever can write one
+can grant whatever those roles reach.
+
+```json
+{
+  "data": {
+    "attributes": {
+      "name": "release-publisher",
+      "issuer": "github-actions",
+      "conditions": { "repository_id": "123456", "ref": "refs/heads/main" },
+      "roles": ["registry-publisher"]
+    }
+  }
+}
+```
+
+`name` is the handle a caller presents as `grant` at the exchange, so it is unique across
+the deployment; a duplicate is refused with `409`.
+
+**`conditions` are ALL required to hold**, and matching is exact equality — never a
+pattern, so there is no value meaning "any". Every claim named must be present on the
+presented token: an absent claim **refuses**. That is the opposite of how login claim
+mapping works, where an absent claim skips its rule and any one matching rule grants, and
+the inversion is the point — a grant *is* the authentication.
+
+**`roles` is the exchanged token's ceiling**, not an addition to anything the subject
+already holds.
+
+**`token-ttl-seconds` and `token-max-ttl-seconds` are optional and in SECONDS**, as both
+prior arts express a duration. They are Vault's `token_ttl` and `token_max_ttl`; AWS's
+equivalents are a fixed one-hour default and the role's `MaxSessionDuration`.
+
+| | |
+|---|---|
+| `token-ttl-seconds` | the **default** lifetime of a token exchanged under this grant. Omit, or send `null`, to inherit **one hour** |
+| `token-max-ttl-seconds` | this grant's **own ceiling** on that lifetime, and what a requested `duration-seconds` is clamped to. Omit, or send `null`, to inherit `auth.service_token_max_ttl_hours` |
+
+Neither is resolved into the stored row: the deployment's own values are applied at the
+exchange, so lowering `auth.service_token_max_ttl_hours` shortens every grant that inherits
+it rather than only the ones written afterwards. A grant can therefore only ever **narrow**
+what the deployment allows, never extend it — the write boundary refuses a value above
+either ceiling, and the exchange clamps again, so a row written around the API cannot mint
+a token outliving the maximum an operator set.
+
+Refused with `422`, naming the field:
+
+| | |
+|---|---|
+| an issuer the chart has not declared | the message lists what is known |
+| `conditions` empty | "trust every identity this issuer will mint", written as an empty map |
+| a condition value that is empty or not a string | matching is exact equality |
+| `roles` empty | a token pinned to nothing can do nothing |
+| a platform role (`admin`, `audit`) in `roles` | a pipeline that can administer the platform can rewrite the trust that granted it — a loop no condition can close |
+| an unknown role | |
+| a `self` grant conditioned only on `terrapod_organization` | that claim is the literal constant `default` in a single-organization deployment, so it matches every workspace while technically being a condition |
+| either lifetime not a whole number, or below `1` | a boolean is refused explicitly: `true` is a plausible thing to send into a numeric field by accident |
+| `token-ttl-seconds` above `token-max-ttl-seconds` | the grant's default cannot exceed the grant's own ceiling |
+| `token-max-ttl-seconds` above `auth.service_token_max_ttl_hours` | a grant narrows the deployment's maximum, it does not raise it |
+
+### Update an OIDC Grant
+
+```
+PATCH /api/v1/oidc-grants/{id}
+```
+
+**Required permission:** Platform `admin`.
+
+Validates **what was sent**, not the merged row. A grant whose issuer has since left the
+chart stays editable — not least so it can be repointed or disabled — while still being
+refused at the exchange. Supplying a *new* bad issuer is refused as on create.
+
+`conditions` and `roles` **replace** rather than merge, so sending one condition where the
+grant had three widens it.
+
+**The two lifetimes distinguish an omitted key from an explicit `null`**, and this is the
+only way to undo a per-grant lifetime: omitting `token-ttl-seconds` leaves the stored value
+standing, while sending it as `null` clears it back to inheriting. `0` is not the clear
+signal — it is refused as a lifetime — so a client that cannot send a JSON null cannot
+clear one.
+
+### Delete an OIDC Grant
+
+```
+DELETE /api/v1/oidc-grants/{id}
+```
+
+**Required permission:** Platform `admin`. Returns `204`. Set `enabled: false` instead for
+the reversible half of a revocation.
+
 ## Role Assignments
 
 ### List Assignments

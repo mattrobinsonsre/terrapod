@@ -38,6 +38,9 @@
   "598eb2329821_workspace_agent_pools": [
     "drop_column(workspaces, agent_pool_extra_ids)"
   ],
+  "629ba079b8de_oidc_grants": [
+    "alter_column(oidc_grants, pinned_roles)"
+  ],
   "7a27d4747b9e_apply_only_variables": [
     "drop_constraint(uq_variable_set_variables, variable_set_variables)",
     "drop_constraint(uq_variables_workspace_key, variables)"
