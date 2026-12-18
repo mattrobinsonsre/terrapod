@@ -48,22 +48,21 @@ provider or MCP, because it names a pipeline inside an organization you have alr
 chosen to federate with.
 
 ```hcl
-# The issuer list is the one half Terraform cannot manage, so read it back
-# rather than trusting that the name you typed is declared. Without this the
-# mistake is quiet: a grant naming an issuer that is later REMOVED from the
-# chart keeps existing and simply stops matching.
-data "terrapod_oidc_issuer" "trusted" {}
-
-locals {
-  # Named once so the precondition and the resource cannot disagree about which
-  # issuer is being asserted. `self` is not available in a precondition — only in
-  # a postcondition — so the value has to come from somewhere both can see.
-  issuer = "github-actions"
+# The issuer list is the one half Terraform cannot manage, so look the name up
+# rather than typing it into the grant. A name that is not declared fails the
+# PLAN, which matters because the API accepts a grant naming an undeclared
+# issuer and that grant then simply never matches -- a mistake with no symptom
+# until a pipeline cannot authenticate.
+data "terrapod_oidc_issuer" "github" {
+  name = "github-actions"
 }
 
 resource "terrapod_oidc_grant" "release" {
-  name   = "release-publisher"
-  issuer = local.issuer
+  name = "release-publisher"
+
+  # Taken from the data source rather than repeated as a literal, so the grant
+  # cannot name something the lookup did not find.
+  issuer = data.terrapod_oidc_issuer.github.name
 
   conditions = {
     repository_id = "123456"
@@ -71,28 +70,33 @@ resource "terrapod_oidc_grant" "release" {
   }
 
   roles = ["registry-publisher"]
+}
 
-  lifecycle {
-    precondition {
-      condition     = contains(data.terrapod_oidc_issuer.trusted.names, local.issuer)
-      error_message = "issuer is not declared on this deployment"
-    }
-  }
+# What the pipeline must be configured to request, read off the deployment
+# rather than copied out of someone's values.yaml.
+output "audience_to_present" {
+  value = data.terrapod_oidc_issuer.github.audience
 }
 ```
 
-`names` is the flat list because `issuer` takes a name; `issuers` carries the
-same entries with their `issuer_url` and `audience`, which is what a pipeline
-must be configured to present:
+Referencing the data source is doing real work: it makes the dependency explicit,
+so removing the issuer from the chart breaks the plan instead of leaving a grant
+that exists and never matches. A literal `issuer = "github-actions"` applies
+cleanly either way.
+
+To enumerate them instead -- a dashboard output, a `for_each` over every trusted
+issuer -- use the plural, which takes no arguments:
 
 ```hcl
-output "audience_to_present" {
-  value = one([
-    for i in data.terrapod_oidc_issuer.trusted.issuers :
-    i.audience if i.name == "github-actions"
-  ])
+data "terrapod_oidc_issuers" "trusted" {}
+
+output "trusted_issuers" {
+  value = data.terrapod_oidc_issuers.trusted.names
 }
 ```
+
+A deployment that declares none is the normal default, so `names` comes back as
+an empty list rather than null and `contains()` over it answers `false`.
 
 ## Why it is called a grant
 
