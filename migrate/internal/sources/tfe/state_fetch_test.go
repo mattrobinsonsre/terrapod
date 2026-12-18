@@ -44,6 +44,12 @@ func TestSameOrigin(t *testing.T) {
 		{"https://APP.terraform.io/x", "https://app.terraform.io/", true},
 		{"https://app.terraform.io:443/x", "https://app.terraform.io", true},
 		{"https://app.terraform.io.evil.example/x", "https://app.terraform.io", false},
+		// SUFFIX confusion -- the attacker host ENDS with the real one. The two rows
+		// above are PREFIX confusion, and a comparison relaxed to HasSuffix/Contains
+		// passes every one of them while sending the token to an attacker. Measured:
+		// with EqualFold swapped for HasSuffix the whole package still passed.
+		{"https://evil.app.terraform.io/x", "https://app.terraform.io", false},
+		{"https://attackerapp.terraform.io/x", "https://app.terraform.io", false},
 		{"https://app.terraform.ioevil.example/x", "https://app.terraform.io", false},
 		{"https://app.terraform.io@evil.example/x", "https://app.terraform.io", false},
 		{"https://user@app.terraform.io/x", "https://app.terraform.io", false},

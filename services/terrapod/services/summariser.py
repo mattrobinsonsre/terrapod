@@ -1267,8 +1267,23 @@ def _is_forced_tool_choice_refusal(exc: BaseException) -> bool:
     ``UnsupportedParamsError`` when the map knows, and otherwise the request reaches
     the provider and comes back a 400.
 
-    Deliberately narrow -- a 400 must also mention ``tool_choice``. Retrying every 400
-    would re-send requests the provider rejected for reasons a downgrade cannot fix.
+    The narrowness is uneven, and the asymmetry is deliberate rather than an
+    oversight. The 400 branch requires the message to mention ``tool_choice``:
+    retrying every 400 would re-send requests the provider rejected for reasons a
+    downgrade cannot fix. The ``UnsupportedParamsError`` branch does NOT narrow,
+    so it also matches a refusal of some unrelated parameter -- litellm raises
+    that type for ``temperature``, ``max_tokens`` and others.
+
+    That over-breadth is accepted here because it fails SAFE and narrowing it
+    blind would not. A wrong match costs one retry with ``auto``, which already
+    works, plus a wrong entry in `_FORCED_TOOL_CHOICE_REFUSED` that only ever
+    selects the ``auto`` path. A narrowing that missed a genuine refusal would
+    stop retrying altogether and the summary would fail. Matching on the message
+    is what that would require, and the phrasing differs per provider -- bedrock
+    says "does not support forced tool use", others say "Function calling is not
+    supported by <provider>", neither containing ``tool_choice`` -- so a safe
+    narrowing needs the pinned litellm's messages measured across providers
+    rather than guessed. Tracked rather than guessed at.
     """
     unsupported = getattr(litellm, "UnsupportedParamsError", None)
     if unsupported is not None and isinstance(exc, unsupported):

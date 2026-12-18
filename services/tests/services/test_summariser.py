@@ -1803,6 +1803,22 @@ def test_refusal_predicate_ignores_an_unrelated_400():
     assert summariser._is_forced_tool_choice_refusal(other) is False
     assert summariser._is_forced_tool_choice_refusal(RuntimeError("boom")) is False
 
+    # The STATUS half of that gate, which neither case above reaches: both are
+    # refused by the substring clause, so removing `status_code != 400` left this
+    # test passing. Measured -- with the status check dropped, all three of these
+    # become True, and a timeout or 5xx whose message happens to echo the request
+    # body would be retried as a refusal and silently drop the schema guarantee.
+    for status in (500, 429, 503):
+        echoes_body = RuntimeError("upstream error while sending tool_choice=required")
+        echoes_body.status_code = status
+        assert summariser._is_forced_tool_choice_refusal(echoes_body) is False, (
+            f"a {status} mentioning tool_choice must not be read as a refusal"
+        )
+
+    # And no status at all, which is what a transport error looks like.
+    no_status = RuntimeError("connection reset while sending tool_choice=required")
+    assert summariser._is_forced_tool_choice_refusal(no_status) is False
+
 
 async def test_call_model_retries_with_auto_and_learns(_no_learned_refusals):
     """End to end: the first attempt is refused, the second succeeds with `auto`,
