@@ -4539,7 +4539,9 @@
       "conditionsHint": "Każdy warunek jest dopasowywany przez dokładną równość, więc nie ma wartości oznaczającej dowolną, a wzorzec nie jest przyjmowany. Wskazuj oświadczenia, które identyfikują potok, a nie jego organizację: warunek oparty na czymś, co współdzielą wszystkie repozytoria, przyznaje dostęp każdemu z nich. Wybieraj identyfikator zamiast nazwy, ponieważ repozytorium można usunąć, a jego nazwę może odtworzyć ktoś inny.",
       "pinnedRoles": "Przypięte role",
       "pinnedRolesHint": "Oddzielone przecinkami. To pułap wymienionego tokenu, a nie dodatek do czegokolwiek. Ról platformowych nie można przyznać w ten sposób.",
-      "description": "Opis"
+      "description": "Opis",
+      "editingHeading": "Edytowanie \"{name}\"",
+      "nameLocked": "Nazwy nie można zmienić. Wszystko inne w tej zasadzie można zmienić, a zasada zachowuje swoją tożsamość i swoją historię — więc poprawienie tu warunku to nie to samo, co usunięcie jej i zaczynanie od nowa."
     },
     "actions": {
       "new": "Nowa zasada",
@@ -4548,7 +4550,10 @@
       "creating": "Tworzenie…",
       "enable": "Włącz",
       "disable": "Wyłącz",
-      "delete": "Usuń"
+      "delete": "Usuń",
+      "edit": "Edytuj",
+      "save": "Zapisz zmiany",
+      "saving": "Zapisywanie…"
     },
     "confirm": {
       "enable": "Ponownie honorować \"{name}\"? Pasujące do niej potoki będą mogły wymienić token.",
@@ -4560,7 +4565,9 @@
       "create": "Nie udało się utworzyć zasady",
       "createStatus": "Nie udało się utworzyć zasady ({status})",
       "toggle": "Nie udało się zmienić zasady",
-      "delete": "Nie udało się usunąć zasady"
+      "delete": "Nie udało się usunąć zasady",
+      "update": "Nie udało się zaktualizować zasady",
+      "updateStatus": "Nie udało się zaktualizować zasady ({status})"
     }
   }
 }

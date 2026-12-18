@@ -4539,7 +4539,9 @@
       "conditionsHint": "Cymharir pob amod trwy gydraddoldeb union, felly nid oes gwerth sy'n golygu 'unrhyw un', ac ni dderbynnir patrwm. Enwch hawliadau sy'n adnabod y biblinell ei hun yn hytrach na'i sefydliad: mae amod ar rywbeth y mae pob ystorfa yn ei rannu yn caniatáu pob un ohonynt. Mae'n well defnyddio id nag enw, am y gellir dileu ystorfa a chaiff ei henw ei ail-greu gan rywun arall.",
       "pinnedRoles": "Rolau wedi'u pinio",
       "pinnedRolesHint": "Wedi'u gwahanu gan atalnodau. Dyma nenfwd y tocyn a gyfnewidiwyd, nid ychwanegiad at ddim. Ni ellir rhoi rolau platfform fel hyn.",
-      "description": "Disgrifiad"
+      "description": "Disgrifiad",
+      "editingHeading": "Golygu „{name}”",
+      "nameLocked": "Ni ellir newid yr enw. Gellir newid popeth arall am y polisi hwn, ac mae'r polisi'n cadw ei hunaniaeth a'i hanes — felly nid yw cywiro amod yma yr un peth â'i ddileu a dechrau eto."
     },
     "actions": {
       "new": "Polisi Newydd",
@@ -4548,7 +4550,10 @@
       "creating": "Wrthi'n creu…",
       "enable": "Galluogi",
       "disable": "Analluogi",
-      "delete": "Dileu"
+      "delete": "Dileu",
+      "edit": "Golygu",
+      "save": "Cadw newidiadau",
+      "saving": "Wrthi'n cadw…"
     },
     "confirm": {
       "enable": "Dechrau anrhydeddu \"{name}\" eto? Bydd piblinellau sy'n cyfateb iddo yn gallu cyfnewid tocyn.",
@@ -4560,7 +4565,9 @@
       "create": "Methwyd creu'r polisi",
       "createStatus": "Methwyd creu'r polisi ({status})",
       "toggle": "Methwyd newid y polisi",
-      "delete": "Methwyd dileu'r polisi"
+      "delete": "Methwyd dileu'r polisi",
+      "update": "Methwyd diweddaru'r polisi",
+      "updateStatus": "Methwyd diweddaru'r polisi ({status})"
     }
   }
 }

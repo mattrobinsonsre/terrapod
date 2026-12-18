@@ -38,6 +38,18 @@ test.describe('Inbound OIDC federation', () => {
     await expect(page.getByRole('button', { name: /issuer/i })).toHaveCount(0);
   });
 
+  // NOTE on the MUTATION flows -- create, edit, enable/disable and delete. NONE of them
+  // is reachable in this stack, and that is a property of the stack rather than an
+  // oversight here: it declares no OIDC issuer, so the create action is disabled, no
+  // policy row can exist, and therefore no row action can be clicked. Declaring one
+  // would invert the three tests above, which assert the default posture an operator
+  // first meets. The wiring those flows depend on is gated instead by
+  // `web/tests/oidc-trust-row-actions.test.ts` -- that every row action reaches BOTH the
+  // desktop table and the phone cards, which is the defect a desktop-only test cannot
+  // see -- and the server side by `services/tests/api/test_oidc_trust_policies.py`.
+  // Stated rather than left blank, because an absent test reads as an untested feature
+  // and this one is untestable here for a reason worth knowing.
+
   // NOTE on the RBAC negative: every Playwright project in this suite carries the ADMIN
   // session, so a "non-admin is redirected" test here would run as admin and pass without
   // asserting anything — the weak-test shape. The boundary is enforced server-side

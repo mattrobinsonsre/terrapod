@@ -4539,7 +4539,9 @@
       "conditionsHint": "Jede Bedingung wird auf exakte Gleichheit geprüft, es gibt also keinen Wert mit der Bedeutung „beliebig“, und ein Muster wird nicht akzeptiert. Benennen Sie Claims, die die Pipeline selbst identifizieren und nicht ihre Organisation: Eine Bedingung auf etwas, das alle Repositorys teilen, gewährt jedem einzelnen davon Zugriff. Ziehen Sie eine ID einem Namen vor, denn ein Repository kann gelöscht und sein Name von jemand anderem neu angelegt werden.",
       "pinnedRoles": "Fixierte Rollen",
       "pinnedRolesHint": "Kommagetrennt. Dies ist die Obergrenze des eingetauschten Tokens, keine Erweiterung von irgendetwas. Plattformrollen können auf diesem Weg nicht gewährt werden.",
-      "description": "Beschreibung"
+      "description": "Beschreibung",
+      "editingHeading": "„{name}“ wird bearbeitet",
+      "nameLocked": "Der Name kann nicht geändert werden. Alles andere an dieser Richtlinie lässt sich ändern, und die Richtlinie behält dabei ihre Identität und ihre Historie — eine Bedingung hier zu korrigieren ist also nicht dasselbe, wie sie zu löschen und von vorn anzufangen."
     },
     "actions": {
       "new": "Neue Richtlinie",
@@ -4548,7 +4550,10 @@
       "creating": "Wird erstellt…",
       "enable": "Aktivieren",
       "disable": "Deaktivieren",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "edit": "Bearbeiten",
+      "save": "Änderungen speichern",
+      "saving": "Wird gespeichert…"
     },
     "confirm": {
       "enable": "\"{name}\" wieder berücksichtigen? Passende Pipelines können dann ein Token eintauschen.",
@@ -4560,7 +4565,9 @@
       "create": "Die Richtlinie konnte nicht erstellt werden",
       "createStatus": "Die Richtlinie konnte nicht erstellt werden ({status})",
       "toggle": "Die Richtlinie konnte nicht geändert werden",
-      "delete": "Die Richtlinie konnte nicht gelöscht werden"
+      "delete": "Die Richtlinie konnte nicht gelöscht werden",
+      "update": "Die Richtlinie konnte nicht aktualisiert werden",
+      "updateStatus": "Die Richtlinie konnte nicht aktualisiert werden ({status})"
     }
   }
 }

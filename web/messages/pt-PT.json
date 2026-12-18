@@ -4539,7 +4539,9 @@
       "conditionsHint": "Cada condição é comparada por igualdade exata, pelo que não há nenhum valor que signifique qualquer um, e um padrão não é aceite. Indique reivindicações que identifiquem o pipeline e não a organização dele: uma condição sobre algo que todos os repositórios partilham concede-os a todos. Prefira um id a um nome, porque um repositório pode ser eliminado e o seu nome recriado por outra pessoa.",
       "pinnedRoles": "Funções fixadas",
       "pinnedRolesHint": "Separadas por vírgulas. Este é o teto do token trocado, não um acréscimo a seja o que for. As funções da plataforma não podem ser concedidas por esta via.",
-      "description": "Descrição"
+      "description": "Descrição",
+      "editingHeading": "A editar “{name}”",
+      "nameLocked": "O nome não pode ser alterado. Todo o resto desta política pode, e a política mantém a sua identidade e o seu histórico — pelo que corrigir aqui uma condição não é o mesmo que eliminar a política e começar de novo."
     },
     "actions": {
       "new": "Nova política",
@@ -4548,7 +4550,10 @@
       "creating": "A criar…",
       "enable": "Ativar",
       "disable": "Desativar",
-      "delete": "Eliminar"
+      "delete": "Eliminar",
+      "edit": "Editar",
+      "save": "Guardar alterações",
+      "saving": "A guardar…"
     },
     "confirm": {
       "enable": "Voltar a honrar \"{name}\"? Os pipelines que lhe correspondam poderão trocar um token.",
@@ -4560,7 +4565,9 @@
       "create": "Não foi possível criar a política",
       "createStatus": "Não foi possível criar a política ({status})",
       "toggle": "Não foi possível alterar a política",
-      "delete": "Não foi possível eliminar a política"
+      "delete": "Não foi possível eliminar a política",
+      "update": "Não foi possível atualizar a política",
+      "updateStatus": "Não foi possível atualizar a política ({status})"
     }
   }
 }

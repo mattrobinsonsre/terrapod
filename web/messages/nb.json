@@ -4539,7 +4539,9 @@
       "conditionsHint": "Hver betingelse matches på nøyaktig likhet, så det finnes ingen verdi som betyr hva som helst, og et mønster godtas ikke. Navngi claim som identifiserer selve pipelinen framfor organisasjonen dens: en betingelse på noe alle repositorier deler, gir tilgang til hvert eneste av dem. Foretrekk en id framfor et navn, for et repositorium kan slettes og navnet opprettes på nytt av noen andre.",
       "pinnedRoles": "Fastsatte roller",
       "pinnedRolesHint": "Kommaseparert. Dette er taket for det byttede tokenet, ikke et tillegg til noe. Plattformroller kan ikke tildeles på denne måten.",
-      "description": "Beskrivelse"
+      "description": "Beskrivelse",
+      "editingHeading": "Redigerer «{name}»",
+      "nameLocked": "Navnet kan ikke endres. Alt annet ved denne regelen kan endres, og regelen beholder identiteten og historikken sin – å rette en betingelse her er altså ikke det samme som å slette den og begynne på nytt."
     },
     "actions": {
       "new": "Ny regel",
@@ -4548,7 +4550,10 @@
       "creating": "Oppretter …",
       "enable": "Aktiver",
       "disable": "Deaktiver",
-      "delete": "Slett"
+      "delete": "Slett",
+      "edit": "Rediger",
+      "save": "Lagre endringer",
+      "saving": "Lagrer …"
     },
     "confirm": {
       "enable": "Begynne å honorere «{name}» igjen? Pipelines som matcher den, vil kunne bytte et token.",
@@ -4560,7 +4565,9 @@
       "create": "Kunne ikke opprette regelen",
       "createStatus": "Kunne ikke opprette regelen ({status})",
       "toggle": "Kunne ikke endre regelen",
-      "delete": "Kunne ikke slette regelen"
+      "delete": "Kunne ikke slette regelen",
+      "update": "Kunne ikke oppdatere regelen",
+      "updateStatus": "Kunne ikke oppdatere regelen ({status})"
     }
   }
 }

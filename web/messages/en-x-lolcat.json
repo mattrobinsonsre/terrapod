@@ -4539,7 +4539,9 @@
       "conditionsHint": "Evry condishun iz matchd by exact equalitee, so dere iz noe valyoo meanin any, an a pattrn aint accepted. Naym claimz dat identifi teh pipeline an not itz organizashun: a condishun on sumfing evry repo sharez givez evry wun ov dem. Pik an id ovr a naym, coz a repo can get deleted an itz naym maed agen by sumwun else.",
       "pinnedRoles": "Pinnd rolez",
       "pinnedRolesHint": "Comma-separaytd. Dis iz teh swappd tokenz seelin, not a bonus on top ov anyfing. Platfurm rolez cant be givn dis way.",
-      "description": "Descripshun"
+      "description": "Descripshun",
+      "editingHeading": "Edytin “{name}”",
+      "nameLocked": "Teh naym cant be chaynjd. Evryfing else bout dis policy can, an teh policy keepz itz identitee an itz histree — so fixin a condishun heer aint teh saym az deletin it an startin ovr agen."
     },
     "actions": {
       "new": "Noo policy",
@@ -4548,7 +4550,10 @@
       "creating": "Maekin…",
       "enable": "Enabul",
       "disable": "Disabul",
-      "delete": "Yeet"
+      "delete": "Yeet",
+      "edit": "Edyt",
+      "save": "Sayv chaynjez",
+      "saving": "Sayvin…"
     },
     "confirm": {
       "enable": "Start respektin \"{name}\" agen? Pipelinez dat match it wil b abul ta swap a token.",
@@ -4560,7 +4565,9 @@
       "create": "Culd not creyt teh policy",
       "createStatus": "Culd not creyt teh policy ({status})",
       "toggle": "Culd not chaynj teh policy",
-      "delete": "Culd not yeet teh policy"
+      "delete": "Culd not yeet teh policy",
+      "update": "Culd not updayt teh policy",
+      "updateStatus": "Culd not updayt teh policy ({status})"
     }
   }
 }

@@ -4539,7 +4539,9 @@
       "conditionsHint": "By exact equality, each condition is matched, so no value meaning any there is, and accepted, a pattern is not. Claims that identify the pipeline rather than its organisation, name: a condition on something every repository shares, every one of them it grants. An id to a name, prefer, because deleted a repository can be, and its name by somebody else re-created.",
       "pinnedRoles": "roles, Pinned",
       "pinnedRolesHint": "Comma-separated. The exchanged token's ceiling this is, not an addition to anything. Granted this way, platform roles cannot be.",
-      "description": "Description"
+      "description": "Description",
+      "editingHeading": "“{name}”, editing it is",
+      "nameLocked": "Changed, the name cannot be. Everything else about this policy can, and its identity and its history the policy keeps — so correcting a condition here, the same as deleting it and starting again it is not."
     },
     "actions": {
       "new": "policy, New",
@@ -4548,7 +4550,10 @@
       "creating": "Creating, it is…",
       "enable": "Enable",
       "disable": "Disable",
-      "delete": "Delete"
+      "delete": "Delete",
+      "edit": "Edit",
+      "save": "changes, Save",
+      "saving": "Saving, it is…"
     },
     "confirm": {
       "enable": "Honouring \"{name}\" again, start? Exchange a token, pipelines matching it will be able to.",
@@ -4560,7 +4565,9 @@
       "create": "The policy, create I could not",
       "createStatus": "The policy, create I could not ({status})",
       "toggle": "The policy, change I could not",
-      "delete": "The policy, delete I could not"
+      "delete": "The policy, delete I could not",
+      "update": "The policy, update I could not",
+      "updateStatus": "The policy, update I could not ({status})"
     }
   }
 }

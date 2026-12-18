@@ -743,6 +743,8 @@
     },
     "form": {
       "name": "Name",
+      "editingHeading": "Editing “{name}”",
+      "nameLocked": "The name cannot be changed. Everything else about this policy can, and the policy keeps its identity and its history — so correcting a condition here is not the same as deleting it and starting again.",
       "issuer": "Issuer",
       "conditions": "Conditions",
       "conditionsLead": "One per line, as key=value. All of them must hold, so this policy is exactly as narrow as the claims below — and a claim the token does not carry is refused.",
@@ -754,8 +756,11 @@
     "actions": {
       "new": "New policy",
       "cancel": "Cancel",
+      "edit": "Edit",
       "create": "Create",
       "creating": "Creating…",
+      "save": "Save changes",
+      "saving": "Saving…",
       "enable": "Enable",
       "disable": "Disable",
       "delete": "Delete"
@@ -769,6 +774,8 @@
       "load": "Could not load trust policies",
       "create": "Could not create the policy",
       "createStatus": "Could not create the policy ({status})",
+      "update": "Could not update the policy",
+      "updateStatus": "Could not update the policy ({status})",
       "toggle": "Could not change the policy",
       "delete": "Could not delete the policy"
     }

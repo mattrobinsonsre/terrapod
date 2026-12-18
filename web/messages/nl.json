@@ -4539,7 +4539,9 @@
       "conditionsHint": "Elke voorwaarde wordt op exacte gelijkheid gematcht, dus er is geen waarde die alles betekent, en een patroon wordt niet geaccepteerd. Benoem claims die de pipeline zelf identificeren in plaats van haar organisatie: een voorwaarde op iets wat elke repository deelt, verleent toegang aan allemaal. Geef de voorkeur aan een id boven een naam, want een repository kan worden verwijderd en haar naam door iemand anders opnieuw worden aangemaakt.",
       "pinnedRoles": "Vastgepinde rollen",
       "pinnedRolesHint": "Door komma's gescheiden. Dit is het plafond van het ingewisselde token, geen aanvulling op iets. Platformrollen kunnen op deze manier niet worden verleend.",
-      "description": "Beschrijving"
+      "description": "Beschrijving",
+      "editingHeading": "“{name}” bewerken",
+      "nameLocked": "De naam kan niet worden gewijzigd. Al het andere aan deze beleidsregel wel, en de beleidsregel behoudt haar identiteit en haar historie — een voorwaarde hier corrigeren is dus niet hetzelfde als haar verwijderen en opnieuw beginnen."
     },
     "actions": {
       "new": "Nieuwe beleidsregel",
@@ -4548,7 +4550,10 @@
       "creating": "Bezig met aanmaken…",
       "enable": "Inschakelen",
       "disable": "Uitschakelen",
-      "delete": "Verwijderen"
+      "delete": "Verwijderen",
+      "edit": "Bewerken",
+      "save": "Wijzigingen opslaan",
+      "saving": "Bezig met opslaan…"
     },
     "confirm": {
       "enable": "\"{name}\" weer honoreren? Pipelines die eraan voldoen kunnen dan een token inwisselen.",
@@ -4560,7 +4565,9 @@
       "create": "Kan de beleidsregel niet aanmaken",
       "createStatus": "Kan de beleidsregel niet aanmaken ({status})",
       "toggle": "Kan de beleidsregel niet wijzigen",
-      "delete": "Kan de beleidsregel niet verwijderen"
+      "delete": "Kan de beleidsregel niet verwijderen",
+      "update": "Kan de beleidsregel niet bijwerken",
+      "updateStatus": "Kan de beleidsregel niet bijwerken ({status})"
     }
   }
 }

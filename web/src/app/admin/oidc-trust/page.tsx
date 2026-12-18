@@ -51,6 +51,10 @@ export default function OIDCTrustPage() {
   const [error, setError] = useState('')
 
   const [showCreate, setShowCreate] = useState(false)
+  // The policy being edited, or null for create. ONE form serves both modes on purpose:
+  // the conditions parser and the role splitter are the whole of this page's validation,
+  // and a separate edit form would be a second producer of both.
+  const [editing, setEditing] = useState<TrustPolicy | null>(null)
   const [name, setName] = useState('')
   const [issuer, setIssuer] = useState('')
   const [conditionsText, setConditionsText] = useState('')
@@ -118,36 +122,77 @@ export default function OIDCTrustPage() {
     return out
   }
 
-  async function handleCreate(e: React.FormEvent) {
+  // The inverse of parseConditions, so a policy opened for editing reads back in the
+  // same notation it was written in. Sorted, because a map has no order and an editor
+  // that reshuffled the lines on every open would look like it had changed something.
+  function formatConditions(c: Record<string, string>): string {
+    return Object.entries(c ?? {})
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${k}=${v}`)
+      .join('\n')
+  }
+
+  function resetForm() {
+    setName(''); setConditionsText(''); setRolesText(''); setDescription('')
+    setEditing(null); setShowCreate(false)
+  }
+
+  function handleEdit(p: TrustPolicy) {
+    setError('')
+    setShowCreate(false)
+    setEditing(p)
+    setName(p.attributes.name)
+    setIssuer(p.attributes.issuer)
+    setConditionsText(formatConditions(p.attributes.conditions))
+    setRolesText((p.attributes['pinned-roles'] ?? []).join(', '))
+    setDescription(p.attributes.description ?? '')
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setCreating(true)
     setError('')
+    // `name` is deliberately absent from the edit payload: the API's PATCH does not
+    // accept it, so sending it would be ignored silently. The field is shown read-only
+    // rather than hidden, because a policy's name is how it is referred to everywhere
+    // else and an editor that omitted it would read as having lost it.
+    const attributes = editing
+      ? {
+          issuer,
+          conditions: parseConditions(conditionsText),
+          'pinned-roles': rolesText.split(',').map((r) => r.trim()).filter(Boolean),
+          description,
+        }
+      : {
+          name,
+          issuer,
+          conditions: parseConditions(conditionsText),
+          'pinned-roles': rolesText.split(',').map((r) => r.trim()).filter(Boolean),
+          description,
+        }
     try {
-      const res = await apiFetch('/api/v1/oidc-trust-policies', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/vnd.api+json' },
-        body: JSON.stringify({
-          data: {
-            type: 'oidc-trust-policies',
-            attributes: {
-              name,
-              issuer,
-              conditions: parseConditions(conditionsText),
-              'pinned-roles': rolesText.split(',').map((r) => r.trim()).filter(Boolean),
-              description,
-            },
-          },
-        }),
-      })
+      const res = await apiFetch(
+        editing ? `/api/v1/oidc-trust-policies/${editing.id}` : '/api/v1/oidc-trust-policies',
+        {
+          method: editing ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/vnd.api+json' },
+          body: JSON.stringify({ data: { type: 'oidc-trust-policies', attributes } }),
+        },
+      )
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
-        throw new Error(data.detail || t('errors.createStatus', { status: res.status }))
+        throw new Error(
+          data.detail ||
+            (editing
+              ? t('errors.updateStatus', { status: res.status })
+              : t('errors.createStatus', { status: res.status })),
+        )
       }
-      setName(''); setConditionsText(''); setRolesText(''); setDescription('')
-      setShowCreate(false)
+      resetForm()
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errors.create'))
+      const fallback = editing ? t('errors.update') : t('errors.create')
+      setError(err instanceof Error ? err.message : fallback)
     } finally {
       setCreating(false)
     }
@@ -234,7 +279,7 @@ export default function OIDCTrustPage() {
           description={t('description')}
           actions={
             <button
-              onClick={() => setShowCreate(!showCreate)}
+              onClick={() => { setEditing(null); setShowCreate(!showCreate) }}
               disabled={issuers.length === 0}
               className="px-4 py-2 min-h-[44px] rounded-lg text-sm font-medium bg-brand-600 hover:bg-brand-600/80 disabled:bg-slate-700 disabled:text-slate-500 text-white transition-colors btn-smoke"
             >
@@ -267,13 +312,20 @@ export default function OIDCTrustPage() {
           </div>
         )}
 
-        {showCreate && (
-          <form onSubmit={handleCreate} className="bg-slate-800/50 rounded-lg border border-slate-700/50 p-4 mb-6 space-y-3">
+        {(showCreate || editing) && (
+          <form onSubmit={handleSubmit} className="bg-slate-800/50 rounded-lg border border-slate-700/50 p-4 mb-6 space-y-3">
+            {editing && (
+              <h2 className="text-sm font-medium text-slate-200">
+                {t('form.editingHeading', { name: editing.attributes.name })}
+              </h2>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="min-w-0">
                 <label htmlFor="tp-name" className="block text-sm font-medium text-slate-300 mb-1">{t('form.name')}</label>
                 <input id="tp-name" type="text" value={name} onChange={(e) => setName(e.target.value)} required
-                  placeholder="release-publisher" className={field} /> {/* i18n-ignore: an example policy name, not copy */}
+                  disabled={editing !== null}
+                  placeholder="release-publisher" className={`${field} disabled:text-slate-400 disabled:cursor-not-allowed`} /> {/* i18n-ignore: an example policy name, not copy */}
+                {editing && <p className="text-xs text-slate-500 mt-1">{t('form.nameLocked')}</p>}
               </div>
               <div className="min-w-0">
                 <label htmlFor="tp-issuer" className="block text-sm font-medium text-slate-300 mb-1">{t('form.issuer')}</label>
@@ -298,10 +350,20 @@ export default function OIDCTrustPage() {
               <label htmlFor="tp-desc" className="block text-sm font-medium text-slate-300 mb-1">{t('form.description')}</label>
               <input id="tp-desc" type="text" value={description} onChange={(e) => setDescription(e.target.value)} className={field} />
             </div>
-            <button type="submit" disabled={creating}
-              className="px-4 py-2 min-h-[44px] rounded-lg text-sm font-medium bg-brand-600 hover:bg-brand-600/80 disabled:bg-slate-700 text-white transition-colors">
-              {creating ? t('actions.creating') : t('actions.create')}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={creating}
+                className="px-4 py-2 min-h-[44px] rounded-lg text-sm font-medium bg-brand-600 hover:bg-brand-600/80 disabled:bg-slate-700 text-white transition-colors">
+                {creating
+                  ? (editing ? t('actions.saving') : t('actions.creating'))
+                  : (editing ? t('actions.save') : t('actions.create'))}
+              </button>
+              {editing && (
+                <button type="button" onClick={resetForm}
+                  className="px-4 py-2 min-h-[44px] rounded-lg text-sm font-medium bg-slate-700 hover:bg-slate-600 text-slate-200 transition-colors">
+                  {t('actions.cancel')}
+                </button>
+              )}
+            </div>
           </form>
         )}
 
@@ -341,6 +403,9 @@ export default function OIDCTrustPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex gap-2 justify-end">
+                          <button onClick={() => handleEdit(p)} className={`${btn} bg-slate-700 hover:bg-slate-600 text-slate-200`}>
+                            {t('actions.edit')}
+                          </button>
                           <button onClick={() => handleToggle(p)} className={`${btn} bg-slate-700 hover:bg-slate-600 text-slate-200`}>
                             {p.attributes.enabled ? t('actions.disable') : t('actions.enable')}
                           </button>
@@ -379,7 +444,10 @@ export default function OIDCTrustPage() {
                       </dd>
                     </div>
                   </dl>
-                  <div className="flex gap-2 mt-3">
+                  <div className="flex flex-wrap gap-2 mt-3">
+                    <button onClick={() => handleEdit(p)} className={`${btn} bg-slate-700 hover:bg-slate-600 text-slate-200`}>
+                      {t('actions.edit')}
+                    </button>
                     <button onClick={() => handleToggle(p)} className={`${btn} bg-slate-700 hover:bg-slate-600 text-slate-200`}>
                       {p.attributes.enabled ? t('actions.disable') : t('actions.enable')}
                     </button>

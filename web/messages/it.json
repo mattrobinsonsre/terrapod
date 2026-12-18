@@ -4539,7 +4539,9 @@
       "conditionsHint": "Ogni condizione è confrontata per uguaglianza esatta, quindi non esiste un valore che significhi qualsiasi, e un pattern non viene accettato. Indica rivendicazioni che identificano la pipeline anziché la sua organizzazione: una condizione su qualcosa che ogni repository condivide li concede tutti. Preferisci un id a un nome, perché un repository può essere eliminato e il suo nome ricreato da qualcun altro.",
       "pinnedRoles": "Ruoli fissati",
       "pinnedRolesHint": "Separati da virgole. È il tetto del token scambiato, non un''aggiunta a qualcosa. I ruoli della piattaforma non possono essere concessi in questo modo.",
-      "description": "Descrizione"
+      "description": "Descrizione",
+      "editingHeading": "Modifica di «{name}»",
+      "nameLocked": "Il nome non può essere modificato. Tutto il resto di questo criterio può esserlo, e il criterio mantiene la sua identità e la sua cronologia — quindi correggere qui una condizione non equivale a eliminare il criterio e ricominciare."
     },
     "actions": {
       "new": "Nuovo criterio",
@@ -4548,7 +4550,10 @@
       "creating": "Creazione in corso…",
       "enable": "Attiva",
       "disable": "Disattiva",
-      "delete": "Elimina"
+      "delete": "Elimina",
+      "edit": "Modifica",
+      "save": "Salva modifiche",
+      "saving": "Salvataggio in corso…"
     },
     "confirm": {
       "enable": "Tornare a rispettare \"{name}\"? Le pipeline che vi corrispondono potranno scambiare un token.",
@@ -4560,7 +4565,9 @@
       "create": "Impossibile creare il criterio",
       "createStatus": "Impossibile creare il criterio ({status})",
       "toggle": "Impossibile modificare il criterio",
-      "delete": "Impossibile eliminare il criterio"
+      "delete": "Impossibile eliminare il criterio",
+      "update": "Impossibile aggiornare il criterio",
+      "updateStatus": "Impossibile aggiornare il criterio ({status})"
     }
   }
 }

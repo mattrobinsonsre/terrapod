@@ -4539,7 +4539,9 @@
       "conditionsHint": "Hver betingelse matches på nøjagtig lighed, så der findes ingen værdi, der betyder hvad som helst, og et mønster accepteres ikke. Navngiv claims, der identificerer selve pipelinen frem for dens organisation: en betingelse på noget, alle repositories deler, giver adgang til dem alle. Foretræk et id frem for et navn, for et repository kan slettes, og dets navn kan oprettes igen af en anden.",
       "pinnedRoles": "Fastlåste roller",
       "pinnedRolesHint": "Kommasepareret. Dette er loftet for det udvekslede token, ikke en tilføjelse til noget. Platformroller kan ikke tildeles på denne måde.",
-      "description": "Beskrivelse"
+      "description": "Beskrivelse",
+      "editingHeading": "Redigerer ”{name}”",
+      "nameLocked": "Navnet kan ikke ændres. Alt andet ved denne politik kan ændres, og politikken bevarer sin identitet og sin historik — at rette en betingelse her er altså ikke det samme som at slette den og begynde forfra."
     },
     "actions": {
       "new": "Ny politik",
@@ -4548,7 +4550,10 @@
       "creating": "Opretter…",
       "enable": "Aktivér",
       "disable": "Deaktivér",
-      "delete": "Slet"
+      "delete": "Slet",
+      "edit": "Rediger",
+      "save": "Gem ændringer",
+      "saving": "Gemmer…"
     },
     "confirm": {
       "enable": "Begynd at honorere \"{name}\" igen? Pipelines, der matcher den, vil kunne udveksle et token.",
@@ -4560,7 +4565,9 @@
       "create": "Kunne ikke oprette politikken",
       "createStatus": "Kunne ikke oprette politikken ({status})",
       "toggle": "Kunne ikke ændre politikken",
-      "delete": "Kunne ikke slette politikken"
+      "delete": "Kunne ikke slette politikken",
+      "update": "Kunne ikke opdatere politikken",
+      "updateStatus": "Kunne ikke opdatere politikken ({status})"
     }
   }
 }

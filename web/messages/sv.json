@@ -4539,7 +4539,9 @@
       "conditionsHint": "Varje villkor matchas på exakt likhet, så det finns inget värde som betyder vad som helst, och ett mönster godtas inte. Namnge anspråk som identifierar själva pipelinen snarare än dess organisation: ett villkor på något som alla repositorier delar ger åtkomst till varenda en av dem. Föredra ett id framför ett namn, eftersom ett repositorium kan tas bort och dess namn skapas på nytt av någon annan.",
       "pinnedRoles": "Fastställda roller",
       "pinnedRolesHint": "Kommaseparerat. Detta är taket för den utbytta token, inte ett tillägg till något. Plattformsroller kan inte tilldelas på det här sättet.",
-      "description": "Beskrivning"
+      "description": "Beskrivning",
+      "editingHeading": "Redigerar ”{name}”",
+      "nameLocked": "Namnet kan inte ändras. Allt annat med den här policyn går att ändra, och policyn behåller sin identitet och sin historik — att rätta ett villkor här är alltså inte detsamma som att ta bort den och börja om."
     },
     "actions": {
       "new": "Ny policy",
@@ -4548,7 +4550,10 @@
       "creating": "Skapar…",
       "enable": "Aktivera",
       "disable": "Inaktivera",
-      "delete": "Ta bort"
+      "delete": "Ta bort",
+      "edit": "Redigera",
+      "save": "Spara ändringar",
+      "saving": "Sparar…"
     },
     "confirm": {
       "enable": "Börja tillämpa \"{name}\" igen? Pipelines som matchar den kommer att kunna byta en token.",
@@ -4560,7 +4565,9 @@
       "create": "Det gick inte att skapa policyn",
       "createStatus": "Det gick inte att skapa policyn ({status})",
       "toggle": "Det gick inte att ändra policyn",
-      "delete": "Det gick inte att ta bort policyn"
+      "delete": "Det gick inte att ta bort policyn",
+      "update": "Det gick inte att uppdatera policyn",
+      "updateStatus": "Det gick inte att uppdatera policyn ({status})"
     }
   }
 }

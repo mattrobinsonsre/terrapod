@@ -4539,7 +4539,9 @@
       "conditionsHint": "Jokainen ehto täsmätään tarkalla yhtäsuuruudella, joten ei ole arvoa, joka tarkoittaisi mitä tahansa, eikä kuviota hyväksytä. Nimeä väittämiä, jotka tunnistavat putken eivätkä sen organisaatiota: ehto jollekin, mikä on kaikille repositorioille yhteistä, myöntää pääsyn niille kaikille. Suosi tunnistetta nimen sijaan, koska repositorio voidaan poistaa ja joku muu voi luoda sen nimen uudelleen.",
       "pinnedRoles": "Kiinnitetyt roolit",
       "pinnedRolesHint": "Pilkuin eroteltuna. Tämä on vaihdetun tunnuksen katto, ei lisäys mihinkään. Alustarooleja ei voi myöntää näin.",
-      "description": "Kuvaus"
+      "description": "Kuvaus",
+      "editingHeading": "Muokataan kohdetta ”{name}”",
+      "nameLocked": "Nimeä ei voi muuttaa. Kaikkea muuta tässä käytännössä voi, ja käytäntö säilyttää identiteettinsä ja historiansa — joten ehdon korjaaminen täällä ei ole sama asia kuin sen poistaminen ja alusta aloittaminen."
     },
     "actions": {
       "new": "Uusi käytäntö",
@@ -4548,7 +4550,10 @@
       "creating": "Luodaan…",
       "enable": "Ota käyttöön",
       "disable": "Poista käytöstä",
-      "delete": "Poista"
+      "delete": "Poista",
+      "edit": "Muokkaa",
+      "save": "Tallenna muutokset",
+      "saving": "Tallennetaan…"
     },
     "confirm": {
       "enable": "Noudatetaanko \"{name}\" taas? Siihen täsmäävät putket voivat vaihtaa tunnuksen.",
@@ -4560,7 +4565,9 @@
       "create": "Käytäntöä ei voitu luoda",
       "createStatus": "Käytäntöä ei voitu luoda ({status})",
       "toggle": "Käytäntöä ei voitu muuttaa",
-      "delete": "Käytäntöä ei voitu poistaa"
+      "delete": "Käytäntöä ei voitu poistaa",
+      "update": "Käytäntöä ei voitu päivittää",
+      "updateStatus": "Käytäntöä ei voitu päivittää ({status})"
     }
   }
 }

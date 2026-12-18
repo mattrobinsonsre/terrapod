@@ -4539,7 +4539,9 @@
       "conditionsHint": "Každá podmínka se porovnává na přesnou shodu, takže neexistuje hodnota znamenající cokoli a vzor se nepřijímá. Pojmenujte claimy, které identifikují pipeline, ne její organizaci: podmínka na něčem, co sdílejí všechny repozitáře, uděluje přístup každému z nich. Dejte přednost ID před názvem, protože repozitář lze smazat a jeho název může znovu vytvořit někdo jiný.",
       "pinnedRoles": "Připnuté role",
       "pinnedRolesHint": "Oddělené čárkami. Jde o strop vyměněného tokenu, ne o přidání k něčemu. Platformní role takto udělit nelze.",
-      "description": "Popis"
+      "description": "Popis",
+      "editingHeading": "Úprava „{name}“",
+      "nameLocked": "Název změnit nelze. Všechno ostatní na této zásadě změnit lze a zásada si zachovává svou identitu i svou historii — takže opravit zde podmínku není totéž jako ji smazat a začít znovu."
     },
     "actions": {
       "new": "Nová zásada",
@@ -4548,7 +4550,10 @@
       "creating": "Vytváření…",
       "enable": "Povolit",
       "disable": "Zakázat",
-      "delete": "Smazat"
+      "delete": "Smazat",
+      "edit": "Upravit",
+      "save": "Uložit změny",
+      "saving": "Ukládání…"
     },
     "confirm": {
       "enable": "Znovu respektovat „{name}“? Pipeline, které jí odpovídají, budou moci vyměnit token.",
@@ -4560,7 +4565,9 @@
       "create": "Zásadu se nepodařilo vytvořit",
       "createStatus": "Zásadu se nepodařilo vytvořit ({status})",
       "toggle": "Zásadu se nepodařilo změnit",
-      "delete": "Zásadu se nepodařilo smazat"
+      "delete": "Zásadu se nepodařilo smazat",
+      "update": "Zásadu se nepodařilo aktualizovat",
+      "updateStatus": "Zásadu se nepodařilo aktualizovat ({status})"
     }
   }
 }

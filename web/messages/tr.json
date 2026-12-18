@@ -4539,7 +4539,9 @@
       "conditionsHint": "Her koşul tam eşitlikle eşleştirilir, bu yüzden herhangi biri anlamına gelen bir değer yoktur ve desen kabul edilmez. İşlem hattını, ait olduğu kuruluşu değil, kendisini tanımlayan talepleri adlandırın: her deponun paylaştığı bir şeye konan koşul, onların hepsine birden izin verir. Ad yerine kimliği yeğleyin, çünkü bir depo silinebilir ve adı bir başkası tarafından yeniden oluşturulabilir.",
       "pinnedRoles": "Sabitlenmiş roller",
       "pinnedRolesHint": "Virgülle ayrılmış. Bu, değiştirilen belirtecin tavanıdır, herhangi bir şeye ek değildir. Platform rolleri bu yolla verilemez.",
-      "description": "Açıklama"
+      "description": "Açıklama",
+      "editingHeading": "\"{name}\" düzenleniyor",
+      "nameLocked": "Ad değiştirilemez. Bu politikanın diğer her şeyi değiştirilebilir ve politika kimliğini ve geçmişini korur — bu yüzden buradaki bir koşulu düzeltmek, onu silip baştan başlamakla aynı şey değildir."
     },
     "actions": {
       "new": "Yeni politika",
@@ -4548,7 +4550,10 @@
       "creating": "Oluşturuluyor…",
       "enable": "Etkinleştir",
       "disable": "Devre dışı bırak",
-      "delete": "Sil"
+      "delete": "Sil",
+      "edit": "Düzenle",
+      "save": "Değişiklikleri kaydet",
+      "saving": "Kaydediliyor…"
     },
     "confirm": {
       "enable": "\"{name}\" yeniden gözetilsin mi? Onunla eşleşen işlem hatları bir belirteç değiştirebilecek.",
@@ -4560,7 +4565,9 @@
       "create": "Politika oluşturulamadı",
       "createStatus": "Politika oluşturulamadı ({status})",
       "toggle": "Politika değiştirilemedi",
-      "delete": "Politika silinemedi"
+      "delete": "Politika silinemedi",
+      "update": "Politika güncellenemedi",
+      "updateStatus": "Politika güncellenemedi ({status})"
     }
   }
 }

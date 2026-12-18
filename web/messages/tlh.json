@@ -4539,7 +4539,9 @@
       "conditionsHint": "Hoch poQ rapbej lo'lu'. vaj Hoch 'oSbogh valur tu'lu'be', 'ej tem lajlu'be'. nughDaj ngu'be'bogh 'ach pipeline ngu'bogh tlhobmey yIpong: Hoch qawHaq ghajbogh Doch poQlu'chugh, Hoch qawHaqmey noblu'. pong yIlo'Qo'; id yIlo', qawHaq Qaw'lu'laH 'ej latlh nuv pongDaj chenqa'moHlaH.",
       "pinnedRoles": "ngaQmoHlu'bogh patlhmey",
       "pinnedRolesHint": "HIvje' chevlu'. je'lu'bogh token veH 'oH; chelghach 'oHbe'. mIwvam lo'taHvIS pat patlhmey noblu'laHbe'.",
-      "description": "QIj"
+      "description": "QIj",
+      "editingHeading": "“{name}” choHlu'taH",
+      "nameLocked": "pong choHlaHbe'lu'. 'ach chutvam latlh Hoch choHlaHlu', 'ej rap chut 'oHtaH, qunDaj polta'lu' je — vaj naDev poQ lughmoHlu'chugh, chut Qaw'lu' 'ej taghqa'lu' rurbe' wanI'vam."
     },
     "actions": {
       "new": "chut chu'",
@@ -4548,7 +4550,10 @@
       "creating": "chenmoHtaH…",
       "enable": "chu'",
       "disable": "chu'Ha'",
-      "delete": "Qaw'"
+      "delete": "Qaw'",
+      "edit": "choH",
+      "save": "choHmey pol",
+      "saving": "poltaH…"
     },
     "confirm": {
       "enable": "\"{name}\" Davoqqa' 'e' DaneH'a'? rurbogh pipelinemey token je'laH.",
@@ -4560,7 +4565,9 @@
       "create": "chut chenmoHlaHbe'",
       "createStatus": "chut chenmoHlaHbe' ({status})",
       "toggle": "chut choHlaHbe'",
-      "delete": "chut Qaw'laHbe'"
+      "delete": "chut Qaw'laHbe'",
+      "update": "chut chu'qa'moHlaHbe'",
+      "updateStatus": "chut chu'qa'moHlaHbe' ({status})"
     }
   }
 }

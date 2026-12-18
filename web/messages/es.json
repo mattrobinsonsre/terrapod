@@ -4539,7 +4539,9 @@
       "conditionsHint": "Cada condición se compara por igualdad exacta, así que no hay ningún valor que signifique cualquiera, y no se admite ningún patrón. Nombre reclamaciones que identifiquen la canalización y no su organización: una condición sobre algo que comparte cada repositorio los concede todos. Prefiera un id a un nombre, porque un repositorio puede eliminarse y otra persona puede volver a crear su nombre.",
       "pinnedRoles": "Roles fijados",
       "pinnedRolesHint": "Separados por comas. Es el techo del token intercambiado, no una adición a nada. Los roles de la plataforma no se pueden conceder de esta forma.",
-      "description": "Descripción"
+      "description": "Descripción",
+      "editingHeading": "Editando «{name}»",
+      "nameLocked": "El nombre no se puede cambiar. Todo lo demás de esta política sí, y la política conserva su identidad y su historial — así que corregir aquí una condición no es lo mismo que eliminar la política y empezar de nuevo."
     },
     "actions": {
       "new": "Nueva política",
@@ -4548,7 +4550,10 @@
       "creating": "Creando…",
       "enable": "Habilitar",
       "disable": "Deshabilitar",
-      "delete": "Eliminar"
+      "delete": "Eliminar",
+      "edit": "Editar",
+      "save": "Guardar cambios",
+      "saving": "Guardando…"
     },
     "confirm": {
       "enable": "¿Volver a respetar \"{name}\"? Las canalizaciones que coincidan con ella podrán intercambiar un token.",
@@ -4560,7 +4565,9 @@
       "create": "No se pudo crear la política",
       "createStatus": "No se pudo crear la política ({status})",
       "toggle": "No se pudo cambiar la política",
-      "delete": "No se pudo eliminar la política"
+      "delete": "No se pudo eliminar la política",
+      "update": "No se pudo actualizar la política",
+      "updateStatus": "No se pudo actualizar la política ({status})"
     }
   }
 }

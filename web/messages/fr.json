@@ -4539,7 +4539,9 @@
       "conditionsHint": "Chaque condition est comparée par égalité exacte : aucune valeur ne signifie n'importe laquelle, et un motif n'est pas accepté. Nommez des revendications qui identifient le pipeline plutôt que son organisation : une condition portant sur quelque chose que tous les dépôts partagent les accorde tous. Préférez un id à un nom, car un dépôt peut être supprimé et son nom recréé par quelqu'un d'autre.",
       "pinnedRoles": "Rôles épinglés",
       "pinnedRolesHint": "Séparés par des virgules. C'est le plafond du token échangé, pas un ajout à quoi que ce soit. Les rôles de la plateforme ne peuvent pas être accordés ainsi.",
-      "description": "Description"
+      "description": "Description",
+      "editingHeading": "Modification de « {name} »",
+      "nameLocked": "Le nom ne peut pas être modifié. Tout le reste de cette politique le peut, et la politique conserve son identité et son historique — corriger une condition ici n'est donc pas la même chose que supprimer la politique et recommencer."
     },
     "actions": {
       "new": "Nouvelle politique",
@@ -4548,7 +4550,10 @@
       "creating": "Création…",
       "enable": "Activer",
       "disable": "Désactiver",
-      "delete": "Supprimer"
+      "delete": "Supprimer",
+      "edit": "Modifier",
+      "save": "Enregistrer les modifications",
+      "saving": "Enregistrement…"
     },
     "confirm": {
       "enable": "Honorer de nouveau « {name} » ? Les pipelines qui y correspondent pourront échanger un token.",
@@ -4560,7 +4565,9 @@
       "create": "Impossible de créer la politique",
       "createStatus": "Impossible de créer la politique ({status})",
       "toggle": "Impossible de modifier la politique",
-      "delete": "Impossible de supprimer la politique"
+      "delete": "Impossible de supprimer la politique",
+      "update": "Impossible de mettre à jour la politique",
+      "updateStatus": "Impossible de mettre à jour la politique ({status})"
     }
   }
 }
