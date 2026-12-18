@@ -1610,24 +1610,30 @@ class RegistryProvider(Base):
     __table_args__ = (sa.UniqueConstraint("namespace", "name", name="uq_registry_providers"),)
 
 
-class OIDCTrustPolicy(Base):
-    """A principal this deployment will mint a token for, under a trusted issuer (#2782).
+class OIDCGrant(Base):
+    """What a workload identity assumes to obtain a short-lived API token (#2782).
 
-    The grant half of inbound OIDC federation. The ISSUER list is Helm config -- adding
-    one is adding a root of trust -- while a policy UNDER an already-trusted issuer is
-    ordinary RBAC-governed data, because it names a pipeline inside an org the operator
-    already chose to federate with.
+    A GRANT, not a policy, and the name is load-bearing. AWS and Vault agree with each
+    other that a *role* is the assumable thing and a *policy* is the permission unit;
+    Terrapod's `Role` plays the part both of them call a policy, so calling this a policy
+    inverted the relationship a reader arriving from either product already holds. The
+    nearest prior art is Vault's JWT auth ROLE: it binds claims and confers
+    `token_policies`, exactly as this binds `conditions` and confers `roles`.
 
-    **The reference direction is policy -> role, never role -> policy.** Nothing is set on
+    The ISSUER list is Helm config -- adding one is adding a root of trust -- while a
+    grant UNDER an already-trusted issuer is ordinary RBAC-governed data, because it
+    names a pipeline inside an org the operator already chose to federate with.
+
+    **The reference direction is grant -> role, never role -> grant.** Nothing is set on
     a role to mark it OIDC-trusted; a role stays an ordinary role and does not know it is
-    referenced. So removing a policy withdraws the grant without touching the role, and a
-    role's own definition is never a place a trust relationship can hide.
+    referenced. So removing a grant withdraws it without touching the role, and a role's
+    own definition is never a place a trust relationship can hide.
     """
 
-    __tablename__ = "oidc_trust_policies"
+    __tablename__ = "oidc_grants"
     __table_args__ = (
-        UniqueConstraint("name", name="uq_oidc_trust_policies_name"),
-        Index("ix_oidc_trust_policies_issuer", "issuer"),
+        UniqueConstraint("name", name="uq_oidc_grants_name"),
+        Index("ix_oidc_grants_issuer", "issuer"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -1657,7 +1663,7 @@ class OIDCTrustPolicy(Base):
     #: The roles an exchanged token is PINNED to. Absolute: the minted token is
     #: `service_detached`, so these are its ceiling rather than an addition to whatever
     #: the subject already has.
-    pinned_roles: Mapped[list[str]] = mapped_column(
+    roles: Mapped[list[str]] = mapped_column(
         JSONB, nullable=False, default=list, server_default="[]"
     )
     description: Mapped[str] = mapped_column(Text, nullable=False, server_default="")

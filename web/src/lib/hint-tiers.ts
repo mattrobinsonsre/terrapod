@@ -71,7 +71,7 @@ export const HINT_LEADS: Record<string, string> = {
   // -- goes behind the icon.
   'fields.sshHostKeyPolicyHint': 'fields.sshHostKeyPolicyLead',
   'fields.bindPlanHelp': 'fields.bindPlanLead',
-  // adminOidcTrust (#2782). The conditions ARE the control, so the lead carries the
+  // adminOidcGrants (#2782). The conditions ARE the control, so the lead carries the
   // consequence -- every condition must hold, and an absent claim refuses -- while the
   // advice on WHICH claims to name goes behind the icon.
   'form.conditionsHint': 'form.conditionsLead',

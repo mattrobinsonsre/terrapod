@@ -720,11 +720,11 @@
   ],
   "oidc_exchange.exchange_oidc_token": [
     "expires-at",
-    "pinned-roles",
-    "policies",
+    "grant",
+    "roles",
     "token"
   ],
-  "oidc_trust._policy_json": [
+  "oidc_trust._grant_json": [
     "conditions",
     "created-at",
     "created-by",
@@ -734,7 +734,7 @@
     "issuer-declared",
     "last-used-at",
     "name",
-    "pinned-roles",
+    "roles",
     "updated-at"
   ],
   "oidc_trust.list_declared_issuers:meta": [

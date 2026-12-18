@@ -17,13 +17,13 @@ import { useSortable } from '@/lib/use-sortable'
 import { useConfirm } from '@/lib/use-confirm'
 import { usePollingInterval } from '@/lib/use-polling-interval'
 
-interface TrustPolicy {
+interface Grant {
   id: string
   attributes: {
     name: string
     issuer: string
     conditions: Record<string, string>
-    'pinned-roles': string[]
+    roles: string[]
     description: string
     enabled: boolean
     'issuer-declared': boolean
@@ -40,21 +40,21 @@ interface DeclaredIssuer {
 
 type SortKey = 'name' | 'issuer' | 'enabled' | 'lastUsed'
 
-export default function OIDCTrustPage() {
+export default function OIDCGrantsPage() {
   const router = useRouter()
-  const t = useTranslations('adminOidcTrust')
+  const t = useTranslations('adminOidcGrants')
   const { confirmDelete, confirmTouchMutation } = useConfirm()
 
-  const [policies, setPolicies] = useState<TrustPolicy[]>([])
+  const [grants, setGrants] = useState<Grant[]>([])
   const [issuers, setIssuers] = useState<DeclaredIssuer[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   const [showCreate, setShowCreate] = useState(false)
-  // The policy being edited, or null for create. ONE form serves both modes on purpose:
+  // The grant being edited, or null for create. ONE form serves both modes on purpose:
   // the conditions parser and the role splitter are the whole of this page's validation,
   // and a separate edit form would be a second producer of both.
-  const [editing, setEditing] = useState<TrustPolicy | null>(null)
+  const [editing, setEditing] = useState<Grant | null>(null)
   const [name, setName] = useState('')
   const [issuer, setIssuer] = useState('')
   const [conditionsText, setConditionsText] = useState('')
@@ -63,7 +63,7 @@ export default function OIDCTrustPage() {
   const [creating, setCreating] = useState(false)
 
   const accessor = useCallback(
-    (item: TrustPolicy, key: SortKey): string | number | null | undefined => {
+    (item: Grant, key: SortKey): string | number | null | undefined => {
       switch (key) {
         case 'name': return item.attributes.name
         case 'issuer': return item.attributes.issuer
@@ -74,8 +74,8 @@ export default function OIDCTrustPage() {
     [],
   )
 
-  const { sortedItems, sortState, toggleSort } = useSortable<TrustPolicy, SortKey>(
-    policies, 'name', 'asc', accessor, 'oidc-trust-policies',
+  const { sortedItems, sortState, toggleSort } = useSortable<Grant, SortKey>(
+    grants, 'name', 'asc', accessor, 'oidc-grants',
   )
 
   useEffect(() => {
@@ -89,15 +89,15 @@ export default function OIDCTrustPage() {
 
   async function load() {
     try {
-      const [pols, iss] = await Promise.all([
-        fetchAllPages<TrustPolicy>('/api/v1/oidc-trust-policies'),
-        apiFetch('/api/v1/oidc-trust-policies/issuers').then(async (r) => {
+      const [rows, iss] = await Promise.all([
+        fetchAllPages<Grant>('/api/v1/oidc-grants'),
+        apiFetch('/api/v1/oidc-grants/issuers').then(async (r) => {
           if (!r.ok) return []
           const body = await r.json().catch(() => ({ data: [] }))
           return (body.data ?? []) as DeclaredIssuer[]
         }),
       ])
-      setPolicies(pols)
+      setGrants(rows)
       setIssuers(iss)
       if (!issuer && iss.length > 0) setIssuer(iss[0].name)
     } catch (err) {
@@ -122,7 +122,7 @@ export default function OIDCTrustPage() {
     return out
   }
 
-  // The inverse of parseConditions, so a policy opened for editing reads back in the
+  // The inverse of parseConditions, so a grant opened for editing reads back in the
   // same notation it was written in. Sorted, because a map has no order and an editor
   // that reshuffled the lines on every open would look like it had changed something.
   function formatConditions(c: Record<string, string>): string {
@@ -137,14 +137,14 @@ export default function OIDCTrustPage() {
     setEditing(null); setShowCreate(false)
   }
 
-  function handleEdit(p: TrustPolicy) {
+  function handleEdit(p: Grant) {
     setError('')
     setShowCreate(false)
     setEditing(p)
     setName(p.attributes.name)
     setIssuer(p.attributes.issuer)
     setConditionsText(formatConditions(p.attributes.conditions))
-    setRolesText((p.attributes['pinned-roles'] ?? []).join(', '))
+    setRolesText((p.attributes.roles ?? []).join(', '))
     setDescription(p.attributes.description ?? '')
   }
 
@@ -154,29 +154,29 @@ export default function OIDCTrustPage() {
     setError('')
     // `name` is deliberately absent from the edit payload: the API's PATCH does not
     // accept it, so sending it would be ignored silently. The field is shown read-only
-    // rather than hidden, because a policy's name is how it is referred to everywhere
+    // rather than hidden, because a grant's name is how it is referred to everywhere
     // else and an editor that omitted it would read as having lost it.
     const attributes = editing
       ? {
           issuer,
           conditions: parseConditions(conditionsText),
-          'pinned-roles': rolesText.split(',').map((r) => r.trim()).filter(Boolean),
+          roles: rolesText.split(',').map((r) => r.trim()).filter(Boolean),
           description,
         }
       : {
           name,
           issuer,
           conditions: parseConditions(conditionsText),
-          'pinned-roles': rolesText.split(',').map((r) => r.trim()).filter(Boolean),
+          roles: rolesText.split(',').map((r) => r.trim()).filter(Boolean),
           description,
         }
     try {
       const res = await apiFetch(
-        editing ? `/api/v1/oidc-trust-policies/${editing.id}` : '/api/v1/oidc-trust-policies',
+        editing ? `/api/v1/oidc-grants/${editing.id}` : '/api/v1/oidc-grants',
         {
           method: editing ? 'PATCH' : 'POST',
           headers: { 'Content-Type': 'application/vnd.api+json' },
-          body: JSON.stringify({ data: { type: 'oidc-trust-policies', attributes } }),
+          body: JSON.stringify({ data: { type: 'oidc-grants', attributes } }),
         },
       )
       if (!res.ok) {
@@ -198,8 +198,8 @@ export default function OIDCTrustPage() {
     }
   }
 
-  async function handleToggle(p: TrustPolicy) {
-    // Reversible, so a touch-only guard: turning a policy off stops it being honoured
+  async function handleToggle(p: Grant) {
+    // Reversible, so a touch-only guard: turning a grant off stops it being honoured
     // and turning it back on restores it exactly.
     if (!confirmTouchMutation(
       p.attributes.enabled ? t('confirm.disable', { name: p.attributes.name })
@@ -207,11 +207,11 @@ export default function OIDCTrustPage() {
     )) return
     setError('')
     try {
-      const res = await apiFetch(`/api/v1/oidc-trust-policies/${p.id}`, {
+      const res = await apiFetch(`/api/v1/oidc-grants/${p.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/vnd.api+json' },
         body: JSON.stringify({
-          data: { type: 'oidc-trust-policies', attributes: { enabled: !p.attributes.enabled } },
+          data: { type: 'oidc-grants', attributes: { enabled: !p.attributes.enabled } },
         }),
       })
       if (!res.ok) throw new Error(t('errors.toggle'))
@@ -221,14 +221,14 @@ export default function OIDCTrustPage() {
     }
   }
 
-  async function handleDelete(p: TrustPolicy) {
+  async function handleDelete(p: Grant) {
     // Irreversible, so BOTH pointer modes are guarded. The message says what the
     // pipeline will see, because the API's refusals are deliberately indistinguishable
-    // to a caller — whoever owns it cannot tell from the error that a policy was removed.
+    // to a caller — whoever owns it cannot tell from the error that a grant was removed.
     if (!confirmDelete(t('confirm.delete', { name: p.attributes.name }))) return
     setError('')
     try {
-      const res = await apiFetch(`/api/v1/oidc-trust-policies/${p.id}`, { method: 'DELETE' })
+      const res = await apiFetch(`/api/v1/oidc-grants/${p.id}`, { method: 'DELETE' })
       if (!res.ok && res.status !== 204) throw new Error(t('errors.delete'))
       await load()
     } catch (err) {
@@ -253,7 +253,7 @@ export default function OIDCTrustPage() {
     )
   }
 
-  function Badges({ p }: { p: TrustPolicy }) {
+  function Badges({ p }: { p: Grant }) {
     return (
       <>
         {!p.attributes['issuer-declared'] && (
@@ -329,34 +329,34 @@ export default function OIDCTrustPage() {
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="min-w-0">
-                <label htmlFor="tp-name" className="block text-sm font-medium text-slate-300 mb-1">{t('form.name')}</label>
-                <input id="tp-name" type="text" value={name} onChange={(e) => setName(e.target.value)} required
+                <label htmlFor="grant-name" className="block text-sm font-medium text-slate-300 mb-1">{t('form.name')}</label>
+                <input id="grant-name" type="text" value={name} onChange={(e) => setName(e.target.value)} required
                   disabled={editing !== null}
-                  placeholder="release-publisher" className={`${field} disabled:text-slate-400 disabled:cursor-not-allowed`} /> {/* i18n-ignore: an example policy name, not copy */}
+                  placeholder="release-publisher" className={`${field} disabled:text-slate-400 disabled:cursor-not-allowed`} /> {/* i18n-ignore: an example grant name, not copy */}
                 {editing && <p className="text-xs text-slate-500 mt-1">{t('form.nameLocked')}</p>}
               </div>
               <div className="min-w-0">
-                <label htmlFor="tp-issuer" className="block text-sm font-medium text-slate-300 mb-1">{t('form.issuer')}</label>
-                <select id="tp-issuer" value={issuer} onChange={(e) => setIssuer(e.target.value)} className={field}>
+                <label htmlFor="grant-issuer" className="block text-sm font-medium text-slate-300 mb-1">{t('form.issuer')}</label>
+                <select id="grant-issuer" value={issuer} onChange={(e) => setIssuer(e.target.value)} className={field}>
                   {issuers.map((i) => <option key={i.name} value={i.name}>{i.name}</option>)}
                 </select>
               </div>
             </div>
             <div className="min-w-0">
-              <label htmlFor="tp-conditions" className="block text-sm font-medium text-slate-300 mb-1">{t('form.conditions')}</label>
-              <textarea id="tp-conditions" value={conditionsText} onChange={(e) => setConditionsText(e.target.value)} rows={4}
+              <label htmlFor="grant-conditions" className="block text-sm font-medium text-slate-300 mb-1">{t('form.conditions')}</label>
+              <textarea id="grant-conditions" value={conditionsText} onChange={(e) => setConditionsText(e.target.value)} rows={4}
                 placeholder={'repository_id=123456\nref=refs/heads/main'} className={`${field} font-mono text-xs`} />
               <HintWithDetail lead={t('form.conditionsLead')} detail={t('form.conditionsHint')} />
             </div>
             <div className="min-w-0">
-              <label htmlFor="tp-roles" className="block text-sm font-medium text-slate-300 mb-1">{t('form.pinnedRoles')}</label>
-              <input id="tp-roles" type="text" value={rolesText} onChange={(e) => setRolesText(e.target.value)} required
+              <label htmlFor="grant-roles" className="block text-sm font-medium text-slate-300 mb-1">{t('form.roles')}</label>
+              <input id="grant-roles" type="text" value={rolesText} onChange={(e) => setRolesText(e.target.value)} required
                 placeholder="registry-publisher" className={field} /> {/* i18n-ignore: an example role name, not copy */}
-              <p className="text-xs text-slate-500 mt-1">{t('form.pinnedRolesHint')}</p>
+              <p className="text-xs text-slate-500 mt-1">{t('form.rolesHint')}</p>
             </div>
             <div className="min-w-0">
-              <label htmlFor="tp-desc" className="block text-sm font-medium text-slate-300 mb-1">{t('form.description')}</label>
-              <input id="tp-desc" type="text" value={description} onChange={(e) => setDescription(e.target.value)} className={field} />
+              <label htmlFor="grant-desc" className="block text-sm font-medium text-slate-300 mb-1">{t('form.description')}</label>
+              <input id="grant-desc" type="text" value={description} onChange={(e) => setDescription(e.target.value)} className={field} />
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="submit" disabled={creating}
@@ -377,7 +377,7 @@ export default function OIDCTrustPage() {
 
         {loading ? (
           <LoadingSpinner />
-        ) : policies.length === 0 ? (
+        ) : grants.length === 0 ? (
           <EmptyState message={t('empty')} />
         ) : (
           <>
@@ -388,7 +388,7 @@ export default function OIDCTrustPage() {
                     <SortableHeader label={t('columns.name')} sortKey="name" sortState={sortState} onSort={toggleSort} />
                     <SortableHeader label={t('columns.issuer')} sortKey="issuer" sortState={sortState} onSort={toggleSort} />
                     <th className="px-4 py-3 text-left text-xs font-medium text-slate-400 uppercase tracking-wider">{t('columns.conditions')}</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-slate-400 uppercase tracking-wider">{t('columns.pinnedRoles')}</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-slate-400 uppercase tracking-wider">{t('columns.roles')}</th>
                     <th className="px-4 py-3 text-right text-xs font-medium text-slate-400 uppercase tracking-wider">{t('columns.actions')}</th>
                   </tr>
                 </thead>
@@ -404,7 +404,7 @@ export default function OIDCTrustPage() {
                       <td className="px-4 py-3"><Conditions c={p.attributes.conditions} /></td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">
-                          {(p.attributes['pinned-roles'] ?? []).map((r) => (
+                          {(p.attributes.roles ?? []).map((r) => (
                             <span key={r} className="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-brand-900/50 text-brand-200">{r}</span>
                           ))}
                         </div>
@@ -444,9 +444,9 @@ export default function OIDCTrustPage() {
                       <dd className="mt-1"><Conditions c={p.attributes.conditions} /></dd>
                     </div>
                     <div>
-                      <dt className="text-slate-400">{t('columns.pinnedRoles')}</dt>
+                      <dt className="text-slate-400">{t('columns.roles')}</dt>
                       <dd className="mt-1 flex flex-wrap gap-1">
-                        {(p.attributes['pinned-roles'] ?? []).map((r) => (
+                        {(p.attributes.roles ?? []).map((r) => (
                           <span key={r} className="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-brand-900/50 text-brand-200">{r}</span>
                         ))}
                       </dd>

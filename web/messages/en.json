@@ -717,10 +717,10 @@
       }
     }
   },
-  "adminOidcTrust": {
+  "adminOidcGrants": {
     "title": "Inbound OIDC Federation",
     "description": "Which CI pipelines may exchange their own provider's OIDC token for a Terrapod token, and for which roles. The issuers themselves are declared in the Helm chart, because adding one is adding a root of trust.",
-    "empty": "No trust policies yet. Declaring an issuer grants nothing by itself — a policy names the pipeline it trusts.",
+    "empty": "No grants yet. Declaring an issuer grants nothing by itself — a grant names the pipeline it trusts.",
     "noConditions": "none",
     "noIssuers": {
       "lead": "No OIDC issuers are declared, so no pipeline can authenticate this way.",
@@ -728,13 +728,13 @@
     },
     "issuers": {
       "heading": "Declared issuers",
-      "hint": "A policy may name one of these. The list comes from the Helm chart and cannot be changed here."
+      "hint": "A grant may name one of these. The list comes from the Helm chart and cannot be changed here."
     },
     "columns": {
       "name": "Name",
       "issuer": "Issuer",
       "conditions": "Conditions",
-      "pinnedRoles": "Pinned roles",
+      "roles": "Roles",
       "actions": "Actions"
     },
     "badges": {
@@ -744,17 +744,17 @@
     "form": {
       "name": "Name",
       "editingHeading": "Editing “{name}”",
-      "nameLocked": "The name cannot be changed. Everything else about this policy can, and the policy keeps its identity and its history — so correcting a condition here is not the same as deleting it and starting again.",
+      "nameLocked": "The name cannot be changed. Everything else about this grant can, and the grant keeps its identity and its history — so correcting a condition here is not the same as deleting it and starting again.",
       "issuer": "Issuer",
       "conditions": "Conditions",
-      "conditionsLead": "One per line, as key=value. All of them must hold, so this policy is exactly as narrow as the claims below — and a claim the token does not carry is refused.",
+      "conditionsLead": "One per line, as key=value. All of them must hold, so this grant is exactly as narrow as the claims below — and a claim the token does not carry is refused.",
       "conditionsHint": "Each condition is matched by exact equality, so there is no value meaning any, and a pattern is not accepted. Name claims that identify the pipeline rather than its organisation: a condition on something every repository shares grants every one of them. Prefer an id to a name, because a repository can be deleted and its name re-created by somebody else.",
-      "pinnedRoles": "Pinned roles",
-      "pinnedRolesHint": "Comma-separated. This is the exchanged token's ceiling, not an addition to anything. Platform roles cannot be granted this way.",
+      "roles": "Roles",
+      "rolesHint": "Comma-separated. The exchanged token carries exactly these and nothing else. Platform roles cannot be granted this way.",
       "description": "Description"
     },
     "actions": {
-      "new": "New policy",
+      "new": "New grant",
       "cancel": "Cancel",
       "edit": "Edit",
       "create": "Create",
@@ -766,18 +766,18 @@
       "delete": "Delete"
     },
     "confirm": {
-      "enable": "Start honouring \"{name}\" again? Pipelines matching it will be able to exchange a token.",
-      "disable": "Stop honouring \"{name}\"? Pipelines matching it will be refused until it is enabled again.",
-      "delete": "Delete \"{name}\" permanently? Any pipeline using it will be refused on its next exchange, and the error will not tell its owner that a policy was removed. Disabling instead is reversible."
+      "enable": "Start honouring \"{name}\" again? Pipelines that name it will be able to exchange a token.",
+      "disable": "Stop honouring \"{name}\"? Pipelines that name it will be refused until it is enabled again.",
+      "delete": "Delete \"{name}\" permanently? Any pipeline using it will be refused on its next exchange, and the error will not tell its owner that a grant was removed. Disabling instead is reversible."
     },
     "errors": {
-      "load": "Could not load trust policies",
-      "create": "Could not create the policy",
-      "createStatus": "Could not create the policy ({status})",
-      "update": "Could not update the policy",
-      "updateStatus": "Could not update the policy ({status})",
-      "toggle": "Could not change the policy",
-      "delete": "Could not delete the policy"
+      "load": "Could not load grants",
+      "create": "Could not create the grant",
+      "createStatus": "Could not create the grant ({status})",
+      "update": "Could not update the grant",
+      "updateStatus": "Could not update the grant ({status})",
+      "toggle": "Could not change the grant",
+      "delete": "Could not delete the grant"
     }
   },
   "adminUsers": {

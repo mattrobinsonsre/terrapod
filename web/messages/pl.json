@@ -4507,10 +4507,10 @@
       "has_vcs": "Połączony z VCS"
     }
   },
-  "adminOidcTrust": {
+  "adminOidcGrants": {
     "title": "Przychodząca federacja OIDC",
     "description": "Które potoki CI mogą wymienić token OIDC własnego dostawcy na token Terrapoda i dla których ról. Sami wystawcy są deklarowani w charcie Helm, ponieważ dodanie wystawcy to dodanie korzenia zaufania.",
-    "empty": "Brak zasad zaufania. Zadeklarowanie wystawcy samo w sobie niczego nie przyznaje — zasada wskazuje potok, któremu ufa.",
+    "empty": "Brak przydziałów. Zadeklarowanie wystawcy samo w sobie niczego nie przyznaje — przydział wskazuje potok, któremu ufa.",
     "noConditions": "brak",
     "noIssuers": {
       "lead": "Nie zadeklarowano żadnego wystawcy OIDC, więc żaden potok nie może uwierzytelnić się w ten sposób.",
@@ -4518,13 +4518,13 @@
     },
     "issuers": {
       "heading": "Zadeklarowani wystawcy",
-      "hint": "Zasada może wskazać jednego z nich. Lista pochodzi z chartu Helm i nie można jej tu zmienić."
+      "hint": "Przydział może wskazać jednego z nich. Lista pochodzi z chartu Helm i nie można jej tu zmienić."
     },
     "columns": {
       "name": "Nazwa",
       "issuer": "Wystawca",
       "conditions": "Warunki",
-      "pinnedRoles": "Przypięte role",
+      "roles": "Role",
       "actions": "Akcje"
     },
     "badges": {
@@ -4535,16 +4535,16 @@
       "name": "Nazwa",
       "issuer": "Wystawca",
       "conditions": "Warunki",
-      "conditionsLead": "Jeden na wiersz, w postaci klucz=wartość. Wszystkie muszą być spełnione, więc ta zasada jest dokładnie tak wąska jak oświadczenia poniżej — a oświadczenie, którego token nie niesie, jest odrzucane.",
+      "conditionsLead": "Jeden na wiersz, w postaci klucz=wartość. Wszystkie muszą być spełnione, więc ten przydział jest dokładnie tak wąski jak oświadczenia poniżej — a oświadczenie, którego token nie niesie, jest odrzucane.",
       "conditionsHint": "Każdy warunek jest dopasowywany przez dokładną równość, więc nie ma wartości oznaczającej dowolną, a wzorzec nie jest przyjmowany. Wskazuj oświadczenia, które identyfikują potok, a nie jego organizację: warunek oparty na czymś, co współdzielą wszystkie repozytoria, przyznaje dostęp każdemu z nich. Wybieraj identyfikator zamiast nazwy, ponieważ repozytorium można usunąć, a jego nazwę może odtworzyć ktoś inny.",
-      "pinnedRoles": "Przypięte role",
-      "pinnedRolesHint": "Oddzielone przecinkami. To pułap wymienionego tokenu, a nie dodatek do czegokolwiek. Ról platformowych nie można przyznać w ten sposób.",
+      "roles": "Role",
+      "rolesHint": "Oddzielone przecinkami. Wymieniony token niesie dokładnie te i nic więcej. Ról platformowych nie można przyznać w ten sposób.",
       "description": "Opis",
       "editingHeading": "Edytowanie \"{name}\"",
-      "nameLocked": "Nazwy nie można zmienić. Wszystko inne w tej zasadzie można zmienić, a zasada zachowuje swoją tożsamość i swoją historię — więc poprawienie tu warunku to nie to samo, co usunięcie jej i zaczynanie od nowa."
+      "nameLocked": "Nazwy nie można zmienić. Wszystko inne w tym przydziale można zmienić, a przydział zachowuje swoją tożsamość i swoją historię — więc poprawienie tu warunku to nie to samo, co usunięcie go i zaczynanie od nowa."
     },
     "actions": {
-      "new": "Nowa zasada",
+      "new": "Nowy przydział",
       "cancel": "Anuluj",
       "create": "Utwórz",
       "creating": "Tworzenie…",
@@ -4556,18 +4556,18 @@
       "saving": "Zapisywanie…"
     },
     "confirm": {
-      "enable": "Ponownie honorować \"{name}\"? Pasujące do niej potoki będą mogły wymienić token.",
-      "disable": "Przestać honorować \"{name}\"? Pasujące do niej potoki będą odrzucane, dopóki nie zostanie ponownie włączona.",
-      "delete": "Trwale usunąć \"{name}\"? Każdy potok, który jej używa, zostanie odrzucony przy następnej wymianie, a błąd nie powie jego właścicielowi, że zasada została usunięta. Wyłączenie jest zamiast tego odwracalne."
+      "enable": "Ponownie honorować \"{name}\"? Potoki, które go wskazują, będą mogły wymienić token.",
+      "disable": "Przestać honorować \"{name}\"? Potoki, które go wskazują, będą odrzucane, dopóki nie zostanie ponownie włączony.",
+      "delete": "Trwale usunąć \"{name}\"? Każdy potok, który go używa, zostanie odrzucony przy następnej wymianie, a błąd nie powie jego właścicielowi, że przydział został usunięty. Wyłączenie jest zamiast tego odwracalne."
     },
     "errors": {
-      "load": "Nie udało się wczytać zasad zaufania",
-      "create": "Nie udało się utworzyć zasady",
-      "createStatus": "Nie udało się utworzyć zasady ({status})",
-      "toggle": "Nie udało się zmienić zasady",
-      "delete": "Nie udało się usunąć zasady",
-      "update": "Nie udało się zaktualizować zasady",
-      "updateStatus": "Nie udało się zaktualizować zasady ({status})"
+      "load": "Nie udało się wczytać przydziałów",
+      "create": "Nie udało się utworzyć przydziału",
+      "createStatus": "Nie udało się utworzyć przydziału ({status})",
+      "toggle": "Nie udało się zmienić przydziału",
+      "delete": "Nie udało się usunąć przydziału",
+      "update": "Nie udało się zaktualizować przydziału",
+      "updateStatus": "Nie udało się zaktualizować przydziału ({status})"
     }
   }
 }

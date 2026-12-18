@@ -4507,10 +4507,10 @@
       "has_vcs": "VCS-yhteydessä"
     }
   },
-  "adminOidcTrust": {
+  "adminOidcGrants": {
     "title": "Saapuva OIDC-federaatio",
     "description": "Mitkä CI-putket saavat vaihtaa oman palveluntarjoajansa OIDC-tunnuksen Terrapod-tunnukseen ja mille rooleille. Myöntäjät itse määritellään Helm-chartissa, koska myöntäjän lisääminen on luottamusjuuren lisäämistä.",
-    "empty": "Luottamuskäytäntöjä ei ole vielä. Myöntäjän määritteleminen ei itsessään myönnä mitään — käytäntö nimeää putken, johon se luottaa.",
+    "empty": "Valtuutuksia ei ole vielä. Myöntäjän määritteleminen ei itsessään myönnä mitään — valtuutus nimeää putken, johon se luottaa.",
     "noConditions": "ei mitään",
     "noIssuers": {
       "lead": "Yhtään OIDC-myöntäjää ei ole määritelty, joten mikään putki ei voi todentautua näin.",
@@ -4518,13 +4518,13 @@
     },
     "issuers": {
       "heading": "Määritellyt myöntäjät",
-      "hint": "Käytäntö voi nimetä yhden näistä. Luettelo tulee Helm-chartista, eikä sitä voi muuttaa täällä."
+      "hint": "Valtuutus voi nimetä yhden näistä. Luettelo tulee Helm-chartista, eikä sitä voi muuttaa täällä."
     },
     "columns": {
       "name": "Nimi",
       "issuer": "Myöntäjä",
       "conditions": "Ehdot",
-      "pinnedRoles": "Kiinnitetyt roolit",
+      "roles": "Roolit",
       "actions": "Toiminnot"
     },
     "badges": {
@@ -4535,16 +4535,16 @@
       "name": "Nimi",
       "issuer": "Myöntäjä",
       "conditions": "Ehdot",
-      "conditionsLead": "Yksi riviä kohden muodossa avain=arvo. Kaikkien on täytyttävä, joten tämä käytäntö on täsmälleen yhtä kapea kuin alla olevat väittämät — ja väittämä, jota tunnus ei kanna, johtaa hylkäykseen.",
+      "conditionsLead": "Yksi riviä kohden muodossa avain=arvo. Kaikkien on täytyttävä, joten tämä valtuutus on täsmälleen yhtä kapea kuin alla olevat väittämät — ja väittämä, jota tunnus ei kanna, johtaa hylkäykseen.",
       "conditionsHint": "Jokainen ehto täsmätään tarkalla yhtäsuuruudella, joten ei ole arvoa, joka tarkoittaisi mitä tahansa, eikä kuviota hyväksytä. Nimeä väittämiä, jotka tunnistavat putken eivätkä sen organisaatiota: ehto jollekin, mikä on kaikille repositorioille yhteistä, myöntää pääsyn niille kaikille. Suosi tunnistetta nimen sijaan, koska repositorio voidaan poistaa ja joku muu voi luoda sen nimen uudelleen.",
-      "pinnedRoles": "Kiinnitetyt roolit",
-      "pinnedRolesHint": "Pilkuin eroteltuna. Tämä on vaihdetun tunnuksen katto, ei lisäys mihinkään. Alustarooleja ei voi myöntää näin.",
+      "roles": "Roolit",
+      "rolesHint": "Pilkuin eroteltuna. Vaihdettu tunnus kantaa täsmälleen nämä eikä mitään muuta. Alustarooleja ei voi myöntää näin.",
       "description": "Kuvaus",
       "editingHeading": "Muokataan kohdetta ”{name}”",
-      "nameLocked": "Nimeä ei voi muuttaa. Kaikkea muuta tässä käytännössä voi, ja käytäntö säilyttää identiteettinsä ja historiansa — joten ehdon korjaaminen täällä ei ole sama asia kuin sen poistaminen ja alusta aloittaminen."
+      "nameLocked": "Nimeä ei voi muuttaa. Kaikkea muuta tässä valtuutuksessa voi, ja valtuutus säilyttää identiteettinsä ja historiansa — joten ehdon korjaaminen täällä ei ole sama asia kuin sen poistaminen ja alusta aloittaminen."
     },
     "actions": {
-      "new": "Uusi käytäntö",
+      "new": "Uusi valtuutus",
       "cancel": "Peruuta",
       "create": "Luo",
       "creating": "Luodaan…",
@@ -4556,18 +4556,18 @@
       "saving": "Tallennetaan…"
     },
     "confirm": {
-      "enable": "Noudatetaanko \"{name}\" taas? Siihen täsmäävät putket voivat vaihtaa tunnuksen.",
-      "disable": "Lakataanko noudattamasta \"{name}\"? Siihen täsmäävät putket hylätään, kunnes se otetaan uudelleen käyttöön.",
-      "delete": "Poistetaanko \"{name}\" pysyvästi? Jokainen sitä käyttävä putki hylätään seuraavalla vaihdolla, eikä virhe kerro sen omistajalle, että käytäntö poistettiin. Käytöstä poistaminen on sen sijaan peruutettavissa."
+      "enable": "Noudatetaanko \"{name}\" taas? Sen nimeävät putket voivat vaihtaa tunnuksen.",
+      "disable": "Lakataanko noudattamasta \"{name}\"? Sen nimeävät putket hylätään, kunnes se otetaan uudelleen käyttöön.",
+      "delete": "Poistetaanko \"{name}\" pysyvästi? Jokainen sitä käyttävä putki hylätään seuraavalla vaihdolla, eikä virhe kerro sen omistajalle, että valtuutus poistettiin. Käytöstä poistaminen on sen sijaan peruutettavissa."
     },
     "errors": {
-      "load": "Luottamuskäytäntöjä ei voitu ladata",
-      "create": "Käytäntöä ei voitu luoda",
-      "createStatus": "Käytäntöä ei voitu luoda ({status})",
-      "toggle": "Käytäntöä ei voitu muuttaa",
-      "delete": "Käytäntöä ei voitu poistaa",
-      "update": "Käytäntöä ei voitu päivittää",
-      "updateStatus": "Käytäntöä ei voitu päivittää ({status})"
+      "load": "Valtuutuksia ei voitu ladata",
+      "create": "Valtuutusta ei voitu luoda",
+      "createStatus": "Valtuutusta ei voitu luoda ({status})",
+      "toggle": "Valtuutusta ei voitu muuttaa",
+      "delete": "Valtuutusta ei voitu poistaa",
+      "update": "Valtuutusta ei voitu päivittää",
+      "updateStatus": "Valtuutusta ei voitu päivittää ({status})"
     }
   }
 }

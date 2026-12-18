@@ -10,16 +10,20 @@ either establishes that claim or refuses. There is no field a caller can set to 
 selection.
 
 **Every refusal is one message.** A caller learns that the exchange failed and nothing
-about why: which issuers are declared, whether a policy exists, whether its conditions
+about why: which issuers are declared, whether a grant exists, whether its conditions
 nearly matched. The reason goes to the log, where an operator can read it. An exchange
-endpoint that distinguishes "no such issuer" from "no matching policy" is an enumeration
+endpoint that distinguishes "no such issuer" from "no such grant" is an enumeration
 oracle for the deployment's trust configuration, reachable unauthenticated.
 
 **The minted token is `service_detached`.** Unbound, so it owns nothing and cannot rotate
 itself -- the ownership gates compare `bound_to` against `user.email`, which for an unbound
-token is `""`, so a token acting on itself is refused. Its pinned roles are its absolute
-ceiling, and phase 3's write boundary already refuses a platform role in a policy, so it
-can never hold the admin bypass.
+token is `""`, so a token acting on itself is refused.
+
+Its `roles` are the WHOLE of its authority rather than a ceiling on something larger, and
+that distinction is why the column is no longer called `pinned_roles`. A pin narrows a
+BOUND service token to a subset of its owner's live roles (#495); a detached token has no
+owner and no subset, so there is nothing above the set to be capped by it. The write
+boundary refuses a platform role in a grant, so it can never hold the admin bypass.
 """
 
 from __future__ import annotations
@@ -40,14 +44,24 @@ from terrapod.config import (
     TrustedIssuerConfig,
     settings,
 )
-from terrapod.db.models import OIDCTrustPolicy
+from terrapod.db.models import OIDCGrant
 
 logger = structlog.get_logger(__name__)
 
-#: One hour. `create_api_token` clamps to the service-kind cap, so this is a floor on
-#: brevity rather than the whole policy: an operator who wants shorter lowers
-#: `auth.service_token_max_ttl_hours`. A CI job is the consumer, and the ones that run
-#: longer than this re-exchange.
+#: One hour, and currently NOT shortenable by any means.
+#:
+#: This used to say `create_api_token` clamps to the service-kind cap, so an operator
+#: wanting shorter lowers `auth.service_token_max_ttl_hours`. That was false, and false
+#: in the direction that matters: `token_expires_at` is
+#: `lifespan_hours if lifespan_hours is not None else cap` with no `min()`, and its own
+#: docstring says the per-token lifespan TAKES PRECEDENCE over the kind's cap. The
+#: exchange sets `lifespan_hours` explicitly, so the cap never reaches an exchanged
+#: token at all -- an operator following that instruction would lower the setting and
+#: believe they had shortened something.
+#:
+#: A CI job is the consumer and the ones that run longer than this re-exchange, so the
+#: value is defensible; what was wrong was the claim about how to change it. Making it
+#: per-grant is tracked on #2782.
 EXCHANGED_TOKEN_LIFESPAN_HOURS = 1
 
 #: What a caller is told, always, whatever actually went wrong.
@@ -118,29 +132,46 @@ def _declared_issuer_for(issuer_url: str) -> tuple[str, TrustedIssuerConfig]:
     raise ExchangeRefused("no declared issuer matches the token's iss", iss=issuer_url)
 
 
-async def _matching_policies(
-    db: AsyncSession, issuer_name: str, claims: dict
-) -> list[OIDCTrustPolicy]:
-    """Every ENABLED policy for this issuer whose conditions hold.
+async def _assumed_grant(
+    db: AsyncSession, issuer_name: str, claims: dict, wanted: str
+) -> OIDCGrant:
+    """The ONE grant the caller asked for, if it is theirs to assume.
 
-    Matching policies are UNIONED rather than first-match-wins. Each is an independent
-    grant the operator wrote, so a subject satisfying two legitimately holds both -- the
-    same way two role assignments union. First-match would make the answer depend on row
-    order, which nothing expresses.
+    **The caller names the grant.** Both prior arts do: AWS takes a `RoleArn` and Vault
+    takes `role=` at login, and neither returns a union of everything that happens to
+    match. This used to union every matching row, which granted whatever set of grants
+    happened to overlap -- a set nobody wrote, widening silently whenever a new grant was
+    added that an existing pipeline also satisfied.
+
+    Naming one does NOT weaken the rule that nothing the caller sends steers the trust
+    decision. The named grant must still be for this token's issuer, still be enabled, and
+    still have every condition hold; naming it can only SELECT among what the token
+    already satisfies, never widen it. That is exactly Vault's and AWS's position too.
+
+    Every refusal is one message, so "no such grant", "not yours" and "disabled" are
+    indistinguishable -- distinguishing them would be an enumeration oracle for the
+    deployment's trust configuration. The REASON is logged, for the deployment side.
     """
-    rows = (
-        (
-            await db.execute(
-                select(OIDCTrustPolicy).where(
-                    OIDCTrustPolicy.issuer == issuer_name,
-                    OIDCTrustPolicy.enabled.is_(True),
-                )
+    row = (
+        await db.execute(
+            select(OIDCGrant).where(
+                OIDCGrant.name == wanted,
+                OIDCGrant.issuer == issuer_name,
+                OIDCGrant.enabled.is_(True),
             )
         )
-        .scalars()
-        .all()
-    )
-    return [p for p in rows if claims_satisfy(claims, dict(p.conditions or {}))]
+    ).scalar_one_or_none()
+    if row is None:
+        raise ExchangeRefused(
+            "no enabled grant of that name for this issuer", issuer=issuer_name, grant=wanted
+        )
+    if not claims_satisfy(claims, dict(row.conditions or {})):
+        raise ExchangeRefused(
+            "the token does not satisfy the grant's conditions",
+            issuer=issuer_name,
+            grant=wanted,
+        )
+    return row
 
 
 class _SelfVerifier:
@@ -183,13 +214,17 @@ class _SelfVerifier:
         return dict(claims)
 
 
-async def exchange(db: AsyncSession, raw_token: str, *, verifier_factory) -> dict:
-    """Verify a federated token and mint a Terrapod token for the roles it is granted.
+async def exchange(db: AsyncSession, raw_token: str, *, grant: str, verifier_factory) -> dict:
+    """Verify a federated token and mint a Terrapod token carrying the grant's roles.
+
+    `grant` is the one the caller is assuming, by name -- required, as `RoleArn` is to AWS
+    and `role=` is to Vault. It selects among what the token already satisfies and can
+    never widen it.
 
     `verifier_factory` builds the thing that verifies against a declared issuer. Injected
     rather than imported so a test can drive the whole decision -- the selection, the
-    policy match, the union, the mint -- without a live issuer, which is the half that
-    reading cannot check.
+    grant lookup, the conditions, the mint -- without a live issuer, which is the half
+    that reading cannot check.
     """
     issuer_url = _unverified_issuer(raw_token)
     issuer_name, cfg = _declared_issuer_for(issuer_url)
@@ -213,16 +248,14 @@ async def exchange(db: AsyncSession, raw_token: str, *, verifier_factory) -> dic
         # the audit trail could not say which pipeline it was issued to.
         raise ExchangeRefused("verified token carries no usable `sub` claim")
 
-    policies = await _matching_policies(db, issuer_name, dict(claims))
-    if not policies:
-        raise ExchangeRefused("no enabled policy matches", issuer=issuer_name, sub=subject)
+    assumed = await _assumed_grant(db, issuer_name, dict(claims), grant)
 
-    roles = sorted({r for p in policies for r in (p.pinned_roles or [])})
+    roles = sorted(set(assumed.roles or []))
     if not roles:
-        # Unreachable through the API -- the write boundary refuses an empty pin -- so a
-        # row that gets here was written around it. Refusing beats minting a token that
-        # can do nothing and looks like it should.
-        raise ExchangeRefused("matching policies pin no roles", policies=[p.name for p in policies])
+        # Unreachable through the API -- the write boundary refuses an empty role list --
+        # so a row that gets here was written around it. Refusing beats minting a token
+        # that can do nothing and looks like it should.
+        raise ExchangeRefused("the grant confers no roles", grant=assumed.name)
 
     token, raw = await create_api_token(
         db,
@@ -233,7 +266,7 @@ async def exchange(db: AsyncSession, raw_token: str, *, verifier_factory) -> dic
         identity_provider=f"oidc-trust:{issuer_name}",
         identity_subject=subject,
         kind="service_detached",
-        description=f"Exchanged under {', '.join(p.name for p in policies)}",
+        description=f"Assumed the {assumed.name} grant",
         lifespan_hours=EXCHANGED_TOKEN_LIFESPAN_HOURS,
         pinned_roles=roles,
     )
@@ -241,8 +274,8 @@ async def exchange(db: AsyncSession, raw_token: str, *, verifier_factory) -> dic
         "OIDC token exchanged",
         issuer=issuer_name,
         sub=subject,
-        policies=[p.name for p in policies],
+        grant=assumed.name,
         roles=roles,
         token_id=token.id,
     )
-    return {"token": token, "raw": raw, "policies": policies, "roles": roles}
+    return {"token": token, "raw": raw, "grant": assumed, "roles": roles}

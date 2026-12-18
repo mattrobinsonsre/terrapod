@@ -4507,10 +4507,10 @@
       "has_vcs": "Forbundet til VCS"
     }
   },
-  "adminOidcTrust": {
+  "adminOidcGrants": {
     "title": "Indgående OIDC-føderation",
     "description": "Hvilke CI-pipelines der må udveksle deres egen providers OIDC-token til et Terrapod-token, og for hvilke roller. Selve issuerne deklareres i Helm-chartet, fordi det at tilføje en er at tilføje et tillidsanker.",
-    "empty": "Endnu ingen tillidspolitikker. At deklarere en issuer giver i sig selv ingenting — en politik navngiver den pipeline, den stoler på.",
+    "empty": "Endnu ingen tildelinger. At deklarere en issuer giver i sig selv ingenting — en tildeling navngiver den pipeline, den stoler på.",
     "noConditions": "ingen",
     "noIssuers": {
       "lead": "Der er ikke deklareret nogen OIDC-issuere, så ingen pipeline kan autentificere sig på denne måde.",
@@ -4518,13 +4518,13 @@
     },
     "issuers": {
       "heading": "Deklarerede issuere",
-      "hint": "En politik kan navngive en af disse. Listen kommer fra Helm-chartet og kan ikke ændres her."
+      "hint": "En tildeling kan navngive en af disse. Listen kommer fra Helm-chartet og kan ikke ændres her."
     },
     "columns": {
       "name": "Navn",
       "issuer": "Issuer",
       "conditions": "Betingelser",
-      "pinnedRoles": "Fastlåste roller",
+      "roles": "Roller",
       "actions": "Handlinger"
     },
     "badges": {
@@ -4535,16 +4535,16 @@
       "name": "Navn",
       "issuer": "Issuer",
       "conditions": "Betingelser",
-      "conditionsLead": "En pr. linje, som nøgle=værdi. De skal alle være opfyldt, så denne politik er præcis lige så snæver som de nedenstående claims — og et claim, som tokenet ikke bærer, afvises.",
+      "conditionsLead": "En pr. linje, som nøgle=værdi. De skal alle være opfyldt, så denne tildeling er præcis lige så snæver som de nedenstående claims — og et claim, som tokenet ikke bærer, afvises.",
       "conditionsHint": "Hver betingelse matches på nøjagtig lighed, så der findes ingen værdi, der betyder hvad som helst, og et mønster accepteres ikke. Navngiv claims, der identificerer selve pipelinen frem for dens organisation: en betingelse på noget, alle repositories deler, giver adgang til dem alle. Foretræk et id frem for et navn, for et repository kan slettes, og dets navn kan oprettes igen af en anden.",
-      "pinnedRoles": "Fastlåste roller",
-      "pinnedRolesHint": "Kommasepareret. Dette er loftet for det udvekslede token, ikke en tilføjelse til noget. Platformroller kan ikke tildeles på denne måde.",
+      "roles": "Roller",
+      "rolesHint": "Kommasepareret. Det udvekslede token bærer præcis disse og intet andet. Platformroller kan ikke tildeles på denne måde.",
       "description": "Beskrivelse",
       "editingHeading": "Redigerer ”{name}”",
-      "nameLocked": "Navnet kan ikke ændres. Alt andet ved denne politik kan ændres, og politikken bevarer sin identitet og sin historik — at rette en betingelse her er altså ikke det samme som at slette den og begynde forfra."
+      "nameLocked": "Navnet kan ikke ændres. Alt andet ved denne tildeling kan ændres, og tildelingen bevarer sin identitet og sin historik — at rette en betingelse her er altså ikke det samme som at slette den og begynde forfra."
     },
     "actions": {
-      "new": "Ny politik",
+      "new": "Ny tildeling",
       "cancel": "Annuller",
       "create": "Opret",
       "creating": "Opretter…",
@@ -4556,18 +4556,18 @@
       "saving": "Gemmer…"
     },
     "confirm": {
-      "enable": "Begynd at honorere \"{name}\" igen? Pipelines, der matcher den, vil kunne udveksle et token.",
-      "disable": "Stop med at honorere \"{name}\"? Pipelines, der matcher den, vil blive afvist, indtil den aktiveres igen.",
-      "delete": "Slet \"{name}\" permanent? Enhver pipeline, der bruger den, vil blive afvist ved næste udveksling, og fejlen vil ikke fortælle dens ejer, at en politik blev fjernet. At deaktivere i stedet kan fortrydes."
+      "enable": "Begynd at honorere \"{name}\" igen? Pipelines, der navngiver den, vil kunne udveksle et token.",
+      "disable": "Stop med at honorere \"{name}\"? Pipelines, der navngiver den, vil blive afvist, indtil den aktiveres igen.",
+      "delete": "Slet \"{name}\" permanent? Enhver pipeline, der bruger den, vil blive afvist ved næste udveksling, og fejlen vil ikke fortælle dens ejer, at en tildeling blev fjernet. At deaktivere i stedet kan fortrydes."
     },
     "errors": {
-      "load": "Kunne ikke indlæse tillidspolitikker",
-      "create": "Kunne ikke oprette politikken",
-      "createStatus": "Kunne ikke oprette politikken ({status})",
-      "toggle": "Kunne ikke ændre politikken",
-      "delete": "Kunne ikke slette politikken",
-      "update": "Kunne ikke opdatere politikken",
-      "updateStatus": "Kunne ikke opdatere politikken ({status})"
+      "load": "Kunne ikke indlæse tildelinger",
+      "create": "Kunne ikke oprette tildelingen",
+      "createStatus": "Kunne ikke oprette tildelingen ({status})",
+      "toggle": "Kunne ikke ændre tildelingen",
+      "delete": "Kunne ikke slette tildelingen",
+      "update": "Kunne ikke opdatere tildelingen",
+      "updateStatus": "Kunne ikke opdatere tildelingen ({status})"
     }
   }
 }

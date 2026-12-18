@@ -1196,7 +1196,7 @@ class OIDCTrustConfig(BaseModel):
             "Named external OIDC issuers whose tokens may be exchanged for a Terrapod "
             "token. EMPTY BY DEFAULT -- nothing is trusted until declared, so the feature "
             "is inert on upgrade and the exchange endpoint refuses flatly until an "
-            "operator opts in. A trust policy then references an issuer BY NAME."
+            "operator opts in. A grant then references an issuer BY NAME."
         ),
     )
 
@@ -1232,7 +1232,7 @@ class OIDCTrustConfig(BaseModel):
         """Two names for one issuer URL is an ambiguity, not a convenience.
 
         The issuer URL IS the root of trust, so two entries naming the same one are two
-        names for the same trust relationship -- and a trust policy referencing either
+        names for the same trust relationship -- and a grant referencing either
         would work, which makes removing one of them look like a withdrawal of trust
         while changing nothing. Mirrors `storage.locations`'s collision refusal.
         """

@@ -4507,10 +4507,10 @@
       "has_vcs": "Ansluten till VCS"
     }
   },
-  "adminOidcTrust": {
+  "adminOidcGrants": {
     "title": "Inkommande OIDC-federation",
     "description": "Vilka CI-pipelines som får byta sin egen providers OIDC-token mot en Terrapod-token, och för vilka roller. Utfärdarna själva deklareras i Helm-chartet, eftersom att lägga till en är att lägga till ett förtroendeankare.",
-    "empty": "Inga förtroendepolicyer ännu. Att deklarera en utfärdare ger ingenting i sig — en policy namnger den pipeline den litar på.",
+    "empty": "Inga tilldelningar ännu. Att deklarera en utfärdare ger ingenting i sig — en tilldelning namnger den pipeline den litar på.",
     "noConditions": "inga",
     "noIssuers": {
       "lead": "Inga OIDC-utfärdare är deklarerade, så ingen pipeline kan autentisera sig på det här sättet.",
@@ -4518,13 +4518,13 @@
     },
     "issuers": {
       "heading": "Deklarerade utfärdare",
-      "hint": "En policy kan namnge en av dessa. Listan kommer från Helm-chartet och kan inte ändras här."
+      "hint": "En tilldelning kan namnge en av dessa. Listan kommer från Helm-chartet och kan inte ändras här."
     },
     "columns": {
       "name": "Namn",
       "issuer": "Utfärdare",
       "conditions": "Villkor",
-      "pinnedRoles": "Fastställda roller",
+      "roles": "Roller",
       "actions": "Åtgärder"
     },
     "badges": {
@@ -4535,16 +4535,16 @@
       "name": "Namn",
       "issuer": "Utfärdare",
       "conditions": "Villkor",
-      "conditionsLead": "Ett per rad, som nyckel=värde. Alla måste vara uppfyllda, så den här policyn är precis lika snäv som anspråken nedan — och ett anspråk som token inte bär avvisas.",
+      "conditionsLead": "Ett per rad, som nyckel=värde. Alla måste vara uppfyllda, så den här tilldelningen är precis lika snäv som anspråken nedan — och ett anspråk som token inte bär avvisas.",
       "conditionsHint": "Varje villkor matchas på exakt likhet, så det finns inget värde som betyder vad som helst, och ett mönster godtas inte. Namnge anspråk som identifierar själva pipelinen snarare än dess organisation: ett villkor på något som alla repositorier delar ger åtkomst till varenda en av dem. Föredra ett id framför ett namn, eftersom ett repositorium kan tas bort och dess namn skapas på nytt av någon annan.",
-      "pinnedRoles": "Fastställda roller",
-      "pinnedRolesHint": "Kommaseparerat. Detta är taket för den utbytta token, inte ett tillägg till något. Plattformsroller kan inte tilldelas på det här sättet.",
+      "roles": "Roller",
+      "rolesHint": "Kommaseparerat. Den utbytta token bär precis dessa och inget annat. Plattformsroller kan inte tilldelas på det här sättet.",
       "description": "Beskrivning",
       "editingHeading": "Redigerar ”{name}”",
-      "nameLocked": "Namnet kan inte ändras. Allt annat med den här policyn går att ändra, och policyn behåller sin identitet och sin historik — att rätta ett villkor här är alltså inte detsamma som att ta bort den och börja om."
+      "nameLocked": "Namnet kan inte ändras. Allt annat med den här tilldelningen går att ändra, och tilldelningen behåller sin identitet och sin historik — att rätta ett villkor här är alltså inte detsamma som att ta bort den och börja om."
     },
     "actions": {
-      "new": "Ny policy",
+      "new": "Ny tilldelning",
       "cancel": "Avbryt",
       "create": "Skapa",
       "creating": "Skapar…",
@@ -4556,18 +4556,18 @@
       "saving": "Sparar…"
     },
     "confirm": {
-      "enable": "Börja tillämpa \"{name}\" igen? Pipelines som matchar den kommer att kunna byta en token.",
-      "disable": "Sluta tillämpa \"{name}\"? Pipelines som matchar den avvisas tills den aktiveras igen.",
-      "delete": "Ta bort \"{name}\" permanent? Varje pipeline som använder den avvisas vid nästa byte, och felet kommer inte att tala om för dess ägare att en policy togs bort. Att inaktivera i stället går att ångra."
+      "enable": "Börja tillämpa \"{name}\" igen? Pipelines som namnger den kommer att kunna byta en token.",
+      "disable": "Sluta tillämpa \"{name}\"? Pipelines som namnger den avvisas tills den aktiveras igen.",
+      "delete": "Ta bort \"{name}\" permanent? Varje pipeline som använder den avvisas vid nästa byte, och felet kommer inte att tala om för dess ägare att en tilldelning togs bort. Att inaktivera i stället går att ångra."
     },
     "errors": {
-      "load": "Det gick inte att läsa in förtroendepolicyerna",
-      "create": "Det gick inte att skapa policyn",
-      "createStatus": "Det gick inte att skapa policyn ({status})",
-      "toggle": "Det gick inte att ändra policyn",
-      "delete": "Det gick inte att ta bort policyn",
-      "update": "Det gick inte att uppdatera policyn",
-      "updateStatus": "Det gick inte att uppdatera policyn ({status})"
+      "load": "Det gick inte att läsa in tilldelningarna",
+      "create": "Det gick inte att skapa tilldelningen",
+      "createStatus": "Det gick inte att skapa tilldelningen ({status})",
+      "toggle": "Det gick inte att ändra tilldelningen",
+      "delete": "Det gick inte att ta bort tilldelningen",
+      "update": "Det gick inte att uppdatera tilldelningen",
+      "updateStatus": "Det gick inte att uppdatera tilldelningen ({status})"
     }
   }
 }

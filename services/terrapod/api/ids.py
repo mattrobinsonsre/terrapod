@@ -54,7 +54,7 @@ ID_PREFIXES: dict[str, str] = {
     "configures": "configure-",
     "execution-hooks": "hook-",
     "inventory-global-vars": "invvar-",
-    "oidc-trust-policies": "otp-",
+    "oidc-grants": "ogr-",
     "inventory-group-children": "invgc-",
     "inventory-group-vars": "invgvar-",
     "inventory-groups": "invgroup-",

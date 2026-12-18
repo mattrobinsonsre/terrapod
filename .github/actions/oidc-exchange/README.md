@@ -3,7 +3,7 @@
 Exchange a GitHub Actions workflow's OIDC token for a short-lived Terrapod API token, so a
 pipeline needs no long-lived credential in its secrets.
 
-The operator side — declaring the issuer and writing the trust policy that decides which
+The operator side — declaring the issuer and writing the grant that decides which
 pipelines are accepted and what roles they get — is under **OIDC Trust Policies** in
 [the API reference](../../../docs/api-reference.md). This is only the client half.
 
@@ -21,6 +21,7 @@ jobs:
         with:
           host: https://terrapod.example.com
           audience: https://terrapod.example.com
+          grant: gh-publish
       - run: terrapod-publish provider ...
         env:
           TERRAPOD_TOKEN: ${{ steps.tp.outputs.token }}
@@ -60,8 +61,8 @@ could mean either is refused rather than resolved by precedence.
 |---|---|
 | `token` | The API token. **Registered for log masking before it is written**, but still a secret — do not `echo` it. |
 | `expires-at` | RFC3339, so a long job can tell whether it must exchange again. |
-| `pinned-roles` | JSON array of the roles the token carries. |
-| `policies` | JSON array of the trust policies that granted it, so the job's own log records what it was issued under. |
+| `roles` | JSON array of the roles the token carries. Not a subset of anything — an exchanged token is detached, so these are the whole of its authority. |
+| `grant` | The grant it was issued under, as the server reports it, so the job's own log records that rather than leaving an operator to re-derive it. |
 
 ## When it fails
 

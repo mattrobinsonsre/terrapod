@@ -3571,7 +3571,7 @@ test.describe('Autodiscovery rule propagation (#2621 item 50)', () => {
 
 test.describe('Inbound OIDC federation (#2782)', () => {
   test('the OIDC federation page fits a phone and its actions are real buttons', async ({ page }) => {
-    await page.goto('/admin/oidc-trust');
+    await page.goto('/admin/oidc-grants');
     await expect(page.locator('h1:has-text("Inbound OIDC Federation")')).toBeVisible({ timeout: 15_000 });
 
     // The baseline guard. The page carries issuer URLs and condition pills, none of which
@@ -3582,7 +3582,7 @@ test.describe('Inbound OIDC federation (#2782)', () => {
 
     // Every action is a real button with a real tap target rather than a coloured run of
     // text. This stack declares `self`, so the create action is enabled here.
-    const newButton = page.getByRole('button', { name: 'New policy' });
+    const newButton = page.getByRole('button', { name: 'New grant' });
     await expect(newButton).toBeVisible();
     const box = await newButton.boundingBox();
     expect(box).not.toBeNull();

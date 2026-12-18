@@ -4507,10 +4507,10 @@
       "has_vcs": "VCS conectado"
     }
   },
-  "adminOidcTrust": {
+  "adminOidcGrants": {
     "title": "Federación OIDC entrante",
     "description": "Qué canalizaciones de CI pueden intercambiar el token OIDC de su propio proveedor por un token de Terrapod, y para qué roles. Los emisores se declaran en el chart de Helm, porque añadir uno es añadir una raíz de confianza.",
-    "empty": "Todavía no hay políticas de confianza. Declarar un emisor no concede nada por sí solo: una política nombra la canalización en la que confía.",
+    "empty": "Todavía no hay concesiones. Declarar un emisor no concede nada por sí solo: una concesión nombra la canalización en la que confía.",
     "noConditions": "ninguna",
     "noIssuers": {
       "lead": "No hay ningún emisor OIDC declarado, así que ninguna canalización puede autenticarse de esta forma.",
@@ -4518,13 +4518,13 @@
     },
     "issuers": {
       "heading": "Emisores declarados",
-      "hint": "Una política puede nombrar uno de estos. La lista procede del chart de Helm y no se puede cambiar aquí."
+      "hint": "Una concesión puede nombrar uno de estos. La lista procede del chart de Helm y no se puede cambiar aquí."
     },
     "columns": {
       "name": "Nombre",
       "issuer": "Emisor",
       "conditions": "Condiciones",
-      "pinnedRoles": "Roles fijados",
+      "roles": "Roles",
       "actions": "Acciones"
     },
     "badges": {
@@ -4535,16 +4535,16 @@
       "name": "Nombre",
       "issuer": "Emisor",
       "conditions": "Condiciones",
-      "conditionsLead": "Una por línea, con el formato key=value. Todas deben cumplirse, así que esta política es exactamente tan restringida como las reclamaciones de abajo, y una reclamación que el token no lleva se rechaza.",
+      "conditionsLead": "Una por línea, con el formato key=value. Todas deben cumplirse, así que esta concesión es exactamente tan restringida como las reclamaciones de abajo, y una reclamación que el token no lleva se rechaza.",
       "conditionsHint": "Cada condición se compara por igualdad exacta, así que no hay ningún valor que signifique cualquiera, y no se admite ningún patrón. Nombre reclamaciones que identifiquen la canalización y no su organización: una condición sobre algo que comparte cada repositorio los concede todos. Prefiera un id a un nombre, porque un repositorio puede eliminarse y otra persona puede volver a crear su nombre.",
-      "pinnedRoles": "Roles fijados",
-      "pinnedRolesHint": "Separados por comas. Es el techo del token intercambiado, no una adición a nada. Los roles de la plataforma no se pueden conceder de esta forma.",
+      "roles": "Roles",
+      "rolesHint": "Separados por comas. El token intercambiado lleva exactamente estos y nada más. Los roles de la plataforma no se pueden conceder de esta forma.",
       "description": "Descripción",
       "editingHeading": "Editando «{name}»",
-      "nameLocked": "El nombre no se puede cambiar. Todo lo demás de esta política sí, y la política conserva su identidad y su historial — así que corregir aquí una condición no es lo mismo que eliminar la política y empezar de nuevo."
+      "nameLocked": "El nombre no se puede cambiar. Todo lo demás de esta concesión sí, y la concesión conserva su identidad y su historial — así que corregir aquí una condición no es lo mismo que eliminar la concesión y empezar de nuevo."
     },
     "actions": {
-      "new": "Nueva política",
+      "new": "Nueva concesión",
       "cancel": "Cancelar",
       "create": "Crear",
       "creating": "Creando…",
@@ -4556,18 +4556,18 @@
       "saving": "Guardando…"
     },
     "confirm": {
-      "enable": "¿Volver a respetar \"{name}\"? Las canalizaciones que coincidan con ella podrán intercambiar un token.",
-      "disable": "¿Dejar de respetar \"{name}\"? Las canalizaciones que coincidan con ella se rechazarán hasta que se vuelva a habilitar.",
-      "delete": "¿Eliminar \"{name}\" permanentemente? Cualquier canalización que la use será rechazada en su siguiente intercambio, y el error no indicará a su propietario que se ha quitado una política. Deshabilitarla, en cambio, es reversible."
+      "enable": "¿Volver a respetar \"{name}\"? Las canalizaciones que la nombren podrán intercambiar un token.",
+      "disable": "¿Dejar de respetar \"{name}\"? Las canalizaciones que la nombren se rechazarán hasta que se vuelva a habilitar.",
+      "delete": "¿Eliminar \"{name}\" permanentemente? Cualquier canalización que la use será rechazada en su siguiente intercambio, y el error no indicará a su propietario que se ha quitado una concesión. Deshabilitarla, en cambio, es reversible."
     },
     "errors": {
-      "load": "No se pudieron cargar las políticas de confianza",
-      "create": "No se pudo crear la política",
-      "createStatus": "No se pudo crear la política ({status})",
-      "toggle": "No se pudo cambiar la política",
-      "delete": "No se pudo eliminar la política",
-      "update": "No se pudo actualizar la política",
-      "updateStatus": "No se pudo actualizar la política ({status})"
+      "load": "No se pudieron cargar las concesiones",
+      "create": "No se pudo crear la concesión",
+      "createStatus": "No se pudo crear la concesión ({status})",
+      "toggle": "No se pudo cambiar la concesión",
+      "delete": "No se pudo eliminar la concesión",
+      "update": "No se pudo actualizar la concesión",
+      "updateStatus": "No se pudo actualizar la concesión ({status})"
     }
   }
 }

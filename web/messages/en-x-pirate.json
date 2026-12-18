@@ -4507,10 +4507,10 @@
       "has_vcs": "VCS-moored"
     }
   },
-  "adminOidcTrust": {
+  "adminOidcGrants": {
     "title": "Incomin'' OIDC Parley",
     "description": "Which CI pipelines may swap their own provider''s OIDC doubloon fer a Terrapod doubloon, an'' fer which roles. Th'' mints themselves be declared in th'' Helm chart, fer addin'' one be addin'' a root o'' trust.",
-    "empty": "No trust articles yet. Declarin'' a mint grants naught by itself — an article names th'' pipeline it trusts.",
+    "empty": "No warrants yet. Declarin'' a mint grants naught by itself — a warrant names th'' pipeline it trusts.",
     "noConditions": "naught",
     "noIssuers": {
       "lead": "No OIDC mints be declared, so no pipeline can come aboard this way.",
@@ -4518,13 +4518,13 @@
     },
     "issuers": {
       "heading": "Mints on th'' books",
-      "hint": "An article may name one o'' these. Th'' roll comes from th'' Helm chart an'' can nay be shifted here."
+      "hint": "A warrant may name one o'' these. Th'' roll comes from th'' Helm chart an'' can nay be shifted here."
     },
     "columns": {
       "name": "Handle",
       "issuer": "Mint",
       "conditions": "Terms",
-      "pinnedRoles": "Lashed roles",
+      "roles": "Roles",
       "actions": "Deeds"
     },
     "badges": {
@@ -4535,16 +4535,16 @@
       "name": "Handle",
       "issuer": "Mint",
       "conditions": "Terms",
-      "conditionsLead": "One per line, as key=value. All o'' them must hold, so this article be exactly as tight as th'' claims below — an'' a claim th'' doubloon does nay carry be refused.",
+      "conditionsLead": "One per line, as key=value. All o'' them must hold, so this warrant be exactly as tight as th'' claims below — an'' a claim th'' doubloon does nay carry be refused.",
       "conditionsHint": "Each term be matched by exact likeness, so there be no value meanin'' any, an'' a pattern won''t be took. Name claims that mark out th'' pipeline an'' not its company: a term on somethin'' every cargo hold shares grants every last one o'' them. Favour an id over a handle, fer a cargo hold can be scuttled an'' its name raised afresh by some other soul.",
-      "pinnedRoles": "Lashed roles",
-      "pinnedRolesHint": "Comma-separated. This be th'' swapped doubloon''s ceilin'', not an addition t'' anythin''. Platform roles can nay be granted this way.",
+      "roles": "Roles",
+      "rolesHint": "Comma-separated. Th'' swapped doubloon carries exactly these an'' naught else. Platform roles can nay be granted this way.",
       "description": "Description",
       "editingHeading": "Amendin'' “{name}”",
-      "nameLocked": "Th'' handle can nay be shifted. Everythin'' else about this article can, an'' th'' article keeps who it be an'' all that be writ in its log — so settin'' a term straight here be nay th'' same as scuttlin'' it an'' startin'' afresh."
+      "nameLocked": "Th'' handle can nay be shifted. Everythin'' else about this warrant can, an'' th'' warrant keeps who it be an'' all that be writ in its log — so settin'' a term straight here be nay th'' same as scuttlin'' it an'' startin'' afresh."
     },
     "actions": {
-      "new": "New article",
+      "new": "New warrant",
       "cancel": "Belay",
       "create": "Build",
       "creating": "Buildin''…",
@@ -4556,18 +4556,18 @@
       "saving": "Loggin''…"
     },
     "confirm": {
-      "enable": "Start honourin'' \"{name}\" again? Pipelines matchin'' it will be able t'' swap a doubloon.",
-      "disable": "Stop honourin'' \"{name}\"? Pipelines matchin'' it will be refused till it be enabled again.",
-      "delete": "Send \"{name}\" t'' Davy Jones fer good? Any pipeline usin'' it will be refused on its next swap, an'' th'' error won''t tell its owner that an article were took away. Disablin'' instead can be undone."
+      "enable": "Start honourin'' \"{name}\" again? Pipelines namin'' it will be able t'' swap a doubloon.",
+      "disable": "Stop honourin'' \"{name}\"? Pipelines namin'' it will be refused till it be enabled again.",
+      "delete": "Send \"{name}\" t'' Davy Jones fer good? Any pipeline usin'' it will be refused on its next swap, an'' th'' error won''t tell its owner that a warrant were took away. Disablin'' instead can be undone."
     },
     "errors": {
-      "load": "Could nay haul in th'' trust articles",
-      "create": "Could nay build th'' article",
-      "createStatus": "Could nay build th'' article ({status})",
-      "toggle": "Could nay change th'' article",
-      "delete": "Could nay send th'' article t'' Davy Jones",
-      "update": "Could nay amend th'' article",
-      "updateStatus": "Could nay amend th'' article ({status})"
+      "load": "Could nay haul in th'' warrants",
+      "create": "Could nay build th'' warrant",
+      "createStatus": "Could nay build th'' warrant ({status})",
+      "toggle": "Could nay change th'' warrant",
+      "delete": "Could nay send th'' warrant t'' Davy Jones",
+      "update": "Could nay amend th'' warrant",
+      "updateStatus": "Could nay amend th'' warrant ({status})"
     }
   }
 }
