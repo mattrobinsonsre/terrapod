@@ -922,6 +922,136 @@ class TestRoleAssignments:
     @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
     @patch("terrapod.api.app.init_redis")
     @patch("terrapod.api.app.init_db")
+    @patch("terrapod.services.role_change_propagation.get_redis_client")
+    @patch("terrapod.auth.sessions.get_redis_client")
+    async def test_the_pin_is_kept_on_a_PLATFORM_role_too(
+        self, mock_sessions_redis, mock_prop_redis, *mocks
+    ):
+        """The same property, on the OTHER of the route's two write paths.
+
+        `is_platform_role` is `admin`/`audit` only, so a test using a custom role
+        never enters the `PlatformRoleAssignment` branch at all. Measured: with the
+        platform loop's `existing_subject = pra.subject` replaced by `pass`, all 52
+        tests in this file still passed -- so the half of the GHSA-3m8x-ff8g-7x8c
+        fix that protects `admin` was covered by nothing.
+
+        That is the half most worth covering. An identity holding only `admin` or
+        `audit` has rows in `platform_role_assignments` and NONE in
+        `role_assignments`, so for that identity the custom loop never runs and the
+        platform capture is the only thing preserving the pin. `admin` bypasses RBAC
+        entirely, which makes it the role an operator is likeliest to pin and the
+        worst one to silently un-pin.
+
+        The two queries are answered SEPARATELY here, via `side_effect`. The sibling
+        tests set one `return_value`, so both the platform and the custom query
+        return the same pinned row and the assertion cannot tell which loop captured
+        it -- one fixture answering two different questions identically.
+        """
+        mock_redis = _session_store_mock()
+        mock_sessions_redis.return_value = mock_redis
+        mock_prop_redis.return_value = mock_redis
+
+        app, mock_db = _make_app(_user(roles=["admin"]))
+
+        platform_pinned = MagicMock()
+        platform_pinned.role_name = "admin"
+        platform_pinned.subject = "idp-subject-platform"
+
+        platform_result = MagicMock()
+        platform_result.scalars.return_value.all.return_value = [platform_pinned]
+        platform_result.scalar_one_or_none.return_value = None
+
+        # The custom query finds nothing: this identity has no custom roles, which
+        # is the shape that makes the platform loop the only capture path.
+        empty = MagicMock()
+        empty.scalars.return_value.all.return_value = []
+        empty.scalar_one_or_none.return_value = None
+
+        mock_db.execute.side_effect = [platform_result, empty, empty, empty, empty, empty]
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.put(
+                "/api/terrapod/v1/role-assignments",
+                json={
+                    "data": {
+                        "attributes": {
+                            "provider-name": "github",
+                            "email": "ci@test.com",
+                            "roles": ["admin"],
+                        }
+                    }
+                },
+                headers=_AUTH,
+            )
+        assert resp.status_code == 200, resp.text
+
+        recreated = [c.args[0] for c in mock_db.add.call_args_list]
+        assert recreated, "the route recreated no assignment rows"
+        subjects = {getattr(r, "subject", None) for r in recreated}
+        assert subjects == {"idp-subject-platform"}, (
+            f"the platform-role pin was not preserved across the recreate: {subjects}"
+        )
+
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    @patch("terrapod.services.role_change_propagation.get_redis_client")
+    @patch("terrapod.auth.sessions.get_redis_client")
+    async def test_an_empty_string_subject_clears_the_pin(
+        self, mock_sessions_redis, mock_prop_redis, *mocks
+    ):
+        """`""` is the documented escape hatch for a client that cannot send JSON
+        `null` -- an HTML form posting an empty field, which is exactly the
+        admin-UI-shaped caller this fix concerns.
+
+        Untested until now: with the `isinstance(subject, str) and not subject`
+        branch disabled, all 52 tests passed. It matters because `subject_matches`
+        special-cases `IS NULL` only, so a stored `""` is a pin to the empty string
+        that no real `sub` claim ever equals -- the grant stops working rather than
+        becoming unpinned. Fail-closed, and still wrong.
+        """
+        mock_redis = _session_store_mock()
+        mock_sessions_redis.return_value = mock_redis
+        mock_prop_redis.return_value = mock_redis
+
+        app, mock_db = _make_app(_user(roles=["admin"]))
+
+        pinned = MagicMock()
+        pinned.role_name = "deployer"
+        pinned.subject = "idp-subject-abc"
+
+        mock_result = MagicMock()
+        mock_result.scalars.return_value.all.return_value = [pinned]
+        mock_result.scalar_one_or_none.return_value = MagicMock(name="deployer")
+        mock_db.execute.return_value = mock_result
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.put(
+                "/api/terrapod/v1/role-assignments",
+                json={
+                    "data": {
+                        "attributes": {
+                            "provider-name": "github",
+                            "email": "ci@test.com",
+                            "roles": ["deployer"],
+                            "subject": "",
+                        }
+                    }
+                },
+                headers=_AUTH,
+            )
+        assert resp.status_code == 200, resp.text
+
+        recreated = [c.args[0] for c in mock_db.add.call_args_list]
+        assert recreated, "the route recreated no assignment rows"
+        subjects = {getattr(r, "subject", "sentinel") for r in recreated}
+        assert subjects == {None}, (
+            f'an empty-string subject must clear the pin, not store "": {subjects}'
+        )
+
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
     async def test_set_assignments_non_admin_returns_403(self, *mocks):
         user = _user(roles=["everyone"])
         app, _ = _make_app(user)

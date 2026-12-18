@@ -96,7 +96,36 @@ func fetchSignedURL(ctx context.Context, url, address, token string) ([]byte, er
 	if token != "" && sameOrigin(req.URL, address) {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	// Re-check the origin on EVERY hop, not just the first. Go's own
+	// shouldCopyHeaderOnRedirect re-attaches Authorization whenever the next hop
+	// is the same host or a SUBDOMAIN of the previous one, and it compares
+	// url.Hostname() alone -- consulting neither the scheme nor the port. So
+	// without this, the destination of the token is chosen by the server's
+	// Location header rather than by the check above:
+	//
+	//   https://tfe.example.com -> https://blob.tfe.example.com   header forwarded
+	//   https://tfe.example.com -> https://tfe.example.com:9000   header forwarded
+	//   https://tfe.example.com -> http://tfe.example.com         forwarded IN CLEARTEXT
+	//
+	// The last is the sharp one: a reverse proxy that emits absolute http://
+	// locations (the usual X-Forwarded-Proto misconfiguration) would put the
+	// operator's TFE API token on the wire unencrypted, which is exactly what
+	// checkTFEAddressTransport in this package exists to prevent.
+	//
+	// A signed state URL needs no Authorization at all -- the signature is the
+	// credential -- so dropping it costs nothing and the request still succeeds.
+	client := &http.Client{
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= maxStateRedirects {
+				return fmt.Errorf("stopped after %d redirects", maxStateRedirects)
+			}
+			if !sameOrigin(req.URL, address) {
+				req.Header.Del("Authorization")
+			}
+			return nil
+		},
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -115,6 +144,10 @@ func fetchSignedURL(ctx context.Context, url, address, token string) ([]byte, er
 	}
 	return raw, nil
 }
+
+// Go's default is 10; naming it makes the bound visible beside the check that
+// runs on each hop.
+const maxStateRedirects = 10
 
 func sameOrigin(u *neturl.URL, address string) bool {
 	a, err := neturl.Parse(address)
