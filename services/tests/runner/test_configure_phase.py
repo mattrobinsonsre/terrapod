@@ -244,26 +244,26 @@ class TestTheHostKeyAnchor:
         assert env["ANSIBLE_INVENTORY_ENABLED"] == "yaml,ini"
         assert env["ANSIBLE_INVENTORY_ANY_UNPARSED_IS_FAILED"] == "True"
 
-    def test_the_log_says_whether_host_keys_were_enforced(self, cfg, tree, ee, caplog):
+    def test_the_log_says_whether_host_keys_were_enforced(self, cfg, tree, ee):
         """Because the two cases are otherwise indistinguishable from the run
         log, and they are the difference between a verified fleet and an
         unverified one."""
-        import structlog
+        from structlog.testing import capture_logs
 
-        structlog.configure(
-            processors=[structlog.processors.KeyValueRenderer()],
-            logger_factory=structlog.stdlib.LoggerFactory(),
-        )
-        try:
-            with caplog.at_level("INFO"):
-                configure.run(cfg, work_dir=tree, inventory=_INV, ssh_args=self.ANCHOR)
-            assert "host_keys_enforced=True" in caplog.text
-            caplog.clear()
-            with caplog.at_level("INFO"):
-                configure.run(cfg, work_dir=tree, inventory=_INV)
-            assert "host_keys_enforced=False" in caplog.text
-        finally:
-            structlog.reset_defaults()
+        # `capture_logs` rather than `caplog`: it captures structlog's OWN event
+        # dicts and needs no stdlib bridge, so it does not depend on whatever
+        # global structlog or logging configuration an earlier test left behind.
+        # Reconfiguring structlog onto `stdlib.LoggerFactory` and reading
+        # `caplog.text` did depend on that, and failed whenever another module ran
+        # first -- the event was emitted (it is visible in captured stdout) while
+        # `caplog.text` was empty, which reads as the log line being missing.
+        with capture_logs() as logs:
+            configure.run(cfg, work_dir=tree, inventory=_INV, ssh_args=self.ANCHOR)
+        assert any(e.get("host_keys_enforced") is True for e in logs), logs
+
+        with capture_logs() as logs:
+            configure.run(cfg, work_dir=tree, inventory=_INV)
+        assert any(e.get("host_keys_enforced") is False for e in logs), logs
 
 
 class TestTheCredentialEnvironment:
