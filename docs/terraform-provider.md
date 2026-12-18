@@ -220,6 +220,39 @@ Configuration attributes (all also settable via environment variables):
 | `skip_tls_verify` | — | Skip TLS verification (local/dev only). |
 | `workspace` | `TERRAPOD_WORKSPACE` | The workspace a resource uses when its own `workspace_id` is not set. **A Terrapod run exports this from its own workspace, in both the plan and the apply phase** — so inside a run `provider "terrapod" {}` needs nothing and no resource needs a workspace id. Supply it for a local apply, where there is no run to export it. |
 
+Four further attributes authenticate by assuming a Terrapod **grant** with an
+OIDC token the surrounding platform already mints for the job, so a CI pipeline
+needs no long-lived Terrapod token at all:
+
+```hcl
+provider "terrapod" {
+  hostname = "terrapod.example.com"
+
+  oidc_grant      = "release-publisher"
+  oidc_token_file = "/var/run/secrets/oidc/token"
+}
+```
+
+| Attribute | Env var | Purpose |
+|---|---|---|
+| `oidc_grant` | `TERRAPOD_OIDC_GRANT` | The grant to assume, by name — as `role_arn` is to AWS's `assume_role_with_web_identity`. Naming it **selects** among the grants the presented token already satisfies; it can never widen what the token reaches. Setting this attribute is what chooses the exchange: the environment variable alone does not. |
+| `oidc_token_file` | `TERRAPOD_OIDC_TOKEN_FILE` | Path to the OIDC token. **Preferred** — the value then never passes through Terraform configuration or state, and most CI platforms write a file precisely so it does not have to. |
+| `oidc_token` | `TERRAPOD_OIDC_TOKEN` | The OIDC token inline. Exactly one of `oidc_token` or `oidc_token_file`. |
+| `oidc_duration` | — | Requested lifetime in **seconds**. Omitting it takes the grant's own default; a value above the grant's maximum is clamped rather than refused, so read the expiry rather than assuming. |
+
+`token` and `oidc_grant` are **mutually exclusive and setting both is refused** —
+two ways to obtain one credential means one of them silently does nothing. An
+exported `TERRAPOD_TOKEN` is not a conflict, because every Terrapod run exports
+one and federating from inside a run is an ordinary thing to write. See
+[inbound OIDC federation](oidc-federation.md).
+
+These are flat attributes rather than a nested block, which is worth a word
+because AWS groups the equivalent settings into one. A nested block becomes an
+object-typed entry in the bridged Pulumi schema, and Pulumi's C# generator then
+emits a reference to it that does not compile — so the .NET SDK could not be
+built, and the only fix on our side would have been renaming the C# root
+namespace, which breaks every C# consumer.
+
 "Not set" means not set in the configuration. A `workspace_id` pointing at a
 workspace created in the same configuration is set, even though its value is not
 known until the apply, so the default does not apply to it and the reference

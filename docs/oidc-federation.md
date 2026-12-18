@@ -189,6 +189,50 @@ operator to re-derive it:
   "roles": ["registry-publisher"], "grant": "release-publisher"}}}
 ```
 
+### From Terraform or OpenTofu, without doing it yourself
+
+A `provider "terrapod"` block can assume the grant for you, so a pipeline that
+runs `tofu apply` needs no Terrapod token at all:
+
+```hcl
+provider "terrapod" {
+  hostname = "terrapod.example.com"
+
+  oidc_grant      = "release-publisher"
+  oidc_token_file = "/var/run/secrets/oidc/token"
+}
+```
+
+`oidc_grant` is the grant's name — what `role_arn` is to AWS's
+`assume_role_with_web_identity`. Every setting falls back to an environment
+variable (`TERRAPOD_OIDC_GRANT`, `TERRAPOD_OIDC_TOKEN_FILE`,
+`TERRAPOD_OIDC_TOKEN`), so a pipeline template that sets them once leaves only
+`oidc_grant` to write.
+
+Prefer `oidc_token_file` where the platform writes one. The token then never
+passes through Terraform configuration or state, and most CI platforms write a
+file precisely so it does not have to.
+
+`oidc_duration` is optional and in seconds; omitting it takes the grant's own
+default. A value above the grant's maximum is clamped rather than refused, for
+the reason given below — so read the expiry rather than assuming you got what
+you asked for.
+
+**`token` and `oidc_grant` are mutually exclusive and setting both is refused.**
+They are two ways to obtain the same credential, so one of them would silently
+do nothing, and which one is not a thing a practitioner should have to know.
+
+Two things are deliberately *not* conflicts. An exported `TERRAPOD_TOKEN` is
+not, because every Terrapod run exports one and federating from inside a run is
+an ordinary thing to want. And an exported `TERRAPOD_OIDC_GRANT` does not by
+itself force the exchange — **setting the `oidc_grant` attribute is the
+decision**, and the variables only fill in its details once that decision is
+made. Otherwise a pipeline that exports the variable for some steps would force
+the exchange on a step that meant to use a static token.
+
+Pulumi gets the same four settings from the bridge, as `oidcGrant`,
+`oidcToken`, `oidcTokenFile` and `oidcDuration`.
+
 ### Naming the grant can only narrow
 
 Naming one **selects** among what the presented token already satisfies; it can never

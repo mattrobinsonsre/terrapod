@@ -620,6 +620,20 @@ field EvictionResult.NextCursor string `json:"next-cursor"`
 field EvictionResult.Sealed bool `json:"sealed"`
 field EvictionResult.Truncated bool `json:"truncated"`
 field EvictionResult.Warning string `json:"warning"`
+field ExchangeOptions.AllowInsecureTransport bool
+field ExchangeOptions.BaseURL string
+field ExchangeOptions.DurationSeconds int
+field ExchangeOptions.Grant string
+field ExchangeOptions.HTTPClient *http.Client
+field ExchangeOptions.MaxRetries int
+field ExchangeOptions.SkipTLSVerify bool
+field ExchangeOptions.Token string
+field ExchangeOptions.UserAgent string
+field ExchangedToken.ExpiresAt time.Time
+field ExchangedToken.Grant string
+field ExchangedToken.ID string
+field ExchangedToken.Roles []string
+field ExchangedToken.Token string
 field ExecutionHook.CreatedAt string `json:"created-at,omitempty"`
 field ExecutionHook.Description string `json:"description,omitempty"`
 field ExecutionHook.Enabled bool `json:"enabled"`
@@ -1911,6 +1925,7 @@ field WorkspaceVarset.Name string `json:"name"`
 field WorkspaceVarset.Priority bool `json:"priority"`
 field WorkspaceVarset.VariableCount int64 `json:"variable-count"`
 func AddPrefix(id, prefix string) string
+func ExchangeOIDCToken(ctx context.Context, opts ExchangeOptions) (*ExchangedToken, error)
 func GetAnsibleCollectionsAttr(r *Resource, key string) []AnsibleCollection
 func GetAudienceMapAttr(r *Resource, key string) map[string][]string
 func GetBoolAttr(r *Resource, key string) bool
@@ -2404,6 +2419,8 @@ type EstateGraph struct
 type EstateGraphMeta struct
 type EstateNode struct
 type EvictionResult struct
+type ExchangeOptions struct
+type ExchangedToken struct
 type ExecutionHook struct
 type GPGKey struct
 type HAFinding struct

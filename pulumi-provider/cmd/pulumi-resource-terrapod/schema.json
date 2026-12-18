@@ -48,6 +48,23 @@
                 "type": "string",
                 "description": "The hostname of the Terrapod instance (e.g. terrapod.example.com). Can also be set via TERRAPOD_HOSTNAME."
             },
+            "oidcDuration": {
+                "type": "integer",
+                "description": "How long the exchanged token should last, in SECONDS. Omitting it takes the grant's own default. A value above the grant's maximum is CLAMPED rather than refused, deliberately — the exchange answers every refusal with one indistinguishable message, so refusing here would disclose the ceiling to an unauthenticated caller. Read the token's expiry rather than assuming."
+            },
+            "oidcGrant": {
+                "type": "string",
+                "description": "Authenticate by ASSUMING THIS GRANT with an OIDC token the surrounding platform already mints for the job, instead of putting a long-lived Terrapod token in a CI secret. The grant's name — as \u003cspan pulumi-lang-nodejs=\"`roleArn`\" pulumi-lang-dotnet=\"`RoleArn`\" pulumi-lang-go=\"`roleArn`\" pulumi-lang-python=\"`role_arn`\" pulumi-lang-yaml=\"`roleArn`\" pulumi-lang-java=\"`roleArn`\" pulumi-lang-hcl=\"`role_arn`\"\u003e`roleArn`\u003c/span\u003e is to AWS's assume_role_with_web_identity. Naming it SELECTS among the grants the presented token already satisfies; it can never widen what that token reaches. Can also be set via TERRAPOD_OIDC_GRANT. Mutually exclusive with \u003cspan pulumi-lang-nodejs=\"`token`\" pulumi-lang-dotnet=\"`Token`\" pulumi-lang-go=\"`token`\" pulumi-lang-python=\"`token`\" pulumi-lang-yaml=\"`token`\" pulumi-lang-java=\"`token`\" pulumi-lang-hcl=\"`token`\"\u003e`token`\u003c/span\u003e."
+            },
+            "oidcToken": {
+                "type": "string",
+                "description": "The OIDC token to present. Prefer \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e where the platform writes one, so the value never passes through Terraform configuration or state. Can also be set via TERRAPOD_OIDC_TOKEN. Exactly one of \u003cspan pulumi-lang-nodejs=\"`oidcToken`\" pulumi-lang-dotnet=\"`OidcToken`\" pulumi-lang-go=\"`oidcToken`\" pulumi-lang-python=\"`oidc_token`\" pulumi-lang-yaml=\"`oidcToken`\" pulumi-lang-java=\"`oidcToken`\" pulumi-lang-hcl=\"`oidc_token`\"\u003e`oidcToken`\u003c/span\u003e or \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e is required when \u003cspan pulumi-lang-nodejs=\"`oidcGrant`\" pulumi-lang-dotnet=\"`OidcGrant`\" pulumi-lang-go=\"`oidcGrant`\" pulumi-lang-python=\"`oidc_grant`\" pulumi-lang-yaml=\"`oidcGrant`\" pulumi-lang-java=\"`oidcGrant`\" pulumi-lang-hcl=\"`oidc_grant`\"\u003e`oidcGrant`\u003c/span\u003e is set.",
+                "secret": true
+            },
+            "oidcTokenFile": {
+                "type": "string",
+                "description": "Path to a file holding the OIDC token, read at configure time — the form most CI platforms provide. Can also be set via TERRAPOD_OIDC_TOKEN_FILE. Exactly one of \u003cspan pulumi-lang-nodejs=\"`oidcToken`\" pulumi-lang-dotnet=\"`OidcToken`\" pulumi-lang-go=\"`oidcToken`\" pulumi-lang-python=\"`oidc_token`\" pulumi-lang-yaml=\"`oidcToken`\" pulumi-lang-java=\"`oidcToken`\" pulumi-lang-hcl=\"`oidc_token`\"\u003e`oidcToken`\u003c/span\u003e or \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e is required when \u003cspan pulumi-lang-nodejs=\"`oidcGrant`\" pulumi-lang-dotnet=\"`OidcGrant`\" pulumi-lang-go=\"`oidcGrant`\" pulumi-lang-python=\"`oidc_grant`\" pulumi-lang-yaml=\"`oidcGrant`\" pulumi-lang-java=\"`oidcGrant`\" pulumi-lang-hcl=\"`oidc_grant`\"\u003e`oidcGrant`\u003c/span\u003e is set."
+            },
             "skipTlsVerify": {
                 "type": "boolean",
                 "description": "Skip TLS certificate verification. Can also be set via TERRAPOD_SKIP_TLS_VERIFY."
@@ -1066,6 +1083,23 @@
                 "type": "string",
                 "description": "The hostname of the Terrapod instance (e.g. terrapod.example.com). Can also be set via TERRAPOD_HOSTNAME."
             },
+            "oidcDuration": {
+                "type": "integer",
+                "description": "How long the exchanged token should last, in SECONDS. Omitting it takes the grant's own default. A value above the grant's maximum is CLAMPED rather than refused, deliberately — the exchange answers every refusal with one indistinguishable message, so refusing here would disclose the ceiling to an unauthenticated caller. Read the token's expiry rather than assuming."
+            },
+            "oidcGrant": {
+                "type": "string",
+                "description": "Authenticate by ASSUMING THIS GRANT with an OIDC token the surrounding platform already mints for the job, instead of putting a long-lived Terrapod token in a CI secret. The grant's name — as \u003cspan pulumi-lang-nodejs=\"`roleArn`\" pulumi-lang-dotnet=\"`RoleArn`\" pulumi-lang-go=\"`roleArn`\" pulumi-lang-python=\"`role_arn`\" pulumi-lang-yaml=\"`roleArn`\" pulumi-lang-java=\"`roleArn`\" pulumi-lang-hcl=\"`role_arn`\"\u003e`roleArn`\u003c/span\u003e is to AWS's assume_role_with_web_identity. Naming it SELECTS among the grants the presented token already satisfies; it can never widen what that token reaches. Can also be set via TERRAPOD_OIDC_GRANT. Mutually exclusive with \u003cspan pulumi-lang-nodejs=\"`token`\" pulumi-lang-dotnet=\"`Token`\" pulumi-lang-go=\"`token`\" pulumi-lang-python=\"`token`\" pulumi-lang-yaml=\"`token`\" pulumi-lang-java=\"`token`\" pulumi-lang-hcl=\"`token`\"\u003e`token`\u003c/span\u003e."
+            },
+            "oidcToken": {
+                "type": "string",
+                "description": "The OIDC token to present. Prefer \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e where the platform writes one, so the value never passes through Terraform configuration or state. Can also be set via TERRAPOD_OIDC_TOKEN. Exactly one of \u003cspan pulumi-lang-nodejs=\"`oidcToken`\" pulumi-lang-dotnet=\"`OidcToken`\" pulumi-lang-go=\"`oidcToken`\" pulumi-lang-python=\"`oidc_token`\" pulumi-lang-yaml=\"`oidcToken`\" pulumi-lang-java=\"`oidcToken`\" pulumi-lang-hcl=\"`oidc_token`\"\u003e`oidcToken`\u003c/span\u003e or \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e is required when \u003cspan pulumi-lang-nodejs=\"`oidcGrant`\" pulumi-lang-dotnet=\"`OidcGrant`\" pulumi-lang-go=\"`oidcGrant`\" pulumi-lang-python=\"`oidc_grant`\" pulumi-lang-yaml=\"`oidcGrant`\" pulumi-lang-java=\"`oidcGrant`\" pulumi-lang-hcl=\"`oidc_grant`\"\u003e`oidcGrant`\u003c/span\u003e is set.",
+                "secret": true
+            },
+            "oidcTokenFile": {
+                "type": "string",
+                "description": "Path to a file holding the OIDC token, read at configure time — the form most CI platforms provide. Can also be set via TERRAPOD_OIDC_TOKEN_FILE. Exactly one of \u003cspan pulumi-lang-nodejs=\"`oidcToken`\" pulumi-lang-dotnet=\"`OidcToken`\" pulumi-lang-go=\"`oidcToken`\" pulumi-lang-python=\"`oidc_token`\" pulumi-lang-yaml=\"`oidcToken`\" pulumi-lang-java=\"`oidcToken`\" pulumi-lang-hcl=\"`oidc_token`\"\u003e`oidcToken`\u003c/span\u003e or \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e is required when \u003cspan pulumi-lang-nodejs=\"`oidcGrant`\" pulumi-lang-dotnet=\"`OidcGrant`\" pulumi-lang-go=\"`oidcGrant`\" pulumi-lang-python=\"`oidc_grant`\" pulumi-lang-yaml=\"`oidcGrant`\" pulumi-lang-java=\"`oidcGrant`\" pulumi-lang-hcl=\"`oidc_grant`\"\u003e`oidcGrant`\u003c/span\u003e is set."
+            },
             "skipTlsVerify": {
                 "type": "boolean",
                 "description": "Skip TLS certificate verification. Can also be set via TERRAPOD_SKIP_TLS_VERIFY."
@@ -1084,6 +1118,23 @@
             "hostname": {
                 "type": "string",
                 "description": "The hostname of the Terrapod instance (e.g. terrapod.example.com). Can also be set via TERRAPOD_HOSTNAME."
+            },
+            "oidcDuration": {
+                "type": "integer",
+                "description": "How long the exchanged token should last, in SECONDS. Omitting it takes the grant's own default. A value above the grant's maximum is CLAMPED rather than refused, deliberately — the exchange answers every refusal with one indistinguishable message, so refusing here would disclose the ceiling to an unauthenticated caller. Read the token's expiry rather than assuming."
+            },
+            "oidcGrant": {
+                "type": "string",
+                "description": "Authenticate by ASSUMING THIS GRANT with an OIDC token the surrounding platform already mints for the job, instead of putting a long-lived Terrapod token in a CI secret. The grant's name — as \u003cspan pulumi-lang-nodejs=\"`roleArn`\" pulumi-lang-dotnet=\"`RoleArn`\" pulumi-lang-go=\"`roleArn`\" pulumi-lang-python=\"`role_arn`\" pulumi-lang-yaml=\"`roleArn`\" pulumi-lang-java=\"`roleArn`\" pulumi-lang-hcl=\"`role_arn`\"\u003e`roleArn`\u003c/span\u003e is to AWS's assume_role_with_web_identity. Naming it SELECTS among the grants the presented token already satisfies; it can never widen what that token reaches. Can also be set via TERRAPOD_OIDC_GRANT. Mutually exclusive with \u003cspan pulumi-lang-nodejs=\"`token`\" pulumi-lang-dotnet=\"`Token`\" pulumi-lang-go=\"`token`\" pulumi-lang-python=\"`token`\" pulumi-lang-yaml=\"`token`\" pulumi-lang-java=\"`token`\" pulumi-lang-hcl=\"`token`\"\u003e`token`\u003c/span\u003e."
+            },
+            "oidcToken": {
+                "type": "string",
+                "description": "The OIDC token to present. Prefer \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e where the platform writes one, so the value never passes through Terraform configuration or state. Can also be set via TERRAPOD_OIDC_TOKEN. Exactly one of \u003cspan pulumi-lang-nodejs=\"`oidcToken`\" pulumi-lang-dotnet=\"`OidcToken`\" pulumi-lang-go=\"`oidcToken`\" pulumi-lang-python=\"`oidc_token`\" pulumi-lang-yaml=\"`oidcToken`\" pulumi-lang-java=\"`oidcToken`\" pulumi-lang-hcl=\"`oidc_token`\"\u003e`oidcToken`\u003c/span\u003e or \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e is required when \u003cspan pulumi-lang-nodejs=\"`oidcGrant`\" pulumi-lang-dotnet=\"`OidcGrant`\" pulumi-lang-go=\"`oidcGrant`\" pulumi-lang-python=\"`oidc_grant`\" pulumi-lang-yaml=\"`oidcGrant`\" pulumi-lang-java=\"`oidcGrant`\" pulumi-lang-hcl=\"`oidc_grant`\"\u003e`oidcGrant`\u003c/span\u003e is set.",
+                "secret": true
+            },
+            "oidcTokenFile": {
+                "type": "string",
+                "description": "Path to a file holding the OIDC token, read at configure time — the form most CI platforms provide. Can also be set via TERRAPOD_OIDC_TOKEN_FILE. Exactly one of \u003cspan pulumi-lang-nodejs=\"`oidcToken`\" pulumi-lang-dotnet=\"`OidcToken`\" pulumi-lang-go=\"`oidcToken`\" pulumi-lang-python=\"`oidc_token`\" pulumi-lang-yaml=\"`oidcToken`\" pulumi-lang-java=\"`oidcToken`\" pulumi-lang-hcl=\"`oidc_token`\"\u003e`oidcToken`\u003c/span\u003e or \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e is required when \u003cspan pulumi-lang-nodejs=\"`oidcGrant`\" pulumi-lang-dotnet=\"`OidcGrant`\" pulumi-lang-go=\"`oidcGrant`\" pulumi-lang-python=\"`oidc_grant`\" pulumi-lang-yaml=\"`oidcGrant`\" pulumi-lang-java=\"`oidcGrant`\" pulumi-lang-hcl=\"`oidc_grant`\"\u003e`oidcGrant`\u003c/span\u003e is set."
             },
             "skipTlsVerify": {
                 "type": "boolean",
