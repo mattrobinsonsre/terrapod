@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
+	"strings"
 
 	"github.com/hashicorp/go-tfe"
 
@@ -37,7 +39,7 @@ func (c *Client) ReadCurrentState(ctx context.Context, workspaceID string) ([]by
 		return nil, "", 0, fmt.Errorf("state version %s has no download URL", sv.ID)
 	}
 
-	raw, err := fetchSignedURL(ctx, sv.DownloadURL)
+	raw, err := fetchSignedURL(ctx, sv.DownloadURL, c.Address, c.token)
 	if err != nil {
 		return nil, "", 0, fmt.Errorf("download state for %s: %w", workspaceID, err)
 	}
@@ -86,10 +88,13 @@ func (c *Client) StateReader() writer.StateReader {
 // scoped http.Client. Bounded at 256 MB — bigger states are
 // pathological and worth surfacing as an error rather than oom-ing
 // the migrator.
-func fetchSignedURL(ctx context.Context, url string) ([]byte, error) {
+func fetchSignedURL(ctx context.Context, url, address, token string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
+	}
+	if token != "" && sameOrigin(req.URL, address) {
+		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -109,4 +114,22 @@ func fetchSignedURL(ctx context.Context, url string) ([]byte, error) {
 		return nil, fmt.Errorf("state body exceeds %d-byte safety cap; refusing to migrate", maxStateBytes)
 	}
 	return raw, nil
+}
+
+func sameOrigin(u *neturl.URL, address string) bool {
+	a, err := neturl.Parse(address)
+	if err != nil || a.Host == "" || u.User != nil {
+		return false
+	}
+	return strings.EqualFold(u.Scheme, a.Scheme) && strings.EqualFold(hostPort(u), hostPort(a))
+}
+
+func hostPort(u *neturl.URL) string {
+	if p := u.Port(); p != "" {
+		return u.Hostname() + ":" + p
+	}
+	if strings.EqualFold(u.Scheme, "http") {
+		return u.Hostname() + ":80"
+	}
+	return u.Hostname() + ":443"
 }
