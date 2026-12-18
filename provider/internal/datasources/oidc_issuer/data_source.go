@@ -1,36 +1,30 @@
 // Package oidc_issuer implements the terrapod_oidc_issuer data source (#2782):
-// the issuer names a `terrapod_oidc_grant` may name, read back from the
-// deployment rather than copied out of a chart or a document.
+// ONE declared issuer, looked up by name.
 //
-// It exists because the issuer list is the ONE half of inbound OIDC federation
-// that Terraform cannot manage. Declaring an issuer is adding a root of trust,
-// so it is Helm configuration deliberately; writing a grant under an
-// already-trusted issuer is ordinary RBAC-governed data and is a resource. That
-// split leaves the resource's `issuer` field referring to something no
-// configuration in the same workspace can produce, which is the shape that goes
-// wrong quietly: a grant naming an issuer that is later REMOVED from the chart
-// keeps existing and stops matching, with nothing in Terraform saying so.
+// The sibling `terrapod_oidc_issuers` enumerates them; this one answers the
+// question a practitioner actually has, which is "what must my pipeline present
+// for THIS issuer" -- reading an audience out of the plural form means a `for`
+// expression with an `if` and a `one()` around it, for a single value.
 //
-// So this is the join key rather than a convenience. It lets a practitioner
-// assert in a precondition that the issuer they are about to name is actually
-// declared, and it lets `for_each` drive a grant per declared issuer.
+// The reason it is worth a second data source rather than a map attribute on the
+// first is that THIS ONE IS THE ASSERTION. A name that is not declared fails the
+// PLAN, naming the issuer and listing what is declared, so a grant written
+// against it cannot be applied -- where a map lookup yields null and carries on,
+// and a `precondition` over the plural form only helps the practitioner who
+// remembered to write one. Referencing `data.terrapod_oidc_issuer.x.name` as the
+// grant's `issuer` therefore makes the dependency real: an undeclared issuer
+// stops the run rather than producing a grant that silently never matches.
 //
-// `audience` is the operationally interesting field and is why this carries more
-// than names: a pipeline must present the audience its issuer entry declares or
-// the exchange refuses it, and that value lives only in the chart -- so without
-// this, configuring the pipeline half means reading someone's values.yaml.
-//
-// Every issuer is treated identically. There is no per-issuer special case here
-// and deliberately so: a data source whose job is to report what is declared
-// should describe each entry by its own fields, not sort them into kinds. An
-// entry naming itself tells a reader what it is.
+// That mirrors `terrapod_workspace` beside `terrapod_workspaces`: singular takes
+// a required argument and selects one, plural takes none and returns the set.
 package oidc_issuer
 
 import (
 	"context"
 	"fmt"
+	"sort"
+	"strings"
 
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -45,18 +39,13 @@ type oidcIssuerDataSource struct {
 	tc *terrapod.Client
 }
 
-type issuerModel struct {
+type oidcIssuerModel struct {
 	Name      types.String `tfsdk:"name"`
 	IssuerURL types.String `tfsdk:"issuer_url"`
 	Audience  types.String `tfsdk:"audience"`
 }
 
-type oidcIssuerModel struct {
-	Names   types.List `tfsdk:"names"`
-	Issuers types.List `tfsdk:"issuers"`
-}
-
-// NewDataSource returns a new OIDC issuer data source.
+// NewDataSource returns a new single-OIDC-issuer data source.
 func NewDataSource() datasource.DataSource {
 	return &oidcIssuerDataSource{}
 }
@@ -67,45 +56,28 @@ func (d *oidcIssuerDataSource) Metadata(_ context.Context, req datasource.Metada
 
 func (d *oidcIssuerDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "The OIDC issuers this deployment trusts, which is what a " +
-			"`terrapod_oidc_grant`'s `issuer` may name. Declaring an issuer is adding a root " +
-			"of trust and is therefore Helm configuration rather than a resource — so read it " +
-			"back here instead of copying a name out of someone's values.yaml, and assert in " +
-			"a precondition that the issuer you are about to name is actually declared.",
+		Description: "One OIDC issuer this deployment trusts, by name — what a " +
+			"`terrapod_oidc_grant`'s `issuer` may be set to, and the `audience` a pipeline " +
+			"federating through it must present. A name that is not declared fails the plan, " +
+			"so referencing this from a grant makes an undeclared issuer stop the run instead " +
+			"of producing a grant that silently never matches. Use " +
+			"`terrapod_oidc_issuers` to enumerate them instead.",
 		Attributes: map[string]schema.Attribute{
-			"names": schema.ListAttribute{
-				Computed:    true,
-				ElementType: types.StringType,
-				Description: "Every name valid in a grant's `issuer`, sorted. This is the flat " +
-					"list because `issuer` takes a NAME: it is the join key between this data " +
-					"source and the resource, which is why it is here rather than left to a " +
-					"`for` expression over `issuers`.",
+			"name": schema.StringAttribute{
+				Required: true,
+				Description: "The issuer's name, as declared under `api.config.oidc_trust.issuers`. " +
+					"Set a grant's `issuer` from this attribute rather than repeating the literal, " +
+					"so the grant cannot name something this data source did not find.",
 			},
-			"issuers": schema.ListNestedAttribute{
+			"issuer_url": schema.StringAttribute{
+				Computed:    true,
+				Description: "The `iss` a presented token must carry, exactly as the deployment declares it.",
+			},
+			"audience": schema.StringAttribute{
 				Computed: true,
-				Description: "The same issuers with their detail, in the same order. " +
-					"`audience` is the field that earns this: a pipeline must present the " +
-					"audience its entry declares or the exchange refuses it, and that value " +
-					"lives only in the chart.",
-				NestedObject: schema.NestedAttributeObject{
-					Attributes: map[string]schema.Attribute{
-						"name": schema.StringAttribute{
-							Computed:    true,
-							Description: "What a grant's `issuer` names.",
-						},
-						"issuer_url": schema.StringAttribute{
-							Computed: true,
-							Description: "The `iss` a presented token must carry, exactly as the " +
-								"deployment declares it.",
-						},
-						"audience": schema.StringAttribute{
-							Computed: true,
-							Description: "The `aud` a presented token must carry. Never empty: an " +
-								"empty audience would read as 'any audience', which is the one " +
-								"thing it must not mean.",
-						},
-					},
-				},
+				Description: "The `aud` a presented token must carry — what the pipeline's own " +
+					"OIDC configuration has to request. Never empty: an empty audience would read " +
+					"as 'any audience', which is the one thing it must not mean.",
 			},
 		},
 	}
@@ -134,48 +106,42 @@ func (d *oidcIssuerDataSource) Read(ctx context.Context, req datasource.ReadRequ
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	wanted := config.Name.ValueString()
 
+	// Read all and select here rather than asking the server for one: there is no
+	// by-name route, the list is Helm configuration and therefore tiny, and doing
+	// it this way is what lets the refusal below NAME what is declared.
 	declared, err := d.tc.ListDeclaredOIDCIssuers(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to read the declared OIDC issuers", err.Error())
 		return
 	}
 
-	// An empty list, never null. A deployment that declares no issuer at all is a
-	// legitimate state -- it is the default -- and `contains(...names, "github")`
-	// against it must answer false rather than erroring about a null value.
 	names := make([]string, 0, len(declared))
-	issuers := make([]issuerModel, 0, len(declared))
 	for _, iss := range declared {
 		names = append(names, iss.Name)
-		issuers = append(issuers, issuerModel{
-			Name:      types.StringValue(iss.Name),
-			IssuerURL: types.StringValue(iss.IssuerURL),
-			Audience:  types.StringValue(iss.Audience),
-		})
-	}
-
-	nameList, diags := types.ListValueFrom(ctx, types.StringType, names)
-	resp.Diagnostics.Append(diags...)
-	issuerList, diags := types.ListValueFrom(ctx, issuerObjectType(), issuers)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
+		if iss.Name != wanted {
+			continue
+		}
+		config.IssuerURL = types.StringValue(iss.IssuerURL)
+		config.Audience = types.StringValue(iss.Audience)
+		resp.Diagnostics.Append(resp.State.Set(ctx, &config)...)
 		return
 	}
-	config.Names = nameList
-	config.Issuers = issuerList
 
-	resp.Diagnostics.Append(resp.State.Set(ctx, &config)...)
-}
-
-// issuerObjectType is the element type of `issuers`, kept beside `issuerModel`
-// so the two cannot drift: a mismatch between them is a runtime conversion error
-// rather than a compile error, which is the one failure mode a reader cannot see
-// by looking at either half alone.
-func issuerObjectType() types.ObjectType {
-	return types.ObjectType{AttrTypes: map[string]attr.Type{
-		"name":       types.StringType,
-		"issuer_url": types.StringType,
-		"audience":   types.StringType,
-	}}
+	sort.Strings(names)
+	declaredList := strings.Join(names, ", ")
+	if declaredList == "" {
+		declaredList = "none — api.config.oidc_trust.issuers is empty"
+	}
+	// An ERROR rather than empty state, and this is the whole point of the data
+	// source: declaring an issuer is Helm configuration, so a grant naming one that
+	// is not declared is accepted by the API and then simply never matches. Failing
+	// the plan is the only moment that mistake is cheap to find.
+	resp.Diagnostics.AddError(
+		fmt.Sprintf("No OIDC issuer named %q is declared", wanted),
+		"The issuer list comes from `api.config.oidc_trust.issuers` in the Helm chart and "+
+			"cannot be changed through the API, so this is a chart change rather than a "+
+			"Terraform one.\n\nDeclared on this deployment: "+declaredList,
+	)
 }

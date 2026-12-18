@@ -796,7 +796,7 @@
                 }
             }
         },
-        "terrapod:index/getOidcIssuerIssuer:getOidcIssuerIssuer": {
+        "terrapod:index/getOidcIssuersIssuer:getOidcIssuersIssuer": {
             "properties": {
                 "audience": {
                     "type": "string",
@@ -8222,12 +8222,46 @@
             }
         },
         "terrapod:index/getOidcIssuer:getOidcIssuer": {
+            "inputs": {
+                "description": "A collection of arguments for invoking getOidcIssuer.\n",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "name"
+                ]
+            },
             "outputs": {
                 "description": "A collection of values returned by getOidcIssuer.\n",
                 "properties": {
+                    "audience": {
+                        "type": "string"
+                    },
+                    "issuerUrl": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "audience",
+                    "issuerUrl",
+                    "name"
+                ],
+                "type": "object"
+            }
+        },
+        "terrapod:index/getOidcIssuers:getOidcIssuers": {
+            "outputs": {
+                "description": "A collection of values returned by getOidcIssuers.\n",
+                "properties": {
                     "issuers": {
                         "items": {
-                            "$ref": "#/types/terrapod:index/getOidcIssuerIssuer:getOidcIssuerIssuer"
+                            "$ref": "#/types/terrapod:index/getOidcIssuersIssuer:getOidcIssuersIssuer"
                         },
                         "type": "array"
                     },

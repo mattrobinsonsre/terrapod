@@ -22,6 +22,7 @@ import (
 	moduleRuleRepositoriesDS "github.com/mattrobinsonsre/terrapod/provider/internal/datasources/module_autodiscovery_rule_repositories"
 	oidcAudienceDefaultsDS "github.com/mattrobinsonsre/terrapod/provider/internal/datasources/oidc_audience_defaults"
 	oidcIssuerDS "github.com/mattrobinsonsre/terrapod/provider/internal/datasources/oidc_issuer"
+	oidcIssuersDS "github.com/mattrobinsonsre/terrapod/provider/internal/datasources/oidc_issuers"
 	roleDS "github.com/mattrobinsonsre/terrapod/provider/internal/datasources/role"
 	sshHostKeysDS "github.com/mattrobinsonsre/terrapod/provider/internal/datasources/ssh_host_keys"
 	storageLocationsDS "github.com/mattrobinsonsre/terrapod/provider/internal/datasources/storage_locations"
@@ -262,6 +263,7 @@ func (p *terrapodProvider) DataSources(_ context.Context) []func() datasource.Da
 		userDS.NewDataSource,
 		oidcAudienceDefaultsDS.NewDataSource,
 		oidcIssuerDS.NewDataSource,
+		oidcIssuersDS.NewDataSource,
 		inventoryResolvedDS.NewDataSource,
 		ansibleEEDS.NewDataSource,
 		storageLocationsDS.NewDataSource,
