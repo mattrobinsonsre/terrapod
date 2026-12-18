@@ -4507,10 +4507,10 @@
       "has_vcs": "Připojeno k VCS"
     }
   },
-  "adminOidcTrust": {
+  "adminOidcGrants": {
     "title": "Příchozí federace OIDC",
     "description": "Které CI pipeline smějí vyměnit OIDC token svého vlastního poskytovatele za token Terrapodu a pro které role. Samotní vydavatelé se deklarují v Helm chartu, protože přidat vydavatele znamená přidat kořen důvěry.",
-    "empty": "Zatím žádné zásady důvěry. Deklarace vydavatele sama o sobě nic neuděluje — zásada pojmenovává pipeline, které důvěřuje.",
+    "empty": "Zatím žádná přidělení. Deklarace vydavatele sama o sobě nic neuděluje — přidělení pojmenovává pipeline, které důvěřuje.",
     "noConditions": "žádné",
     "noIssuers": {
       "lead": "Není deklarován žádný vydavatel OIDC, takže se takto nemůže ověřit žádná pipeline.",
@@ -4518,13 +4518,13 @@
     },
     "issuers": {
       "heading": "Deklarovaní vydavatelé",
-      "hint": "Zásada může pojmenovat jednoho z nich. Seznam pochází z Helm chartu a zde jej nelze měnit."
+      "hint": "Přidělení může pojmenovat jednoho z nich. Seznam pochází z Helm chartu a zde jej nelze měnit."
     },
     "columns": {
       "name": "Název",
       "issuer": "Vydavatel",
       "conditions": "Podmínky",
-      "pinnedRoles": "Připnuté role",
+      "roles": "Role",
       "actions": "Akce"
     },
     "badges": {
@@ -4535,16 +4535,16 @@
       "name": "Název",
       "issuer": "Vydavatel",
       "conditions": "Podmínky",
-      "conditionsLead": "Jedna na řádek, ve tvaru klíč=hodnota. Musí platit všechny, takže tato zásada je přesně tak úzká jako claimy níže — a claim, který token nenese, je odmítnut.",
+      "conditionsLead": "Jedna na řádek, ve tvaru klíč=hodnota. Musí platit všechny, takže toto přidělení je přesně tak úzké jako claimy níže — a claim, který token nenese, je odmítnut.",
       "conditionsHint": "Každá podmínka se porovnává na přesnou shodu, takže neexistuje hodnota znamenající cokoli a vzor se nepřijímá. Pojmenujte claimy, které identifikují pipeline, ne její organizaci: podmínka na něčem, co sdílejí všechny repozitáře, uděluje přístup každému z nich. Dejte přednost ID před názvem, protože repozitář lze smazat a jeho název může znovu vytvořit někdo jiný.",
-      "pinnedRoles": "Připnuté role",
-      "pinnedRolesHint": "Oddělené čárkami. Jde o strop vyměněného tokenu, ne o přidání k něčemu. Platformní role takto udělit nelze.",
+      "roles": "Role",
+      "rolesHint": "Oddělené čárkami. Vyměněný token nese přesně tyto a nic jiného. Platformní role takto udělit nelze.",
       "description": "Popis",
       "editingHeading": "Úprava „{name}“",
-      "nameLocked": "Název změnit nelze. Všechno ostatní na této zásadě změnit lze a zásada si zachovává svou identitu i svou historii — takže opravit zde podmínku není totéž jako ji smazat a začít znovu."
+      "nameLocked": "Název změnit nelze. Všechno ostatní na tomto přidělení změnit lze a přidělení si zachovává svou identitu i svou historii — takže opravit zde podmínku není totéž jako je smazat a začít znovu."
     },
     "actions": {
-      "new": "Nová zásada",
+      "new": "Nové přidělení",
       "cancel": "Zrušit",
       "create": "Vytvořit",
       "creating": "Vytváření…",
@@ -4556,18 +4556,18 @@
       "saving": "Ukládání…"
     },
     "confirm": {
-      "enable": "Znovu respektovat „{name}“? Pipeline, které jí odpovídají, budou moci vyměnit token.",
-      "disable": "Přestat respektovat „{name}“? Pipeline, které jí odpovídají, budou odmítány, dokud ji znovu nepovolíte.",
-      "delete": "Trvale smazat „{name}“? Každá pipeline, která ji používá, bude při příští výměně odmítnuta a chyba jejímu vlastníkovi neřekne, že byla zásada odebrána. Zakázání je naproti tomu vratné."
+      "enable": "Znovu respektovat „{name}“? Pipeline, které je pojmenovávají, budou moci vyměnit token.",
+      "disable": "Přestat respektovat „{name}“? Pipeline, které je pojmenovávají, budou odmítány, dokud je znovu nepovolíte.",
+      "delete": "Trvale smazat „{name}“? Každá pipeline, která je používá, bude při příští výměně odmítnuta a chyba jejímu vlastníkovi neřekne, že bylo přidělení odebráno. Zakázání je naproti tomu vratné."
     },
     "errors": {
-      "load": "Zásady důvěry se nepodařilo načíst",
-      "create": "Zásadu se nepodařilo vytvořit",
-      "createStatus": "Zásadu se nepodařilo vytvořit ({status})",
-      "toggle": "Zásadu se nepodařilo změnit",
-      "delete": "Zásadu se nepodařilo smazat",
-      "update": "Zásadu se nepodařilo aktualizovat",
-      "updateStatus": "Zásadu se nepodařilo aktualizovat ({status})"
+      "load": "Přidělení se nepodařilo načíst",
+      "create": "Přidělení se nepodařilo vytvořit",
+      "createStatus": "Přidělení se nepodařilo vytvořit ({status})",
+      "toggle": "Přidělení se nepodařilo změnit",
+      "delete": "Přidělení se nepodařilo smazat",
+      "update": "Přidělení se nepodařilo aktualizovat",
+      "updateStatus": "Přidělení se nepodařilo aktualizovat ({status})"
     }
   }
 }

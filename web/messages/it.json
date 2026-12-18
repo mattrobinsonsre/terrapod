@@ -4507,10 +4507,10 @@
       "has_vcs": "VCS connesso"
     }
   },
-  "adminOidcTrust": {
+  "adminOidcGrants": {
     "title": "Federazione OIDC in entrata",
     "description": "Quali pipeline CI possono scambiare il token OIDC del proprio provider con un token Terrapod, e per quali ruoli. Gli emittenti stessi sono dichiarati nel chart Helm, perché aggiungerne uno significa aggiungere una radice di fiducia.",
-    "empty": "Ancora nessun criterio di fiducia. Dichiarare un emittente non concede nulla di per sé: un criterio indica la pipeline di cui si fida.",
+    "empty": "Ancora nessuna concessione. Dichiarare un emittente non concede nulla di per sé: una concessione indica la pipeline di cui si fida.",
     "noConditions": "nessuna",
     "noIssuers": {
       "lead": "Non è dichiarato alcun emittente OIDC, quindi nessuna pipeline può autenticarsi in questo modo.",
@@ -4518,13 +4518,13 @@
     },
     "issuers": {
       "heading": "Emittenti dichiarati",
-      "hint": "Un criterio può indicarne uno. L''elenco proviene dal chart Helm e non può essere modificato qui."
+      "hint": "Una concessione può indicarne uno. L''elenco proviene dal chart Helm e non può essere modificato qui."
     },
     "columns": {
       "name": "Nome",
       "issuer": "Emittente",
       "conditions": "Condizioni",
-      "pinnedRoles": "Ruoli fissati",
+      "roles": "Ruoli",
       "actions": "Azioni"
     },
     "badges": {
@@ -4535,16 +4535,16 @@
       "name": "Nome",
       "issuer": "Emittente",
       "conditions": "Condizioni",
-      "conditionsLead": "Una per riga, nella forma key=value. Devono valere tutte, quindi questo criterio è esattamente ristretto quanto le rivendicazioni qui sotto — e una rivendicazione che il token non porta viene rifiutata.",
+      "conditionsLead": "Una per riga, nella forma key=value. Devono valere tutte, quindi questa concessione è esattamente ristretta quanto le rivendicazioni qui sotto — e una rivendicazione che il token non porta viene rifiutata.",
       "conditionsHint": "Ogni condizione è confrontata per uguaglianza esatta, quindi non esiste un valore che significhi qualsiasi, e un pattern non viene accettato. Indica rivendicazioni che identificano la pipeline anziché la sua organizzazione: una condizione su qualcosa che ogni repository condivide li concede tutti. Preferisci un id a un nome, perché un repository può essere eliminato e il suo nome ricreato da qualcun altro.",
-      "pinnedRoles": "Ruoli fissati",
-      "pinnedRolesHint": "Separati da virgole. È il tetto del token scambiato, non un''aggiunta a qualcosa. I ruoli della piattaforma non possono essere concessi in questo modo.",
+      "roles": "Ruoli",
+      "rolesHint": "Separati da virgole. Il token scambiato porta esattamente questi e nient''altro. I ruoli della piattaforma non possono essere concessi in questo modo.",
       "description": "Descrizione",
       "editingHeading": "Modifica di «{name}»",
-      "nameLocked": "Il nome non può essere modificato. Tutto il resto di questo criterio può esserlo, e il criterio mantiene la sua identità e la sua cronologia — quindi correggere qui una condizione non equivale a eliminare il criterio e ricominciare."
+      "nameLocked": "Il nome non può essere modificato. Tutto il resto di questa concessione può esserlo, e la concessione mantiene la sua identità e la sua cronologia — quindi correggere qui una condizione non equivale a eliminare la concessione e ricominciare."
     },
     "actions": {
-      "new": "Nuovo criterio",
+      "new": "Nuova concessione",
       "cancel": "Annulla",
       "create": "Crea",
       "creating": "Creazione in corso…",
@@ -4556,18 +4556,18 @@
       "saving": "Salvataggio in corso…"
     },
     "confirm": {
-      "enable": "Tornare a rispettare \"{name}\"? Le pipeline che vi corrispondono potranno scambiare un token.",
-      "disable": "Smettere di rispettare \"{name}\"? Le pipeline che vi corrispondono verranno rifiutate finché non sarà riattivato.",
-      "delete": "Eliminare definitivamente \"{name}\"? Qualsiasi pipeline che lo usa verrà rifiutata al prossimo scambio, e l''errore non dirà al suo proprietario che un criterio è stato rimosso. Disattivarlo invece è reversibile."
+      "enable": "Tornare a rispettare \"{name}\"? Le pipeline che la indicano potranno scambiare un token.",
+      "disable": "Smettere di rispettare \"{name}\"? Le pipeline che la indicano verranno rifiutate finché non sarà riattivata.",
+      "delete": "Eliminare definitivamente \"{name}\"? Qualsiasi pipeline che la usa verrà rifiutata al prossimo scambio, e l''errore non dirà al suo proprietario che una concessione è stata rimossa. Disattivarla invece è reversibile."
     },
     "errors": {
-      "load": "Impossibile caricare i criteri di fiducia",
-      "create": "Impossibile creare il criterio",
-      "createStatus": "Impossibile creare il criterio ({status})",
-      "toggle": "Impossibile modificare il criterio",
-      "delete": "Impossibile eliminare il criterio",
-      "update": "Impossibile aggiornare il criterio",
-      "updateStatus": "Impossibile aggiornare il criterio ({status})"
+      "load": "Impossibile caricare le concessioni",
+      "create": "Impossibile creare la concessione",
+      "createStatus": "Impossibile creare la concessione ({status})",
+      "toggle": "Impossibile modificare la concessione",
+      "delete": "Impossibile eliminare la concessione",
+      "update": "Impossibile aggiornare la concessione",
+      "updateStatus": "Impossibile aggiornare la concessione ({status})"
     }
   }
 }

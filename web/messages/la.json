@@ -4507,10 +4507,10 @@
       "has_vcs": "VCS connexum"
     }
   },
-  "adminOidcTrust": {
+  "adminOidcGrants": {
     "title": "Foederatio OIDC Adveniens",
     "description": "Quae fistulae CI tesseram OIDC praebitoris sui pro tessera Terrapod permutare possint, et pro quibus partibus. Ipsi emittentes in charta Helm declarantur, quia unum addere est radicem fiduciae addere.",
-    "empty": "Nullae adhuc regulae fiduciae. Emittentem declarare nihil per se dat: regula fistulam nominat cui fidit.",
+    "empty": "Nullae adhuc concessiones. Emittentem declarare nihil per se dat: concessio fistulam nominat cui fidit.",
     "noConditions": "nullae",
     "noIssuers": {
       "lead": "Nulli emittentes OIDC declarati sunt, itaque nulla fistula hoc modo se authenticare potest.",
@@ -4518,13 +4518,13 @@
     },
     "issuers": {
       "heading": "Emittentes declarati",
-      "hint": "Regula unum ex his nominare potest. Index ex charta Helm venit nec hic mutari potest."
+      "hint": "Concessio unum ex his nominare potest. Index ex charta Helm venit nec hic mutari potest."
     },
     "columns": {
       "name": "Nomen",
       "issuer": "Emittens",
       "conditions": "Conditiones",
-      "pinnedRoles": "Partes fixae",
+      "roles": "Partes",
       "actions": "Actiones"
     },
     "badges": {
@@ -4535,16 +4535,16 @@
       "name": "Nomen",
       "issuer": "Emittens",
       "conditions": "Conditiones",
-      "conditionsLead": "Una in singulis versibus, ut clavis=valor. Omnes valere debent, itaque haec regula tam angusta est quam vindicationes infra positae — et vindicatio quam tessera non fert recusatur.",
+      "conditionsLead": "Una in singulis versibus, ut clavis=valor. Omnes valere debent, itaque haec concessio tam angusta est quam vindicationes infra positae — et vindicatio quam tessera non fert recusatur.",
       "conditionsHint": "Quaeque conditio aequalitate exacta comparatur, itaque nullus valor quemlibet significat, nec formula accipitur. Vindicationes elige quae fistulam potius quam eius societatem designant: conditio de re quam omne promptuarium communicat omnia concedit. Identificationem nomini praefer, quia promptuarium deleri potest et nomen eius ab alio recreari.",
-      "pinnedRoles": "Partes fixae",
-      "pinnedRolesHint": "Commatibus separatae. Hoc tectum tesserae permutatae est, non additamentum ad aliquid. Partes suggesti hoc modo dari non possunt.",
+      "roles": "Partes",
+      "rolesHint": "Commatibus separatae. Tessera permutata has ipsas et nihil aliud fert. Partes suggesti hoc modo dari non possunt.",
       "description": "Descriptio",
       "editingHeading": "«{name}» redigitur",
-      "nameLocked": "Nomen mutari non potest. Cetera omnia huius regulae mutari possunt, et regula identitatem suam historiamque servat — itaque conditionem hic corrigere non idem est ac regulam delere et denuo incipere."
+      "nameLocked": "Nomen mutari non potest. Cetera omnia huius concessionis mutari possunt, et concessio identitatem suam historiamque servat — itaque conditionem hic corrigere non idem est ac concessionem delere et denuo incipere."
     },
     "actions": {
-      "new": "Nova regula",
+      "new": "Nova concessio",
       "cancel": "Abrogare",
       "create": "Creare",
       "creating": "Creatur…",
@@ -4556,18 +4556,18 @@
       "saving": "Servatur…"
     },
     "confirm": {
-      "enable": "Rursus \"{name}\" observare? Fistulae ei convenientes tesseram permutare poterunt.",
-      "disable": "Desinere \"{name}\" observare? Fistulae ei convenientes recusabuntur donec iterum activetur.",
-      "delete": "\"{name}\" perpetuo delere? Quaelibet fistula ea utens in proxima permutatione recusabitur, et error domino eius non dicet regulam remotam esse. Deactivare autem reverti potest."
+      "enable": "Rursus \"{name}\" observare? Fistulae eam nominantes tesseram permutare poterunt.",
+      "disable": "Desinere \"{name}\" observare? Fistulae eam nominantes recusabuntur donec iterum activetur.",
+      "delete": "\"{name}\" perpetuo delere? Quaelibet fistula ea utens in proxima permutatione recusabitur, et error domino eius non dicet concessionem remotam esse. Deactivare autem reverti potest."
     },
     "errors": {
-      "load": "Regulae fiduciae onerari non potuerunt",
-      "create": "Regula creari non potuit",
-      "createStatus": "Regula creari non potuit ({status})",
-      "toggle": "Regula mutari non potuit",
-      "delete": "Regula deleri non potuit",
-      "update": "Regula renovari non potuit",
-      "updateStatus": "Regula renovari non potuit ({status})"
+      "load": "Concessiones onerari non potuerunt",
+      "create": "Concessio creari non potuit",
+      "createStatus": "Concessio creari non potuit ({status})",
+      "toggle": "Concessio mutari non potuit",
+      "delete": "Concessio deleri non potuit",
+      "update": "Concessio renovari non potuit",
+      "updateStatus": "Concessio renovari non potuit ({status})"
     }
   }
 }

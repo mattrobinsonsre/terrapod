@@ -92,7 +92,7 @@ const ADMIN_ITEMS: NavItem[] = [
   { href: '/admin/execution-hooks', labelKey: 'executionHooks', icon: TerminalSquare },
   { href: '/admin/policy-sets', labelKey: 'policySets', icon: ScrollText },
   { href: '/admin/provider-templates', labelKey: 'providerTemplates', icon: Code },
-  { href: '/admin/oidc-trust', labelKey: 'oidcTrust', icon: KeyRound },
+  { href: '/admin/oidc-grants', labelKey: 'oidcTrust', icon: KeyRound },
   { href: '/admin/catalog', labelKey: 'catalogAdmin', icon: Boxes },
   { href: '/admin/deleted-workspaces', labelKey: 'deletedWorkspaces', icon: ArchiveRestore },
   { href: '/admin/binary-cache', labelKey: 'cache', icon: HardDrive },

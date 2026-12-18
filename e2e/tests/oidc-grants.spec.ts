@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { createRole, deleteRole, getStoredToken, uniqueName } from '../helpers/api';
 
-// This stack enables Terrapod's OWN issuer (`TERRAPOD_AUTH__OIDC_ISSUER__ENABLED` plus a
-// `self_audience` in docker-compose.e2e.yml), which is what makes this page's mutations
-// reachable at all. `self` is the one issuer needing nothing in `oidc_trust.issuers` and
+// This stack enables Terrapod's OWN issuer (`TERRAPOD_AUTH__OIDC_ISSUER__ENABLED` plus
+// `TERRAPOD_OIDC_TRUST__SELF_TRUST` in docker-compose.e2e.yml), which is what makes this
+// page's mutations reachable at all. `self` is the one issuer needing nothing in `oidc_trust.issuers` and
 // no outbound reach — a token this deployment signed is verified in process against the
 // key set it publishes — so it is the only trust root an e2e stack can hold without
 // federating with something real.
@@ -13,18 +13,18 @@ import { createRole, deleteRole, getStoredToken, uniqueName } from '../helpers/a
 // worth asserting; doing it with `page.route` means both states are covered through the
 // real page, instead of the stack's configuration deciding which one we can see.
 test.describe('Inbound OIDC federation', () => {
-  const ISSUERS = '**/api/v1/oidc-trust-policies/issuers';
+  const ISSUERS = '**/api/v1/oidc-grants/issuers';
 
   test('with no issuer declared the action is disabled and the page says where to fix it', async ({ page }) => {
     await page.route(ISSUERS, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '{"data":[]}' }),
     );
-    await page.goto('/admin/oidc-trust');
+    await page.goto('/admin/oidc-grants');
     await expect(page.locator('h1:has-text("Inbound OIDC Federation")')).toBeVisible({ timeout: 15_000 });
 
-    // There is nothing to create a policy against, so the action is disabled rather than
+    // There is nothing to create a grant against, so the action is disabled rather than
     // offering a form that can only be refused.
-    await expect(page.getByRole('button', { name: 'New policy' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'New grant' })).toBeDisabled();
 
     // And the reason is on the page, naming the chart key, because this cannot be fixed
     // from here and an operator needs to know where it is fixed.
@@ -35,7 +35,7 @@ test.describe('Inbound OIDC federation', () => {
   test('the empty state says declaring an issuer grants nothing by itself', async ({ page }) => {
     // The sentence that stops an operator declaring an issuer and expecting a pipeline
     // to work. It is the single most load-bearing piece of copy on the page.
-    await page.goto('/admin/oidc-trust');
+    await page.goto('/admin/oidc-grants');
     await expect(page.getByText(/grants nothing by itself/)).toBeVisible({ timeout: 15_000 });
   });
 
@@ -43,13 +43,13 @@ test.describe('Inbound OIDC federation', () => {
     // There is deliberately no control here that adds an issuer, because adding one is
     // adding a root of trust and belongs in the chart. A page that offered the action and
     // then failed would read as a bug rather than as a boundary.
-    await page.goto('/admin/oidc-trust');
+    await page.goto('/admin/oidc-grants');
     await expect(page.locator('h1:has-text("Inbound OIDC Federation")')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: /issuer/i })).toHaveCount(0);
   });
 
   test('self is offered as an issuer, and its real audience is shown', async ({ page }) => {
-    await page.goto('/admin/oidc-trust');
+    await page.goto('/admin/oidc-grants');
     await expect(page.locator('h1:has-text("Inbound OIDC Federation")')).toBeVisible({ timeout: 15_000 });
 
     // Its identifier is the sentinel, carried as both issuer and audience -- so the
@@ -59,9 +59,9 @@ test.describe('Inbound OIDC federation', () => {
     await expect(list.getByText('urn:terrapod:self')).toBeVisible();
   });
 
-  test('a policy can be created, EDITED, and deleted', async ({ page }) => {
+  test('a grant can be created, EDITED, and deleted', async ({ page }) => {
     const name = uniqueName('e2e-selfpol');
-    // A role that EXISTS. `pinned_roles` is validated against the Role TABLE, and
+    // A role that EXISTS. `roles` is validated against the Role TABLE, and
     // `everyone` is a built-in rather than a row -- so pinning it is refused at the
     // write boundary, which presents as the row simply never appearing.
     const role = uniqueName('e2e-selfrole');
@@ -69,16 +69,16 @@ test.describe('Inbound OIDC federation', () => {
     await createRole(adminToken, role, ['workspace:read']);
     page.on('dialog', (d) => d.accept());
 
-    await page.goto('/admin/oidc-trust');
+    await page.goto('/admin/oidc-grants');
     await expect(page.locator('h1:has-text("Inbound OIDC Federation")')).toBeVisible({ timeout: 15_000 });
 
     // --- create ---------------------------------------------------------------
-    await page.getByRole('button', { name: 'New policy' }).click();
+    await page.getByRole('button', { name: 'New grant' }).click();
     await page.getByLabel('Name').fill(name);
-    // `self` requires a claim that tells runs apart — a policy matching only "a token
+    // `self` requires a claim that tells runs apart — a grant matching only "a token
     // from this deployment" grants its roles to every run and is refused for that reason.
     await page.getByLabel('Conditions').fill('workspace_id=ws-e2e-one');
-    await page.getByLabel('Pinned roles').fill(role);
+    await page.getByLabel('Roles', { exact: true }).fill(role);
     await page.getByRole('button', { name: 'Create' }).click();
 
     const row = page.locator('tr', { hasText: name });
@@ -99,7 +99,7 @@ test.describe('Inbound OIDC federation', () => {
     await page.getByLabel('Conditions').fill('workspace_id=ws-e2e-two\nagent_pool_id=ap-e2e');
     await page.getByRole('button', { name: 'Save changes' }).click();
 
-    // The row carries the new conditions, and the policy is the SAME row — which is the
+    // The row carries the new conditions, and the grant is the SAME row — which is the
     // whole point of editing rather than recreating.
     await expect(row.getByText('workspace_id=ws-e2e-two')).toBeVisible({ timeout: 15_000 });
     await expect(row.getByText('agent_pool_id=ap-e2e')).toBeVisible();
@@ -115,6 +115,6 @@ test.describe('Inbound OIDC federation', () => {
   // session, so a "non-admin is redirected" test here would run as admin and pass without
   // asserting anything — the weak-test shape. The boundary is enforced server-side
   // (`require_admin` on every mutation, `require_admin_or_audit` on every read) and is
-  // covered by `services/tests/api/test_oidc_trust_policies.py::TestTheGates`, which
+  // covered by `services/tests/api/test_oidc_grants.py::TestTheGates`, which
   // drives a plain user and an audit principal against the real routes.
 });

@@ -4507,10 +4507,10 @@
       "has_vcs": "VCS connecté"
     }
   },
-  "adminOidcTrust": {
+  "adminOidcGrants": {
     "title": "Fédération OIDC entrante",
     "description": "Quels pipelines CI peuvent échanger le token OIDC de leur propre fournisseur contre un token Terrapod, et pour quels rôles. Les émetteurs eux-mêmes sont déclarés dans le chart Helm, car en ajouter un revient à ajouter une racine de confiance.",
-    "empty": "Aucune politique de confiance pour l'instant. Déclarer un émetteur n'accorde rien en soi : une politique nomme le pipeline auquel elle fait confiance.",
+    "empty": "Aucune concession pour l'instant. Déclarer un émetteur n'accorde rien en soi : une concession nomme le pipeline auquel elle fait confiance.",
     "noConditions": "aucune",
     "noIssuers": {
       "lead": "Aucun émetteur OIDC n'est déclaré, donc aucun pipeline ne peut s'authentifier de cette façon.",
@@ -4518,13 +4518,13 @@
     },
     "issuers": {
       "heading": "Émetteurs déclarés",
-      "hint": "Une politique peut en nommer un. La liste provient du chart Helm et ne peut pas être modifiée ici."
+      "hint": "Une concession peut en nommer un. La liste provient du chart Helm et ne peut pas être modifiée ici."
     },
     "columns": {
       "name": "Nom",
       "issuer": "Émetteur",
       "conditions": "Conditions",
-      "pinnedRoles": "Rôles épinglés",
+      "roles": "Rôles",
       "actions": "Actions"
     },
     "badges": {
@@ -4535,16 +4535,16 @@
       "name": "Nom",
       "issuer": "Émetteur",
       "conditions": "Conditions",
-      "conditionsLead": "Une par ligne, sous la forme clé=valeur. Toutes doivent être vérifiées, donc cette politique est exactement aussi restreinte que les revendications ci-dessous — et une revendication que le token ne porte pas est refusée.",
+      "conditionsLead": "Une par ligne, sous la forme clé=valeur. Toutes doivent être vérifiées, donc cette concession est exactement aussi restreinte que les revendications ci-dessous — et une revendication que le token ne porte pas est refusée.",
       "conditionsHint": "Chaque condition est comparée par égalité exacte : aucune valeur ne signifie n'importe laquelle, et un motif n'est pas accepté. Nommez des revendications qui identifient le pipeline plutôt que son organisation : une condition portant sur quelque chose que tous les dépôts partagent les accorde tous. Préférez un id à un nom, car un dépôt peut être supprimé et son nom recréé par quelqu'un d'autre.",
-      "pinnedRoles": "Rôles épinglés",
-      "pinnedRolesHint": "Séparés par des virgules. C'est le plafond du token échangé, pas un ajout à quoi que ce soit. Les rôles de la plateforme ne peuvent pas être accordés ainsi.",
+      "roles": "Rôles",
+      "rolesHint": "Séparés par des virgules. Le token échangé porte exactement ceux-ci et rien d'autre. Les rôles de la plateforme ne peuvent pas être accordés ainsi.",
       "description": "Description",
       "editingHeading": "Modification de « {name} »",
-      "nameLocked": "Le nom ne peut pas être modifié. Tout le reste de cette politique le peut, et la politique conserve son identité et son historique — corriger une condition ici n'est donc pas la même chose que supprimer la politique et recommencer."
+      "nameLocked": "Le nom ne peut pas être modifié. Tout le reste de cette concession le peut, et la concession conserve son identité et son historique — corriger une condition ici n'est donc pas la même chose que supprimer la concession et recommencer."
     },
     "actions": {
-      "new": "Nouvelle politique",
+      "new": "Nouvelle concession",
       "cancel": "Annuler",
       "create": "Créer",
       "creating": "Création…",
@@ -4556,18 +4556,18 @@
       "saving": "Enregistrement…"
     },
     "confirm": {
-      "enable": "Honorer de nouveau « {name} » ? Les pipelines qui y correspondent pourront échanger un token.",
-      "disable": "Cesser d'honorer « {name} » ? Les pipelines qui y correspondent seront refusés jusqu'à sa réactivation.",
-      "delete": "Supprimer définitivement « {name} » ? Tout pipeline qui l'utilise sera refusé à son prochain échange, et l'erreur n'indiquera pas à son propriétaire qu'une politique a été retirée. La désactiver est réversible."
+      "enable": "Honorer de nouveau « {name} » ? Les pipelines qui la nomment pourront échanger un token.",
+      "disable": "Cesser d'honorer « {name} » ? Les pipelines qui la nomment seront refusés jusqu'à sa réactivation.",
+      "delete": "Supprimer définitivement « {name} » ? Tout pipeline qui l'utilise sera refusé à son prochain échange, et l'erreur n'indiquera pas à son propriétaire qu'une concession a été retirée. La désactiver est réversible."
     },
     "errors": {
-      "load": "Impossible de charger les politiques de confiance",
-      "create": "Impossible de créer la politique",
-      "createStatus": "Impossible de créer la politique ({status})",
-      "toggle": "Impossible de modifier la politique",
-      "delete": "Impossible de supprimer la politique",
-      "update": "Impossible de mettre à jour la politique",
-      "updateStatus": "Impossible de mettre à jour la politique ({status})"
+      "load": "Impossible de charger les concessions",
+      "create": "Impossible de créer la concession",
+      "createStatus": "Impossible de créer la concession ({status})",
+      "toggle": "Impossible de modifier la concession",
+      "delete": "Impossible de supprimer la concession",
+      "update": "Impossible de mettre à jour la concession",
+      "updateStatus": "Impossible de mettre à jour la concession ({status})"
     }
   }
 }
