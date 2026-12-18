@@ -1,4 +1,4 @@
-"""Matching an inbound OIDC token's claims against a trust policy (#2782).
+"""Matching an inbound OIDC token's claims against a grant (#2782).
 
 **This is deliberately NOT `claims_mapper.map_claims_to_roles`, and the difference is
 the whole point of a separate module.** That one is the LOGIN path and is
@@ -14,10 +14,10 @@ OR-of-rules-with-absent-claim-skips:
 Right there: a human has already authenticated, the rules describe which groups map to
 which roles, and a rule whose claim the IdP did not send simply does not apply.
 
-A trust policy is the inverse on BOTH axes, because it is the authentication rather than
+A grant is the inverse on BOTH axes, because it is the authentication rather than
 a mapping applied after one:
 
-| | login mapping | trust policy |
+| | login mapping | grant |
 |---|---|---|
 | combining conditions | OR -- any rule may grant | **AND -- every condition must hold** |
 | an absent claim | skipped | **refuses** |
@@ -65,7 +65,7 @@ def claims_satisfy(claims: dict[str, Any], conditions: dict[str, str]) -> bool:
     """
     if not conditions:
         logger.warning(
-            "Trust policy reached matching with no conditions; refusing",
+            "Grant reached matching with no conditions; refusing",
             condition_count=0,
         )
         return False

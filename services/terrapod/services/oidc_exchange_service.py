@@ -10,16 +10,20 @@ either establishes that claim or refuses. There is no field a caller can set to 
 selection.
 
 **Every refusal is one message.** A caller learns that the exchange failed and nothing
-about why: which issuers are declared, whether a policy exists, whether its conditions
+about why: which issuers are declared, whether a grant exists, whether its conditions
 nearly matched. The reason goes to the log, where an operator can read it. An exchange
-endpoint that distinguishes "no such issuer" from "no matching policy" is an enumeration
+endpoint that distinguishes "no such issuer" from "no such grant" is an enumeration
 oracle for the deployment's trust configuration, reachable unauthenticated.
 
 **The minted token is `service_detached`.** Unbound, so it owns nothing and cannot rotate
 itself -- the ownership gates compare `bound_to` against `user.email`, which for an unbound
-token is `""`, so a token acting on itself is refused. Its pinned roles are its absolute
-ceiling, and phase 3's write boundary already refuses a platform role in a policy, so it
-can never hold the admin bypass.
+token is `""`, so a token acting on itself is refused.
+
+Its `roles` are the WHOLE of its authority rather than a ceiling on something larger, and
+that distinction is why the column is no longer called `pinned_roles`. A pin narrows a
+BOUND service token to a subset of its owner's live roles (#495); a detached token has no
+owner and no subset, so there is nothing above the set to be capped by it. The write
+boundary refuses a platform role in a grant, so it can never hold the admin bypass.
 """
 
 from __future__ import annotations

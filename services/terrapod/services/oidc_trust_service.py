@@ -1,4 +1,4 @@
-"""Validation and resolution for inbound OIDC trust policies (#2782).
+"""Validation and resolution for inbound OIDC grants (#2782).
 
 **Every refusal here is enforced TWICE — at this write boundary and again at the
 exchange.** That is not belt-and-braces: `allowed_repositories` was checked where input

@@ -1,9 +1,9 @@
-"""Inbound OIDC trust policy management (#2782).
+"""Inbound OIDC grant management (#2782).
 
 UX CONTRACT: consumed by web/src/app/admin/oidc-trust/page.tsx. Changes to response
 shapes, attribute names or status codes here MUST be matched there.
 
-Native surface only. A trust policy is not a Terraform concept and no CLI consumes it, so
+Native surface only. A grant is not a Terraform concept and no CLI consumes it, so
 it does not belong on `/api/tfe/v2` (the rule in docs/tfe-cli-surface.md).
 
     GET    /api/v1/oidc-grants            — list (admin or audit)
