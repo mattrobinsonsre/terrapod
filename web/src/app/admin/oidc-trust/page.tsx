@@ -335,7 +335,7 @@ export default function OIDCTrustPage() {
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">
                           {(p.attributes['pinned-roles'] ?? []).map((r) => (
-                            <span key={r} className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-brand-900/50 text-brand-200">{r}</span>
+                            <span key={r} className="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-brand-900/50 text-brand-200">{r}</span>
                           ))}
                         </div>
                       </td>
@@ -374,7 +374,7 @@ export default function OIDCTrustPage() {
                       <dt className="text-slate-400">{t('columns.pinnedRoles')}</dt>
                       <dd className="mt-1 flex flex-wrap gap-1">
                         {(p.attributes['pinned-roles'] ?? []).map((r) => (
-                          <span key={r} className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-brand-900/50 text-brand-200">{r}</span>
+                          <span key={r} className="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-brand-900/50 text-brand-200">{r}</span>
                         ))}
                       </dd>
                     </div>
