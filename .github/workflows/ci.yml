@@ -4020,7 +4020,18 @@ jobs:
           http {
             access_log /tmp/tls/nginx-access.log;
             server {
-              listen 443 ssl;
+              # LOOPBACK ONLY, deliberately. A bare `listen 443` binds
+              # 0.0.0.0:443 -- every address on the host -- and the hosted
+              # runner image now carries an egress proxy of its own,
+              # `outbound-proxy`, holding 127.0.0.2:443. Binding every
+              # address therefore collides with it and the bind fails with
+              # EADDRINUSE. The proxy is present on some runners and not
+              # others, which is the whole of the apparent randomness
+              # (#2899). The CLI reaches this server through the
+              # `127.0.0.1 terrapod.test` line added to /etc/hosts at the
+              # top of this step, so loopback is the only address it was
+              # ever reached on: binding the rest was never needed.
+              listen 127.0.0.1:443 ssl;
               server_name terrapod.test;
               ssl_certificate     /tmp/tls/leaf.crt;
               ssl_certificate_key /tmp/tls/leaf.key;
@@ -4063,7 +4074,15 @@ jobs:
           # diagnosis from scratch -- and the one piece of evidence that looked
           # like it ruled out the packaged nginx turned out to be an echoed script
           # line that never ran. This moves the failure to the point of truth.
-          if sudo ss -lntp 2>/dev/null | grep -qE ':443[[:space:]]'; then
+          # Scoped to the addresses that would actually collide with the
+          # `listen 127.0.0.1:443` above: our own loopback address, and a
+          # wildcard bind, which covers it. A listener on another address --
+          # the runner's `outbound-proxy` on 127.0.0.2:443 -- does not
+          # compete and must not fail this job (#2899). Matching any `:443`
+          # was correct while nginx bound every address and became a false
+          # refusal the moment it stopped.
+          if sudo ss -lntp 2>/dev/null \
+               | grep -qE '(127\.0\.0\.1|0\.0\.0\.0|\[::\]|\*):443[[:space:]]'; then
             echo "FAIL: something already holds 443 before nginx starts:"
             sudo ss -lntp | grep -E ':(80|443)[[:space:]]' || true
             exit 1
