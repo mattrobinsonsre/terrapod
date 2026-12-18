@@ -1502,6 +1502,17 @@ def create_application() -> FastAPI:
 
     include_terrapod(workspace_extensions_router)
 
+    # Inbound OIDC federation trust policies (#2782) — Terrapod-native management.
+    from terrapod.api.routers.oidc_trust import router as oidc_trust_router
+
+    include_terrapod(oidc_trust_router)
+
+    # The inbound OIDC token exchange (#2782). UNAUTHENTICATED by necessity — the
+    # presented token is the credential.
+    from terrapod.api.routers.oidc_exchange import router as oidc_exchange_router
+
+    include_terrapod(oidc_exchange_router)
+
     # TFE V2 CLI-contract routes — the verified subset of the TFE V2 spec
     # that terraform/tofu/tfci consume (see docs/tfe-cli-surface.md).
     # The one workspace-management path the CLI doesn't call (DELETE by

@@ -48,6 +48,23 @@
                 "type": "string",
                 "description": "The hostname of the Terrapod instance (e.g. terrapod.example.com). Can also be set via TERRAPOD_HOSTNAME."
             },
+            "oidcDuration": {
+                "type": "integer",
+                "description": "How long the exchanged token should last, in SECONDS. Omitting it takes the grant's own default. A value above the grant's maximum is CLAMPED rather than refused, deliberately — the exchange answers every refusal with one indistinguishable message, so refusing here would disclose the ceiling to an unauthenticated caller. Read the token's expiry rather than assuming."
+            },
+            "oidcGrant": {
+                "type": "string",
+                "description": "Authenticate by ASSUMING THIS GRANT with an OIDC token the surrounding platform already mints for the job, instead of putting a long-lived Terrapod token in a CI secret. The grant's name — as \u003cspan pulumi-lang-nodejs=\"`roleArn`\" pulumi-lang-dotnet=\"`RoleArn`\" pulumi-lang-go=\"`roleArn`\" pulumi-lang-python=\"`role_arn`\" pulumi-lang-yaml=\"`roleArn`\" pulumi-lang-java=\"`roleArn`\" pulumi-lang-hcl=\"`role_arn`\"\u003e`roleArn`\u003c/span\u003e is to AWS's assume_role_with_web_identity. Naming it SELECTS among the grants the presented token already satisfies; it can never widen what that token reaches. Can also be set via TERRAPOD_OIDC_GRANT. Mutually exclusive with \u003cspan pulumi-lang-nodejs=\"`token`\" pulumi-lang-dotnet=\"`Token`\" pulumi-lang-go=\"`token`\" pulumi-lang-python=\"`token`\" pulumi-lang-yaml=\"`token`\" pulumi-lang-java=\"`token`\" pulumi-lang-hcl=\"`token`\"\u003e`token`\u003c/span\u003e."
+            },
+            "oidcToken": {
+                "type": "string",
+                "description": "The OIDC token to present. Prefer \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e where the platform writes one, so the value never passes through Terraform configuration or state. Can also be set via TERRAPOD_OIDC_TOKEN. Exactly one of \u003cspan pulumi-lang-nodejs=\"`oidcToken`\" pulumi-lang-dotnet=\"`OidcToken`\" pulumi-lang-go=\"`oidcToken`\" pulumi-lang-python=\"`oidc_token`\" pulumi-lang-yaml=\"`oidcToken`\" pulumi-lang-java=\"`oidcToken`\" pulumi-lang-hcl=\"`oidc_token`\"\u003e`oidcToken`\u003c/span\u003e or \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e is required when \u003cspan pulumi-lang-nodejs=\"`oidcGrant`\" pulumi-lang-dotnet=\"`OidcGrant`\" pulumi-lang-go=\"`oidcGrant`\" pulumi-lang-python=\"`oidc_grant`\" pulumi-lang-yaml=\"`oidcGrant`\" pulumi-lang-java=\"`oidcGrant`\" pulumi-lang-hcl=\"`oidc_grant`\"\u003e`oidcGrant`\u003c/span\u003e is set.",
+                "secret": true
+            },
+            "oidcTokenFile": {
+                "type": "string",
+                "description": "Path to a file holding the OIDC token, read at configure time — the form most CI platforms provide. Can also be set via TERRAPOD_OIDC_TOKEN_FILE. Exactly one of \u003cspan pulumi-lang-nodejs=\"`oidcToken`\" pulumi-lang-dotnet=\"`OidcToken`\" pulumi-lang-go=\"`oidcToken`\" pulumi-lang-python=\"`oidc_token`\" pulumi-lang-yaml=\"`oidcToken`\" pulumi-lang-java=\"`oidcToken`\" pulumi-lang-hcl=\"`oidc_token`\"\u003e`oidcToken`\u003c/span\u003e or \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e is required when \u003cspan pulumi-lang-nodejs=\"`oidcGrant`\" pulumi-lang-dotnet=\"`OidcGrant`\" pulumi-lang-go=\"`oidcGrant`\" pulumi-lang-python=\"`oidc_grant`\" pulumi-lang-yaml=\"`oidcGrant`\" pulumi-lang-java=\"`oidcGrant`\" pulumi-lang-hcl=\"`oidc_grant`\"\u003e`oidcGrant`\u003c/span\u003e is set."
+            },
             "skipTlsVerify": {
                 "type": "boolean",
                 "description": "Skip TLS certificate verification. Can also be set via TERRAPOD_SKIP_TLS_VERIFY."
@@ -796,6 +813,33 @@
                 }
             }
         },
+        "terrapod:index/getOidcIssuersIssuer:getOidcIssuersIssuer": {
+            "properties": {
+                "audience": {
+                    "type": "string",
+                    "description": "The \u003cspan pulumi-lang-nodejs=\"`aud`\" pulumi-lang-dotnet=\"`Aud`\" pulumi-lang-go=\"`aud`\" pulumi-lang-python=\"`aud`\" pulumi-lang-yaml=\"`aud`\" pulumi-lang-java=\"`aud`\" pulumi-lang-hcl=\"`aud`\"\u003e`aud`\u003c/span\u003e a presented token must carry. Never empty: an empty audience would read as 'any audience', which is the one thing it must not mean.\n"
+                },
+                "issuerUrl": {
+                    "type": "string",
+                    "description": "The \u003cspan pulumi-lang-nodejs=\"`iss`\" pulumi-lang-dotnet=\"`Iss`\" pulumi-lang-go=\"`iss`\" pulumi-lang-python=\"`iss`\" pulumi-lang-yaml=\"`iss`\" pulumi-lang-java=\"`iss`\" pulumi-lang-hcl=\"`iss`\"\u003e`iss`\u003c/span\u003e a presented token must carry, exactly as the deployment declares it.\n"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "What a grant's \u003cspan pulumi-lang-nodejs=\"`issuer`\" pulumi-lang-dotnet=\"`Issuer`\" pulumi-lang-go=\"`issuer`\" pulumi-lang-python=\"`issuer`\" pulumi-lang-yaml=\"`issuer`\" pulumi-lang-java=\"`issuer`\" pulumi-lang-hcl=\"`issuer`\"\u003e`issuer`\u003c/span\u003e names.\n"
+                }
+            },
+            "type": "object",
+            "required": [
+                "audience",
+                "issuerUrl",
+                "name"
+            ],
+            "language": {
+                "nodejs": {
+                    "requiredInputs": []
+                }
+            }
+        },
         "terrapod:index/getSshHostKeysEntries:getSshHostKeysEntries": {
             "properties": {
                 "keyType": {
@@ -1039,6 +1083,23 @@
                 "type": "string",
                 "description": "The hostname of the Terrapod instance (e.g. terrapod.example.com). Can also be set via TERRAPOD_HOSTNAME."
             },
+            "oidcDuration": {
+                "type": "integer",
+                "description": "How long the exchanged token should last, in SECONDS. Omitting it takes the grant's own default. A value above the grant's maximum is CLAMPED rather than refused, deliberately — the exchange answers every refusal with one indistinguishable message, so refusing here would disclose the ceiling to an unauthenticated caller. Read the token's expiry rather than assuming."
+            },
+            "oidcGrant": {
+                "type": "string",
+                "description": "Authenticate by ASSUMING THIS GRANT with an OIDC token the surrounding platform already mints for the job, instead of putting a long-lived Terrapod token in a CI secret. The grant's name — as \u003cspan pulumi-lang-nodejs=\"`roleArn`\" pulumi-lang-dotnet=\"`RoleArn`\" pulumi-lang-go=\"`roleArn`\" pulumi-lang-python=\"`role_arn`\" pulumi-lang-yaml=\"`roleArn`\" pulumi-lang-java=\"`roleArn`\" pulumi-lang-hcl=\"`role_arn`\"\u003e`roleArn`\u003c/span\u003e is to AWS's assume_role_with_web_identity. Naming it SELECTS among the grants the presented token already satisfies; it can never widen what that token reaches. Can also be set via TERRAPOD_OIDC_GRANT. Mutually exclusive with \u003cspan pulumi-lang-nodejs=\"`token`\" pulumi-lang-dotnet=\"`Token`\" pulumi-lang-go=\"`token`\" pulumi-lang-python=\"`token`\" pulumi-lang-yaml=\"`token`\" pulumi-lang-java=\"`token`\" pulumi-lang-hcl=\"`token`\"\u003e`token`\u003c/span\u003e."
+            },
+            "oidcToken": {
+                "type": "string",
+                "description": "The OIDC token to present. Prefer \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e where the platform writes one, so the value never passes through Terraform configuration or state. Can also be set via TERRAPOD_OIDC_TOKEN. Exactly one of \u003cspan pulumi-lang-nodejs=\"`oidcToken`\" pulumi-lang-dotnet=\"`OidcToken`\" pulumi-lang-go=\"`oidcToken`\" pulumi-lang-python=\"`oidc_token`\" pulumi-lang-yaml=\"`oidcToken`\" pulumi-lang-java=\"`oidcToken`\" pulumi-lang-hcl=\"`oidc_token`\"\u003e`oidcToken`\u003c/span\u003e or \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e is required when \u003cspan pulumi-lang-nodejs=\"`oidcGrant`\" pulumi-lang-dotnet=\"`OidcGrant`\" pulumi-lang-go=\"`oidcGrant`\" pulumi-lang-python=\"`oidc_grant`\" pulumi-lang-yaml=\"`oidcGrant`\" pulumi-lang-java=\"`oidcGrant`\" pulumi-lang-hcl=\"`oidc_grant`\"\u003e`oidcGrant`\u003c/span\u003e is set.",
+                "secret": true
+            },
+            "oidcTokenFile": {
+                "type": "string",
+                "description": "Path to a file holding the OIDC token, read at configure time — the form most CI platforms provide. Can also be set via TERRAPOD_OIDC_TOKEN_FILE. Exactly one of \u003cspan pulumi-lang-nodejs=\"`oidcToken`\" pulumi-lang-dotnet=\"`OidcToken`\" pulumi-lang-go=\"`oidcToken`\" pulumi-lang-python=\"`oidc_token`\" pulumi-lang-yaml=\"`oidcToken`\" pulumi-lang-java=\"`oidcToken`\" pulumi-lang-hcl=\"`oidc_token`\"\u003e`oidcToken`\u003c/span\u003e or \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e is required when \u003cspan pulumi-lang-nodejs=\"`oidcGrant`\" pulumi-lang-dotnet=\"`OidcGrant`\" pulumi-lang-go=\"`oidcGrant`\" pulumi-lang-python=\"`oidc_grant`\" pulumi-lang-yaml=\"`oidcGrant`\" pulumi-lang-java=\"`oidcGrant`\" pulumi-lang-hcl=\"`oidc_grant`\"\u003e`oidcGrant`\u003c/span\u003e is set."
+            },
             "skipTlsVerify": {
                 "type": "boolean",
                 "description": "Skip TLS certificate verification. Can also be set via TERRAPOD_SKIP_TLS_VERIFY."
@@ -1057,6 +1118,23 @@
             "hostname": {
                 "type": "string",
                 "description": "The hostname of the Terrapod instance (e.g. terrapod.example.com). Can also be set via TERRAPOD_HOSTNAME."
+            },
+            "oidcDuration": {
+                "type": "integer",
+                "description": "How long the exchanged token should last, in SECONDS. Omitting it takes the grant's own default. A value above the grant's maximum is CLAMPED rather than refused, deliberately — the exchange answers every refusal with one indistinguishable message, so refusing here would disclose the ceiling to an unauthenticated caller. Read the token's expiry rather than assuming."
+            },
+            "oidcGrant": {
+                "type": "string",
+                "description": "Authenticate by ASSUMING THIS GRANT with an OIDC token the surrounding platform already mints for the job, instead of putting a long-lived Terrapod token in a CI secret. The grant's name — as \u003cspan pulumi-lang-nodejs=\"`roleArn`\" pulumi-lang-dotnet=\"`RoleArn`\" pulumi-lang-go=\"`roleArn`\" pulumi-lang-python=\"`role_arn`\" pulumi-lang-yaml=\"`roleArn`\" pulumi-lang-java=\"`roleArn`\" pulumi-lang-hcl=\"`role_arn`\"\u003e`roleArn`\u003c/span\u003e is to AWS's assume_role_with_web_identity. Naming it SELECTS among the grants the presented token already satisfies; it can never widen what that token reaches. Can also be set via TERRAPOD_OIDC_GRANT. Mutually exclusive with \u003cspan pulumi-lang-nodejs=\"`token`\" pulumi-lang-dotnet=\"`Token`\" pulumi-lang-go=\"`token`\" pulumi-lang-python=\"`token`\" pulumi-lang-yaml=\"`token`\" pulumi-lang-java=\"`token`\" pulumi-lang-hcl=\"`token`\"\u003e`token`\u003c/span\u003e."
+            },
+            "oidcToken": {
+                "type": "string",
+                "description": "The OIDC token to present. Prefer \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e where the platform writes one, so the value never passes through Terraform configuration or state. Can also be set via TERRAPOD_OIDC_TOKEN. Exactly one of \u003cspan pulumi-lang-nodejs=\"`oidcToken`\" pulumi-lang-dotnet=\"`OidcToken`\" pulumi-lang-go=\"`oidcToken`\" pulumi-lang-python=\"`oidc_token`\" pulumi-lang-yaml=\"`oidcToken`\" pulumi-lang-java=\"`oidcToken`\" pulumi-lang-hcl=\"`oidc_token`\"\u003e`oidcToken`\u003c/span\u003e or \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e is required when \u003cspan pulumi-lang-nodejs=\"`oidcGrant`\" pulumi-lang-dotnet=\"`OidcGrant`\" pulumi-lang-go=\"`oidcGrant`\" pulumi-lang-python=\"`oidc_grant`\" pulumi-lang-yaml=\"`oidcGrant`\" pulumi-lang-java=\"`oidcGrant`\" pulumi-lang-hcl=\"`oidc_grant`\"\u003e`oidcGrant`\u003c/span\u003e is set.",
+                "secret": true
+            },
+            "oidcTokenFile": {
+                "type": "string",
+                "description": "Path to a file holding the OIDC token, read at configure time — the form most CI platforms provide. Can also be set via TERRAPOD_OIDC_TOKEN_FILE. Exactly one of \u003cspan pulumi-lang-nodejs=\"`oidcToken`\" pulumi-lang-dotnet=\"`OidcToken`\" pulumi-lang-go=\"`oidcToken`\" pulumi-lang-python=\"`oidc_token`\" pulumi-lang-yaml=\"`oidcToken`\" pulumi-lang-java=\"`oidcToken`\" pulumi-lang-hcl=\"`oidc_token`\"\u003e`oidcToken`\u003c/span\u003e or \u003cspan pulumi-lang-nodejs=\"`oidcTokenFile`\" pulumi-lang-dotnet=\"`OidcTokenFile`\" pulumi-lang-go=\"`oidcTokenFile`\" pulumi-lang-python=\"`oidc_token_file`\" pulumi-lang-yaml=\"`oidcTokenFile`\" pulumi-lang-java=\"`oidcTokenFile`\" pulumi-lang-hcl=\"`oidc_token_file`\"\u003e`oidcTokenFile`\u003c/span\u003e is required when \u003cspan pulumi-lang-nodejs=\"`oidcGrant`\" pulumi-lang-dotnet=\"`OidcGrant`\" pulumi-lang-go=\"`oidcGrant`\" pulumi-lang-python=\"`oidc_grant`\" pulumi-lang-yaml=\"`oidcGrant`\" pulumi-lang-java=\"`oidcGrant`\" pulumi-lang-hcl=\"`oidc_grant`\"\u003e`oidcGrant`\u003c/span\u003e is set."
             },
             "skipTlsVerify": {
                 "type": "boolean",
@@ -4097,6 +4175,190 @@
                     "workspaceId": {
                         "type": "string",
                         "description": "Workspace ID. Defaults to the provider's \u003cspan pulumi-lang-nodejs=\"`workspace`\" pulumi-lang-dotnet=\"`Workspace`\" pulumi-lang-go=\"`workspace`\" pulumi-lang-python=\"`workspace`\" pulumi-lang-yaml=\"`workspace`\" pulumi-lang-java=\"`workspace`\" pulumi-lang-hcl=\"`workspace`\"\u003e`workspace`\u003c/span\u003e."
+                    }
+                },
+                "type": "object"
+            }
+        },
+        "terrapod:index/oidcGrant:OidcGrant": {
+            "properties": {
+                "conditions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "description": "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a grant with none is \"trust every identity this issuer will mint\"."
+                },
+                "createdAt": {
+                    "type": "string",
+                    "description": "Creation timestamp."
+                },
+                "createdBy": {
+                    "type": "string",
+                    "description": "Who created it."
+                },
+                "description": {
+                    "type": "string",
+                    "description": "Free-text note."
+                },
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Set false to stop honouring the grant without deleting it — the reversible half of a revocation."
+                },
+                "issuer": {
+                    "type": "string",
+                    "description": "Name of an entry in api.config.oidc_trust.issuers, or the reserved \"self\". Not the issuer URL."
+                },
+                "issuerDeclared": {
+                    "type": "boolean",
+                    "description": "Whether the issuer this grant names is still declared in the chart. A grant whose issuer has been removed is kept and refused at the exchange, because removing an issuer IS the withdrawal of trust — so this is how an inert grant is visible without diffing against the values file."
+                },
+                "lastUsedAt": {
+                    "type": "string",
+                    "description": "When a token was last exchanged under it, so an unused grant is visible."
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Unique handle, and what the exchange names — a client must send `grant: \"\u003cname\u003e\"` to say which grant it is assuming — so this is also what the audit row and the resource address carry, rather than a UUID."
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "The roles the exchanged token carries, and the whole of what it can do. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the grant that let it in."
+                },
+                "tokenMaxTtlSeconds": {
+                    "type": "integer",
+                    "description": "This grant's own ceiling, in seconds, on the lifetime of a token exchanged under it — Vault's \u003cspan pulumi-lang-nodejs=\"`tokenMaxTtl`\" pulumi-lang-dotnet=\"`TokenMaxTtl`\" pulumi-lang-go=\"`tokenMaxTtl`\" pulumi-lang-python=\"`token_max_ttl`\" pulumi-lang-yaml=\"`tokenMaxTtl`\" pulumi-lang-java=\"`tokenMaxTtl`\" pulumi-lang-hcl=\"`token_max_ttl`\"\u003e`tokenMaxTtl`\u003c/span\u003e, AWS's `MaxSessionDuration`. Omit to inherit the deployment's `auth.service_token_max_ttl_hours`; a value above it is refused when the grant is written. A pipeline may ask the exchange for a shorter duration than the grant's default, and a request longer than this ceiling is CLAMPED to it rather than refused — the exchange's refusals are deliberately one indistinguishable message, so refusing would tell an unauthenticated caller what the ceiling is. The caller reads what it actually got from the response's `expires-at`."
+                },
+                "tokenTtlSeconds": {
+                    "type": "integer",
+                    "description": "Default lifetime, in seconds, of the token an exchange under this grant mints — Vault's \u003cspan pulumi-lang-nodejs=\"`tokenTtl`\" pulumi-lang-dotnet=\"`TokenTtl`\" pulumi-lang-go=\"`tokenTtl`\" pulumi-lang-python=\"`token_ttl`\" pulumi-lang-yaml=\"`tokenTtl`\" pulumi-lang-java=\"`tokenTtl`\" pulumi-lang-hcl=\"`token_ttl`\"\u003e`tokenTtl`\u003c/span\u003e. Omit to inherit one hour. Bounded by \u003cspan pulumi-lang-nodejs=\"`tokenMaxTtlSeconds`\" pulumi-lang-dotnet=\"`TokenMaxTtlSeconds`\" pulumi-lang-go=\"`tokenMaxTtlSeconds`\" pulumi-lang-python=\"`token_max_ttl_seconds`\" pulumi-lang-yaml=\"`tokenMaxTtlSeconds`\" pulumi-lang-java=\"`tokenMaxTtlSeconds`\" pulumi-lang-hcl=\"`token_max_ttl_seconds`\"\u003e`tokenMaxTtlSeconds`\u003c/span\u003e when that is set, and by the deployment's `auth.service_token_max_ttl_hours` either way: a grant may only ever narrow a lifetime, never extend one, and a value above either ceiling is refused when the grant is written."
+                },
+                "updatedAt": {
+                    "type": "string",
+                    "description": "Update timestamp."
+                }
+            },
+            "required": [
+                "conditions",
+                "createdAt",
+                "createdBy",
+                "description",
+                "enabled",
+                "issuer",
+                "issuerDeclared",
+                "lastUsedAt",
+                "name",
+                "roles",
+                "updatedAt"
+            ],
+            "inputProperties": {
+                "conditions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "description": "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a grant with none is \"trust every identity this issuer will mint\"."
+                },
+                "description": {
+                    "type": "string",
+                    "description": "Free-text note."
+                },
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Set false to stop honouring the grant without deleting it — the reversible half of a revocation."
+                },
+                "issuer": {
+                    "type": "string",
+                    "description": "Name of an entry in api.config.oidc_trust.issuers, or the reserved \"self\". Not the issuer URL."
+                },
+                "name": {
+                    "type": "string",
+                    "description": "Unique handle, and what the exchange names — a client must send `grant: \"\u003cname\u003e\"` to say which grant it is assuming — so this is also what the audit row and the resource address carry, rather than a UUID."
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "The roles the exchanged token carries, and the whole of what it can do. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the grant that let it in."
+                },
+                "tokenMaxTtlSeconds": {
+                    "type": "integer",
+                    "description": "This grant's own ceiling, in seconds, on the lifetime of a token exchanged under it — Vault's \u003cspan pulumi-lang-nodejs=\"`tokenMaxTtl`\" pulumi-lang-dotnet=\"`TokenMaxTtl`\" pulumi-lang-go=\"`tokenMaxTtl`\" pulumi-lang-python=\"`token_max_ttl`\" pulumi-lang-yaml=\"`tokenMaxTtl`\" pulumi-lang-java=\"`tokenMaxTtl`\" pulumi-lang-hcl=\"`token_max_ttl`\"\u003e`tokenMaxTtl`\u003c/span\u003e, AWS's `MaxSessionDuration`. Omit to inherit the deployment's `auth.service_token_max_ttl_hours`; a value above it is refused when the grant is written. A pipeline may ask the exchange for a shorter duration than the grant's default, and a request longer than this ceiling is CLAMPED to it rather than refused — the exchange's refusals are deliberately one indistinguishable message, so refusing would tell an unauthenticated caller what the ceiling is. The caller reads what it actually got from the response's `expires-at`."
+                },
+                "tokenTtlSeconds": {
+                    "type": "integer",
+                    "description": "Default lifetime, in seconds, of the token an exchange under this grant mints — Vault's \u003cspan pulumi-lang-nodejs=\"`tokenTtl`\" pulumi-lang-dotnet=\"`TokenTtl`\" pulumi-lang-go=\"`tokenTtl`\" pulumi-lang-python=\"`token_ttl`\" pulumi-lang-yaml=\"`tokenTtl`\" pulumi-lang-java=\"`tokenTtl`\" pulumi-lang-hcl=\"`token_ttl`\"\u003e`tokenTtl`\u003c/span\u003e. Omit to inherit one hour. Bounded by \u003cspan pulumi-lang-nodejs=\"`tokenMaxTtlSeconds`\" pulumi-lang-dotnet=\"`TokenMaxTtlSeconds`\" pulumi-lang-go=\"`tokenMaxTtlSeconds`\" pulumi-lang-python=\"`token_max_ttl_seconds`\" pulumi-lang-yaml=\"`tokenMaxTtlSeconds`\" pulumi-lang-java=\"`tokenMaxTtlSeconds`\" pulumi-lang-hcl=\"`token_max_ttl_seconds`\"\u003e`tokenMaxTtlSeconds`\u003c/span\u003e when that is set, and by the deployment's `auth.service_token_max_ttl_hours` either way: a grant may only ever narrow a lifetime, never extend one, and a value above either ceiling is refused when the grant is written."
+                }
+            },
+            "requiredInputs": [
+                "conditions",
+                "issuer",
+                "roles"
+            ],
+            "stateInputs": {
+                "description": "Input properties used for looking up and filtering OidcGrant resources.\n",
+                "properties": {
+                    "conditions": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "description": "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a grant with none is \"trust every identity this issuer will mint\"."
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "description": "Creation timestamp."
+                    },
+                    "createdBy": {
+                        "type": "string",
+                        "description": "Who created it."
+                    },
+                    "description": {
+                        "type": "string",
+                        "description": "Free-text note."
+                    },
+                    "enabled": {
+                        "type": "boolean",
+                        "description": "Set false to stop honouring the grant without deleting it — the reversible half of a revocation."
+                    },
+                    "issuer": {
+                        "type": "string",
+                        "description": "Name of an entry in api.config.oidc_trust.issuers, or the reserved \"self\". Not the issuer URL."
+                    },
+                    "issuerDeclared": {
+                        "type": "boolean",
+                        "description": "Whether the issuer this grant names is still declared in the chart. A grant whose issuer has been removed is kept and refused at the exchange, because removing an issuer IS the withdrawal of trust — so this is how an inert grant is visible without diffing against the values file."
+                    },
+                    "lastUsedAt": {
+                        "type": "string",
+                        "description": "When a token was last exchanged under it, so an unused grant is visible."
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Unique handle, and what the exchange names — a client must send `grant: \"\u003cname\u003e\"` to say which grant it is assuming — so this is also what the audit row and the resource address carry, rather than a UUID."
+                    },
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "The roles the exchanged token carries, and the whole of what it can do. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the grant that let it in."
+                    },
+                    "tokenMaxTtlSeconds": {
+                        "type": "integer",
+                        "description": "This grant's own ceiling, in seconds, on the lifetime of a token exchanged under it — Vault's \u003cspan pulumi-lang-nodejs=\"`tokenMaxTtl`\" pulumi-lang-dotnet=\"`TokenMaxTtl`\" pulumi-lang-go=\"`tokenMaxTtl`\" pulumi-lang-python=\"`token_max_ttl`\" pulumi-lang-yaml=\"`tokenMaxTtl`\" pulumi-lang-java=\"`tokenMaxTtl`\" pulumi-lang-hcl=\"`token_max_ttl`\"\u003e`tokenMaxTtl`\u003c/span\u003e, AWS's `MaxSessionDuration`. Omit to inherit the deployment's `auth.service_token_max_ttl_hours`; a value above it is refused when the grant is written. A pipeline may ask the exchange for a shorter duration than the grant's default, and a request longer than this ceiling is CLAMPED to it rather than refused — the exchange's refusals are deliberately one indistinguishable message, so refusing would tell an unauthenticated caller what the ceiling is. The caller reads what it actually got from the response's `expires-at`."
+                    },
+                    "tokenTtlSeconds": {
+                        "type": "integer",
+                        "description": "Default lifetime, in seconds, of the token an exchange under this grant mints — Vault's \u003cspan pulumi-lang-nodejs=\"`tokenTtl`\" pulumi-lang-dotnet=\"`TokenTtl`\" pulumi-lang-go=\"`tokenTtl`\" pulumi-lang-python=\"`token_ttl`\" pulumi-lang-yaml=\"`tokenTtl`\" pulumi-lang-java=\"`tokenTtl`\" pulumi-lang-hcl=\"`token_ttl`\"\u003e`tokenTtl`\u003c/span\u003e. Omit to inherit one hour. Bounded by \u003cspan pulumi-lang-nodejs=\"`tokenMaxTtlSeconds`\" pulumi-lang-dotnet=\"`TokenMaxTtlSeconds`\" pulumi-lang-go=\"`tokenMaxTtlSeconds`\" pulumi-lang-python=\"`token_max_ttl_seconds`\" pulumi-lang-yaml=\"`tokenMaxTtlSeconds`\" pulumi-lang-java=\"`tokenMaxTtlSeconds`\" pulumi-lang-hcl=\"`token_max_ttl_seconds`\"\u003e`tokenMaxTtlSeconds`\u003c/span\u003e when that is set, and by the deployment's `auth.service_token_max_ttl_hours` either way: a grant may only ever narrow a lifetime, never extend one, and a value above either ceiling is refused when the grant is written."
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "description": "Update timestamp."
                     }
                 },
                 "type": "object"
@@ -8006,6 +8268,64 @@
                 "required": [
                     "audiences",
                     "issuerEnabled"
+                ],
+                "type": "object"
+            }
+        },
+        "terrapod:index/getOidcIssuer:getOidcIssuer": {
+            "inputs": {
+                "description": "A collection of arguments for invoking getOidcIssuer.\n",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "name"
+                ]
+            },
+            "outputs": {
+                "description": "A collection of values returned by getOidcIssuer.\n",
+                "properties": {
+                    "audience": {
+                        "type": "string"
+                    },
+                    "issuerUrl": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "audience",
+                    "issuerUrl",
+                    "name"
+                ],
+                "type": "object"
+            }
+        },
+        "terrapod:index/getOidcIssuers:getOidcIssuers": {
+            "outputs": {
+                "description": "A collection of values returned by getOidcIssuers.\n",
+                "properties": {
+                    "issuers": {
+                        "items": {
+                            "$ref": "#/types/terrapod:index/getOidcIssuersIssuer:getOidcIssuersIssuer"
+                        },
+                        "type": "array"
+                    },
+                    "names": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    }
+                },
+                "required": [
+                    "issuers",
+                    "names"
                 ],
                 "type": "object"
             }

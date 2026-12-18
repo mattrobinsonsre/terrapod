@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vaultin tila",
     "darkTheme": "Tumma teema",
     "lightTheme": "Vaalea teema",
-    "vcsIdentities": "VCS-identiteetit"
+    "vcsIdentities": "VCS-identiteetit",
+    "oidcTrust": "OIDC-federaatio"
   },
   "switcher": {
     "language": "Kieli",
@@ -4504,6 +4505,80 @@
       "drift_status": "Poikkeaman tila",
       "locked": "Lukittu",
       "has_vcs": "VCS-yhteydessä"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "Saapuva OIDC-federaatio",
+    "description": "Mitkä CI-putket saavat vaihtaa oman palveluntarjoajansa OIDC-tunnuksen Terrapod-tunnukseen ja mille rooleille. Myöntäjät itse määritellään Helm-chartissa, koska myöntäjän lisääminen on luottamusjuuren lisäämistä.",
+    "empty": "Valtuutuksia ei ole vielä. Myöntäjän määritteleminen ei itsessään myönnä mitään — valtuutus nimeää putken, johon se luottaa.",
+    "noConditions": "ei mitään",
+    "noIssuers": {
+      "lead": "Yhtään OIDC-myöntäjää ei ole määritelty, joten mikään putki ei voi todentautua näin.",
+      "detail": "Myöntäjä määritellään Helm-chartissa kohdassa api.config.oidc_trust.issuers. Myöntäjän lisääminen on luottamusjuuren lisäämistä, joten se on operaattorin muutos eikä jotakin, minkä tämä sivu voi tehdä."
+    },
+    "issuers": {
+      "heading": "Määritellyt myöntäjät",
+      "hint": "Valtuutus voi nimetä yhden näistä. Luettelo tulee Helm-chartista, eikä sitä voi muuttaa täällä."
+    },
+    "columns": {
+      "name": "Nimi",
+      "issuer": "Myöntäjä",
+      "conditions": "Ehdot",
+      "roles": "Roolit",
+      "actions": "Toiminnot",
+      "tokenTtl": "Voimassaolo",
+      "tokenTtlDefault": "oletus"
+    },
+    "badges": {
+      "issuerUndeclared": "Myöntäjää ei ole määritelty",
+      "disabled": "Poissa käytöstä"
+    },
+    "form": {
+      "name": "Nimi",
+      "issuer": "Myöntäjä",
+      "conditions": "Ehdot",
+      "conditionsLead": "Yksi riviä kohden muodossa avain=arvo. Kaikkien on täytyttävä, joten tämä valtuutus on täsmälleen yhtä kapea kuin alla olevat väittämät — ja väittämä, jota tunnus ei kanna, johtaa hylkäykseen.",
+      "conditionsHint": "Jokainen ehto täsmätään tarkalla yhtäsuuruudella, joten ei ole arvoa, joka tarkoittaisi mitä tahansa, eikä kuviota hyväksytä. Nimeä väittämiä, jotka tunnistavat putken eivätkä sen organisaatiota: ehto jollekin, mikä on kaikille repositorioille yhteistä, myöntää pääsyn niille kaikille. Suosi tunnistetta nimen sijaan, koska repositorio voidaan poistaa ja joku muu voi luoda sen nimen uudelleen.",
+      "roles": "Roolit",
+      "rolesHint": "Valitse yksi tai useampi. Vaihdettu tunnus kantaa täsmälleen nämä eikä mitään muuta. Jos myönnät admin-roolin, putki voi kirjoittaa tämän valtuutuksen itse uusiksi, joten rajaa se tiukasti ehdoilla.",
+      "description": "Kuvaus",
+      "editingHeading": "Muokataan kohdetta ”{name}”",
+      "nameLocked": "Nimeä ei voi muuttaa. Kaikkea muuta tässä valtuutuksessa voi, ja valtuutus säilyttää identiteettinsä ja historiansa — joten ehdon korjaaminen täällä ei ole sama asia kuin sen poistaminen ja alusta aloittaminen.",
+      "noRoles": "Rooleja ei ole vielä. Luo rooli Roolit-sivulla ennen valtuutuksen kirjoittamista.",
+      "tokenTtl": "Oletusvoimassaolo",
+      "tokenTtlLead": "Sekunteina. Jätä tyhjäksi, jos haluat yhden tunnin.",
+      "tokenTtlHint": "Mitä putki saa, kun se ei pyydä omaa kestoa. Putki voi pyytää vähemmän tai enemmän alla olevaan enimmäisarvoon asti — oletus ei ole yläraja.",
+      "tokenMaxTtl": "Enimmäisvoimassaolo",
+      "tokenMaxTtlLead": "Sekunteina. Jätä tyhjäksi, jos haluat periä käyttöönoton enimmäisarvon.",
+      "tokenMaxTtlHint": "Pisin, jonka tämä valtuutus koskaan myöntää, pyysipä putki mitä tahansa. Pidempi pyyntö lyhennetään tähän eikä hylätä, joten putki saa tietää tunnuksen vanhenemisesta, mitä se sai, eikä ilmoitetusta rajasta. Valtuutus voi vain kaventaa käyttöönoton enimmäisarvoa, ei koskaan laajentaa sitä.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
+    },
+    "actions": {
+      "new": "Uusi valtuutus",
+      "cancel": "Peruuta",
+      "create": "Luo",
+      "creating": "Luodaan…",
+      "enable": "Ota käyttöön",
+      "disable": "Poista käytöstä",
+      "delete": "Poista",
+      "edit": "Muokkaa",
+      "save": "Tallenna muutokset",
+      "saving": "Tallennetaan…"
+    },
+    "confirm": {
+      "enable": "Noudatetaanko \"{name}\" taas? Sen nimeävät putket voivat vaihtaa tunnuksen.",
+      "disable": "Lakataanko noudattamasta \"{name}\"? Sen nimeävät putket hylätään, kunnes se otetaan uudelleen käyttöön.",
+      "delete": "Poistetaanko \"{name}\" pysyvästi? Jokainen sitä käyttävä putki hylätään seuraavalla vaihdolla, eikä virhe kerro sen omistajalle, että valtuutus poistettiin. Käytöstä poistaminen on sen sijaan peruutettavissa."
+    },
+    "errors": {
+      "load": "Valtuutuksia ei voitu ladata",
+      "create": "Valtuutusta ei voitu luoda",
+      "createStatus": "Valtuutusta ei voitu luoda ({status})",
+      "toggle": "Valtuutusta ei voitu muuttaa",
+      "delete": "Valtuutusta ei voitu poistaa",
+      "update": "Valtuutusta ei voitu päivittää",
+      "updateStatus": "Valtuutusta ei voitu päivittää ({status})"
     }
   }
 }

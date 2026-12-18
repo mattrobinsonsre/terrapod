@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vault durumu",
     "darkTheme": "Koyu tema",
     "lightTheme": "Açık tema",
-    "vcsIdentities": "VCS kimlikleri"
+    "vcsIdentities": "VCS kimlikleri",
+    "oidcTrust": "OIDC Federasyonu"
   },
   "switcher": {
     "language": "Dil",
@@ -4504,6 +4505,80 @@
       "drift_status": "Sapma durumu",
       "locked": "Kilitli",
       "has_vcs": "VCS bağlı"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "Gelen OIDC Federasyonu",
+    "description": "Hangi CI işlem hatlarının kendi sağlayıcılarının OIDC belirtecini bir Terrapod belirteciyle değiştirebileceği ve hangi roller için. Verenlerin kendileri Helm chart''ında bildirilir, çünkü bir tane eklemek bir güven kökü eklemektir.",
+    "empty": "Henüz yetki yok. Bir veren bildirmek tek başına hiçbir şey vermez — bir yetki, güvendiği işlem hattını adlandırır.",
+    "noConditions": "yok",
+    "noIssuers": {
+      "lead": "Hiçbir OIDC vereni bildirilmemiş, bu yüzden hiçbir işlem hattı bu yolla kimlik doğrulayamaz.",
+      "detail": "Bir veren, Helm chart''ında api.config.oidc_trust.issuers altında bildirilir. Bir tane eklemek bir güven kökü eklemektir, bu yüzden bu, bu sayfanın yapabileceği bir şey değil, bir operatörün değişikliğidir."
+    },
+    "issuers": {
+      "heading": "Bildirilen verenler",
+      "hint": "Bir yetki bunlardan birini adlandırabilir. Liste Helm chart''ından gelir ve burada değiştirilemez."
+    },
+    "columns": {
+      "name": "Ad",
+      "issuer": "Veren",
+      "conditions": "Koşullar",
+      "roles": "Roller",
+      "actions": "Eylemler",
+      "tokenTtl": "Süre",
+      "tokenTtlDefault": "varsayılan"
+    },
+    "badges": {
+      "issuerUndeclared": "Veren bildirilmemiş",
+      "disabled": "Devre dışı"
+    },
+    "form": {
+      "name": "Ad",
+      "issuer": "Veren",
+      "conditions": "Koşullar",
+      "conditionsLead": "Satır başına bir tane, anahtar=değer biçiminde. Hepsinin sağlanması gerekir, bu yüzden bu yetki tam olarak aşağıdaki talepler kadar dardır — ve belirtecin taşımadığı bir talep reddedilir.",
+      "conditionsHint": "Her koşul tam eşitlikle eşleştirilir, bu yüzden herhangi biri anlamına gelen bir değer yoktur ve desen kabul edilmez. İşlem hattını, ait olduğu kuruluşu değil, kendisini tanımlayan talepleri adlandırın: her deponun paylaştığı bir şeye konan koşul, onların hepsine birden izin verir. Ad yerine kimliği yeğleyin, çünkü bir depo silinebilir ve adı bir başkası tarafından yeniden oluşturulabilir.",
+      "roles": "Roller",
+      "rolesHint": "Bir veya daha fazlasını seçin. Değiştirilen belirteç tam olarak bunları taşır, başka hiçbir şey taşımaz. admin rolünü vermek, o işlem hattının bu yetkiyi kendisinin yeniden yazmasına izin verir; bu yüzden onu koşullarla sıkıca sınırlayın.",
+      "description": "Açıklama",
+      "editingHeading": "\"{name}\" düzenleniyor",
+      "nameLocked": "Ad değiştirilemez. Bu yetkinin diğer her şeyi değiştirilebilir ve yetki kimliğini ve geçmişini korur — bu yüzden buradaki bir koşulu düzeltmek, onu silip baştan başlamakla aynı şey değildir.",
+      "noRoles": "Henüz hiç rol yok. Bir yetki yazmadan önce Roller bölümünde bir tane oluşturun.",
+      "tokenTtl": "Varsayılan süre",
+      "tokenTtlLead": "Saniye. Bir saat için boş bırakın.",
+      "tokenTtlHint": "Bir işlem hattı kendine ait bir süre istemediğinde aldığı değer. Bir işlem hattı daha azını, ya da aşağıdaki üst sınıra kadar daha fazlasını isteyebilir — varsayılan bir değer üst sınır değildir.",
+      "tokenMaxTtl": "En uzun süre",
+      "tokenMaxTtlLead": "Saniye. Dağıtımın üst sınırını devralmak için boş bırakın.",
+      "tokenMaxTtlHint": "Bir işlem hattı ne isterse istesin, bu yetkinin vereceği en uzun süre. Daha uzun bir istek reddedilmek yerine bu değere kısaltılır, böylece işlem hattı ne aldığını belirtecin sona erme zamanından öğrenir, açıklanmış bir sınırdan değil. Bir yetki dağıtımın üst sınırını yalnızca daraltabilir, asla genişletemez.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
+    },
+    "actions": {
+      "new": "Yeni yetki",
+      "cancel": "İptal",
+      "create": "Oluştur",
+      "creating": "Oluşturuluyor…",
+      "enable": "Etkinleştir",
+      "disable": "Devre dışı bırak",
+      "delete": "Sil",
+      "edit": "Düzenle",
+      "save": "Değişiklikleri kaydet",
+      "saving": "Kaydediliyor…"
+    },
+    "confirm": {
+      "enable": "\"{name}\" yeniden gözetilsin mi? Onu adlandıran işlem hatları bir belirteç değiştirebilecek.",
+      "disable": "\"{name}\" artık gözetilmesin mi? Onu adlandıran işlem hatları, yeniden etkinleştirilene kadar reddedilecek.",
+      "delete": "\"{name}\" kalıcı olarak silinsin mi? Onu kullanan her işlem hattı bir sonraki değişiminde reddedilecek ve hata, sahibine bir yetkinin kaldırıldığını söylemeyecek. Bunun yerine devre dışı bırakmak geri alınabilir."
+    },
+    "errors": {
+      "load": "Yetkiler yüklenemedi",
+      "create": "Yetki oluşturulamadı",
+      "createStatus": "Yetki oluşturulamadı ({status})",
+      "toggle": "Yetki değiştirilemedi",
+      "delete": "Yetki silinemedi",
+      "update": "Yetki güncellenemedi",
+      "updateStatus": "Yetki güncellenemedi ({status})"
     }
   }
 }

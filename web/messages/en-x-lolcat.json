@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vault stayts",
     "darkTheme": "Dark theem plz",
     "lightTheme": "Brite theem plz",
-    "vcsIdentities": "VCS idenitiez"
+    "vcsIdentities": "VCS idenitiez",
+    "oidcTrust": "OIDC Federashun"
   },
   "switcher": {
     "language": "Langwidge",
@@ -4504,6 +4505,80 @@
       "drift_status": "Drift statuz",
       "locked": "Lokd",
       "has_vcs": "VCS konektd"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "Inbownd OIDC Federashun",
+    "description": "Wich CI pipelinez can swap dere own providrz OIDC token fer a Terrapod token, an fer wich rolez. Teh issurz demselvz iz declaird in teh Helm chart, coz addin wun iz addin a root ov trust.",
+    "empty": "Noe grantz yet. Declairin an issur givez nuffin by itself — a grant namez teh pipeline it trustz.",
+    "noConditions": "noes",
+    "noIssuers": {
+      "lead": "Noe OIDC issurz iz declaird, so noe pipeline can sign in dis way.",
+      "detail": "An issur iz declaird in teh Helm chart undr api.config.oidc_trust.issuers. Addin wun iz addin a root ov trust, so itz an operatrz chaynj an not sumfing dis payj can do."
+    },
+    "issuers": {
+      "heading": "Declaird issurz",
+      "hint": "A grant can naym wun ov deez. Teh list comez from teh Helm chart an cant be chaynjd heer."
+    },
+    "columns": {
+      "name": "Naym",
+      "issuer": "Issur",
+      "conditions": "Condishunz",
+      "roles": "Rolez",
+      "actions": "Akshunz",
+      "tokenTtl": "Lifetym",
+      "tokenTtlDefault": "defawlt"
+    },
+    "badges": {
+      "issuerUndeclared": "Issur not declaird",
+      "disabled": "Disabld"
+    },
+    "form": {
+      "name": "Naym",
+      "issuer": "Issur",
+      "conditions": "Condishunz",
+      "conditionsLead": "Wun per line, lyk key=value. All ov dem gotta hold, so dis grant iz exackly as narro as teh claimz belo — an a claim teh token duznt carry getz refuzd.",
+      "conditionsHint": "Evry condishun iz matchd by exact equalitee, so dere iz noe valyoo meanin any, an a pattrn aint accepted. Naym claimz dat identifi teh pipeline an not itz organizashun: a condishun on sumfing evry repo sharez givez evry wun ov dem. Pik an id ovr a naym, coz a repo can get deleted an itz naym maed agen by sumwun else.",
+      "roles": "Rolez",
+      "rolesHint": "Pik wun or moar. Teh swappd token carryz exackly deez an nuffin else. Givin admin letz dat pipeline rewriet dis grant itself, so tie it down reel tite wif condishunz.",
+      "description": "Descripshun",
+      "editingHeading": "Edytin “{name}”",
+      "nameLocked": "Teh naym cant be chaynjd. Evryfing else bout dis grant can, an teh grant keepz itz identitee an itz histree — so fixin a condishun heer aint teh saym az deletin it an startin ovr agen.",
+      "noRoles": "No rolez existz yet. Make wun undr Rolez b4 u rite a grant.",
+      "tokenTtl": "Defawlt lifetym",
+      "tokenTtlLead": "Secondz. Leev blank fer wun hour.",
+      "tokenTtlHint": "Wot a pipeline getz when it dont ask fer no tym ov its own. A pipeline can ask fer less, or fer moar up ta teh maximum belo — a defawlt aint a ceilin.",
+      "tokenMaxTtl": "Maximum lifetym",
+      "tokenMaxTtlLead": "Secondz. Leev blank ta inherit teh deployment maximum.",
+      "tokenMaxTtlHint": "Teh longest dis grant will evr giv out, whatevr a pipeline askz fer. A longr request getz shortnd ta dis insted ov refuzd, so a pipeline findz out wot it got frum teh tokenz expiiiry an not wot teh limit iz. A grant can only narro teh deployment maximum, nevr strech it.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
+    },
+    "actions": {
+      "new": "Noo grant",
+      "cancel": "Cancul",
+      "create": "Creyt",
+      "creating": "Maekin…",
+      "enable": "Enabul",
+      "disable": "Disabul",
+      "delete": "Yeet",
+      "edit": "Edyt",
+      "save": "Sayv chaynjez",
+      "saving": "Sayvin…"
+    },
+    "confirm": {
+      "enable": "Start respektin \"{name}\" agen? Pipelinez dat naym it wil b abul ta swap a token.",
+      "disable": "Stop respektin \"{name}\"? Pipelinez dat naym it wil get refuzd til itz enabuld agen.",
+      "delete": "Yeet \"{name}\" forevr? Any pipeline usin it wil get refuzd on itz next swap, an teh error wont tel itz ownr dat a grant woz remoovd. Disablin insted can b undun."
+    },
+    "errors": {
+      "load": "Culd not load teh grantz",
+      "create": "Culd not creyt teh grant",
+      "createStatus": "Culd not creyt teh grant ({status})",
+      "toggle": "Culd not chaynj teh grant",
+      "delete": "Culd not yeet teh grant",
+      "update": "Culd not updayt teh grant",
+      "updateStatus": "Culd not updayt teh grant ({status})"
     }
   }
 }

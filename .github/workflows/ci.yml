@@ -720,6 +720,8 @@ jobs:
       # depend on a test step above it having run.
       - run: pip install pytest httpx pydantic pydantic-settings pyyaml structlog pgpy standard-imghdr
 
+      - name: (docs-audit) actions pin their runtime, carry no deps, and are documented at a real version
+        run: python3 scripts/docs-audit/check_action_runtime.py
       - name: (rescan-test) Run the re-scan and register-review script tests
         run: python -m pytest scripts/tests -v
 
@@ -793,6 +795,10 @@ jobs:
 
   # ── Provider Lint ─────────────────────────────────────
 
+
+      - name: (frontend-lint) Action unit tests (node:test, zero-dependency — no install step)
+        working-directory: .github/actions/oidc-exchange
+        run: node --test
       - name: (npm-audit) Install dependencies
         run: npm ci
 

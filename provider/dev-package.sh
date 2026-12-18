@@ -51,7 +51,22 @@ artifact_version() {
   # while an already-running API goes on answering 200 -- which reads as a wedged
   # stack -- hence the explicit message rather than a bare `go: not found`.
   command -v go >/dev/null || die 'go is not on PATH, and the Go toolchain is part of the dev provider version. Install Go; the dev stack needs it to build the provider regardless.'
-  goversion=$(go env GOVERSION) || die 'Could not read `go env GOVERSION`; cannot derive the dev provider version'
+  # Resolved from the PROVIDER module, not the caller's cwd. `GOTOOLCHAIN=auto` is
+  # the default, and it makes `go env GOVERSION` answer per-MODULE: from the repo
+  # root, which has no go.mod, it reports the installed toolchain, while from
+  # `provider/` it reports the one `provider/go.mod` requires and auto-switches to.
+  #
+  # The two callers invoke this script from different directories -- the Tiltfile as
+  # `bash provider/dev-package.sh version` from the root, and `make dev-package` as
+  # `bash ./dev-package.sh build` from `provider/` -- so without pinning the
+  # directory they computed DIFFERENT versions from identical inputs. The seed step
+  # then refused with "Staged version X does not match the built one Y", which is
+  # its gate working correctly on two producers that disagreed, and the whole local
+  # dev stack stopped with a message naming neither the toolchain nor the cwd.
+  #
+  # It has to be the provider module specifically: that is the module being
+  # compiled, so its toolchain is the one that is actually an input to the bytes.
+  goversion=$(cd "$PROVIDER_DIR" && go env GOVERSION) || die 'Could not read `go env GOVERSION`; cannot derive the dev provider version'
   [ -n "$goversion" ] || die '`go env GOVERSION` was empty; cannot derive the dev provider version'
   digest=$(
     cd "$REPO_DIR"

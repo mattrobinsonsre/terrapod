@@ -37,6 +37,22 @@ type Client struct {
 	// resource call to swap in a custom transport (e.g. proxy support).
 	HTTPClient *http.Client
 
+	// retryUnsafeMethods lets a POST be retried, which `isIdempotent` otherwise
+	// forbids because replaying one the server already processed risks a
+	// double-write.
+	//
+	// Set by exactly ONE caller -- `ExchangeOIDCToken`, whose client is built for
+	// a single request and makes no other -- and unexported so nothing outside
+	// this package can opt in. `TestOnlyTheExchangeOptsOutOfMethodSafety` asserts
+	// that, because the value of this field is entirely in how few things set it.
+	//
+	// Why that one POST is safe: a refused exchange mints nothing, and a
+	// successful one whose response we failed to read leaves a short-lived token
+	// nobody holds, which expires on its own. Against that, NOT retrying fails a
+	// pipeline step on a transient 502 at the moment it is trying to obtain a
+	// credential -- and the bounded-retry requirement exists for exactly that.
+	retryUnsafeMethods bool
+
 	// UserAgent is the value sent on every request. Defaults to
 	// "go-terrapod/<version>". Override to differentiate downstream
 	// tools (terraform-provider-terrapod, terrapod-migrate, etc.).
@@ -97,6 +113,24 @@ func NewClient(opts Options) (*Client, error) {
 	if opts.Token == "" {
 		return nil, errors.New("terrapod: Token is required")
 	}
+	return newClient(opts)
+}
+
+// newClient is NewClient without the token guard, for the one call that precedes
+// having a credential: `ExchangeOIDCToken`, where the presented OIDC token IS the
+// credential and the request carries no Authorization header at all.
+//
+// Factored out rather than duplicated, because everything below it is a
+// protection that must apply to that call too -- the http:// refusal, the
+// credential-dropping redirect policy, TLS 1.3, and the bounded retry every
+// outbound call in this SDK is required to have. A second constructor written
+// for the exchange would have been a second producer of all four, and the one
+// that gets forgotten is whichever is added next.
+//
+// It is unexported deliberately: an exported "no token needed" constructor is a
+// way to build a client that silently sends no auth to every OTHER endpoint,
+// which would fail as a 401 at best and as a confusing 403 at worst.
+func newClient(opts Options) (*Client, error) {
 	if opts.BaseURL == "" {
 		return nil, errors.New("terrapod: BaseURL is required")
 	}
@@ -111,7 +145,7 @@ func NewClient(opts Options) (*Client, error) {
 	allowInsecure := opts.AllowInsecureTransport || os.Getenv("TERRAPOD_ALLOW_INSECURE_TRANSPORT") == "1"
 	if strings.HasPrefix(baseURL, "http://") && !isLoopback(baseURL) && !allowInsecure {
 		return nil, fmt.Errorf(
-			"base URL %q uses http:// — the bearer token would cross the network in "+
+			"base URL %q uses http:// — a credential would cross the network in "+
 				"the clear. Use https://, or set TERRAPOD_ALLOW_INSECURE_TRANSPORT=1 "+
 				"to accept that risk deliberately",
 			baseURL,
@@ -483,7 +517,14 @@ func (c *Client) doWithContentType(ctx context.Context, method, path string, bod
 		if err != nil {
 			return nil, 0, fmt.Errorf("build request: %w", err)
 		}
-		req.Header.Set("Authorization", "Bearer "+c.Token)
+		// Omitted entirely when there is no token, rather than sent as a bare
+		// `Bearer `. The only client built without one is the OIDC exchange, whose
+		// credential is in the BODY -- and a malformed empty Bearer is worse than no
+		// header at all: an intermediary or a future middleware may reject it, and
+		// an audit trail then records an authentication attempt that was never made.
+		if c.Token != "" {
+			req.Header.Set("Authorization", "Bearer "+c.Token)
+		}
 		req.Header.Set("Content-Type", contentType)
 		req.Header.Set("Accept", "application/vnd.api+json")
 		req.Header.Set("User-Agent", c.UserAgent)
@@ -493,7 +534,7 @@ func (c *Client) doWithContentType(ctx context.Context, method, path string, bod
 			// Only retry transient net errors on idempotent methods —
 			// a timed-out POST/PATCH may have already been applied
 			// server-side, so replaying it would double-write.
-			if isTransientNetError(err) && isIdempotent(method) {
+			if isTransientNetError(err) && (isIdempotent(method) || c.retryUnsafeMethods) {
 				lastErr = err
 				continue
 			}
@@ -522,7 +563,8 @@ func (c *Client) doWithContentType(ctx context.Context, method, path string, bod
 				maxResponseBytes,
 			)
 		}
-		if (resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500) && isIdempotent(method) {
+		if (resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500) &&
+			(isIdempotent(method) || c.retryUnsafeMethods) {
 			// Sanitised: this Body is formatted into the retry-exhaustion
 			// error an operator sees, so it is the same display surface.
 			lastErr = &APIError{StatusCode: resp.StatusCode, Body: sanitiseErrorBody(respBody)}

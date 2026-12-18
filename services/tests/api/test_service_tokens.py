@@ -52,6 +52,11 @@ def _token_mock(**kw):
     t.rotated_at = kw.get("rotated_at")
     t.last_used_at = None
     t.lifespan_hours = None
+    # NOT noise: `token_expires_at` reads this, so an unset MagicMock attribute is
+    # truthy and raises `'>' not supported between MagicMock and int` -- a TypeError
+    # naming neither the column nor this fixture. Set beside `lifespan_hours` for the
+    # same reason that one is set.
+    t.lifespan_seconds = None
     return t
 
 

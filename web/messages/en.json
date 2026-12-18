@@ -18,6 +18,7 @@
     "executionHooks": "Execution Hooks",
     "policySets": "Policy Sets",
     "providerTemplates": "Provider Templates",
+    "oidcTrust": "OIDC Federation",
     "catalogAdmin": "Catalog Admin",
     "cache": "Caches",
     "auditLog": "Audit Log",
@@ -714,6 +715,80 @@
         "cancel": "Cancel",
         "confirm": "Delete"
       }
+    }
+  },
+  "adminOidcGrants": {
+    "title": "Inbound OIDC Federation",
+    "description": "Which CI pipelines may exchange their own provider's OIDC token for a Terrapod token, and for which roles. The issuers themselves are declared in the Helm chart, because adding one is adding a root of trust.",
+    "empty": "No grants yet. Declaring an issuer grants nothing by itself — a grant names the pipeline it trusts.",
+    "noConditions": "none",
+    "noIssuers": {
+      "lead": "No OIDC issuers are declared, so no pipeline can authenticate this way.",
+      "detail": "An issuer is declared in the Helm chart under api.config.oidc_trust.issuers. Adding one is adding a root of trust, so it is an operator's change rather than something this page can do."
+    },
+    "issuers": {
+      "heading": "Declared issuers",
+      "hint": "A grant may name one of these. The list comes from the Helm chart and cannot be changed here."
+    },
+    "columns": {
+      "name": "Name",
+      "issuer": "Issuer",
+      "conditions": "Conditions",
+      "roles": "Roles",
+      "tokenTtl": "Lifetime",
+      "actions": "Actions",
+      "tokenTtlDefault": "default"
+    },
+    "badges": {
+      "issuerUndeclared": "Issuer not declared",
+      "disabled": "Disabled"
+    },
+    "form": {
+      "name": "Name",
+      "editingHeading": "Editing “{name}”",
+      "nameLocked": "The name cannot be changed. Everything else about this grant can, and the grant keeps its identity and its history — so correcting a condition here is not the same as deleting it and starting again.",
+      "issuer": "Issuer",
+      "conditions": "Conditions",
+      "conditionsLead": "One per line, as key=value. All of them must hold, so this grant is exactly as narrow as the claims below — and a claim the token does not carry is refused.",
+      "conditionsHint": "Each condition is matched by exact equality, so there is no value meaning any, and a pattern is not accepted. Name claims that identify the pipeline rather than its organisation: a condition on something every repository shares grants every one of them. Prefer an id to a name, because a repository can be deleted and its name re-created by somebody else.",
+      "roles": "Roles",
+      "rolesHint": "Pick one or more. The exchanged token carries exactly these and nothing else. Granting admin lets that pipeline rewrite this grant, so bound it tightly with conditions.",
+      "description": "Description",
+      "noRoles": "No roles exist yet. Create one under Roles before writing a grant.",
+      "tokenTtl": "Default lifetime",
+      "tokenTtlPlaceholder": "3600",
+      "tokenTtlLead": "Seconds. Leave blank for one hour.",
+      "tokenTtlHint": "What a pipeline gets when it asks for no duration of its own. A pipeline may ask for less, or for more up to the maximum below — a default is not a ceiling.",
+      "tokenMaxTtl": "Maximum lifetime",
+      "tokenMaxTtlPlaceholder": "86400",
+      "tokenMaxTtlLead": "Seconds. Leave blank to inherit the deployment maximum.",
+      "tokenMaxTtlHint": "The longest this grant will ever mint, whatever a pipeline asks for. A longer request is shortened to this rather than refused, so a pipeline learns what it got from the token's expiry and not what the limit is. A grant can only narrow the deployment maximum, never extend it."
+    },
+    "actions": {
+      "new": "New grant",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "create": "Create",
+      "creating": "Creating…",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "enable": "Enable",
+      "disable": "Disable",
+      "delete": "Delete"
+    },
+    "confirm": {
+      "enable": "Start honouring \"{name}\" again? Pipelines that name it will be able to exchange a token.",
+      "disable": "Stop honouring \"{name}\"? Pipelines that name it will be refused until it is enabled again.",
+      "delete": "Delete \"{name}\" permanently? Any pipeline using it will be refused on its next exchange, and the error will not tell its owner that a grant was removed. Disabling instead is reversible."
+    },
+    "errors": {
+      "load": "Could not load grants",
+      "create": "Could not create the grant",
+      "createStatus": "Could not create the grant ({status})",
+      "update": "Could not update the grant",
+      "updateStatus": "Could not update the grant ({status})",
+      "toggle": "Could not change the grant",
+      "delete": "Could not delete the grant"
     }
   },
   "adminUsers": {

@@ -2189,6 +2189,29 @@ test.describe('AI policy gate (#1766)', () => {
 })
 
 test.describe('Per-workspace run identity (#1901)', () => {
+  // This block's premise is the issuer OFF and the deployment catalogue EMPTY, which it
+  // states below and which used to be the e2e stack's configuration. #2782 enables the
+  // issuer so self-trust is exercisable, which is a DIFFERENT feature's switch.
+  //
+  // `issuer-enabled` is the load-bearing half of this stub: the issuer genuinely is on
+  // now, and this block asserts the inert notice an operator sees when it is not.
+  // `audiences` is belt-and-braces -- the stack sets no deployment catalogue, and it must
+  // not, because the server merges that into every workspace's resolved audiences before
+  // a browser sees them, so a stub here could not have removed an inherited entry anyway.
+  // Both are stubbed so an assertion about the DEFAULT state is not at the mercy of what
+  // another feature needs the stack configured as.
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/oidc/audience-defaults', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: { attributes: { 'issuer-enabled': false, audiences: {} } },
+        }),
+      }),
+    )
+  })
+
   // The mobile guard for the three surfaces #1901 adds the audience editor to.
   // The value is a MAP of provider configuration -> audiences, so each entry is
   // a card holding its own key, a provenance badge and its own list of rows,
@@ -2252,8 +2275,9 @@ test.describe('Per-workspace run identity (#1901)', () => {
     await expect(page.getByRole('button', { name: 'Add audience' }).first()).toBeVisible()
     await expectNoHorizontalPageScroll(page)
 
-    // The issuer is off by default, so the editor says it is inert rather than
-    // letting an operator configure something that can never be minted for.
+    // The issuer is off for this block (see the beforeEach), so the editor says it is
+    // inert rather than letting an operator configure something that can never be
+    // minted for.
     await expect(page.getByTestId('oidc-issuer-disabled')).toBeVisible()
     await expectNoHorizontalPageScroll(page)
 
@@ -3542,4 +3566,43 @@ test.describe('Autodiscovery rule propagation (#2621 item 50)', () => {
     await expect(page.getByRole('button', { name: /^Propagate to/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
   });
+
+});
+
+test.describe('Inbound OIDC federation (#2782)', () => {
+  test('the OIDC federation page fits a phone and its actions are real buttons', async ({ page }) => {
+    await page.goto('/admin/oidc-grants');
+    await expect(page.locator('h1:has-text("Inbound OIDC Federation")')).toBeVisible({ timeout: 15_000 });
+
+    // The baseline guard. The page carries issuer URLs and condition pills, none of which
+    // wrap on their own, which is why every field box is `min-w-0` -- a fieldset or a grid
+    // child keeps an intrinsic minimum otherwise and overflows the viewport rather than
+    // shrinking (#719).
+    await expectNoHorizontalPageScroll(page);
+
+    // Every action is a real button with a real tap target rather than a coloured run of
+    // text. This stack declares `self`, so the create action is enabled here.
+    const newButton = page.getByRole('button', { name: 'New grant' });
+    await expect(newButton).toBeVisible();
+    const box = await newButton.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+
+    // The FORM is the densest thing on this page and the part most likely to overflow: a
+    // two-column grid that has to collapse, a monospace textarea whose placeholder carries
+    // an unbreakable `repository_id=123456`, and a disabled name field in edit mode. It is
+    // only reachable at all because an issuer is declared, which is why this assertion
+    // replaced the no-issuer notice rather than sitting beside it.
+    await newButton.click();
+    await expect(page.getByLabel('Conditions')).toBeVisible();
+    await expectNoHorizontalPageScroll(page);
+
+    // The submit stays a real tap target once the form is open, below the fold or not.
+    const submit = page.getByRole('button', { name: 'Create' });
+    const sbox = await submit.boundingBox();
+    expect(sbox).not.toBeNull();
+    expect(sbox!.height).toBeGreaterThanOrEqual(44);
+    await expectNoHorizontalPageScroll(page);
+  });
+
 });

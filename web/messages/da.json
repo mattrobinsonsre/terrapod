@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vault-status",
     "darkTheme": "Mørkt tema",
     "lightTheme": "Lyst tema",
-    "vcsIdentities": "VCS-identiteter"
+    "vcsIdentities": "VCS-identiteter",
+    "oidcTrust": "OIDC-føderation"
   },
   "switcher": {
     "language": "Sprog",
@@ -4504,6 +4505,80 @@
       "drift_status": "Drift-status",
       "locked": "Låst",
       "has_vcs": "Forbundet til VCS"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "Indgående OIDC-føderation",
+    "description": "Hvilke CI-pipelines der må udveksle deres egen providers OIDC-token til et Terrapod-token, og for hvilke roller. Selve issuerne deklareres i Helm-chartet, fordi det at tilføje en er at tilføje et tillidsanker.",
+    "empty": "Endnu ingen tildelinger. At deklarere en issuer giver i sig selv ingenting — en tildeling navngiver den pipeline, den stoler på.",
+    "noConditions": "ingen",
+    "noIssuers": {
+      "lead": "Der er ikke deklareret nogen OIDC-issuere, så ingen pipeline kan autentificere sig på denne måde.",
+      "detail": "En issuer deklareres i Helm-chartet under api.config.oidc_trust.issuers. At tilføje en er at tilføje et tillidsanker, så det er en ændring, operatøren foretager, og ikke noget denne side kan gøre."
+    },
+    "issuers": {
+      "heading": "Deklarerede issuere",
+      "hint": "En tildeling kan navngive en af disse. Listen kommer fra Helm-chartet og kan ikke ændres her."
+    },
+    "columns": {
+      "name": "Navn",
+      "issuer": "Issuer",
+      "conditions": "Betingelser",
+      "roles": "Roller",
+      "actions": "Handlinger",
+      "tokenTtl": "Levetid",
+      "tokenTtlDefault": "standard"
+    },
+    "badges": {
+      "issuerUndeclared": "Issuer ikke deklareret",
+      "disabled": "Deaktiveret"
+    },
+    "form": {
+      "name": "Navn",
+      "issuer": "Issuer",
+      "conditions": "Betingelser",
+      "conditionsLead": "En pr. linje, som nøgle=værdi. De skal alle være opfyldt, så denne tildeling er præcis lige så snæver som de nedenstående claims — og et claim, som tokenet ikke bærer, afvises.",
+      "conditionsHint": "Hver betingelse matches på nøjagtig lighed, så der findes ingen værdi, der betyder hvad som helst, og et mønster accepteres ikke. Navngiv claims, der identificerer selve pipelinen frem for dens organisation: en betingelse på noget, alle repositories deler, giver adgang til dem alle. Foretræk et id frem for et navn, for et repository kan slettes, og dets navn kan oprettes igen af en anden.",
+      "roles": "Roller",
+      "rolesHint": "Vælg en eller flere. Det udvekslede token bærer præcis disse og intet andet. At tildele admin lader den pipeline omskrive selve denne tildeling, så afgræns den stramt med betingelser.",
+      "description": "Beskrivelse",
+      "editingHeading": "Redigerer ”{name}”",
+      "nameLocked": "Navnet kan ikke ændres. Alt andet ved denne tildeling kan ændres, og tildelingen bevarer sin identitet og sin historik — at rette en betingelse her er altså ikke det samme som at slette den og begynde forfra.",
+      "noRoles": "Der findes endnu ingen roller. Opret en under Roller, før du skriver en tildeling.",
+      "tokenTtl": "Standardlevetid",
+      "tokenTtlLead": "Sekunder. Lad stå tom for én time.",
+      "tokenTtlHint": "Hvad en pipeline får, når den ikke selv beder om en varighed. En pipeline må bede om mindre, eller om mere op til maksimum nedenfor — en standardværdi er ikke et loft.",
+      "tokenMaxTtl": "Maksimal levetid",
+      "tokenMaxTtlLead": "Sekunder. Lad stå tom for at arve deploymentets maksimum.",
+      "tokenMaxTtlHint": "Det længste denne tildeling nogensinde udsteder, uanset hvad en pipeline beder om. En længere anmodning forkortes til dette i stedet for at blive afvist, så en pipeline lærer, hvad den fik, af tokenets udløb og ikke af en oplyst grænse. En tildeling kan kun indsnævre deploymentets maksimum, aldrig udvide det.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
+    },
+    "actions": {
+      "new": "Ny tildeling",
+      "cancel": "Annuller",
+      "create": "Opret",
+      "creating": "Opretter…",
+      "enable": "Aktivér",
+      "disable": "Deaktivér",
+      "delete": "Slet",
+      "edit": "Rediger",
+      "save": "Gem ændringer",
+      "saving": "Gemmer…"
+    },
+    "confirm": {
+      "enable": "Begynd at honorere \"{name}\" igen? Pipelines, der navngiver den, vil kunne udveksle et token.",
+      "disable": "Stop med at honorere \"{name}\"? Pipelines, der navngiver den, vil blive afvist, indtil den aktiveres igen.",
+      "delete": "Slet \"{name}\" permanent? Enhver pipeline, der bruger den, vil blive afvist ved næste udveksling, og fejlen vil ikke fortælle dens ejer, at en tildeling blev fjernet. At deaktivere i stedet kan fortrydes."
+    },
+    "errors": {
+      "load": "Kunne ikke indlæse tildelinger",
+      "create": "Kunne ikke oprette tildelingen",
+      "createStatus": "Kunne ikke oprette tildelingen ({status})",
+      "toggle": "Kunne ikke ændre tildelingen",
+      "delete": "Kunne ikke slette tildelingen",
+      "update": "Kunne ikke opdatere tildelingen",
+      "updateStatus": "Kunne ikke opdatere tildelingen ({status})"
     }
   }
 }

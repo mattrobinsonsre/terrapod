@@ -244,6 +244,14 @@ class APIToken(Base):
     # Set by the rotate action; expiry basis = rotated_at or created_at.
     rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     lifespan_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: Lifetime in SECONDS, which takes precedence over `lifespan_hours` when set. Added so
+    #: a token can express a sub-hour lifetime at all: `lifespan_hours` is an integer column
+    #: in hours, so before this an hour was the floor for every token this platform mints --
+    #: which is against the whole short-lived-credential argument. NULL on every row written
+    #: before it existed, and `token_expires_at` only prefers it when set, so no existing
+    #: token's expiry moves. Replacing `lifespan_hours` needs a deprecation window and is a
+    #: separate arc (#2890).
+    lifespan_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     __table_args__ = (Index("ix_api_tokens_bound_to", "bound_to"),)
 
@@ -1608,6 +1616,102 @@ class RegistryProvider(Base):
     )
 
     __table_args__ = (sa.UniqueConstraint("namespace", "name", name="uq_registry_providers"),)
+
+
+class OIDCGrant(Base):
+    """What a workload identity assumes to obtain a short-lived API token (#2782).
+
+    A GRANT, not a policy, and the name is load-bearing. AWS and Vault agree with each
+    other that a *role* is the assumable thing and a *policy* is the permission unit;
+    Terrapod's `Role` plays the part both of them call a policy, so calling this a policy
+    inverted the relationship a reader arriving from either product already holds. The
+    nearest prior art is Vault's JWT auth ROLE: it binds claims and confers
+    `token_policies`, exactly as this binds `conditions` and confers `roles`.
+
+    The ISSUER list is Helm config -- adding one is adding a root of trust -- while a
+    grant UNDER an already-trusted issuer is ordinary RBAC-governed data, because it
+    names a pipeline inside an org the operator already chose to federate with.
+
+    **The reference direction is grant -> role, never role -> grant.** Nothing is set on
+    a role to mark it OIDC-trusted; a role stays an ordinary role and does not know it is
+    referenced. So removing a grant withdraws it without touching the role, and a role's
+    own definition is never a place a trust relationship can hide.
+    """
+
+    __tablename__ = "oidc_grants"
+    __table_args__ = (
+        UniqueConstraint("name", name="uq_oidc_grants_name"),
+        Index("ix_oidc_grants_issuer", "issuer"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=generate_uuid7
+    )
+    #: Operator-facing handle. Unique so a policy can be referenced in prose, an audit row
+    #: and a provider resource without carrying a uuid around.
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: The NAME of an entry in `oidc_trust.issuers`, or the reserved `self`. Stored as the
+    #: name rather than the URL: the URL is Helm's to change, and a policy that pinned it
+    #: would silently stop matching after a legitimate issuer migration.
+    #:
+    #: A name that has since left the config REFUSES at the exchange and is TOLERATED when
+    #: editing the row. Those are deliberately different: removing an issuer IS the
+    #: withdrawal of trust, so folding it would make the removal cosmetic -- but
+    #: re-validating a stored value on the edit path is how a row becomes uneditable
+    #: (#316). A stored value that is a PREFERENCE folds on read; one that is a GRANT
+    #: refuses.
+    issuer: Mapped[str] = mapped_column(String(32), nullable=False)
+    #: Claim equality conditions, ALL of which must hold. Never empty -- a condition-free
+    #: policy is "trust every repository on this issuer" written as an empty map, which is
+    #: the mistake an empty issuer list exists to prevent, one level down. Refused at the
+    #: write boundary and again by the matcher.
+    conditions: Mapped[dict[str, str]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default="{}"
+    )
+    #: The roles an exchanged token is PINNED to. Absolute: the minted token is
+    #: `service_detached`, so these are its ceiling rather than an addition to whatever
+    #: the subject already has.
+    roles: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
+    description: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    #: The DEFAULT lifetime, in seconds, of the token this grant mints. NULL means one
+    #: hour. Vault's JWT auth role calls this `token_ttl`; AWS has no equivalent, since its
+    #: default is a fixed 3600.
+    token_ttl_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: This grant's OWN ceiling, in seconds. NULL inherits the platform maximum
+    #: (`auth.service_token_max_ttl_hours`). Vault calls this `token_max_ttl`; AWS puts it
+    #: on the role as `MaxSessionDuration`.
+    #:
+    #: Three tiers, each clamped by the one above it, which is what a single value could
+    #: not express: the platform's maximum, this grant's maximum, and the duration a
+    #: caller asks for at the exchange. A grant can only ever NARROW.
+    #:
+    #: Seconds rather than hours, and `api_tokens.lifespan_seconds` is what makes that
+    #: honest: `lifespan_hours` is an integer column in hours, so without it an hour was
+    #: the floor for every token this platform mints and a seconds field here would have
+    #: rounded silently.
+    #:
+    #: The write boundary refuses a default above this, and this above the platform's. The
+    #: exchange clamps again rather than trusting either, because `token_expires_at` does
+    #: not bound a per-token lifespan by the kind's cap (#2890), so a row written around
+    #: the API would otherwise outlive the operator's maximum.
+    token_max_ttl_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: Set false to stop honouring a policy without deleting it -- the reversible half of
+    #: a revocation, where deleting is the irreversible one.
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now_utc
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=now_utc, onupdate=now_utc
+    )
+    #: Attribution for the audit trail, and the operator question "who trusted this".
+    created_by: Mapped[str] = mapped_column(String(320), nullable=False, server_default="")
+    #: Set at the exchange so an operator can see a policy nobody uses. Rate-limited the
+    #: way `last_used_at` is elsewhere rather than written on every exchange.
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class GPGKey(Base):

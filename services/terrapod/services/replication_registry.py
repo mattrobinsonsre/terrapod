@@ -33,6 +33,7 @@ from terrapod.db.models import (
     ModuleAutodiscoveryRule,
     ModuleWorkspaceLink,
     NotificationConfiguration,
+    OIDCGrant,
     OIDCSigningKey,
     PlatformRoleAssignment,
     Policy,
@@ -152,6 +153,23 @@ PLATFORM_ROLE_ASSIGNMENTS = register(
         name="platform_role_assignments",
         model=PlatformRoleAssignment,
         pk_attrs=("provider_name", "email", "role_name"),
+    )
+)
+
+# Inbound OIDC federation trust (#2782). Replicated for the same reason the role
+# assignments above are: a promoted follower that does not honour the same policies
+# refuses every CI exchange at exactly the moment a failover has already made things
+# worse. The ISSUER list is Helm config and reaches a follower through its own chart,
+# so only the grant half travels here.
+OIDC_TRUST_POLICIES = register(
+    ReplicatedClass(
+        name="oidc_grants",
+        model=OIDCGrant,
+        # The MODEL primary key exactly, which the matrix gate enforces: a short key
+        # collapses sibling rows at a failover. `name` is the unique business handle
+        # and was the first thing I reached for, wrongly -- a backfill copies the id
+        # with the row, so the uuid is stable and is the real key.
+        pk_attrs=("id",),
     )
 )
 
@@ -643,7 +661,8 @@ CONFIGURATION_VERSIONS = register(
 #
 # Both carry identity, never entitlement -- RBAC is re-checked live on every
 # action -- so replicating them grants a promoted node nothing the leader did
-# not already honour. `pinned_roles` is a ceiling, so it cannot widen either.
+# not already honour. A grant's `roles` are the whole of what the exchanged token
+# carries, and replication copies them verbatim, so it cannot widen either.
 #
 # Registered after `users` and `roles`, which they key into by email and by
 # name. Neither has an `EncryptedText` column: a login, an email and a role
