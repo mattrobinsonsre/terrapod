@@ -1000,6 +1000,39 @@ def _run_body(cfg: RunnerConfig, work_dir: Path) -> int:
     # `_register_workspace_secrets` for why it is above the delivery below and
     # not inside it.
     armed = _register_workspace_secrets(os.environ)
+    # The run's own runner token, for the same reason and in the same breath. The
+    # docstring above draws the line at "protected by MECHANISM rather than by
+    # scrubbing" -- 0600 files, never an argv or a stdout -- and that is true of
+    # every credential the ORCHESTRATOR holds, because `exec_subprocess.run`
+    # scrubs `TP_AUTH_TOKEN` out of the child's environment before the engine or
+    # any provider plugin sees it.
+    #
+    # It is NOT true of an execution hook. A hook is handed `os.environ.copy()`
+    # at all six call sites, deliberately -- docs/execution-hooks.md promises it
+    # "can read the run's environment ... and the short-lived runner API token"
+    # -- so the one credential the scrub protects is the one a hook legitimately
+    # holds. A hook running `env`, `printenv` or `set -x` therefore printed it
+    # verbatim, and since #2867 that output is written through `sys.stdout.write`
+    # into the durable `{phase}-log` artifact rather than only the live stream,
+    # so it is retained for `run_artifacts_retention_days` (default 90).
+    #
+    # So the docstring's own test -- do we hand this to third-party code on
+    # purpose? -- now answers yes for this value, which puts it on the redaction
+    # side of the line rather than the mechanism side. Registered here rather
+    # than in the hook phase so it is engine- and phase-neutral like the rest:
+    # one call arms every `StreamRedactor`, and a token a PROVIDER somehow
+    # printed is covered too.
+    #
+    # Additive: it can only redact a value that would otherwise have been
+    # written in clear. It does not take the token away from the hook, which
+    # would be a documented capability removed in a patch.
+    # Imported locally, as every other reference in this module is -- there is no
+    # module-level import of it and adding one would change import order for a
+    # file that loads before logging is configured.
+    from terrapod.runner import exec_subprocess as _exec_subprocess
+
+    if (token := os.environ.get("TP_AUTH_TOKEN", "")) and _exec_subprocess.register_secret(token):
+        armed += 1
     if armed:
         log.info("armed log redaction for workspace secrets", count=armed)
 
