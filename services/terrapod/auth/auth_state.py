@@ -11,7 +11,7 @@ one-time value.
 
 import json
 import secrets
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 
 from terrapod.logging_config import get_logger
 from terrapod.redis.client import get_redis_client
@@ -87,6 +87,7 @@ class AuthCode:
     subject: str | None = None
     # "session" for web UI, "api_token" for terraform login
     credential_type: str = "session"
+    sso_roles: list[str] = field(default_factory=list)
 
 
 def generate_state() -> str:

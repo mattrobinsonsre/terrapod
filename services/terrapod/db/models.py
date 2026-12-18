@@ -234,6 +234,10 @@ class APIToken(Base):
     identity_subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # Token's own pinned role set (service tokens). Resolved through label-RBAC.
     pinned_roles: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+    # Roles the owner's IdP login granted (IdP groups + claims_to_roles) at mint. An
+    # interactive token cannot re-read the IdP's claims on later requests, so without
+    # these a `terraform login` token held only stored assignments.
+    sso_roles: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     # Legacy TFE-shaped field, superseded by `kind`. Retained (unread) for
     # response back-compat; dropped in a later release.
     token_type: Mapped[str] = mapped_column(String(20), nullable=False, default="user")

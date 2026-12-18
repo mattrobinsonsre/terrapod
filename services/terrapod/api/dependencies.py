@@ -24,7 +24,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from terrapod.api.ids import strip_id_prefix
 from terrapod.api.metrics import AUTH_FAILURES
 from terrapod.auth.api_tokens import validate_api_token
+from terrapod.auth.builtin_roles import PLATFORM_ROLE_NAMES
 from terrapod.auth.capabilities import RUN_OVERRIDE, can_override
+from terrapod.auth.claims_mapper import provider_claims_rules
 from terrapod.auth.sessions import (
     Session,
     _should_refresh_session,
@@ -239,6 +241,36 @@ async def _resolve_user_roles(
     return role_list
 
 
+def _live_sso_roles(api_token) -> list[str]:
+    """The minted IdP-derived roles that the provider's current config still grants.
+
+    Only an interactive token from an external provider carries any. A platform role
+    survives only while a `claims_to_roles` rule of that provider still names it, and
+    nothing survives once the provider is gone from config.
+    """
+    granted = api_token.sso_roles or []
+    provider = api_token.identity_provider
+    if not granted or api_token.kind != "interactive" or not provider or provider == "local":
+        return []
+    rules = provider_claims_rules(provider)
+    if rules is None:
+        return []
+    configured = {role for rule in rules for role in rule.roles}
+    return [r for r in granted if r in configured or r not in PLATFORM_ROLE_NAMES]
+
+
+async def resolve_api_token_roles(db: AsyncSession, api_token) -> list[str]:
+    """Roles of a user-bound API token: stored assignments plus its live SSO roles."""
+    email = api_token.bound_to or ""
+    if not email:
+        return []
+    roles = await _resolve_user_roles(
+        db, email, api_token.identity_provider, api_token.identity_subject
+    )
+    sso = _live_sso_roles(api_token)
+    return sorted(set(roles) | set(sso)) if sso else roles
+
+
 def _drop_roles_requiring_external_sso(
     roles: list[str], identity_provider: str, email: str
 ) -> list[str]:
@@ -367,13 +399,7 @@ async def get_current_user(
                     token_id=api_token.id,
                     bound_to=email,
                 )
-            roles = (
-                await _resolve_user_roles(
-                    db, email, api_token.identity_provider, api_token.identity_subject
-                )
-                if email
-                else []
-            )
+            roles = await resolve_api_token_roles(db, api_token)
 
             request.state.user_email = email  # for audit middleware
             return AuthenticatedUser(
@@ -481,13 +507,7 @@ async def authenticate_request(request: Request) -> AuthenticatedUser:
                     headers={"WWW-Authenticate": "Bearer"},
                 )
             email = api_token.bound_to or ""
-            roles = (
-                await _resolve_user_roles(
-                    db, email, api_token.identity_provider, api_token.identity_subject
-                )
-                if email
-                else []
-            )
+            roles = await resolve_api_token_roles(db, api_token)
             request.state.user_email = email
             return AuthenticatedUser(
                 email=email,

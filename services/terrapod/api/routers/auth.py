@@ -41,6 +41,7 @@ from terrapod.auth.auth_state import (
     store_auth_code,
     store_auth_state,
 )
+from terrapod.auth.claims_mapper import provider_claims_rules
 from terrapod.auth.connectors import get_connector, get_default_connector, list_connectors
 from terrapod.auth.pkce import s256_challenge
 from terrapod.auth.redirect_uri import InvalidRedirectURI
@@ -324,6 +325,7 @@ async def local_authorize(
     auth_code = AuthCode(
         email=login.email,
         roles=login.roles,
+        sso_roles=login.sso_roles,
         subject=login.subject,
         provider_name="local",
         code_challenge=body.code_challenge,
@@ -387,6 +389,7 @@ async def local_login_submit(
     auth_code = AuthCode(
         email=login.email,
         roles=login.roles,
+        sso_roles=login.sso_roles,
         subject=login.subject,
         provider_name="local",
         code_challenge=auth_state.code_challenge,
@@ -521,6 +524,7 @@ async def callback(
     auth_code = AuthCode(
         email=login.email,
         roles=login.roles,
+        sso_roles=login.sso_roles,
         subject=login.subject,
         provider_name=auth_state.provider_name,
         code_challenge=auth_state.code_challenge,
@@ -606,6 +610,7 @@ async def saml_acs(
     auth_code = AuthCode(
         email=login.email,
         roles=login.roles,
+        sso_roles=login.sso_roles,
         subject=login.subject,
         provider_name=auth_state.provider_name,
         code_challenge=auth_state.code_challenge,
@@ -869,10 +874,4 @@ def _compute_max_session_ttl(id_token_expires_at: datetime | None) -> int | None
 
 def _get_claims_rules(provider_name: str) -> list:
     """Get claims_to_roles rules for a provider from config."""
-    for oidc in settings.auth.sso.oidc:
-        if oidc.name == provider_name:
-            return oidc.claims_to_roles
-    for saml in settings.auth.sso.saml:
-        if saml.name == provider_name:
-            return saml.claims_to_roles
-    return []
+    return provider_claims_rules(provider_name) or []

@@ -221,6 +221,7 @@ class TestOAuthToken:
         mock_consume_code.return_value = MagicMock(
             email="test@example.com",
             roles=["admin"],
+            sso_roles=["admin"],
             provider_name="oidc",
             code_challenge=code_challenge,
             code_challenge_method="S256",
@@ -262,6 +263,7 @@ class TestOAuthToken:
         # the lifespan comes from auth.login_token_ttl_hours (default 12h).
         assert mock_create_token.call_args.kwargs["kind"] == "interactive"
         assert mock_create_token.call_args.kwargs["lifespan_hours"] == 12
+        assert mock_create_token.call_args.kwargs["sso_roles"] == ["admin"]
 
     @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
     @patch("terrapod.api.app.init_redis")
