@@ -593,8 +593,11 @@ api:
       # auth.oidc_issuer.audiences with this value, and a run gets a token for it
       # alongside its cloud ones. Pick a value that names THIS deployment and
       # nothing else -- reusing an audience a cloud also accepts re-opens the hole.
-      self_audience: ""
-      # self_audience: https://terrapod.example.com/self
+      # Trust tokens this deployment signs. Issuer and audience are both the fixed
+      # urn:terrapod:self, so there is nothing to choose and no cloud can hold a
+      # token that satisfies it. See docs/oidc-federation.md for the catalogue
+      # entry a run needs in order to obtain one.
+      self_trust: false
       issuers: {}
       # github-actions:
       #   issuer_url: https://token.actions.githubusercontent.com

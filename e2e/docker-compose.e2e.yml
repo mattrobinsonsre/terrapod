@@ -76,11 +76,10 @@ services:
       # side effect: it is what lets the self EXCHANGE be driven through the BFF.
       TERRAPOD_AUTH__OIDC_ISSUER__ENABLED: "true"
       TERRAPOD_AUTH__OIDC_ISSUER__PUBLIC_URL: "https://e2e.terrapod.test"
-      # Names this deployment and nothing else, which is the whole security property --
-      # an audience a cloud also accepts would let a token minted for that cloud be
-      # replayed at the exchange. `.test` is reserved by RFC 6761, so it cannot
-      # accidentally name something real.
-      TERRAPOD_OIDC_TRUST__SELF_AUDIENCE: "https://e2e.terrapod.test/self"
+      TERRAPOD_OIDC_TRUST__SELF_TRUST: "true"
+      # The sentinel, so a run actually obtains a token that can be exchanged. The
+      # key name is ours to choose; only the VALUE is fixed.
+      TERRAPOD_AUTH__OIDC_ISSUER__AUDIENCES: '{"terrapod-self":["urn:terrapod:self"]}' 
       # Service catalog (#535) is off by default; enable it so the catalog UI +
       # RBAC surfaces are exercised end-to-end.
       TERRAPOD_CATALOG__ENABLED: "true"

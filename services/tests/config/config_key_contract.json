@@ -273,7 +273,7 @@
   "oidc_trust.issuers",
   "oidc_trust.issuers.<name>.audience",
   "oidc_trust.issuers.<name>.issuer_url",
-  "oidc_trust.self_audience",
+  "oidc_trust.self_trust",
   "outbound_requests.allowed_cidrs",
   "outbound_requests.allowed_hosts",
   "outbound_requests.block_private_addresses",

@@ -37,38 +37,18 @@ def known_issuer_names() -> set[str]:
     `self` needs BOTH halves and neither implies the other. With
     `auth.oidc_issuer.enabled` false there are no self-signed tokens for anything to
     present, so trusting one would be a grant with no subject. With
-    `oidc_trust.self_audience` empty there is no audience to demand, and a self token
-    carries its CLOUD TARGET's audience -- so accepting one unconditionally would let a
-    credential minted for AWS be replayed here for a platform token.
+    `oidc_trust.self_trust` false the operator has not turned the trust root on -- and
+    that stays a chart decision rather than being implied by a policy existing, because
+    writing a policy is RBAC-governed while enabling a trust root is the operator's.
 
-    And it is withheld once a DECLARED entry names this deployment's own issuer URL,
-    because the exchange resolves declared entries first: every self-minted token would
-    route to that entry, so offering `self` here would let an operator write a policy
-    against an issuer nothing can ever reach. The picker must not offer what the exchange
-    cannot route to, which is the same contract as not offering what the write refuses.
+    There is deliberately no third condition about shadowing. `self` is identified by
+    `SELF_IDENTITY_URI`, which no declared entry can hold, so an operator who declares
+    this deployment's own URL has declared a different issuer and `self` is unaffected.
     """
     names = set(settings.oidc_trust.issuers)
-    if settings.auth.oidc_issuer.enabled and settings.oidc_trust.self_audience:
-        if not _self_is_shadowed():
-            names.add(SELF_TRUSTED_ISSUER)
+    if settings.auth.oidc_issuer.enabled and settings.oidc_trust.self_trust:
+        names.add(SELF_TRUSTED_ISSUER)
     return names
-
-
-def _self_is_shadowed() -> bool:
-    """Does a declared entry claim this deployment's own issuer URL?
-
-    Compared with the trailing slash stripped on both sides, the same normalisation
-    `_declared_issuer_for` and the config's own collision check use -- a precedence that
-    disagreed with the routing by one character would be worse than either answer.
-    """
-    from terrapod.api.routers.oidc_issuer import issuer_url as own_issuer_url
-
-    own = (own_issuer_url() or "").rstrip("/")
-    if not own:
-        # Nothing to shadow: an issuer with no URL publishes no trust root, and every
-        # declared entry carries an https URL, so none of them can collide with "".
-        return False
-    return any(cfg.issuer_url.rstrip("/") == own for cfg in settings.oidc_trust.issuers.values())
 
 
 def validate_policy(
@@ -101,8 +81,9 @@ def validate_policy(
                     "publishes no issuer, so there are no self-signed tokens to trust"
                 )
             raise TrustPolicyInvalid(
-                "issuer: 'self' requires oidc_trust.self_audience — without an audience "
-                "to demand, a token minted for a cloud target could be exchanged here"
+                "issuer: 'self' requires oidc_trust.self_trust — trusting tokens this "
+                "deployment signed is a trust root, so it is off until an operator "
+                "turns it on"
             )
         raise TrustPolicyInvalid(
             f"issuer: {issuer!r} is not a declared issuer. Declare it in Helm under "

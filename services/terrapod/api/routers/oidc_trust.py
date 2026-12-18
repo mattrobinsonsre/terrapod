@@ -29,7 +29,7 @@ from terrapod.api import serialization
 from terrapod.api.dependencies import AuthenticatedUser, require_admin, require_admin_or_audit
 from terrapod.api.ids import parse_id_for
 from terrapod.api.pagination import paginate
-from terrapod.config import SELF_TRUSTED_ISSUER, settings
+from terrapod.config import SELF_IDENTITY_URI, SELF_TRUSTED_ISSUER, settings
 from terrapod.db.models import OIDCTrustPolicy, Role
 from terrapod.db.session import get_db
 from terrapod.logging_config import get_logger
@@ -125,11 +125,11 @@ async def list_declared_issuers(
         out.append(
             {
                 "name": SELF_TRUSTED_ISSUER,
-                "issuer-url": settings.auth.oidc_issuer.public_url or "",
+                "issuer-url": SELF_IDENTITY_URI,
                 # The real audience, not "". A reader comparing this against what their
                 # pipeline presents is the point of the field; an empty string reads as
                 # "any audience", which is the one thing it must never mean here.
-                "audience": settings.oidc_trust.self_audience,
+                "audience": SELF_IDENTITY_URI,
                 "is-self": True,
             }
         )

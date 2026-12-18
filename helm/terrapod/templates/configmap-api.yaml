@@ -331,7 +331,7 @@ data:
     {{- if .Values.api.config.registry }}
     {{- $trustedIssuers := ((.Values.api.config.oidc_trust).issuers | default dict) }}
     oidc_trust:
-      self_audience: {{ dig "self_audience" "" ((.Values.api.config.oidc_trust) | default dict) | quote }}
+      self_trust: {{ dig "self_trust" false ((.Values.api.config.oidc_trust) | default dict) }}
     {{- if $trustedIssuers }}
       issuers:
       {{- range $name, $iss := $trustedIssuers }}

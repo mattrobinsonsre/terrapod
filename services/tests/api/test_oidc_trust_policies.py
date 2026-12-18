@@ -268,14 +268,16 @@ class TestRead:
         with (
             _declared(),
             patch.object(settings.auth.oidc_issuer, "enabled", True),
-            patch.object(settings.oidc_trust, "self_audience", "https://tp.example/self"),
+            patch.object(settings.oidc_trust, "self_trust", True),
         ):
             async with c:
                 r = await c.get(f"{_P}/issuers", headers=_AUTH)
         data = r.json()["data"]
         assert [d["name"] for d in data] == ["gh", "self"]
         assert data[1]["is-self"] is True
-        assert data[1]["audience"] == "https://tp.example/self"
+        # Both are the sentinel: the token says "this deployment, for itself".
+        assert data[1]["audience"] == "urn:terrapod:self"
+        assert data[1]["issuer-url"] == "urn:terrapod:self"
 
     async def test_the_picker_NEVER_offers_what_the_write_would_refuse(self):
         """THE AGREEMENT PROPERTY, and the reason this test exists at all.
@@ -291,12 +293,12 @@ class TestRead:
         from terrapod.services.oidc_trust_service import TrustPolicyInvalid, validate_policy
 
         for enabled in (False, True):
-            for aud in ("", "https://tp.example/self"):
+            for self_trust in (False, True):
                 app, c = await _client(_user(roles=["admin"]), _db())
                 with (
                     _declared(),
                     patch.object(settings.auth.oidc_issuer, "enabled", enabled),
-                    patch.object(settings.oidc_trust, "self_audience", aud),
+                    patch.object(settings.oidc_trust, "self_trust", self_trust),
                 ):
                     async with c:
                         r = await c.get(f"{_P}/issuers", headers=_AUTH)
@@ -312,7 +314,7 @@ class TestRead:
                     except TrustPolicyInvalid:
                         accepted = False
                 assert offered == accepted, (
-                    f"enabled={enabled} audience={aud!r}: the picker offers self={offered} "
+                    f"enabled={enabled} self_trust={self_trust}: offers self={offered} "
                     f"while the write accepts it={accepted}"
                 )
 

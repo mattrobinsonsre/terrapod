@@ -42,7 +42,7 @@ def _self_available():
     be replayed here)."""
     with (
         patch.object(settings.auth.oidc_issuer, "enabled", True),
-        patch.object(settings.oidc_trust, "self_audience", SELF_AUD),
+        patch.object(settings.oidc_trust, "self_trust", True),
     ):
         yield
 
@@ -84,14 +84,14 @@ class TestSelf:
             assert "self" in known_issuer_names()
             validate_policy(**_ok(issuer="self", conditions={"workspace_id": "w"}))
 
-    def test_self_also_requires_an_audience_to_demand(self):
-        """A self-minted token carries its CLOUD TARGET's audience, so with nothing to
-        demand, a credential minted for AWS could be replayed here for a platform token.
-        That is the audience-confusion attack `aud` exists to prevent."""
+    def test_self_also_requires_the_operator_to_switch_it_on(self):
+        """Trusting tokens this deployment signs is a trust root, so it is the operator's
+        to turn on. The audience is the fixed sentinel, so what is being decided here is
+        whether self-trust happens at all -- the only question that was ever theirs."""
         with _declared(), patch.object(settings.auth.oidc_issuer, "enabled", True):
-            with patch.object(settings.oidc_trust, "self_audience", ""):
+            with patch.object(settings.oidc_trust, "self_trust", False):
                 assert "self" not in known_issuer_names()
-                with pytest.raises(TrustPolicyInvalid, match="self_audience"):
+                with pytest.raises(TrustPolicyInvalid, match="self_trust"):
                     validate_policy(**_ok(issuer="self", conditions={"workspace_id": "w"}))
 
     def test_the_refusal_names_WHICH_half_is_missing(self):
@@ -100,15 +100,15 @@ class TestSelf:
         with _declared():
             with (
                 patch.object(settings.auth.oidc_issuer, "enabled", False),
-                patch.object(settings.oidc_trust, "self_audience", SELF_AUD),
+                patch.object(settings.oidc_trust, "self_trust", True),
             ):
                 with pytest.raises(TrustPolicyInvalid, match="oidc_issuer.enabled"):
                     validate_policy(**_ok(issuer="self", conditions={"workspace_id": "w"}))
             with (
                 patch.object(settings.auth.oidc_issuer, "enabled", True),
-                patch.object(settings.oidc_trust, "self_audience", ""),
+                patch.object(settings.oidc_trust, "self_trust", False),
             ):
-                with pytest.raises(TrustPolicyInvalid, match="self_audience"):
+                with pytest.raises(TrustPolicyInvalid, match="self_trust"):
                     validate_policy(**_ok(issuer="self", conditions={"workspace_id": "w"}))
 
     def test_a_self_policy_must_discriminate_between_runs(self):

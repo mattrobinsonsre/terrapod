@@ -34,7 +34,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from terrapod.auth.api_tokens import create_api_token
 from terrapod.auth.oidc_trust_matcher import claims_satisfy
-from terrapod.config import SELF_TRUSTED_ISSUER, TrustedIssuerConfig, settings
+from terrapod.config import (
+    SELF_IDENTITY_URI,
+    SELF_TRUSTED_ISSUER,
+    TrustedIssuerConfig,
+    settings,
+)
 from terrapod.db.models import OIDCTrustPolicy
 
 logger = structlog.get_logger(__name__)
@@ -90,28 +95,25 @@ def _declared_issuer_for(issuer_url: str) -> tuple[str, TrustedIssuerConfig]:
     """
     wanted = issuer_url.rstrip("/")
 
-    # DECLARED FIRST. Self-trust is the FALLBACK for a round trip that cannot be made --
-    # a pod usually cannot fetch its own discovery document, because egress permits
-    # 5432/6379/443/53 only, API->API is not an admitted ingress peer, and the public host
-    # commonly resolves to loopback in-cluster -- so it is not a claim on the URL. An
-    # operator who declares this deployment's own issuer URL explicitly is asserting the
-    # round trip CAN be made in their topology and asking for the full OIDC flow against
-    # it; checking self first made that entry unreachable and its policies silently inert.
+    # The sentinel is matched OUTRIGHT, with no ordering question, because a declared
+    # entry cannot hold it: `OIDCTrustConfig` refuses an `issuer_url` that is not
+    # `https://`. That is what makes precedence a non-question -- an operator who
+    # declares this deployment's own real URL as an ordinary issuer has simply declared
+    # a different issuer, and `self` is untouched by it.
+    if wanted == SELF_IDENTITY_URI:
+        if not settings.auth.oidc_issuer.enabled:
+            # Enforced here as well as at the write boundary, so a policy written while
+            # the issuer was published stops working when it is withdrawn.
+            raise ExchangeRefused("self-trust needs auth.oidc_issuer.enabled")
+        if not settings.oidc_trust.self_trust:
+            raise ExchangeRefused("self-trust is not enabled")
+        return SELF_TRUSTED_ISSUER, TrustedIssuerConfig(
+            issuer_url=SELF_IDENTITY_URI, audience=SELF_IDENTITY_URI
+        )
+
     for name, cfg in settings.oidc_trust.issuers.items():
         if cfg.issuer_url.rstrip("/") == wanted:
             return name, cfg
-
-    from terrapod.api.routers.oidc_issuer import issuer_url as own_issuer_url
-
-    if settings.auth.oidc_issuer.enabled and own_issuer_url().rstrip("/") == wanted:
-        if not settings.oidc_trust.self_audience:
-            # The audience-confusion refusal, enforced here as well as at the write
-            # boundary: a policy written while an audience was configured must not keep
-            # working after it is removed, the same way a departed issuer does not.
-            raise ExchangeRefused("self-trust needs oidc_trust.self_audience", iss=issuer_url)
-        return SELF_TRUSTED_ISSUER, TrustedIssuerConfig(
-            issuer_url=own_issuer_url(), audience=settings.oidc_trust.self_audience
-        )
 
     raise ExchangeRefused("no declared issuer matches the token's iss", iss=issuer_url)
 
@@ -158,7 +160,6 @@ class _SelfVerifier:
         from authlib.jose import JsonWebKey
         from authlib.jose import jwt as authlib_jwt
 
-        from terrapod.api.routers.oidc_issuer import issuer_url as own_issuer_url
         from terrapod.auth.oidc_signing import get_jwks, signing_keys_loaded
 
         if not signing_keys_loaded():
@@ -172,8 +173,10 @@ class _SelfVerifier:
             raw_token,
             JsonWebKey.import_key_set(get_jwks()),
             claims_options={
-                "iss": {"essential": True, "value": own_issuer_url()},
-                "aud": {"essential": True, "value": audience},
+                # Both are the sentinel, so the token says exactly one thing: this
+                # deployment, for itself. Nothing a cloud holds can satisfy either.
+                "iss": {"essential": True, "value": SELF_IDENTITY_URI},
+                "aud": {"essential": True, "value": SELF_IDENTITY_URI},
             },
         )
         claims.validate(leeway=30)

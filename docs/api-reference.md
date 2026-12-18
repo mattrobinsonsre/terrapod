@@ -4792,15 +4792,28 @@ It needs **both** of these, and neither implies the other:
 | | why |
 |---|---|
 | `api.config.auth.oidc_issuer.enabled` | with no issuer published there are no self-signed tokens, so trusting one would be a grant with no subject |
-| `api.config.oidc_trust.self_audience` | **this is the security control.** A run's identity token carries its *cloud target's* audience, so with nothing to demand, a credential minted for AWS could be replayed here for a platform token |
+| `api.config.oidc_trust.self_trust` | the operator's switch. Writing a policy is RBAC-governed; turning on a trust root is the chart's |
 
-That second row is the whole reason the key is required rather than optional, and it is
-the classic audience-confusion attack `aud` exists to prevent. The holder of the audience
-— the cloud itself, or anything that has obtained one of those tokens — would otherwise
-be able to present it to the exchange.
+**The issuer and the audience are one fixed identifier, `urn:terrapod:self`, and it is not
+a URL.** A self token carries it as both claims, so it says exactly one thing: this
+deployment, for itself.
 
-It composes with the mechanism you already have rather than adding a second one. Add a
-key to `auth.oidc_issuer.audiences` carrying this value:
+That is the security control. A run's cloud-facing identity token carries its *cloud
+target's* audience — `sts.amazonaws.com`, say — so nothing a cloud holds can satisfy this,
+which is the classic audience-confusion attack `aud` exists to prevent. The relying party
+naming itself is the same shape as `sts.amazonaws.com` and Azure's
+`api://AzureADTokenExchange`; neither of those is a URL either.
+
+It is fixed rather than configured for three reasons. There is nothing to choose, so
+nothing to choose wrongly — this was an operator-supplied string whose value did no work
+beyond being equal to itself, and picking one a cloud also accepts silently re-opened the
+hole. It cannot collide with a declared issuer, because an `issuers` entry must carry an
+`https://` URL, so declaring this deployment's own public URL is simply a different issuer
+with no precedence to reason about. And it needs no reachability at all, because nothing
+fetches it.
+
+A run obtains one through the catalogue you already have. The key name is yours; only the
+value is fixed:
 
 ```yaml
 api:
@@ -4809,24 +4822,19 @@ api:
       oidc_issuer:
         enabled: true
         audiences:
-          terrapod-self: ["https://terrapod.example.com/self"]
+          terrapod-self: ["urn:terrapod:self"]
     oidc_trust:
-      self_audience: "https://terrapod.example.com/self"
+      self_trust: true
 ```
 
 A run then gets a token for it at `<token dir>/terrapod-self/token`, alongside its cloud
 ones, and can exchange that for an API token scoped by a `self` policy.
 
-**Pick a value that names this deployment and nothing else.** Reusing an audience a cloud
-also accepts re-opens exactly the hole above, and the check compares the value — it is not
-satisfied merely by an audience being present.
-
 A `self` policy's conditions must name at least one claim that discriminates between runs
 (`workspace_id`, `agent_pool_id` or `sub`); a policy that merely matches "a token from
 this deployment" would grant its roles to every run. Both halves are enforced at the
-exchange as well as at the write, so a policy written while an audience was configured
-stops working if it is removed — the same way a policy whose issuer has left the chart
-does.
+exchange as well as at the write, so turning `self_trust` off stops an existing policy
+working — the same way a policy whose issuer has left the chart does.
 
 ### List OIDC Trust Policies
 
@@ -4853,20 +4861,12 @@ What the chart declares, so a client can offer a choice rather than a free-text 
 free-text issuer is how a policy comes to name one that does not exist: it passes
 validation when written and refuses at the exchange months later.
 
-`self` appears only when **all three** of these hold, and the first two do not imply each
-other:
+`self` appears only when **both** of these hold, and neither implies the other:
+`api.config.auth.oidc_issuer.enabled` (with the issuer off there are no self-signed tokens
+for anything to present) and `api.config.oidc_trust.self_trust` (the operator's switch).
 
-| | why |
-|---|---|
-| `api.config.auth.oidc_issuer.enabled` | with the issuer off there are no self-signed tokens for anything to present, so trusting one would be a grant with no subject |
-| `api.config.oidc_trust.self_audience` | a self-minted token carries its *cloud target's* audience, so with nothing to demand, whoever holds that audience could replay one here for a platform token |
-| no declared issuer names this deployment's own issuer URL | if one does, the exchange resolves it first and every self-minted token routes there, so a policy on `self` could never fire |
-
-The last of those is the one most likely to surprise. Declaring your own issuer URL under a
-name in `oidc_trust.issuers` is supported and means "verify my own tokens the long way
-round, over the network" — see [Inbound OIDC federation](oidc-federation.md#terrapod-itself-self).
-This route reports what the exchange would actually route to, rather than what is
-configured, so a client never offers an issuer that cannot be reached.
+Its `issuer-url` and `audience` are both `urn:terrapod:self`. See
+[Inbound OIDC federation](oidc-federation.md#terrapod-itself-self).
 
 ### Create an OIDC Trust Policy
 
