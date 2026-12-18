@@ -269,10 +269,13 @@ def _reset_secrets_for_tests() -> None:
     _SECRETS.clear()
 
 
-def _redact(buf: bytes) -> bytes:
+def redact(buf: bytes) -> bytes:
     for secret in _SECRETS:
         buf = buf.replace(secret, _REDACTED)
     return buf
+
+
+_redact = redact
 
 
 def run(

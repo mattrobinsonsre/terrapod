@@ -102,3 +102,42 @@ class TestRunPoint:
         )
         execution_hooks.run_point("pre_init", env={"TP_X": "yes", "PATH": "/usr/bin:/bin"})
         assert out.read_text().strip() == "yes"
+
+
+class TestHookOutput:
+    def test_output_goes_through_sys_stdout(self, monkeypatch, tmp_path, capsys) -> None:
+        _write_hooks(
+            monkeypatch,
+            tmp_path,
+            [
+                {
+                    "hook_point": "pre_plan",
+                    "name": "talk",
+                    "script": "echo out; echo err >&2; exit 3",
+                }
+            ],
+        )
+        with pytest.raises(execution_hooks.HookError):
+            execution_hooks.run_point("pre_plan")
+        captured = capsys.readouterr().out
+        assert "out" in captured
+        assert "err" in captured
+
+    def test_registered_secret_is_redacted(self, monkeypatch, tmp_path, capsys) -> None:
+        from terrapod.runner import exec_subprocess
+
+        secret = "s" * 40
+        exec_subprocess._reset_secrets_for_tests()
+        exec_subprocess.register_secret(secret)
+        try:
+            _write_hooks(
+                monkeypatch,
+                tmp_path,
+                [{"hook_point": "pre_plan", "name": "leak", "script": f"echo {secret}"}],
+            )
+            execution_hooks.run_point("pre_plan")
+            captured = capsys.readouterr().out
+            assert secret not in captured
+            assert "redacted" in captured
+        finally:
+            exec_subprocess._reset_secrets_for_tests()

@@ -22,9 +22,12 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import structlog
+
+from terrapod.runner import exec_subprocess
 
 logger = structlog.get_logger("runner.execution_hooks")
 
@@ -78,6 +81,12 @@ def run_point(hook_point: str, *, env: dict[str, str] | None = None) -> None:
             ["/bin/sh", "-c", script],
             check=False,
             env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
         )
+        if result.stdout:
+            sys.stdout.write(
+                exec_subprocess.redact(result.stdout).decode("utf-8", errors="replace")
+            )
         if result.returncode != 0:
             raise HookError(hook_point, name, result.returncode)
