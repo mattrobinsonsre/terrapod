@@ -289,3 +289,91 @@ def test_an_absent_go_is_refused_by_name_rather_than_defaulted(package):
     assert not re.search(r"\d+\.\d+\.\d+", result.stdout), (
         f"a version was printed despite the refusal: {result.stdout!r}"
     )
+
+
+def test_the_version_does_not_depend_on_the_callers_working_directory(tmp_path):
+    """`GOTOOLCHAIN=auto` makes `go env GOVERSION` answer PER MODULE.
+
+    From a directory with no `go.mod` it reports the installed toolchain; from one
+    whose `go.mod` names a newer version it reports that, having switched. The two
+    callers of this script run it from different places -- the Tiltfile as
+    ``bash provider/dev-package.sh version`` from the repo root, and
+    ``make dev-package`` as ``bash ./dev-package.sh build`` from ``provider/`` --
+    so a cwd-sensitive read made them compute DIFFERENT versions from identical
+    inputs.
+
+    The symptom was the seed step refusing with "Staged version X does not match the
+    built one Y" and the whole local dev stack stopping, with a message naming
+    neither the toolchain nor the working directory. That gate was right; the two
+    producers disagreed.
+
+    The fixture's `go` answers differently per directory ON PURPOSE -- the stub used
+    by the tests above is cwd-insensitive and therefore cannot reproduce this at
+    all, which is how it went unnoticed.
+    """
+    provider = tmp_path / "provider"
+    provider.mkdir(parents=True)
+    shutil.copy2(ROOT / "provider/dev-package.sh", provider / "dev-package.sh")
+    (provider / "go.mod").write_text("module x\n\ngo 1.27.5\n")
+
+    commands = tmp_path / "bin"
+    commands.mkdir()
+    # Mimics GOTOOLCHAIN=auto: the answer depends on whether the CWD is a module
+    # that asks for something newer than the installed toolchain.
+    go = commands / "go"
+    go.write_text(
+        "#!/bin/sh\n"
+        'case "$1 $2" in\n'
+        '  "env GOARCH") printf "amd64\\n" ;;\n'
+        '  "env GOVERSION")\n'
+        "    if [ -f ./go.mod ]; then printf 'go1.27.5\\n'; else printf 'go1.27.3\\n'; fi ;;\n"
+        "esac\n"
+    )
+    go.chmod(0o755)
+    git = commands / "git"
+    git.write_text("#!/bin/sh\nprintf 'provider/dev-package.sh\\0'\n")
+    git.chmod(0o755)
+
+    home = tmp_path / "home"
+    home.mkdir()
+    env = {**os.environ, "HOME": str(home), "PATH": f"{commands}:{os.environ['PATH']}"}
+
+    def version_from(cwd):
+        r = subprocess.run(
+            ["bash", str(provider / "dev-package.sh"), "version", "1.11.1"],
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert r.returncode == 0, r.stderr
+        return r.stdout.strip()
+
+    from_root = version_from(tmp_path)
+    from_provider = version_from(provider)
+
+    # Both non-empty first: two empty strings would compare equal and assert nothing.
+    assert from_root and from_provider, (from_root, from_provider)
+    assert from_root == from_provider, (
+        f"the version depends on the caller's cwd: {from_root} from the repo root but "
+        f"{from_provider} from provider/. The Tiltfile and `make dev-package` call this "
+        "from different directories, so they would stage and build different artifacts "
+        "and the seed step would refuse the mismatch."
+    )
+
+    # And the stub really does vary, or the assertion above is vacuous.
+    def stub_goversion(cwd):
+        return subprocess.run(
+            ["go", "env", "GOVERSION"],
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
+
+    assert stub_goversion(provider) != stub_goversion(tmp_path), (
+        "the fixture's go stub answers the same in both directories, so the assertion "
+        "above cannot fail and this test asserts nothing"
+    )
