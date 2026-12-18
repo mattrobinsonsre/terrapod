@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vault-status",
     "darkTheme": "Donker thema",
     "lightTheme": "Licht thema",
-    "vcsIdentities": "VCS-identiteiten"
+    "vcsIdentities": "VCS-identiteiten",
+    "oidcTrust": "OIDC-federatie"
   },
   "switcher": {
     "language": "Taal",
@@ -4504,6 +4505,69 @@
       "drift_status": "Driftstatus",
       "locked": "Vergrendeld",
       "has_vcs": "Met VCS verbonden"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "Inkomende OIDC-federatie",
+    "description": "Welke CI-pipelines het OIDC-token van hun eigen provider mogen inwisselen voor een Terrapod-token, en voor welke rollen. De issuers zelf worden in de Helm-chart gedeclareerd, want er een toevoegen betekent een vertrouwensanker toevoegen.",
+    "empty": "Nog geen vertrouwensbeleidsregels. Een issuer declareren verleent op zichzelf niets — een beleidsregel benoemt de pipeline die ze vertrouwt.",
+    "noConditions": "geen",
+    "noIssuers": {
+      "lead": "Er zijn geen OIDC-issuers gedeclareerd, dus geen enkele pipeline kan zich op deze manier authenticeren.",
+      "detail": "Een issuer wordt gedeclareerd in de Helm-chart onder api.config.oidc_trust.issuers. Er een toevoegen betekent een vertrouwensanker toevoegen, dus het is een wijziging van de beheerder en niet iets wat deze pagina kan doen."
+    },
+    "issuers": {
+      "heading": "Gedeclareerde issuers",
+      "hint": "Een beleidsregel kan er een van benoemen. De lijst komt uit de Helm-chart en kan hier niet worden gewijzigd."
+    },
+    "columns": {
+      "name": "Naam",
+      "issuer": "Issuer",
+      "conditions": "Voorwaarden",
+      "pinnedRoles": "Vastgepinde rollen",
+      "actions": "Acties"
+    },
+    "badges": {
+      "issuerUndeclared": "Issuer niet gedeclareerd",
+      "disabled": "Uitgeschakeld"
+    },
+    "form": {
+      "name": "Naam",
+      "issuer": "Issuer",
+      "conditions": "Voorwaarden",
+      "conditionsLead": "Eén per regel, als sleutel=waarde. Ze moeten allemaal gelden, dus deze beleidsregel is precies zo nauw als de onderstaande claims — en een claim die het token niet draagt, wordt geweigerd.",
+      "conditionsHint": "Elke voorwaarde wordt op exacte gelijkheid gematcht, dus er is geen waarde die alles betekent, en een patroon wordt niet geaccepteerd. Benoem claims die de pipeline zelf identificeren in plaats van haar organisatie: een voorwaarde op iets wat elke repository deelt, verleent toegang aan allemaal. Geef de voorkeur aan een id boven een naam, want een repository kan worden verwijderd en haar naam door iemand anders opnieuw worden aangemaakt.",
+      "pinnedRoles": "Vastgepinde rollen",
+      "pinnedRolesHint": "Door komma's gescheiden. Dit is het plafond van het ingewisselde token, geen aanvulling op iets. Platformrollen kunnen op deze manier niet worden verleend.",
+      "description": "Beschrijving",
+      "editingHeading": "“{name}” bewerken",
+      "nameLocked": "De naam kan niet worden gewijzigd. Al het andere aan deze beleidsregel wel, en de beleidsregel behoudt haar identiteit en haar historie — een voorwaarde hier corrigeren is dus niet hetzelfde als haar verwijderen en opnieuw beginnen."
+    },
+    "actions": {
+      "new": "Nieuwe beleidsregel",
+      "cancel": "Annuleren",
+      "create": "Aanmaken",
+      "creating": "Bezig met aanmaken…",
+      "enable": "Inschakelen",
+      "disable": "Uitschakelen",
+      "delete": "Verwijderen",
+      "edit": "Bewerken",
+      "save": "Wijzigingen opslaan",
+      "saving": "Bezig met opslaan…"
+    },
+    "confirm": {
+      "enable": "\"{name}\" weer honoreren? Pipelines die eraan voldoen kunnen dan een token inwisselen.",
+      "disable": "\"{name}\" niet meer honoreren? Pipelines die eraan voldoen worden geweigerd totdat de regel weer wordt ingeschakeld.",
+      "delete": "\"{name}\" permanent verwijderen? Elke pipeline die ze gebruikt wordt bij de volgende inwisseling geweigerd, en de fout zal de eigenaar niet vertellen dat er een beleidsregel is verwijderd. Uitschakelen is in plaats daarvan omkeerbaar."
+    },
+    "errors": {
+      "load": "Kan de vertrouwensbeleidsregels niet laden",
+      "create": "Kan de beleidsregel niet aanmaken",
+      "createStatus": "Kan de beleidsregel niet aanmaken ({status})",
+      "toggle": "Kan de beleidsregel niet wijzigen",
+      "delete": "Kan de beleidsregel niet verwijderen",
+      "update": "Kan de beleidsregel niet bijwerken",
+      "updateStatus": "Kan de beleidsregel niet bijwerken ({status})"
     }
   }
 }

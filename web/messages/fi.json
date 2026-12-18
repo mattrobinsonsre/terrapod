@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vaultin tila",
     "darkTheme": "Tumma teema",
     "lightTheme": "Vaalea teema",
-    "vcsIdentities": "VCS-identiteetit"
+    "vcsIdentities": "VCS-identiteetit",
+    "oidcTrust": "OIDC-federaatio"
   },
   "switcher": {
     "language": "Kieli",
@@ -4504,6 +4505,69 @@
       "drift_status": "Poikkeaman tila",
       "locked": "Lukittu",
       "has_vcs": "VCS-yhteydessä"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "Saapuva OIDC-federaatio",
+    "description": "Mitkä CI-putket saavat vaihtaa oman palveluntarjoajansa OIDC-tunnuksen Terrapod-tunnukseen ja mille rooleille. Myöntäjät itse määritellään Helm-chartissa, koska myöntäjän lisääminen on luottamusjuuren lisäämistä.",
+    "empty": "Luottamuskäytäntöjä ei ole vielä. Myöntäjän määritteleminen ei itsessään myönnä mitään — käytäntö nimeää putken, johon se luottaa.",
+    "noConditions": "ei mitään",
+    "noIssuers": {
+      "lead": "Yhtään OIDC-myöntäjää ei ole määritelty, joten mikään putki ei voi todentautua näin.",
+      "detail": "Myöntäjä määritellään Helm-chartissa kohdassa api.config.oidc_trust.issuers. Myöntäjän lisääminen on luottamusjuuren lisäämistä, joten se on operaattorin muutos eikä jotakin, minkä tämä sivu voi tehdä."
+    },
+    "issuers": {
+      "heading": "Määritellyt myöntäjät",
+      "hint": "Käytäntö voi nimetä yhden näistä. Luettelo tulee Helm-chartista, eikä sitä voi muuttaa täällä."
+    },
+    "columns": {
+      "name": "Nimi",
+      "issuer": "Myöntäjä",
+      "conditions": "Ehdot",
+      "pinnedRoles": "Kiinnitetyt roolit",
+      "actions": "Toiminnot"
+    },
+    "badges": {
+      "issuerUndeclared": "Myöntäjää ei ole määritelty",
+      "disabled": "Poissa käytöstä"
+    },
+    "form": {
+      "name": "Nimi",
+      "issuer": "Myöntäjä",
+      "conditions": "Ehdot",
+      "conditionsLead": "Yksi riviä kohden muodossa avain=arvo. Kaikkien on täytyttävä, joten tämä käytäntö on täsmälleen yhtä kapea kuin alla olevat väittämät — ja väittämä, jota tunnus ei kanna, johtaa hylkäykseen.",
+      "conditionsHint": "Jokainen ehto täsmätään tarkalla yhtäsuuruudella, joten ei ole arvoa, joka tarkoittaisi mitä tahansa, eikä kuviota hyväksytä. Nimeä väittämiä, jotka tunnistavat putken eivätkä sen organisaatiota: ehto jollekin, mikä on kaikille repositorioille yhteistä, myöntää pääsyn niille kaikille. Suosi tunnistetta nimen sijaan, koska repositorio voidaan poistaa ja joku muu voi luoda sen nimen uudelleen.",
+      "pinnedRoles": "Kiinnitetyt roolit",
+      "pinnedRolesHint": "Pilkuin eroteltuna. Tämä on vaihdetun tunnuksen katto, ei lisäys mihinkään. Alustarooleja ei voi myöntää näin.",
+      "description": "Kuvaus",
+      "editingHeading": "Muokataan kohdetta ”{name}”",
+      "nameLocked": "Nimeä ei voi muuttaa. Kaikkea muuta tässä käytännössä voi, ja käytäntö säilyttää identiteettinsä ja historiansa — joten ehdon korjaaminen täällä ei ole sama asia kuin sen poistaminen ja alusta aloittaminen."
+    },
+    "actions": {
+      "new": "Uusi käytäntö",
+      "cancel": "Peruuta",
+      "create": "Luo",
+      "creating": "Luodaan…",
+      "enable": "Ota käyttöön",
+      "disable": "Poista käytöstä",
+      "delete": "Poista",
+      "edit": "Muokkaa",
+      "save": "Tallenna muutokset",
+      "saving": "Tallennetaan…"
+    },
+    "confirm": {
+      "enable": "Noudatetaanko \"{name}\" taas? Siihen täsmäävät putket voivat vaihtaa tunnuksen.",
+      "disable": "Lakataanko noudattamasta \"{name}\"? Siihen täsmäävät putket hylätään, kunnes se otetaan uudelleen käyttöön.",
+      "delete": "Poistetaanko \"{name}\" pysyvästi? Jokainen sitä käyttävä putki hylätään seuraavalla vaihdolla, eikä virhe kerro sen omistajalle, että käytäntö poistettiin. Käytöstä poistaminen on sen sijaan peruutettavissa."
+    },
+    "errors": {
+      "load": "Luottamuskäytäntöjä ei voitu ladata",
+      "create": "Käytäntöä ei voitu luoda",
+      "createStatus": "Käytäntöä ei voitu luoda ({status})",
+      "toggle": "Käytäntöä ei voitu muuttaa",
+      "delete": "Käytäntöä ei voitu poistaa",
+      "update": "Käytäntöä ei voitu päivittää",
+      "updateStatus": "Käytäntöä ei voitu päivittää ({status})"
     }
   }
 }

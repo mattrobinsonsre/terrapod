@@ -12,12 +12,16 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from terrapod.auth import oidc_signing
-from terrapod.config import settings
+from terrapod.config import SELF_IDENTITY_URI, TrustedIssuerConfig, settings
 from terrapod.db.models import OIDCTrustPolicy
 from terrapod.services.oidc_exchange_service import ExchangeRefused, exchange
+from terrapod.services.oidc_trust_service import known_issuer_names
 
+#: The deployment's real public URL. Present only to prove it is IRRELEVANT to self
+#: trust -- a declared entry may name it without touching `self`.
 ISS = "https://terrapod.example.com"
-SELF_AUD = "https://terrapod.example.com/self"
+#: What a self token actually carries, for BOTH `iss` and `aud`.
+SELF_AUD = SELF_IDENTITY_URI
 
 
 @pytest.fixture(autouse=True)
@@ -45,14 +49,17 @@ def loaded(key):
 
 
 def _self_on(**over):
-    base = {
-        "enabled": True,
-        "public_url": ISS,
-    }
+    """The two things self-trust needs. There is no audience to configure.
+
+    `public_url` is still patched, so every test runs with a real issuer URL present --
+    which is what makes the declared-entry tests below meaningful rather than vacuous.
+    """
+    base = {"enabled": True, "public_url": ISS, "self_trust": True}
     base.update(over)
     return (
         patch.object(settings.auth.oidc_issuer, "enabled", base["enabled"]),
         patch.object(settings.auth.oidc_issuer, "public_url", base["public_url"]),
+        patch.object(settings.oidc_trust, "self_trust", base["self_trust"]),
     )
 
 
@@ -87,7 +94,12 @@ def _db(policies=()):
 
 
 def _mint(aud, **claims):
-    body = {"iss": ISS, "aud": aud, "sub": "workspace:w@ws-1:phase:apply", "workspace_id": "ws-1"}
+    body = {
+        "iss": SELF_IDENTITY_URI,
+        "aud": aud,
+        "sub": "workspace:w@ws-1:phase:apply",
+        "workspace_id": "ws-1",
+    }
     body.update(claims)
     return oidc_signing.sign_identity_token(body, ttl_seconds=300)
 
@@ -101,8 +113,8 @@ class TestItVerifiesInMemory:
         """The whole path: sign with the deployment's own key, verify against the
         published set, match a policy, mint. No network, and the outbound verifier
         factory would raise if it were reached."""
-        e, u = _self_on()
-        with e, u, patch.object(settings.oidc_trust, "self_audience", SELF_AUD):
+        e, u, t = _self_on()
+        with e, u, t:
             out = await exchange(_db([_policy()]), _mint(SELF_AUD), verifier_factory=_never_called)
         assert out["roles"] == ["publisher"]
         assert out["token"].kind == "service_detached"
@@ -114,9 +126,9 @@ class TestItVerifiesInMemory:
         cloud target's audience, so without the audience check the holder of that audience
         -- the cloud, or anything that obtained one of those tokens -- could replay it here
         for a platform credential. That is audience confusion, and it is why
-        `self_audience` is required rather than optional."""
-        e, u = _self_on()
-        with e, u, patch.object(settings.oidc_trust, "self_audience", SELF_AUD):
+        the sentinel audience is demanded rather than optional."""
+        e, u, t = _self_on()
+        with e, u, t:
             with pytest.raises(ExchangeRefused):
                 await exchange(
                     _db([_policy()]),
@@ -147,25 +159,26 @@ class TestItVerifiesInMemory:
 
 class TestTheTwoHalves:
     async def test_with_the_issuer_OFF_a_self_token_is_not_even_selected(self, loaded):
-        """It falls through to the declared-issuer scan and is refused there, because a
-        deployment that publishes no issuer has no self tokens to trust."""
+        """Refused by name rather than by falling through: the sentinel is recognised
+        whatever the issuer setting, so the refusal can say WHICH precondition failed
+        instead of reporting an unknown issuer."""
         tok = _mint(SELF_AUD)
         with (
             patch.object(settings.auth.oidc_issuer, "enabled", False),
             patch.object(settings.auth.oidc_issuer, "public_url", ISS),
-            patch.object(settings.oidc_trust, "self_audience", SELF_AUD),
+            patch.object(settings.oidc_trust, "self_trust", True),
             patch.object(settings.oidc_trust, "issuers", {}),
         ):
-            with pytest.raises(ExchangeRefused, match="no declared issuer"):
+            with pytest.raises(ExchangeRefused, match="oidc_issuer.enabled"):
                 await exchange(_db([_policy()]), tok, verifier_factory=_never_called)
 
     async def test_with_NO_audience_configured_it_is_refused_at_the_exchange(self, loaded):
         """Enforced here as well as at the write boundary: a policy written while an
         audience was configured must not keep working after it is removed, the same way a
         departed issuer does not."""
-        e, u = _self_on()
-        with e, u, patch.object(settings.oidc_trust, "self_audience", ""):
-            with pytest.raises(ExchangeRefused, match="self_audience"):
+        e, u, t = _self_on(self_trust=False)
+        with e, u, t:
+            with pytest.raises(ExchangeRefused, match="not enabled"):
                 await exchange(_db([_policy()]), _mint(SELF_AUD), verifier_factory=_never_called)
 
     async def test_no_signing_keys_is_distinguished_in_the_log(self, loaded):
@@ -180,19 +193,65 @@ class TestTheTwoHalves:
         oidc_signing._keys = []
         oidc_signing._signing_kid = None
         oidc_signing._jwks_cache = None
-        e, u = _self_on()
-        with e, u, patch.object(settings.oidc_trust, "self_audience", SELF_AUD):
+        e, u, t = _self_on()
+        with e, u, t:
             with pytest.raises(ExchangeRefused, match="signing keys"):
                 await exchange(_db([_policy()]), tok, verifier_factory=_never_called)
 
 
 class TestThePolicyStillApplies:
     async def test_a_non_matching_condition_refuses(self, loaded):
-        e, u = _self_on()
-        with e, u, patch.object(settings.oidc_trust, "self_audience", SELF_AUD):
+        e, u, t = _self_on()
+        with e, u, t:
             with pytest.raises(ExchangeRefused, match="no enabled policy matches"):
                 await exchange(
                     _db([_policy(conditions={"workspace_id": "ws-OTHER"})]),
                     _mint(SELF_AUD),
                     verifier_factory=_never_called,
                 )
+
+
+def _declared(url, name="meta-self"):
+    return patch.object(
+        settings.oidc_trust,
+        "issuers",
+        {name: TrustedIssuerConfig(issuer_url=url, audience=SELF_AUD)},
+    )
+
+
+class TestADeclaredEntryCannotCollideWithSelf:
+    """`self` is identified by a URN, so precedence is a NON-QUESTION.
+
+    This replaces a declared-wins ordering rule and a shadow guard in the picker, both of
+    which existed only because `self` used to be identified by this deployment's own
+    issuer URL -- which an operator can legitimately declare as an ordinary entry, so the
+    two competed for the same identifier. They cannot now: `OIDCTrustConfig` refuses an
+    `issuer_url` that is not `https://`, so no declared entry can be `urn:terrapod:self`.
+    """
+
+    async def test_declaring_the_real_url_leaves_self_untouched(self, loaded):
+        """The case the ordering rule existed for. A self token still routes to self,
+        verified in memory, with the outbound verifier never reached."""
+        e, u, t = _self_on()
+        with e, u, t, _declared(ISS):
+            out = await exchange(_db([_policy()]), _mint(SELF_AUD), verifier_factory=_never_called)
+        assert out["token"].identity_provider == "oidc-trust:self"
+
+    def test_the_config_REFUSES_a_declared_entry_at_the_sentinel(self):
+        """The structural guarantee the whole simplification rests on, asserted rather
+        than assumed -- if this ever stopped holding, precedence would silently matter
+        again and nothing else would say so."""
+        from pydantic import ValidationError
+
+        from terrapod.config import OIDCTrustConfig
+
+        with pytest.raises(ValidationError, match="non-https"):
+            OIDCTrustConfig(issuers={"x": {"issuer_url": SELF_IDENTITY_URI, "audience": SELF_AUD}})
+
+    def test_the_picker_offers_self_on_the_two_conditions_and_no_third(self):
+        e, u, t = _self_on()
+        with e, u, t, _declared(ISS):
+            assert known_issuer_names() == {"meta-self", "self"}
+        e, u, t = _self_on(self_trust=False)
+        with e, u, t, patch.object(settings.oidc_trust, "issuers", {}):
+            assert known_issuer_names() == set()

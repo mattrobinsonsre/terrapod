@@ -77,6 +77,11 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: ADMIN_AUTH },
     },
     {
+      name: 'oidc-trust',
+      testMatch: 'oidc-trust.spec.ts',
+      use: { ...devices['Desktop Chrome'], storageState: ADMIN_AUTH },
+    },
+    {
       name: 'registry',
       testMatch: 'registry.spec.ts',
       use: { ...devices['Desktop Chrome'], storageState: ADMIN_AUTH },

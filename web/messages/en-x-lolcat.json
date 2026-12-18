@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vault stayts",
     "darkTheme": "Dark theem plz",
     "lightTheme": "Brite theem plz",
-    "vcsIdentities": "VCS idenitiez"
+    "vcsIdentities": "VCS idenitiez",
+    "oidcTrust": "OIDC Federashun"
   },
   "switcher": {
     "language": "Langwidge",
@@ -4504,6 +4505,69 @@
       "drift_status": "Drift statuz",
       "locked": "Lokd",
       "has_vcs": "VCS konektd"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "Inbownd OIDC Federashun",
+    "description": "Wich CI pipelinez can swap dere own providrz OIDC token fer a Terrapod token, an fer wich rolez. Teh issurz demselvz iz declaird in teh Helm chart, coz addin wun iz addin a root ov trust.",
+    "empty": "Noe trust policiez yet. Declairin an issur givez nuffin by itself — a policy namez teh pipeline it trustz.",
+    "noConditions": "noes",
+    "noIssuers": {
+      "lead": "Noe OIDC issurz iz declaird, so noe pipeline can sign in dis way.",
+      "detail": "An issur iz declaird in teh Helm chart undr api.config.oidc_trust.issuers. Addin wun iz addin a root ov trust, so itz an operatrz chaynj an not sumfing dis payj can do."
+    },
+    "issuers": {
+      "heading": "Declaird issurz",
+      "hint": "A policy can naym wun ov deez. Teh list comez from teh Helm chart an cant be chaynjd heer."
+    },
+    "columns": {
+      "name": "Naym",
+      "issuer": "Issur",
+      "conditions": "Condishunz",
+      "pinnedRoles": "Pinnd rolez",
+      "actions": "Akshunz"
+    },
+    "badges": {
+      "issuerUndeclared": "Issur not declaird",
+      "disabled": "Disabld"
+    },
+    "form": {
+      "name": "Naym",
+      "issuer": "Issur",
+      "conditions": "Condishunz",
+      "conditionsLead": "Wun per line, lyk key=value. All ov dem gotta hold, so dis policy iz exackly as narro as teh claimz belo — an a claim teh token duznt carry getz refuzd.",
+      "conditionsHint": "Evry condishun iz matchd by exact equalitee, so dere iz noe valyoo meanin any, an a pattrn aint accepted. Naym claimz dat identifi teh pipeline an not itz organizashun: a condishun on sumfing evry repo sharez givez evry wun ov dem. Pik an id ovr a naym, coz a repo can get deleted an itz naym maed agen by sumwun else.",
+      "pinnedRoles": "Pinnd rolez",
+      "pinnedRolesHint": "Comma-separaytd. Dis iz teh swappd tokenz seelin, not a bonus on top ov anyfing. Platfurm rolez cant be givn dis way.",
+      "description": "Descripshun",
+      "editingHeading": "Edytin “{name}”",
+      "nameLocked": "Teh naym cant be chaynjd. Evryfing else bout dis policy can, an teh policy keepz itz identitee an itz histree — so fixin a condishun heer aint teh saym az deletin it an startin ovr agen."
+    },
+    "actions": {
+      "new": "Noo policy",
+      "cancel": "Cancul",
+      "create": "Creyt",
+      "creating": "Maekin…",
+      "enable": "Enabul",
+      "disable": "Disabul",
+      "delete": "Yeet",
+      "edit": "Edyt",
+      "save": "Sayv chaynjez",
+      "saving": "Sayvin…"
+    },
+    "confirm": {
+      "enable": "Start respektin \"{name}\" agen? Pipelinez dat match it wil b abul ta swap a token.",
+      "disable": "Stop respektin \"{name}\"? Pipelinez dat match it wil get refuzd til itz enabuld agen.",
+      "delete": "Yeet \"{name}\" forevr? Any pipeline usin it wil get refuzd on itz next swap, an teh error wont tel itz ownr dat a policy woz remoovd. Disablin insted can b undun."
+    },
+    "errors": {
+      "load": "Culd not load teh trust policiez",
+      "create": "Culd not creyt teh policy",
+      "createStatus": "Culd not creyt teh policy ({status})",
+      "toggle": "Culd not chaynj teh policy",
+      "delete": "Culd not yeet teh policy",
+      "update": "Culd not updayt teh policy",
+      "updateStatus": "Culd not updayt teh policy ({status})"
     }
   }
 }

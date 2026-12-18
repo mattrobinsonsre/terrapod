@@ -71,6 +71,10 @@ export const HINT_LEADS: Record<string, string> = {
   // -- goes behind the icon.
   'fields.sshHostKeyPolicyHint': 'fields.sshHostKeyPolicyLead',
   'fields.bindPlanHelp': 'fields.bindPlanLead',
+  // adminOidcTrust (#2782). The conditions ARE the control, so the lead carries the
+  // consequence -- every condition must hold, and an absent claim refuses -- while the
+  // advice on WHICH claims to name goes behind the icon.
+  'form.conditionsHint': 'form.conditionsLead',
   // A hover `title` until now, which `AGENTS.md` forbids for explanation: it is
   // unreachable on touch and invisible to a keyboard. 257 characters of it.
   'fields.configDirectoryTitle': 'fields.configDirectoryLead',

@@ -39,7 +39,8 @@
     "vault": "Stav OpenBao/Vault",
     "darkTheme": "Tmavý motiv",
     "lightTheme": "Světlý motiv",
-    "vcsIdentities": "Identity VCS"
+    "vcsIdentities": "Identity VCS",
+    "oidcTrust": "Federace OIDC"
   },
   "switcher": {
     "language": "Jazyk",
@@ -4504,6 +4505,69 @@
       "drift_status": "Stav odchylky",
       "locked": "Uzamčeno",
       "has_vcs": "Připojeno k VCS"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "Příchozí federace OIDC",
+    "description": "Které CI pipeline smějí vyměnit OIDC token svého vlastního poskytovatele za token Terrapodu a pro které role. Samotní vydavatelé se deklarují v Helm chartu, protože přidat vydavatele znamená přidat kořen důvěry.",
+    "empty": "Zatím žádné zásady důvěry. Deklarace vydavatele sama o sobě nic neuděluje — zásada pojmenovává pipeline, které důvěřuje.",
+    "noConditions": "žádné",
+    "noIssuers": {
+      "lead": "Není deklarován žádný vydavatel OIDC, takže se takto nemůže ověřit žádná pipeline.",
+      "detail": "Vydavatel se deklaruje v Helm chartu pod api.config.oidc_trust.issuers. Přidat vydavatele znamená přidat kořen důvěry, takže jde o změnu pro operátora, a ne o něco, co zvládne tato stránka."
+    },
+    "issuers": {
+      "heading": "Deklarovaní vydavatelé",
+      "hint": "Zásada může pojmenovat jednoho z nich. Seznam pochází z Helm chartu a zde jej nelze měnit."
+    },
+    "columns": {
+      "name": "Název",
+      "issuer": "Vydavatel",
+      "conditions": "Podmínky",
+      "pinnedRoles": "Připnuté role",
+      "actions": "Akce"
+    },
+    "badges": {
+      "issuerUndeclared": "Vydavatel není deklarován",
+      "disabled": "Zakázáno"
+    },
+    "form": {
+      "name": "Název",
+      "issuer": "Vydavatel",
+      "conditions": "Podmínky",
+      "conditionsLead": "Jedna na řádek, ve tvaru klíč=hodnota. Musí platit všechny, takže tato zásada je přesně tak úzká jako claimy níže — a claim, který token nenese, je odmítnut.",
+      "conditionsHint": "Každá podmínka se porovnává na přesnou shodu, takže neexistuje hodnota znamenající cokoli a vzor se nepřijímá. Pojmenujte claimy, které identifikují pipeline, ne její organizaci: podmínka na něčem, co sdílejí všechny repozitáře, uděluje přístup každému z nich. Dejte přednost ID před názvem, protože repozitář lze smazat a jeho název může znovu vytvořit někdo jiný.",
+      "pinnedRoles": "Připnuté role",
+      "pinnedRolesHint": "Oddělené čárkami. Jde o strop vyměněného tokenu, ne o přidání k něčemu. Platformní role takto udělit nelze.",
+      "description": "Popis",
+      "editingHeading": "Úprava „{name}“",
+      "nameLocked": "Název změnit nelze. Všechno ostatní na této zásadě změnit lze a zásada si zachovává svou identitu i svou historii — takže opravit zde podmínku není totéž jako ji smazat a začít znovu."
+    },
+    "actions": {
+      "new": "Nová zásada",
+      "cancel": "Zrušit",
+      "create": "Vytvořit",
+      "creating": "Vytváření…",
+      "enable": "Povolit",
+      "disable": "Zakázat",
+      "delete": "Smazat",
+      "edit": "Upravit",
+      "save": "Uložit změny",
+      "saving": "Ukládání…"
+    },
+    "confirm": {
+      "enable": "Znovu respektovat „{name}“? Pipeline, které jí odpovídají, budou moci vyměnit token.",
+      "disable": "Přestat respektovat „{name}“? Pipeline, které jí odpovídají, budou odmítány, dokud ji znovu nepovolíte.",
+      "delete": "Trvale smazat „{name}“? Každá pipeline, která ji používá, bude při příští výměně odmítnuta a chyba jejímu vlastníkovi neřekne, že byla zásada odebrána. Zakázání je naproti tomu vratné."
+    },
+    "errors": {
+      "load": "Zásady důvěry se nepodařilo načíst",
+      "create": "Zásadu se nepodařilo vytvořit",
+      "createStatus": "Zásadu se nepodařilo vytvořit ({status})",
+      "toggle": "Zásadu se nepodařilo změnit",
+      "delete": "Zásadu se nepodařilo smazat",
+      "update": "Zásadu se nepodařilo aktualizovat",
+      "updateStatus": "Zásadu se nepodařilo aktualizovat ({status})"
     }
   }
 }

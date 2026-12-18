@@ -39,7 +39,8 @@
     "vault": "Estado de OpenBao/Vault",
     "darkTheme": "Tema oscuro",
     "lightTheme": "Tema claro",
-    "vcsIdentities": "Identidades VCS"
+    "vcsIdentities": "Identidades VCS",
+    "oidcTrust": "Federación OIDC"
   },
   "switcher": {
     "language": "Idioma",
@@ -4504,6 +4505,69 @@
       "drift_status": "Estado de desviación",
       "locked": "Bloqueado",
       "has_vcs": "VCS conectado"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "Federación OIDC entrante",
+    "description": "Qué canalizaciones de CI pueden intercambiar el token OIDC de su propio proveedor por un token de Terrapod, y para qué roles. Los emisores se declaran en el chart de Helm, porque añadir uno es añadir una raíz de confianza.",
+    "empty": "Todavía no hay políticas de confianza. Declarar un emisor no concede nada por sí solo: una política nombra la canalización en la que confía.",
+    "noConditions": "ninguna",
+    "noIssuers": {
+      "lead": "No hay ningún emisor OIDC declarado, así que ninguna canalización puede autenticarse de esta forma.",
+      "detail": "Un emisor se declara en el chart de Helm, bajo api.config.oidc_trust.issuers. Añadir uno es añadir una raíz de confianza, de modo que es un cambio del operador y no algo que esta página pueda hacer."
+    },
+    "issuers": {
+      "heading": "Emisores declarados",
+      "hint": "Una política puede nombrar uno de estos. La lista procede del chart de Helm y no se puede cambiar aquí."
+    },
+    "columns": {
+      "name": "Nombre",
+      "issuer": "Emisor",
+      "conditions": "Condiciones",
+      "pinnedRoles": "Roles fijados",
+      "actions": "Acciones"
+    },
+    "badges": {
+      "issuerUndeclared": "Emisor no declarado",
+      "disabled": "Deshabilitada"
+    },
+    "form": {
+      "name": "Nombre",
+      "issuer": "Emisor",
+      "conditions": "Condiciones",
+      "conditionsLead": "Una por línea, con el formato key=value. Todas deben cumplirse, así que esta política es exactamente tan restringida como las reclamaciones de abajo, y una reclamación que el token no lleva se rechaza.",
+      "conditionsHint": "Cada condición se compara por igualdad exacta, así que no hay ningún valor que signifique cualquiera, y no se admite ningún patrón. Nombre reclamaciones que identifiquen la canalización y no su organización: una condición sobre algo que comparte cada repositorio los concede todos. Prefiera un id a un nombre, porque un repositorio puede eliminarse y otra persona puede volver a crear su nombre.",
+      "pinnedRoles": "Roles fijados",
+      "pinnedRolesHint": "Separados por comas. Es el techo del token intercambiado, no una adición a nada. Los roles de la plataforma no se pueden conceder de esta forma.",
+      "description": "Descripción",
+      "editingHeading": "Editando «{name}»",
+      "nameLocked": "El nombre no se puede cambiar. Todo lo demás de esta política sí, y la política conserva su identidad y su historial — así que corregir aquí una condición no es lo mismo que eliminar la política y empezar de nuevo."
+    },
+    "actions": {
+      "new": "Nueva política",
+      "cancel": "Cancelar",
+      "create": "Crear",
+      "creating": "Creando…",
+      "enable": "Habilitar",
+      "disable": "Deshabilitar",
+      "delete": "Eliminar",
+      "edit": "Editar",
+      "save": "Guardar cambios",
+      "saving": "Guardando…"
+    },
+    "confirm": {
+      "enable": "¿Volver a respetar \"{name}\"? Las canalizaciones que coincidan con ella podrán intercambiar un token.",
+      "disable": "¿Dejar de respetar \"{name}\"? Las canalizaciones que coincidan con ella se rechazarán hasta que se vuelva a habilitar.",
+      "delete": "¿Eliminar \"{name}\" permanentemente? Cualquier canalización que la use será rechazada en su siguiente intercambio, y el error no indicará a su propietario que se ha quitado una política. Deshabilitarla, en cambio, es reversible."
+    },
+    "errors": {
+      "load": "No se pudieron cargar las políticas de confianza",
+      "create": "No se pudo crear la política",
+      "createStatus": "No se pudo crear la política ({status})",
+      "toggle": "No se pudo cambiar la política",
+      "delete": "No se pudo eliminar la política",
+      "update": "No se pudo actualizar la política",
+      "updateStatus": "No se pudo actualizar la política ({status})"
     }
   }
 }

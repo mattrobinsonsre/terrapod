@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vault durumu",
     "darkTheme": "Koyu tema",
     "lightTheme": "Açık tema",
-    "vcsIdentities": "VCS kimlikleri"
+    "vcsIdentities": "VCS kimlikleri",
+    "oidcTrust": "OIDC Federasyonu"
   },
   "switcher": {
     "language": "Dil",
@@ -4504,6 +4505,69 @@
       "drift_status": "Sapma durumu",
       "locked": "Kilitli",
       "has_vcs": "VCS bağlı"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "Gelen OIDC Federasyonu",
+    "description": "Hangi CI işlem hatlarının kendi sağlayıcılarının OIDC belirtecini bir Terrapod belirteciyle değiştirebileceği ve hangi roller için. Verenlerin kendileri Helm chart''ında bildirilir, çünkü bir tane eklemek bir güven kökü eklemektir.",
+    "empty": "Henüz güven politikası yok. Bir veren bildirmek tek başına hiçbir şey vermez — bir politika, güvendiği işlem hattını adlandırır.",
+    "noConditions": "yok",
+    "noIssuers": {
+      "lead": "Hiçbir OIDC vereni bildirilmemiş, bu yüzden hiçbir işlem hattı bu yolla kimlik doğrulayamaz.",
+      "detail": "Bir veren, Helm chart''ında api.config.oidc_trust.issuers altında bildirilir. Bir tane eklemek bir güven kökü eklemektir, bu yüzden bu, bu sayfanın yapabileceği bir şey değil, bir operatörün değişikliğidir."
+    },
+    "issuers": {
+      "heading": "Bildirilen verenler",
+      "hint": "Bir politika bunlardan birini adlandırabilir. Liste Helm chart''ından gelir ve burada değiştirilemez."
+    },
+    "columns": {
+      "name": "Ad",
+      "issuer": "Veren",
+      "conditions": "Koşullar",
+      "pinnedRoles": "Sabitlenmiş roller",
+      "actions": "Eylemler"
+    },
+    "badges": {
+      "issuerUndeclared": "Veren bildirilmemiş",
+      "disabled": "Devre dışı"
+    },
+    "form": {
+      "name": "Ad",
+      "issuer": "Veren",
+      "conditions": "Koşullar",
+      "conditionsLead": "Satır başına bir tane, anahtar=değer biçiminde. Hepsinin sağlanması gerekir, bu yüzden bu politika tam olarak aşağıdaki talepler kadar dardır — ve belirtecin taşımadığı bir talep reddedilir.",
+      "conditionsHint": "Her koşul tam eşitlikle eşleştirilir, bu yüzden herhangi biri anlamına gelen bir değer yoktur ve desen kabul edilmez. İşlem hattını, ait olduğu kuruluşu değil, kendisini tanımlayan talepleri adlandırın: her deponun paylaştığı bir şeye konan koşul, onların hepsine birden izin verir. Ad yerine kimliği yeğleyin, çünkü bir depo silinebilir ve adı bir başkası tarafından yeniden oluşturulabilir.",
+      "pinnedRoles": "Sabitlenmiş roller",
+      "pinnedRolesHint": "Virgülle ayrılmış. Bu, değiştirilen belirtecin tavanıdır, herhangi bir şeye ek değildir. Platform rolleri bu yolla verilemez.",
+      "description": "Açıklama",
+      "editingHeading": "\"{name}\" düzenleniyor",
+      "nameLocked": "Ad değiştirilemez. Bu politikanın diğer her şeyi değiştirilebilir ve politika kimliğini ve geçmişini korur — bu yüzden buradaki bir koşulu düzeltmek, onu silip baştan başlamakla aynı şey değildir."
+    },
+    "actions": {
+      "new": "Yeni politika",
+      "cancel": "İptal",
+      "create": "Oluştur",
+      "creating": "Oluşturuluyor…",
+      "enable": "Etkinleştir",
+      "disable": "Devre dışı bırak",
+      "delete": "Sil",
+      "edit": "Düzenle",
+      "save": "Değişiklikleri kaydet",
+      "saving": "Kaydediliyor…"
+    },
+    "confirm": {
+      "enable": "\"{name}\" yeniden gözetilsin mi? Onunla eşleşen işlem hatları bir belirteç değiştirebilecek.",
+      "disable": "\"{name}\" artık gözetilmesin mi? Onunla eşleşen işlem hatları, yeniden etkinleştirilene kadar reddedilecek.",
+      "delete": "\"{name}\" kalıcı olarak silinsin mi? Onu kullanan her işlem hattı bir sonraki değişiminde reddedilecek ve hata, sahibine bir politikanın kaldırıldığını söylemeyecek. Bunun yerine devre dışı bırakmak geri alınabilir."
+    },
+    "errors": {
+      "load": "Güven politikaları yüklenemedi",
+      "create": "Politika oluşturulamadı",
+      "createStatus": "Politika oluşturulamadı ({status})",
+      "toggle": "Politika değiştirilemedi",
+      "delete": "Politika silinemedi",
+      "update": "Politika güncellenemedi",
+      "updateStatus": "Politika güncellenemedi ({status})"
     }
   }
 }

@@ -288,7 +288,7 @@ async def mint_cloud_identity_tokens(
     """
     from terrapod.api.routers.oidc_issuer import issuer_url
     from terrapod.auth.oidc_signing import sign_identity_token
-    from terrapod.config import settings
+    from terrapod.config import SELF_IDENTITY_URI, settings
     from terrapod.engines import discovers_provider_configurations
     from terrapod.services import cloud_identity_resolver, run_service
 
@@ -602,8 +602,15 @@ async def mint_cloud_identity_tokens(
     pending: list[tuple[str, list[str], dict]] = []
     for target in wanted:
         audiences = resolved[target]
+        # A token for the self audience carries the SENTINEL as its issuer, not this
+        # deployment's public URL. It is never sent to a cloud -- the only thing that
+        # validates it is `_SelfVerifier`, in process -- so a real URL is useful to
+        # nothing, and using one is what made `self` collide with a declared entry
+        # naming that same URL. Keyed on the AUDIENCE rather than the target name, so
+        # an operator may call the catalogue key whatever they like.
+        is_self = SELF_IDENTITY_URI in audiences
         claims: dict = {
-            "iss": issuer_url(),
+            "iss": SELF_IDENTITY_URI if is_self else issuer_url(),
             # Composite `sub`, phase last, in the colon-delimited shape HCP
             # Terraform and GitHub both use. It carries the phase as well as the
             # discrete claim below because Azure federated identity credentials

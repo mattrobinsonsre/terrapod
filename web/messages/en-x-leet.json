@@ -39,7 +39,8 @@
     "vault": "0p3nB40/V4ul7 5747u5",
     "darkTheme": "D4rk 7h3m3",
     "lightTheme": "L1gh7 7h3m3",
-    "vcsIdentities": "VC5 1d3n717135"
+    "vcsIdentities": "VC5 1d3n717135",
+    "oidcTrust": "01DC F3d3r4710n"
   },
   "switcher": {
     "language": "L4ngu4g3",
@@ -4504,6 +4505,69 @@
       "drift_status": "Dr1f7 5747u5",
       "locked": "L0ck3d",
       "has_vcs": "VC5 c0nn3c73d"
+    }
+  },
+  "adminOidcTrust": {
+    "title": "1nb0und 01DC F3d3r4710n",
+    "description": "Wh1ch C1 p1p3l1n35 m4y 3xch4ng3 7h31r 0wn pr0v1d3r'5 01DC 70k3n f0r 4 73rr4p0d 70k3n, 4nd f0r wh1ch r0l35. 7h3 155u3r5 7h3m53lv35 4r3 d3cl4r3d 1n 7h3 H3lm ch4r7, b3c4u53 4dd1ng 0n3 15 4dd1ng 4 r007 0f 7ru57.",
+    "empty": "N0 7ru57 p0l1c135 y37. D3cl4r1ng 4n 155u3r gr4n75 n07h1ng by 1753lf — 4 p0l1cy n4m35 7h3 p1p3l1n3 17 7ru575.",
+    "noConditions": "n0n3",
+    "noIssuers": {
+      "lead": "N0 01DC 155u3r5 4r3 d3cl4r3d, 50 n0 p1p3l1n3 c4n 4u7h3n71c473 7h15 w4y.",
+      "detail": "4n 155u3r 15 d3cl4r3d 1n 7h3 H3lm ch4r7 und3r 4p1.c0nf1g.01dc_7ru57.155u3r5. 4dd1ng 0n3 15 4dd1ng 4 r007 0f 7ru57, 50 17 15 4n 0p3r470r'5 ch4ng3 r47h3r 7h4n 50m37h1ng 7h15 p4g3 c4n d0."
+    },
+    "issuers": {
+      "heading": "D3cl4r3d 155u3r5",
+      "hint": "4 p0l1cy m4y n4m3 0n3 0f 7h353. 7h3 l157 c0m35 fr0m 7h3 H3lm ch4r7 4nd c4nn07 b3 ch4ng3d h3r3."
+    },
+    "columns": {
+      "name": "N4m3",
+      "issuer": "155u3r",
+      "conditions": "C0nd1710n5",
+      "pinnedRoles": "P1nn3d r0l35",
+      "actions": "4c710n5"
+    },
+    "badges": {
+      "issuerUndeclared": "155u3r n07 d3cl4r3d",
+      "disabled": "D154bl3d"
+    },
+    "form": {
+      "name": "N4m3",
+      "issuer": "155u3r",
+      "conditions": "C0nd1710n5",
+      "conditionsLead": "0n3 p3r l1n3, 45 k3y=v4lu3. 4ll 0f 7h3m mu57 h0ld, 50 7h15 p0l1cy 15 3x4c7ly 45 n4rr0w 45 7h3 cl41m5 b3l0w — 4nd 4 cl41m 7h3 70k3n d035 n07 c4rry 15 r3fu53d.",
+      "conditionsHint": "34ch c0nd1710n 15 m47ch3d by 3x4c7 3qu4l17y, 50 7h3r3 15 n0 v4lu3 m34n1ng 4ny, 4nd 4 p4773rn 15 n07 4cc3p73d. N4m3 cl41m5 7h47 1d3n71fy 7h3 p1p3l1n3 r47h3r 7h4n 175 0rg4n154710n: 4 c0nd1710n 0n 50m37h1ng 3v3ry r3p05170ry 5h4r35 gr4n75 3v3ry 0n3 0f 7h3m. Pr3f3r 4n 1d 70 4 n4m3, b3c4u53 4 r3p05170ry c4n b3 d3l373d 4nd 175 n4m3 r3-cr3473d by 50m3b0dy 3l53.",
+      "pinnedRoles": "P1nn3d r0l35",
+      "pinnedRolesHint": "C0mm4-53p4r473d. 7h15 15 7h3 3xch4ng3d 70k3n'5 c31l1ng, n07 4n 4dd1710n 70 4ny7h1ng. Pl47f0rm r0l35 c4nn07 b3 gr4n73d 7h15 w4y.",
+      "description": "D35cr1p710n",
+      "editingHeading": "3d171ng “{name}”",
+      "nameLocked": "7h3 n4m3 c4nn07 b3 ch4ng3d. 3v3ry7h1ng 3l53 4b0u7 7h15 p0l1cy c4n, 4nd 7h3 p0l1cy k33p5 175 1d3n717y 4nd 175 h1570ry — 50 c0rr3c71ng 4 c0nd1710n h3r3 15 n07 7h3 54m3 45 d3l371ng 17 4nd 574r71ng 4g41n."
+    },
+    "actions": {
+      "new": "N3w p0l1cy",
+      "cancel": "C4nc3l",
+      "create": "Cr3473",
+      "creating": "Cr3471ng…",
+      "enable": "3n4bl3",
+      "disable": "D154bl3",
+      "delete": "D3l373",
+      "edit": "3d17",
+      "save": "54v3 ch4ng35",
+      "saving": "54v1ng…"
+    },
+    "confirm": {
+      "enable": "574r7 h0n0ur1ng \"{name}\" 4g41n? P1p3l1n35 m47ch1ng 17 w1ll b3 4bl3 70 3xch4ng3 4 70k3n.",
+      "disable": "570p h0n0ur1ng \"{name}\"? P1p3l1n35 m47ch1ng 17 w1ll b3 r3fu53d un71l 17 15 3n4bl3d 4g41n.",
+      "delete": "D3l373 \"{name}\" p3rm4n3n7ly? 4ny p1p3l1n3 u51ng 17 w1ll b3 r3fu53d 0n 175 n3x7 3xch4ng3, 4nd 7h3 3rr0r w1ll n07 73ll 175 0wn3r 7h47 4 p0l1cy w45 r3m0v3d. D154bl1ng 1n5734d 15 r3v3r51bl3."
+    },
+    "errors": {
+      "load": "C0uld n07 l04d 7ru57 p0l1c135",
+      "create": "C0uld n07 cr3473 7h3 p0l1cy",
+      "createStatus": "C0uld n07 cr3473 7h3 p0l1cy ({status})",
+      "toggle": "C0uld n07 ch4ng3 7h3 p0l1cy",
+      "delete": "C0uld n07 d3l373 7h3 p0l1cy",
+      "update": "C0uld n07 upd473 7h3 p0l1cy",
+      "updateStatus": "C0uld n07 upd473 7h3 p0l1cy ({status})"
     }
   }
 }
