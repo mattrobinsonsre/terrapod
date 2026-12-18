@@ -2190,16 +2190,16 @@ test.describe('AI policy gate (#1766)', () => {
 
 test.describe('Per-workspace run identity (#1901)', () => {
   // This block's premise is the issuer OFF and the deployment catalogue EMPTY, which it
-  // states below and which used to be the e2e stack's configuration. #2782 changed that:
-  // it enables the issuer and puts the self sentinel in the catalogue so self-trust is
-  // exercisable end to end. That is a DIFFERENT feature's switch, and flipping it broke
-  // two assertions here -- the issuer-disabled notice, and an inherited entry appearing
-  // where this block asserts every entry is workspace-owned.
+  // states below and which used to be the e2e stack's configuration. #2782 enables the
+  // issuer so self-trust is exercisable, which is a DIFFERENT feature's switch.
   //
-  // So the premise is restored by stubbing the probe these surfaces read, rather than by
-  // depending on the stack. That is where it should have been: an assertion about the
-  // DEFAULT state should not be at the mercy of what another feature needs the stack to
-  // be configured as.
+  // `issuer-enabled` is the load-bearing half of this stub: the issuer genuinely is on
+  // now, and this block asserts the inert notice an operator sees when it is not.
+  // `audiences` is belt-and-braces -- the stack sets no deployment catalogue, and it must
+  // not, because the server merges that into every workspace's resolved audiences before
+  // a browser sees them, so a stub here could not have removed an inherited entry anyway.
+  // Both are stubbed so an assertion about the DEFAULT state is not at the mercy of what
+  // another feature needs the stack configured as.
   test.beforeEach(async ({ page }) => {
     await page.route('**/oidc/audience-defaults', (route) =>
       route.fulfill({

@@ -77,9 +77,14 @@ services:
       TERRAPOD_AUTH__OIDC_ISSUER__ENABLED: "true"
       TERRAPOD_AUTH__OIDC_ISSUER__PUBLIC_URL: "https://e2e.terrapod.test"
       TERRAPOD_OIDC_TRUST__SELF_TRUST: "true"
-      # The sentinel, so a run actually obtains a token that can be exchanged. The
-      # key name is ours to choose; only the VALUE is fixed.
-      TERRAPOD_AUTH__OIDC_ISSUER__AUDIENCES: '{"terrapod-self":["urn:terrapod:self"]}' 
+      # Deliberately NO `TERRAPOD_AUTH__OIDC_ISSUER__AUDIENCES`. It is not needed --
+      # `known_issuer_names` requires only the issuer and this switch, and the issuers
+      # list reports the sentinel from the constant -- and setting it put a
+      # `terrapod-self` entry in the DEPLOYMENT catalogue, which every workspace then
+      # inherits. That is merged SERVER-side, so it appeared as a third provider card in
+      # per-workspace cloud identity's own responsive test, where no browser-side stub
+      # could remove it. A run obtaining an exchangeable token needs the entry; no e2e
+      # test exercises that, so adding it bought nothing and broke a sibling feature.
       # Service catalog (#535) is off by default; enable it so the catalog UI +
       # RBAC surfaces are exercised end-to-end.
       TERRAPOD_CATALOG__ENABLED: "true"
