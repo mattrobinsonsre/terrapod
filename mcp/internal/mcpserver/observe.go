@@ -621,52 +621,57 @@ func registerObserve(s *mcp.Server, c *terrapod.Client) {
 		return nil, set, nil
 	})
 
-	// ── terrapod_oidc_trust_policies ─────────────────────────────────
+	// ── terrapod_oidc_grants ─────────────────────────────────────────
 	//
 	// The INBOUND direction, which is the inverse of the signing keys above and is
 	// constantly confused with them: those are Terrapod publishing an issuer for a cloud
 	// to federate TO; these are the issuers Terrapod accepts tokens FROM. An agent
 	// diagnosing "my pipeline cannot authenticate" needs to know which it is looking at.
-	type oidcTrustPoliciesIn struct{}
+	type oidcGrantsIn struct{}
 	// The SDK requires an object at the top level, so a bare slice is refused. `count`
-	// also makes the empty case legible: zero policies is the DEFAULT state, not an
+	// also makes the empty case legible: zero grants is the DEFAULT state, not an
 	// error, and an agent reading an empty array cannot tell those apart.
-	type oidcTrustPoliciesOut struct {
-		Count    int                        `json:"count"`
-		Policies []terrapod.OIDCTrustPolicy `json:"policies"`
+	type oidcGrantsOut struct {
+		Count  int                  `json:"count"`
+		Grants []terrapod.OIDCGrant `json:"grants"`
 	}
 	mcp.AddTool(s, &mcp.Tool{
-		Name: "terrapod_oidc_trust_policies",
-		Description: "List the inbound OIDC trust policies (#2782) — the principals this deployment will mint a token for, " +
-			"under an issuer its Helm chart declares. THE INVERSE of terrapod_oidc_signing_keys: those are Terrapod " +
-			"publishing an issuer for a CLOUD to federate to, for a run's own identity; these are issuers Terrapod " +
-			"accepts tokens FROM, so a CI pipeline can authenticate without a long-lived token. Read this when a " +
-			"pipeline's exchange is refused. Per policy: `name`, `issuer` (the NAME of a declared issuer, never its " +
-			"URL — the URL is the chart's to change), `conditions`, `pinned-roles`, `enabled`, `issuer-declared` and " +
-			"`last-used-at`. TWO FIELDS DECIDE MOST DIAGNOSES. `issuer-declared` FALSE means the chart no longer " +
-			"declares that issuer, so the policy is inert and every exchange under it is refused — removing an issuer " +
+		Name: "terrapod_oidc_grants",
+		Description: "List the inbound OIDC grants (#2782) — what a workload identity ASSUMES to obtain a short-lived " +
+			"Terrapod token, under an issuer this deployment's Helm chart declares. THE INVERSE of " +
+			"terrapod_oidc_signing_keys: those are Terrapod publishing an issuer for a CLOUD to federate to, for a " +
+			"run's own identity; these are issuers Terrapod accepts tokens FROM, so a CI pipeline can authenticate " +
+			"without a long-lived token. Read this when a pipeline's exchange is refused. Per grant: `name`, `issuer` " +
+			"(the NAME of a declared issuer, never its URL — the URL is the chart's to change), `conditions`, `roles`, " +
+			"`enabled`, `issuer-declared` and `last-used-at`. THE CALLER NAMES ONE GRANT AND RECEIVES EXACTLY ITS " +
+			"`roles`: the exchange takes a required `grant` attribute, as AWS takes a RoleArn and Vault takes `role=`, " +
+			"so a pipeline whose token satisfies three grants still assumes only the one it named and nothing is " +
+			"merged. Naming one can only SELECT among the grants that token already satisfies and can never widen what " +
+			"it reaches — the named grant must still be for the token's own issuer, still be enabled, and still have " +
+			"every condition hold. TWO FIELDS DECIDE MOST DIAGNOSES. `issuer-declared` FALSE means the chart no longer " +
+			"declares that issuer, so the grant is inert and every exchange under it is refused — removing an issuer " +
 			"IS the withdrawal of trust, and the row is deliberately kept rather than deleted so this is visible. " +
 			"`enabled` FALSE is the reversible half of a revocation, done on purpose. CONDITIONS ARE AND, AND EXACT " +
 			"EQUALITY: every claim named must be present on the presented token with exactly that value, and a claim " +
 			"the token does not carry REFUSES. That is the opposite of login claim mapping, where an absent claim " +
-			"skips its rule and any one matching rule grants — so do not reason about one from the other. " +
-			"`pinned-roles` is the exchanged token's absolute CEILING, not an addition to anything, and a platform " +
-			"role can never appear there because the write boundary refuses it. An empty list means no policy is " +
-			"configured, which is the default: declaring an issuer in the chart grants nothing by itself. Read-only; " +
-			"requires platform admin or audit.",
+			"skips its rule and any one matching rule grants — so do not reason about one from the other. `roles` is " +
+			"the whole of what the exchanged token reaches, never an addition to anything, and a platform role can " +
+			"never appear there because the write boundary refuses it. An empty list means no grant is configured, " +
+			"which is the default: declaring an issuer in the chart grants nothing by itself. Read-only; requires " +
+			"platform admin or audit.",
 		Annotations: readOnly,
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ oidcTrustPoliciesIn) (*mcp.CallToolResult, oidcTrustPoliciesOut, error) {
-		out, err := c.ListOIDCTrustPolicies(ctx)
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ oidcGrantsIn) (*mcp.CallToolResult, oidcGrantsOut, error) {
+		out, err := c.ListOIDCGrants(ctx)
 		if err != nil {
-			return errResult(err), oidcTrustPoliciesOut{}, nil
+			return errResult(err), oidcGrantsOut{}, nil
 		}
-		return nil, oidcTrustPoliciesOut{Count: len(out), Policies: out}, nil
+		return nil, oidcGrantsOut{Count: len(out), Grants: out}, nil
 	})
 
 	// ── terrapod_oidc_trust_issuers ──────────────────────────────────
 	//
 	// Without this an agent cannot tell a MISTYPED issuer from a WITHDRAWN one: both
-	// show as `issuer-declared: false` on the policy, and the fix differs completely.
+	// show as `issuer-declared: false` on the grant, and the fix differs completely.
 	type oidcTrustIssuersIn struct{}
 	type oidcTrustIssuersOut struct {
 		Count   int                       `json:"count"`
@@ -675,9 +680,9 @@ func registerObserve(s *mcp.Server, c *terrapod.Client) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "terrapod_oidc_trust_issuers",
 		Description: "List the OIDC issuers this deployment's Helm chart declares as trust roots for inbound federation " +
-			"(#2782) — what a trust policy's `issuer` may name. READ THIS BESIDE terrapod_oidc_trust_policies: a policy " +
-			"reporting `issuer-declared: false` is either naming an issuer that was WITHDRAWN from the chart or one " +
-			"that was MISTYPED, and those look identical on the policy while needing opposite fixes. Per issuer: " +
+			"(#2782) — what a grant's `issuer` may name. READ THIS BESIDE terrapod_oidc_grants: a grant reporting " +
+			"`issuer-declared: false` is either naming an issuer that was WITHDRAWN from the chart or one that was " +
+			"MISTYPED, and those look identical on the grant while needing opposite fixes. Per issuer: " +
 			"`name`, `issuer-url`, `audience` and `is-self`. The list is Helm configuration and cannot be changed " +
 			"through the API at all, deliberately — adding an issuer is adding a root of trust, so it is an operator's " +
 			"act on `api.config.oidc_trust.issuers`, not an agent's. An EMPTY list means no inbound federation is " +
