@@ -51,7 +51,7 @@ Beyond broad TFE compatibility, Terrapod is built with three deliberate design f
 | **Run Triggers** | Cross-workspace dependency chains -- source apply triggers downstream runs |
 | **Stale-plan Guards** | Auto-discard a plan that no longer reflects reality: state-version drift (always on) + optional per-workspace time-based plan expiry |
 | **Audit Logging** | Immutable event log with configurable retention |
-| **Notifications** | Webhook (HMAC-SHA512), Slack (Block Kit), and email alerts on run events |
+| **Notifications** | Webhook (HMAC-SHA512), Slack (attachment cards), and email alerts on run events |
 | **Outbound URL guard** | Bounds where a user-supplied [webhook or run-task callback](notifications.md#where-a-webhook-may-point) may point: loopback and link-local always refused, private space optional, with per-host and per-CIDR allow-lists |
 | **Interactive Slack app** | Outbound Socket Mode app: `/terrapod` account linking (explicit confirm step) + opt-in per-workspace run notifications with RBAC-checked Approve/Discard buttons; multiple deployments can share one Slack workspace via per-deployment `slack.command`/`slack.label` ([Slack integration](slack-integration.md)) |
 | **Run Tasks** | Webhook hooks for external validation at `pre_plan`, `post_plan` and `pre_apply`; only `post_plan` failures are overridable |

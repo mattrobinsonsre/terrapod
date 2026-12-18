@@ -2,7 +2,7 @@
 
 Supports three destination types:
 - generic: HTTP POST with optional HMAC-SHA512 signature
-- slack: Slack Block Kit formatted HTTP POST
+- slack: Slack webhook POST (colored attachment layout)
 - email: SMTP via aiosmtplib
 """
 
@@ -186,36 +186,82 @@ async def deliver_generic(
         return {"status": 0, "body": str(e)[:500], "success": False}
 
 
+# Status-bar colours for the Slack attachment, keyed by trigger. Anything not
+# listed (created / planning / applying / planned) gets the neutral blue.
+_SLACK_TRIGGER_COLORS = {
+    "run:needs_attention": "#E8A317",
+    "run:drift_detected": "#E8A317",
+    "run:completed": "#2EB67D",
+    "run:errored": "#E01E5A",
+}
+_SLACK_DEFAULT_COLOR = "#2563EB"
+_SLACK_RUN_COLOR = "#5C4EE5"
+
+
+def build_slack_payload(payload: dict) -> dict:
+    """Render a notification payload as a Slack webhook body in the colored
+    attachment layout (run card + status bar), as HCP Terraform did."""
+    notif = payload.get("notifications", [{}])[0]
+    message = notif.get("message", "Notification from Terrapod")
+    trigger = notif.get("trigger", "")
+    run_status = notif.get("run_status") or ""
+    workspace_name = payload.get("workspace_name") or ""
+    run_id = payload.get("run_id") or ""
+    run_url = payload.get("run_url") or ""
+    run_message = (payload.get("run_message") or "").strip()
+    created_by = payload.get("run_created_by") or ""
+
+    ws_label = f"<{run_url}|{workspace_name}>" if run_url and workspace_name else workspace_name
+    head = f"Run notification for {ws_label}" if workspace_name else message
+
+    ts = None
+    updated = notif.get("run_updated_at") or payload.get("run_created_at")
+    if updated:
+        from datetime import datetime
+
+        try:
+            ts = int(datetime.fromisoformat(updated.replace("Z", "+00:00")).timestamp())
+        except ValueError:
+            ts = None
+
+    run_title = f"Run {run_id}" if run_id else message
+    run_att: dict = {
+        "color": _SLACK_RUN_COLOR,
+        "title": run_title,
+        "fallback": message,
+        "footer": "Terrapod",
+    }
+    if run_url and run_id:
+        run_att["title_link"] = run_url
+    if created_by:
+        run_att["author_name"] = created_by
+    if run_message:
+        run_att["text"] = run_message
+    if ts:
+        run_att["ts"] = ts
+
+    if not run_id:  # verification / non-run events: one card is enough
+        return {"text": head, "attachments": [run_att]}
+
+    status_text = run_status.replace("_", " ").title() if run_status else trigger
+    status_att: dict = {
+        "color": _SLACK_TRIGGER_COLORS.get(trigger, _SLACK_DEFAULT_COLOR),
+        "title": f"Run {status_text}" if run_status else message,
+        "fallback": message,
+    }
+    if ts:
+        status_att["ts"] = ts
+
+    return {"text": head, "attachments": [run_att, status_att]}
+
+
 async def deliver_slack(
     url: str,
     payload: dict,
     timeout: int = 30,
 ) -> dict:
-    """Deliver to a Slack webhook URL using Block Kit formatting."""
-    notif = payload.get("notifications", [{}])[0]
-    message = notif.get("message", "Notification from Terrapod")
-    trigger = notif.get("trigger", "")
-    run_status = notif.get("run_status", "")
-    workspace_name = payload.get("workspace_name", "")
-    run_id = payload.get("run_id", "")
-
-    blocks = [
-        {
-            "type": "header",
-            "text": {"type": "plain_text", "text": message},
-        },
-        {
-            "type": "section",
-            "fields": [
-                {"type": "mrkdwn", "text": f"*Trigger:*\n{trigger}"},
-                {"type": "mrkdwn", "text": f"*Status:*\n{run_status or 'N/A'}"},
-                {"type": "mrkdwn", "text": f"*Workspace:*\n{workspace_name or 'N/A'}"},
-                {"type": "mrkdwn", "text": f"*Run:*\n{run_id or 'N/A'}"},
-            ],
-        },
-    ]
-
-    slack_payload = {"blocks": blocks, "text": message}
+    """Deliver to a Slack webhook URL as colored attachments."""
+    slack_payload = build_slack_payload(payload)
 
     try:
         # Also user-supplied (#1541). A "Slack" destination is a URL like any

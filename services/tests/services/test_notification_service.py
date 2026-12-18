@@ -162,7 +162,7 @@ class TestDeliverGeneric:
 
 class TestDeliverSlack:
     @patch("terrapod.services.notification_service.httpx.AsyncClient")
-    async def test_slack_block_kit_format(self, mock_client_cls):
+    async def test_slack_attachment_format(self, mock_client_cls):
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.text = "ok"
@@ -186,11 +186,33 @@ class TestDeliverSlack:
         result = await deliver_slack("https://hooks.slack.com/test", payload)
         assert result["success"] is True
 
-        # Verify the posted content has blocks
+        # Verify the posted content is the colored attachment layout
         call_args = mock_client.post.call_args
         posted = json.loads(call_args.kwargs.get("content", b"{}"))
-        assert "blocks" in posted
-        assert posted["blocks"][0]["type"] == "header"
+        assert posted["text"].startswith("Run notification for")
+        assert posted["attachments"][0]["title"] == "Run r-1"
+        assert posted["attachments"][1]["color"] == "#2EB67D"
+
+    @patch("terrapod.services.notification_service.httpx.AsyncClient")
+    async def test_slack_verification_single_card(self, mock_client_cls):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.text = "ok"
+
+        mock_client = AsyncMock()
+        mock_client.post.return_value = mock_resp
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client_cls.return_value = mock_client
+
+        result = await deliver_slack(
+            "https://hooks.slack.com/test", build_verification_payload("test-nc")
+        )
+        assert result["success"] is True
+
+        posted = json.loads(mock_client.post.call_args.kwargs.get("content", b"{}"))
+        assert len(posted["attachments"]) == 1
+        assert posted["attachments"][0]["title"] == "Verification of test-nc"
 
 
 class TestRecordDeliveryResponse:

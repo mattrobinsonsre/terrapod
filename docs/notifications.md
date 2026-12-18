@@ -18,7 +18,9 @@ HTTP POST to a custom URL. Optionally signed with HMAC-SHA512 for payload verifi
 
 ### Slack
 
-HTTP POST to a Slack incoming webhook URL with Block Kit formatting. No token needed — standard Slack webhooks handle authentication via the URL itself.
+HTTP POST to a Slack incoming webhook URL. No token needed — standard Slack webhooks handle authentication via the URL itself.
+
+The message is a `Run notification for <workspace>` line followed by two colored attachment cards: the run card (author, `Run <id>` linked to the run, the run message, a `Terrapod` footer) and a status bar colored by trigger — red for `run:errored`, green for `run:completed`, amber for `run:needs_attention` and `run:drift_detected`, blue otherwise. Verification sends the run card only.
 
 - **Required**: `url` (Slack webhook URL)
 
