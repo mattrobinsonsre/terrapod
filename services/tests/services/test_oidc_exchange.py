@@ -11,9 +11,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from terrapod.auth.api_tokens import effective_service_token_cap_hours
 from terrapod.config import TrustedIssuerConfig, settings
 from terrapod.db.models import OIDCGrant
 from terrapod.services.oidc_exchange_service import (
+    DEFAULT_TOKEN_TTL_SECONDS,
     ExchangeRefused,
     _declared_issuer_for,
     _unverified_issuer,
@@ -286,3 +288,82 @@ class TestTheAssumedGrant:
                     grant=GRANT,
                     verifier_factory=_verifier({"iss": GH, "sub": "s", "repository_id": "123"}),
                 )
+
+
+class TestTheMintedTokensLifetime:
+    """Three tiers: the platform's maximum, the grant's, and what the caller asks for."""
+
+    async def _mint(self, grant, duration=None):
+        db = _db([grant])
+        with _declared():
+            return await exchange(
+                db,
+                _jwt({"iss": GH}),
+                grant=GRANT,
+                duration=duration,
+                verifier_factory=_verifier({"iss": GH, "sub": "s", "repository_id": "123"}),
+            )
+
+    async def test_a_grant_naming_nothing_gets_the_default(self):
+        out = await self._mint(_grant())
+        assert out["token"].lifespan_seconds == DEFAULT_TOKEN_TTL_SECONDS
+
+    async def test_a_grants_own_default_is_what_the_token_carries(self):
+        out = await self._mint(_grant(token_ttl_seconds=900))
+        assert out["token"].lifespan_seconds == 900
+
+    async def test_a_caller_may_ask_for_LESS_than_the_grants_default(self):
+        """Least privilege in the time dimension: a job that needs five minutes says so."""
+        out = await self._mint(_grant(token_ttl_seconds=900), duration=300)
+        assert out["token"].lifespan_seconds == 300
+
+    async def test_a_caller_may_ask_for_MORE_than_the_default_but_not_past_the_maximum(self):
+        """A default is not a ceiling -- Vault's `token_ttl` vs `token_max_ttl`. Asserted as
+        a pair, because testing only the clamped case cannot tell "the maximum bounds it"
+        from "the default bounds it", and those differ for every caller asking for more.
+        """
+        out = await self._mint(_grant(token_ttl_seconds=900), duration=7200)
+        assert out["token"].lifespan_seconds == 7200
+
+        out = await self._mint(
+            _grant(token_ttl_seconds=900, token_max_ttl_seconds=1800), duration=7200
+        )
+        assert out["token"].lifespan_seconds == 1800
+
+    async def test_a_grants_maximum_also_bounds_its_own_default(self):
+        """A grant whose default exceeds its ceiling is refused at the write boundary, so a
+        row like this was written around the API. It resolves to the ceiling rather than
+        honouring a default the grant itself forbids.
+        """
+        out = await self._mint(_grant(token_max_ttl_seconds=1800))
+        assert out["token"].lifespan_seconds == 1800
+
+    async def test_a_row_written_around_the_API_is_CLAMPED_rather_than_honoured(self):
+        """`token_expires_at` does NOT bound a per-token lifespan by the kind's cap (#2890),
+        so this clamp is the only thing between such a row and a token outliving the
+        operator's maximum.
+        """
+        out = await self._mint(_grant(token_max_ttl_seconds=10**9))
+        cap = effective_service_token_cap_hours() * 3600
+        assert out["token"].lifespan_seconds <= cap
+
+    async def test_the_clamp_follows_the_live_cap_rather_than_a_constant(self):
+        db = _db([_grant(token_ttl_seconds=86400)])
+        with _declared(), patch.object(settings.auth, "service_token_max_ttl_hours", 1):
+            out = await exchange(
+                db,
+                _jwt({"iss": GH}),
+                grant=GRANT,
+                verifier_factory=_verifier({"iss": GH, "sub": "s", "repository_id": "123"}),
+            )
+        assert out["token"].lifespan_seconds == 3600
+
+    async def test_a_requested_duration_above_the_maximum_is_CLAMPED_not_REFUSED(self):
+        """A deliberate divergence from AWS, which raises a ValidationError when
+        `DurationSeconds` exceeds the role's `MaxSessionDuration`. Every refusal from this
+        endpoint is one indistinguishable message, so refusing here would tell an
+        unauthenticated caller exactly where the ceiling sits. The caller learns what it
+        actually got from the token's expiry instead.
+        """
+        out = await self._mint(_grant(token_max_ttl_seconds=600), duration=10**6)
+        assert out["token"].lifespan_seconds == 600

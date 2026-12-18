@@ -81,10 +81,19 @@ token policies, exactly as a Terrapod grant binds conditions and confers roles.
 | `bound_claims` | trust policy `Condition` | `conditions` |
 | `token_policies` | the role's attached policies | `roles` |
 | `role=` at login | `RoleArn` in the request | the grant the caller names |
-| `token_ttl` on the role | `DurationSeconds` on the request | not settable — a fixed one hour |
+| `token_ttl` on the role | a fixed one-hour default | `token-ttl-seconds` on the grant |
+| `token_max_ttl` on the role | `MaxSessionDuration` on the role | `token-max-ttl-seconds` on the grant |
+| `ttl` at login | `DurationSeconds` in the request | `duration-seconds` in the request |
 
-The last row is the one place Terrapod is less flexible than either: an exchanged token
-lasts one hour and nothing configures that.
+The three duration rows follow Vault rather than AWS: the grant carries both the default
+and the ceiling, because the operator who wrote the grant is better placed than the
+pipeline to decide how long its credential lives. See
+[How long an exchanged token lasts](#how-long-an-exchanged-token-lasts).
+
+The one deliberate divergence from both is that a requested duration above the grant's
+ceiling is **clamped** rather than refused — AWS refuses it — because the exchange answers
+every refusal with one indistinguishable message and refusing would disclose the ceiling to
+an unauthenticated caller.
 
 ## Conditions are the whole control
 
@@ -103,9 +112,21 @@ before you write one:
 - **Prefer an id to a name.** A repository can be deleted and its name re-created by
   somebody else; `repository_id` cannot.
 
-`roles` is the exchanged token's **ceiling**, not an addition to anything. A platform role
-(`admin`, `audit`) is refused: a pipeline that can administer the platform can rewrite the
-trust that granted it, which is a loop no condition can close.
+`roles` is the exchanged token's **ceiling**, not an addition to anything. A detached token
+resolves no live roles at all, so what the grant names is the whole of its authority.
+
+**A grant may confer any role, `admin` included.** Federating into an administrator role is
+how a pipeline provisions the platform it runs on, and is what AWS and Vault both allow. Be
+clear about what it means: a pipeline holding `admin` can rewrite the very grant that
+conferred it, and no condition closes that loop. What bounds it is the pair this feature
+already has -- only a platform admin may write a grant, and the grant's conditions decide
+which workload may assume it. So condition an admin grant tightly, on a claim no other
+pipeline satisfies.
+
+An earlier release refused `admin` and `audit` outright. That was the wrong answer to a real
+risk: an operator who needs an admin pipeline and cannot have one puts a static admin token
+in a CI secret instead, which does not expire, is bound to no repository or branch, and
+leaves no issuer in the audit trail.
 
 ## Exchanging the token
 
@@ -289,7 +310,52 @@ cannot federate with anything outside.
 roles reach. Scoping an exchange to a single workspace, or to plan-only, is not built.
 
 **Narrowing a grant is not a revocation.** It applies to the next exchange; tokens already
-minted keep their roles until they expire. An exchanged token lasts **one hour**, and that
-is fixed — `auth.service_token_max_ttl_hours` does not reach it, because the exchange sets
-the token's own lifespan and a per-token lifespan takes precedence over the kind's cap. Where
-a narrowing has to take effect sooner than that, delete the token.
+minted keep the roles and the lifetime they were issued with until they expire. Where a
+narrowing has to take effect sooner than that, delete the token.
+
+## How long an exchanged token lasts
+
+Three tiers, all in **seconds**, mirroring Vault's JWT auth role — which is the nearest
+prior art for a grant-shaped object. AWS's equivalents are a fixed one-hour default and the
+role's `MaxSessionDuration`.
+
+| tier | where | omitted means |
+|---|---|---|
+| platform maximum | `auth.service_token_max_ttl_hours` (Helm) | — |
+| grant ceiling | `token-max-ttl-seconds` on the grant | inherit the platform maximum |
+| grant default | `token-ttl-seconds` on the grant | one hour, bounded by the grant ceiling |
+| request | `duration-seconds` on the exchange | take the grant's default |
+
+Resolved at the exchange, in that order:
+
+```
+grant_max = min(grant.token_max_ttl_seconds or platform_max, platform_max)
+default   = min(grant.token_ttl_seconds   or 3600,           grant_max)
+issued    = min(requested                 or default,        grant_max)
+```
+
+**A grant can only ever shorten.** The write boundary refuses a default above the grant's
+own ceiling, and a ceiling above the platform maximum, each with a message naming the
+field. The exchange then clamps again — not as belt-and-braces, but because a per-token
+lifespan takes precedence over a token kind's cap, so without it a row written straight
+into the database could mint a token outliving the maximum an operator set.
+
+Nothing is copied into the grant when it is written. Lowering
+`auth.service_token_max_ttl_hours` therefore shortens every grant that inherits it, rather
+than only the ones created afterwards.
+
+**Seconds, not hours, and that is a change from how a token's lifetime has been expressed
+until now.** An hour floor on a credential that exists to be short-lived is the problem
+rather than a constraint to design around, so the grant fields are second-granular and
+`api_tokens` carries a seconds column alongside its hours one.
+
+**A requested duration above the grant's ceiling is clamped, not refused.** That diverges
+from AWS deliberately: every refusal of a presented token is one indistinguishable message,
+so refusing a long request would tell an unauthenticated caller what the ceiling is. The
+caller reads `expires-at` from the response to see what it was actually given, and learns
+nothing about the limit.
+
+**To hand a grant back to the deployment default**, send the attribute as an explicit
+`null`. Omitting it on a `PATCH` leaves the stored value standing, which is the difference
+between "leave this alone" and "clear it" — and `0` is refused as a lifetime, so it is not
+the clear signal.

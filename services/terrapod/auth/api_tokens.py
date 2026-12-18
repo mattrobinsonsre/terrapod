@@ -62,6 +62,18 @@ def hash_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode()).hexdigest()
 
 
+def effective_service_token_cap_hours() -> int:
+    """The service-kind cap, with the non-positive fallback already applied.
+
+    One producer, because two callers must agree about it: `_max_ttl_hours_for_kind`,
+    which interprets a stored token, and the OIDC grant write boundary, which refuses a
+    per-grant TTL above it. Two copies of `cap if cap > 0 else FALLBACK` is how they come
+    to disagree about what "no limit" means for a kind that always expires (#495).
+    """
+    cap = settings.auth.service_token_max_ttl_hours
+    return cap if cap > 0 else _SERVICE_TTL_FALLBACK_HOURS
+
+
 def _max_ttl_hours_for_kind(kind: str) -> int:
     """Max-lifetime cap (hours) for a token kind.
 
@@ -70,8 +82,7 @@ def _max_ttl_hours_for_kind(kind: str) -> int:
     `0 = no limit` behaviour.
     """
     if kind in _SERVICE_KINDS:
-        cap = settings.auth.service_token_max_ttl_hours
-        return cap if cap > 0 else _SERVICE_TTL_FALLBACK_HOURS
+        return effective_service_token_cap_hours()
     return settings.auth.api_token_max_ttl_hours
 
 
@@ -79,11 +90,20 @@ def token_expires_at(token: APIToken) -> datetime | None:
     """When the token expires, or None if it never does.
 
     Expiry basis is ``rotated_at or created_at`` so rotation resets the
-    clock. The per-token ``lifespan_hours`` takes precedence over the
-    kind's global cap. None is only returned for interactive tokens when
+    clock. ``lifespan_seconds`` wins where it is set, then ``lifespan_hours``;
+    either per-token value takes precedence over the kind's global cap, which
+    makes that cap a DEFAULT rather than a maximum -- see #2890, where that and
+    the two config descriptions claiming otherwise are tracked. None is only returned for interactive tokens when
     the global cap is 0 and no per-token lifespan is set.
     """
     cap = _max_ttl_hours_for_kind(token.kind)
+    # Seconds first, and ONLY when set: every row written before `lifespan_seconds`
+    # existed has it NULL and takes exactly the path it took before, so no token's expiry
+    # moves. A non-positive value falls through to the hours path and then to the `ttl <= 0`
+    # rescue below, the same way a non-positive `lifespan_hours` does (GHSA-4frx).
+    if token.lifespan_seconds is not None and token.lifespan_seconds > 0:
+        basis = token.rotated_at or token.created_at
+        return basis + timedelta(seconds=token.lifespan_seconds)
     ttl = token.lifespan_hours if token.lifespan_hours is not None else cap
     # GHSA-4frx-7xrc-c96g. A non-positive per-token lifespan falls back to the
     # kind's cap for EVERY kind, not just service kinds. It used to be rescued
@@ -114,13 +134,16 @@ async def create_api_token(
     kind: str = "interactive",
     description: str = "",
     lifespan_hours: int | None = None,
+    lifespan_seconds: int | None = None,
     pinned_roles: list[str] | None = None,
 ) -> tuple[APIToken, str]:
     """Create an API token. Returns (model, raw_token_value).
 
     The raw token value is only available at creation time. ``bound_to`` is
     the owning identity (None for detached); ``created_by`` is the minter
-    (audit). ``lifespan_hours`` is clamped to the kind's cap.
+    (audit). ``lifespan_seconds`` takes precedence over ``lifespan_hours`` where both are
+    supplied; see `token_expires_at`, and note #2890 -- the kind's cap is a DEFAULT there
+    rather than a maximum, so a caller supplying either must clamp for itself.
 
     ``identity_provider`` is the IdP of the OWNING identity, and role resolution
     joins on it (GHSA-3m8x-ff8g-7x8c): assignments are keyed (provider, email), so
@@ -152,6 +175,12 @@ async def create_api_token(
         identity_subject=identity_subject,
         pinned_roles=pinned_roles,
         lifespan_hours=lifespan_hours,
+        # Seconds wins over hours where both are set; `token_expires_at` prefers it.
+        # Threaded explicitly rather than derived from hours, because the two mean
+        # different things to a caller: hours is the historical field every existing
+        # caller sets, and seconds exists so a caller can express a sub-hour lifetime
+        # at all -- which no token this platform mints could do before.
+        lifespan_seconds=lifespan_seconds,
     )
 
     db.add(api_token)
@@ -164,6 +193,7 @@ async def create_api_token(
         bound_to=bound_to,
         created_by=created_by,
         lifespan_hours=lifespan_hours,
+        lifespan_seconds=lifespan_seconds,
     )
 
     return api_token, raw_token

@@ -4525,7 +4525,9 @@
       "issuer": "Wystawca",
       "conditions": "Warunki",
       "roles": "Role",
-      "actions": "Akcje"
+      "actions": "Akcje",
+      "tokenTtl": "Ważność",
+      "tokenTtlDefault": "domyślna"
     },
     "badges": {
       "issuerUndeclared": "Wystawca niezadeklarowany",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "Jeden na wiersz, w postaci klucz=wartość. Wszystkie muszą być spełnione, więc ten przydział jest dokładnie tak wąski jak oświadczenia poniżej — a oświadczenie, którego token nie niesie, jest odrzucane.",
       "conditionsHint": "Każdy warunek jest dopasowywany przez dokładną równość, więc nie ma wartości oznaczającej dowolną, a wzorzec nie jest przyjmowany. Wskazuj oświadczenia, które identyfikują potok, a nie jego organizację: warunek oparty na czymś, co współdzielą wszystkie repozytoria, przyznaje dostęp każdemu z nich. Wybieraj identyfikator zamiast nazwy, ponieważ repozytorium można usunąć, a jego nazwę może odtworzyć ktoś inny.",
       "roles": "Role",
-      "rolesHint": "Oddzielone przecinkami. Wymieniony token niesie dokładnie te i nic więcej. Ról platformowych nie można przyznać w ten sposób.",
+      "rolesHint": "Wybierz jedną lub więcej. Wymieniony token niesie dokładnie te i nic więcej. Przyznanie roli admin pozwala temu potokowi przepisać sam ten przydział, więc zawęź go ściśle warunkami.",
       "description": "Opis",
       "editingHeading": "Edytowanie \"{name}\"",
-      "nameLocked": "Nazwy nie można zmienić. Wszystko inne w tym przydziale można zmienić, a przydział zachowuje swoją tożsamość i swoją historię — więc poprawienie tu warunku to nie to samo, co usunięcie go i zaczynanie od nowa."
+      "nameLocked": "Nazwy nie można zmienić. Wszystko inne w tym przydziale można zmienić, a przydział zachowuje swoją tożsamość i swoją historię — więc poprawienie tu warunku to nie to samo, co usunięcie go i zaczynanie od nowa.",
+      "noRoles": "Nie ma jeszcze żadnych ról. Zanim napiszesz przydział, utwórz rolę w sekcji Role.",
+      "tokenTtl": "Domyślna ważność",
+      "tokenTtlLead": "Sekundy. Pozostaw puste, aby uzyskać jedną godzinę.",
+      "tokenTtlHint": "To, co potok dostaje, gdy sam nie prosi o żaden czas. Potok może poprosić o mniej albo o więcej, aż do maksimum poniżej — wartość domyślna nie jest pułapem.",
+      "tokenMaxTtl": "Maksymalna ważność",
+      "tokenMaxTtlLead": "Sekundy. Pozostaw puste, aby odziedziczyć maksimum wdrożenia.",
+      "tokenMaxTtlHint": "Najdłuższy czas, jaki ten przydział kiedykolwiek wyda, o cokolwiek poprosi potok. Dłuższe żądanie jest skracane do tej wartości, a nie odrzucane, więc potok dowiaduje się, co dostał, z wygaśnięcia tokenu, a nie z ogłoszonego limitu. Przydział może tylko zawęzić maksimum wdrożenia, nigdy go rozszerzyć.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "Nowy przydział",

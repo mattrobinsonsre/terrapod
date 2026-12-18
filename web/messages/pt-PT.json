@@ -4525,7 +4525,9 @@
       "issuer": "Emissor",
       "conditions": "Condições",
       "roles": "Funções",
-      "actions": "Ações"
+      "actions": "Ações",
+      "tokenTtl": "Validade",
+      "tokenTtlDefault": "predefinição"
     },
     "badges": {
       "issuerUndeclared": "Emissor não declarado",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "Uma por linha, no formato key=value. Todas têm de se verificar, pelo que esta concessão é exatamente tão restrita como as reivindicações abaixo — e uma reivindicação que o token não transporta é recusada.",
       "conditionsHint": "Cada condição é comparada por igualdade exata, pelo que não há nenhum valor que signifique qualquer um, e um padrão não é aceite. Indique reivindicações que identifiquem o pipeline e não a organização dele: uma condição sobre algo que todos os repositórios partilham concede-os a todos. Prefira um id a um nome, porque um repositório pode ser eliminado e o seu nome recriado por outra pessoa.",
       "roles": "Funções",
-      "rolesHint": "Separadas por vírgulas. O token trocado transporta exatamente estas e nada mais. As funções da plataforma não podem ser concedidas por esta via.",
+      "rolesHint": "Escolha uma ou mais. O token trocado transporta exatamente estas e nada mais. Conceder admin permite que esse pipeline reescreva a própria concessão, pelo que a restrinja bem com condições.",
       "description": "Descrição",
       "editingHeading": "A editar “{name}”",
-      "nameLocked": "O nome não pode ser alterado. Todo o resto desta concessão pode, e a concessão mantém a sua identidade e o seu histórico — pelo que corrigir aqui uma condição não é o mesmo que eliminar a concessão e começar de novo."
+      "nameLocked": "O nome não pode ser alterado. Todo o resto desta concessão pode, e a concessão mantém a sua identidade e o seu histórico — pelo que corrigir aqui uma condição não é o mesmo que eliminar a concessão e começar de novo.",
+      "noRoles": "Ainda não existe nenhuma função. Crie uma em Funções antes de escrever uma concessão.",
+      "tokenTtl": "Validade predefinida",
+      "tokenTtlLead": "Segundos. Deixe em branco para uma hora.",
+      "tokenTtlHint": "O que um pipeline recebe quando não pede uma duração própria. Um pipeline pode pedir menos, ou mais até ao máximo abaixo — uma predefinição não é um limite superior.",
+      "tokenMaxTtl": "Validade máxima",
+      "tokenMaxTtlLead": "Segundos. Deixe em branco para herdar o máximo da implementação.",
+      "tokenMaxTtlHint": "O prazo mais longo que esta concessão alguma vez emitirá, peça o pipeline o que pedir. Um pedido mais longo é encurtado para este valor em vez de recusado, pelo que o pipeline fica a saber o que recebeu pela expiração do token e não por um limite anunciado. Uma concessão só pode estreitar o máximo da implementação, nunca alargá-lo.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "Nova concessão",

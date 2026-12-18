@@ -4150,6 +4150,14 @@
                     },
                     "description": "The roles the exchanged token carries, and the whole of what it can do. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the grant that let it in."
                 },
+                "tokenMaxTtlSeconds": {
+                    "type": "integer",
+                    "description": "This grant's own ceiling, in seconds, on the lifetime of a token exchanged under it — Vault's \u003cspan pulumi-lang-nodejs=\"`tokenMaxTtl`\" pulumi-lang-dotnet=\"`TokenMaxTtl`\" pulumi-lang-go=\"`tokenMaxTtl`\" pulumi-lang-python=\"`token_max_ttl`\" pulumi-lang-yaml=\"`tokenMaxTtl`\" pulumi-lang-java=\"`tokenMaxTtl`\" pulumi-lang-hcl=\"`token_max_ttl`\"\u003e`tokenMaxTtl`\u003c/span\u003e, AWS's `MaxSessionDuration`. Omit to inherit the deployment's `auth.service_token_max_ttl_hours`; a value above it is refused when the grant is written. A pipeline may ask the exchange for a shorter duration than the grant's default, and a request longer than this ceiling is CLAMPED to it rather than refused — the exchange's refusals are deliberately one indistinguishable message, so refusing would tell an unauthenticated caller what the ceiling is. The caller reads what it actually got from the response's `expires-at`."
+                },
+                "tokenTtlSeconds": {
+                    "type": "integer",
+                    "description": "Default lifetime, in seconds, of the token an exchange under this grant mints — Vault's \u003cspan pulumi-lang-nodejs=\"`tokenTtl`\" pulumi-lang-dotnet=\"`TokenTtl`\" pulumi-lang-go=\"`tokenTtl`\" pulumi-lang-python=\"`token_ttl`\" pulumi-lang-yaml=\"`tokenTtl`\" pulumi-lang-java=\"`tokenTtl`\" pulumi-lang-hcl=\"`token_ttl`\"\u003e`tokenTtl`\u003c/span\u003e. Omit to inherit one hour. Bounded by \u003cspan pulumi-lang-nodejs=\"`tokenMaxTtlSeconds`\" pulumi-lang-dotnet=\"`TokenMaxTtlSeconds`\" pulumi-lang-go=\"`tokenMaxTtlSeconds`\" pulumi-lang-python=\"`token_max_ttl_seconds`\" pulumi-lang-yaml=\"`tokenMaxTtlSeconds`\" pulumi-lang-java=\"`tokenMaxTtlSeconds`\" pulumi-lang-hcl=\"`token_max_ttl_seconds`\"\u003e`tokenMaxTtlSeconds`\u003c/span\u003e when that is set, and by the deployment's `auth.service_token_max_ttl_hours` either way: a grant may only ever narrow a lifetime, never extend one, and a value above either ceiling is refused when the grant is written."
+                },
                 "updatedAt": {
                     "type": "string",
                     "description": "Update timestamp."
@@ -4198,6 +4206,14 @@
                         "type": "string"
                     },
                     "description": "The roles the exchanged token carries, and the whole of what it can do. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the grant that let it in."
+                },
+                "tokenMaxTtlSeconds": {
+                    "type": "integer",
+                    "description": "This grant's own ceiling, in seconds, on the lifetime of a token exchanged under it — Vault's \u003cspan pulumi-lang-nodejs=\"`tokenMaxTtl`\" pulumi-lang-dotnet=\"`TokenMaxTtl`\" pulumi-lang-go=\"`tokenMaxTtl`\" pulumi-lang-python=\"`token_max_ttl`\" pulumi-lang-yaml=\"`tokenMaxTtl`\" pulumi-lang-java=\"`tokenMaxTtl`\" pulumi-lang-hcl=\"`token_max_ttl`\"\u003e`tokenMaxTtl`\u003c/span\u003e, AWS's `MaxSessionDuration`. Omit to inherit the deployment's `auth.service_token_max_ttl_hours`; a value above it is refused when the grant is written. A pipeline may ask the exchange for a shorter duration than the grant's default, and a request longer than this ceiling is CLAMPED to it rather than refused — the exchange's refusals are deliberately one indistinguishable message, so refusing would tell an unauthenticated caller what the ceiling is. The caller reads what it actually got from the response's `expires-at`."
+                },
+                "tokenTtlSeconds": {
+                    "type": "integer",
+                    "description": "Default lifetime, in seconds, of the token an exchange under this grant mints — Vault's \u003cspan pulumi-lang-nodejs=\"`tokenTtl`\" pulumi-lang-dotnet=\"`TokenTtl`\" pulumi-lang-go=\"`tokenTtl`\" pulumi-lang-python=\"`token_ttl`\" pulumi-lang-yaml=\"`tokenTtl`\" pulumi-lang-java=\"`tokenTtl`\" pulumi-lang-hcl=\"`token_ttl`\"\u003e`tokenTtl`\u003c/span\u003e. Omit to inherit one hour. Bounded by \u003cspan pulumi-lang-nodejs=\"`tokenMaxTtlSeconds`\" pulumi-lang-dotnet=\"`TokenMaxTtlSeconds`\" pulumi-lang-go=\"`tokenMaxTtlSeconds`\" pulumi-lang-python=\"`token_max_ttl_seconds`\" pulumi-lang-yaml=\"`tokenMaxTtlSeconds`\" pulumi-lang-java=\"`tokenMaxTtlSeconds`\" pulumi-lang-hcl=\"`token_max_ttl_seconds`\"\u003e`tokenMaxTtlSeconds`\u003c/span\u003e when that is set, and by the deployment's `auth.service_token_max_ttl_hours` either way: a grant may only ever narrow a lifetime, never extend one, and a value above either ceiling is refused when the grant is written."
                 }
             },
             "requiredInputs": [
@@ -4253,6 +4269,14 @@
                             "type": "string"
                         },
                         "description": "The roles the exchanged token carries, and the whole of what it can do. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the grant that let it in."
+                    },
+                    "tokenMaxTtlSeconds": {
+                        "type": "integer",
+                        "description": "This grant's own ceiling, in seconds, on the lifetime of a token exchanged under it — Vault's \u003cspan pulumi-lang-nodejs=\"`tokenMaxTtl`\" pulumi-lang-dotnet=\"`TokenMaxTtl`\" pulumi-lang-go=\"`tokenMaxTtl`\" pulumi-lang-python=\"`token_max_ttl`\" pulumi-lang-yaml=\"`tokenMaxTtl`\" pulumi-lang-java=\"`tokenMaxTtl`\" pulumi-lang-hcl=\"`token_max_ttl`\"\u003e`tokenMaxTtl`\u003c/span\u003e, AWS's `MaxSessionDuration`. Omit to inherit the deployment's `auth.service_token_max_ttl_hours`; a value above it is refused when the grant is written. A pipeline may ask the exchange for a shorter duration than the grant's default, and a request longer than this ceiling is CLAMPED to it rather than refused — the exchange's refusals are deliberately one indistinguishable message, so refusing would tell an unauthenticated caller what the ceiling is. The caller reads what it actually got from the response's `expires-at`."
+                    },
+                    "tokenTtlSeconds": {
+                        "type": "integer",
+                        "description": "Default lifetime, in seconds, of the token an exchange under this grant mints — Vault's \u003cspan pulumi-lang-nodejs=\"`tokenTtl`\" pulumi-lang-dotnet=\"`TokenTtl`\" pulumi-lang-go=\"`tokenTtl`\" pulumi-lang-python=\"`token_ttl`\" pulumi-lang-yaml=\"`tokenTtl`\" pulumi-lang-java=\"`tokenTtl`\" pulumi-lang-hcl=\"`token_ttl`\"\u003e`tokenTtl`\u003c/span\u003e. Omit to inherit one hour. Bounded by \u003cspan pulumi-lang-nodejs=\"`tokenMaxTtlSeconds`\" pulumi-lang-dotnet=\"`TokenMaxTtlSeconds`\" pulumi-lang-go=\"`tokenMaxTtlSeconds`\" pulumi-lang-python=\"`token_max_ttl_seconds`\" pulumi-lang-yaml=\"`tokenMaxTtlSeconds`\" pulumi-lang-java=\"`tokenMaxTtlSeconds`\" pulumi-lang-hcl=\"`token_max_ttl_seconds`\"\u003e`tokenMaxTtlSeconds`\u003c/span\u003e when that is set, and by the deployment's `auth.service_token_max_ttl_hours` either way: a grant may only ever narrow a lifetime, never extend one, and a value above either ceiling is refused when the grant is written."
                     },
                     "updatedAt": {
                         "type": "string",

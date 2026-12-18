@@ -4525,7 +4525,9 @@
       "issuer": "Émetteur",
       "conditions": "Conditions",
       "roles": "Rôles",
-      "actions": "Actions"
+      "actions": "Actions",
+      "tokenTtl": "Durée de vie",
+      "tokenTtlDefault": "par défaut"
     },
     "badges": {
       "issuerUndeclared": "Émetteur non déclaré",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "Une par ligne, sous la forme clé=valeur. Toutes doivent être vérifiées, donc cette concession est exactement aussi restreinte que les revendications ci-dessous — et une revendication que le token ne porte pas est refusée.",
       "conditionsHint": "Chaque condition est comparée par égalité exacte : aucune valeur ne signifie n'importe laquelle, et un motif n'est pas accepté. Nommez des revendications qui identifient le pipeline plutôt que son organisation : une condition portant sur quelque chose que tous les dépôts partagent les accorde tous. Préférez un id à un nom, car un dépôt peut être supprimé et son nom recréé par quelqu'un d'autre.",
       "roles": "Rôles",
-      "rolesHint": "Séparés par des virgules. Le token échangé porte exactement ceux-ci et rien d'autre. Les rôles de la plateforme ne peuvent pas être accordés ainsi.",
+      "rolesHint": "Choisissez-en un ou plusieurs. Le token échangé porte exactement ceux-ci et rien d'autre. Accorder admin permet à ce pipeline de réécrire cette concession elle-même, donc restreignez-la étroitement avec des conditions.",
       "description": "Description",
       "editingHeading": "Modification de « {name} »",
-      "nameLocked": "Le nom ne peut pas être modifié. Tout le reste de cette concession le peut, et la concession conserve son identité et son historique — corriger une condition ici n'est donc pas la même chose que supprimer la concession et recommencer."
+      "nameLocked": "Le nom ne peut pas être modifié. Tout le reste de cette concession le peut, et la concession conserve son identité et son historique — corriger une condition ici n'est donc pas la même chose que supprimer la concession et recommencer.",
+      "noRoles": "Aucun rôle n'existe encore. Créez-en un dans Rôles avant d'écrire une concession.",
+      "tokenTtl": "Durée de vie par défaut",
+      "tokenTtlLead": "Secondes. Laissez vide pour une heure.",
+      "tokenTtlHint": "Ce qu'obtient un pipeline lorsqu'il ne demande aucune durée propre. Un pipeline peut en demander moins, ou davantage jusqu'au maximum ci-dessous — une valeur par défaut n'est pas un plafond.",
+      "tokenMaxTtl": "Durée de vie maximale",
+      "tokenMaxTtlLead": "Secondes. Laissez vide pour hériter du maximum du déploiement.",
+      "tokenMaxTtlHint": "La plus longue durée que cette concession émettra jamais, quoi que demande un pipeline. Une demande plus longue est ramenée à cette valeur plutôt que refusée, de sorte qu'un pipeline apprend ce qu'il a obtenu par l'expiration du token et non par une limite annoncée. Une concession ne peut que restreindre le maximum du déploiement, jamais l'étendre.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "Nouvelle concession",

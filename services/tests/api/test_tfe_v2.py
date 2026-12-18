@@ -168,6 +168,11 @@ class TestTokenCRUD:
         mock_token.rotated_at = None
         mock_token.last_used_at = None
         mock_token.lifespan_hours = None
+        # NOT noise: `token_expires_at` reads this, so an unset MagicMock attribute is
+        # truthy and raises `'>' not supported between MagicMock and int` -- a TypeError
+        # naming neither the column nor this fixture. Set beside `lifespan_hours` for the
+        # same reason that one is set.
+        mock_token.lifespan_seconds = None
         mock_create.return_value = (mock_token, "raw.tpod.secret")
 
         user = AuthenticatedUser(
@@ -223,6 +228,11 @@ class TestTokenCRUD:
         mock_token.rotated_at = None
         mock_token.last_used_at = None
         mock_token.lifespan_hours = None
+        # NOT noise: `token_expires_at` reads this, so an unset MagicMock attribute is
+        # truthy and raises `'>' not supported between MagicMock and int` -- a TypeError
+        # naming neither the column nor this fixture. Set beside `lifespan_hours` for the
+        # same reason that one is set.
+        mock_token.lifespan_seconds = None
         mock_list.return_value = [mock_token]
 
         user = AuthenticatedUser(

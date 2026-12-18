@@ -4525,7 +4525,9 @@
       "issuer": "Vydavatel",
       "conditions": "Podmínky",
       "roles": "Role",
-      "actions": "Akce"
+      "actions": "Akce",
+      "tokenTtl": "Platnost",
+      "tokenTtlDefault": "výchozí"
     },
     "badges": {
       "issuerUndeclared": "Vydavatel není deklarován",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "Jedna na řádek, ve tvaru klíč=hodnota. Musí platit všechny, takže toto přidělení je přesně tak úzké jako claimy níže — a claim, který token nenese, je odmítnut.",
       "conditionsHint": "Každá podmínka se porovnává na přesnou shodu, takže neexistuje hodnota znamenající cokoli a vzor se nepřijímá. Pojmenujte claimy, které identifikují pipeline, ne její organizaci: podmínka na něčem, co sdílejí všechny repozitáře, uděluje přístup každému z nich. Dejte přednost ID před názvem, protože repozitář lze smazat a jeho název může znovu vytvořit někdo jiný.",
       "roles": "Role",
-      "rolesHint": "Oddělené čárkami. Vyměněný token nese přesně tyto a nic jiného. Platformní role takto udělit nelze.",
+      "rolesHint": "Vyberte jednu nebo více. Vyměněný token nese přesně tyto a nic jiného. Udělení role admin umožní této pipeline přepsat samotné toto přidělení, proto ji co nejtěsněji vymezte podmínkami.",
       "description": "Popis",
       "editingHeading": "Úprava „{name}“",
-      "nameLocked": "Název změnit nelze. Všechno ostatní na tomto přidělení změnit lze a přidělení si zachovává svou identitu i svou historii — takže opravit zde podmínku není totéž jako je smazat a začít znovu."
+      "nameLocked": "Název změnit nelze. Všechno ostatní na tomto přidělení změnit lze a přidělení si zachovává svou identitu i svou historii — takže opravit zde podmínku není totéž jako je smazat a začít znovu.",
+      "noRoles": "Zatím neexistují žádné role. Než napíšete přidělení, vytvořte roli v sekci Role.",
+      "tokenTtl": "Výchozí platnost",
+      "tokenTtlLead": "Sekundy. Ponechte prázdné pro jednu hodinu.",
+      "tokenTtlHint": "Co pipeline dostane, když si o žádnou dobu neřekne. Pipeline si může říct o méně, nebo o více až do maxima níže — výchozí hodnota není strop.",
+      "tokenMaxTtl": "Maximální platnost",
+      "tokenMaxTtlLead": "Sekundy. Ponechte prázdné pro převzetí maxima nasazení.",
+      "tokenMaxTtlHint": "Nejdelší doba, jakou kdy toto přidělení vydá, ať si pipeline řekne o cokoli. Delší požadavek je zkrácen na tuto hodnotu, nikoli odmítnut, takže se pipeline dozví, co dostala, z vypršení tokenu, a ne z oznámeného limitu. Přidělení může maximum nasazení jen zúžit, nikdy rozšířit.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "Nové přidělení",

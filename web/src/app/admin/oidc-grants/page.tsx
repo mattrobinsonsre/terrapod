@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useTranslations, useLocale } from 'next-intl'
 import NavBar from '@/components/nav-bar'
 import { PageHeader } from '@/components/page-header'
 import { LoadingSpinner } from '@/components/loading-spinner'
@@ -27,7 +27,34 @@ interface Grant {
     description: string
     enabled: boolean
     'issuer-declared': boolean
+    'token-ttl-seconds': number | null
+    'token-max-ttl-seconds': number | null
     'last-used-at': string | null
+  }
+}
+
+// One producer for the table and the phone cards. `null` is not "no lifetime" -- it is
+// the deployment default, which is the opposite of unbounded, so it must not render blank.
+//
+// The unit comes from `Intl.NumberFormat`, not from a hardcoded letter: "3h" is only right
+// in some locales, and the alternative is three plural-aware catalogue keys per unit in
+// every language for a table cell. Narrow display keeps it short enough for the column.
+function lifetimeLabel(seconds: number | null, dflt: string, locale: string): string {
+  if (seconds == null) return dflt
+  const [value, unit] =
+    seconds % 86400 === 0 && seconds >= 86400
+      ? [seconds / 86400, 'day' as const]
+      : seconds % 3600 === 0 && seconds >= 3600
+        ? [seconds / 3600, 'hour' as const]
+        : seconds % 60 === 0 && seconds >= 60
+          ? [seconds / 60, 'minute' as const]
+          : [seconds, 'second' as const]
+  try {
+    return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'narrow' }).format(value)
+  } catch {
+    // A locale tag Intl does not know, or an environment without the unit style. The
+    // number alone is still true; a thrown formatter must not take the cell with it.
+    return String(value)
   }
 }
 
@@ -43,10 +70,16 @@ type SortKey = 'name' | 'issuer' | 'enabled' | 'lastUsed'
 export default function OIDCGrantsPage() {
   const router = useRouter()
   const t = useTranslations('adminOidcGrants')
+  const locale = useLocale()
   const { confirmDelete, confirmTouchMutation } = useConfirm()
 
   const [grants, setGrants] = useState<Grant[]>([])
   const [issuers, setIssuers] = useState<DeclaredIssuer[]>([])
+  // The pickable set, which is exactly what the server validates against: `_known_roles`
+  // is `SELECT name FROM roles`, and the built-ins (admin/audit/everyone) are a code-level
+  // frozenset that nothing seeds into that table. So no client-side filtering -- the
+  // picker cannot offer a role the write boundary would refuse as unknown.
+  const [roles, setRoles] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -58,7 +91,9 @@ export default function OIDCGrantsPage() {
   const [name, setName] = useState('')
   const [issuer, setIssuer] = useState('')
   const [conditionsText, setConditionsText] = useState('')
-  const [rolesText, setRolesText] = useState('')
+  const [pickedRoles, setPickedRoles] = useState<string[]>([])
+  const [ttlSeconds, setTtlSeconds] = useState('')
+  const [maxTtlSeconds, setMaxTtlSeconds] = useState('')
   const [description, setDescription] = useState('')
   const [creating, setCreating] = useState(false)
 
@@ -89,16 +124,20 @@ export default function OIDCGrantsPage() {
 
   async function load() {
     try {
-      const [rows, iss] = await Promise.all([
+      const [rows, iss, rls] = await Promise.all([
         fetchAllPages<Grant>('/api/v1/oidc-grants'),
         apiFetch('/api/v1/oidc-grants/issuers').then(async (r) => {
           if (!r.ok) return []
           const body = await r.json().catch(() => ({ data: [] }))
           return (body.data ?? []) as DeclaredIssuer[]
         }),
+        fetchAllPages<{ name: string }>('/api/terrapod/v1/roles')
+          .then((rs) => rs.map((r) => r.name).sort((a, b) => a.localeCompare(b)))
+          .catch(() => [] as string[]),
       ])
       setGrants(rows)
       setIssuers(iss)
+      setRoles(rls)
       if (!issuer && iss.length > 0) setIssuer(iss[0].name)
     } catch (err) {
       setError(err instanceof Error ? err.message : t('errors.load'))
@@ -133,7 +172,7 @@ export default function OIDCGrantsPage() {
   }
 
   function resetForm() {
-    setName(''); setConditionsText(''); setRolesText(''); setDescription('')
+    setName(''); setConditionsText(''); setPickedRoles([]); setTtlSeconds(''); setMaxTtlSeconds(''); setDescription('')
     setEditing(null); setShowCreate(false)
   }
 
@@ -144,7 +183,14 @@ export default function OIDCGrantsPage() {
     setName(p.attributes.name)
     setIssuer(p.attributes.issuer)
     setConditionsText(formatConditions(p.attributes.conditions))
-    setRolesText((p.attributes.roles ?? []).join(', '))
+    // Only roles that still exist are pre-ticked. A role deleted since the grant was
+    // written cannot be offered, and silently dropping it on save is better than a form
+    // that cannot be submitted -- the server would refuse it as unknown anyway.
+    setPickedRoles((p.attributes.roles ?? []).filter((r) => roles.includes(r)))
+    setTtlSeconds(p.attributes['token-ttl-seconds'] == null ? '' : String(p.attributes['token-ttl-seconds']))
+    setMaxTtlSeconds(
+      p.attributes['token-max-ttl-seconds'] == null ? '' : String(p.attributes['token-max-ttl-seconds']),
+    )
     setDescription(p.attributes.description ?? '')
   }
 
@@ -160,14 +206,18 @@ export default function OIDCGrantsPage() {
       ? {
           issuer,
           conditions: parseConditions(conditionsText),
-          roles: rolesText.split(',').map((r) => r.trim()).filter(Boolean),
+          roles: pickedRoles,
+          'token-ttl-seconds': ttlSeconds.trim() === '' ? null : Number(ttlSeconds),
+          'token-max-ttl-seconds': maxTtlSeconds.trim() === '' ? null : Number(maxTtlSeconds),
           description,
         }
       : {
           name,
           issuer,
           conditions: parseConditions(conditionsText),
-          roles: rolesText.split(',').map((r) => r.trim()).filter(Boolean),
+          roles: pickedRoles,
+          'token-ttl-seconds': ttlSeconds.trim() === '' ? null : Number(ttlSeconds),
+          'token-max-ttl-seconds': maxTtlSeconds.trim() === '' ? null : Number(maxTtlSeconds),
           description,
         }
     try {
@@ -349,10 +399,51 @@ export default function OIDCGrantsPage() {
               <HintWithDetail lead={t('form.conditionsLead')} detail={t('form.conditionsHint')} />
             </div>
             <div className="min-w-0">
-              <label htmlFor="grant-roles" className="block text-sm font-medium text-slate-300 mb-1">{t('form.roles')}</label>
-              <input id="grant-roles" type="text" value={rolesText} onChange={(e) => setRolesText(e.target.value)} required
-                placeholder="registry-publisher" className={field} /> {/* i18n-ignore: an example role name, not copy */}
-              <p className="text-xs text-slate-500 mt-1">{t('form.rolesHint')}</p>
+              {/* Picked, never typed. The server refuses an unknown role, so a free-text box
+                  made an operator guess a name and collect a 422 -- and the set is small,
+                  closed, and already on the page. A `fieldset` needs `min-w-0` of its own:
+                  its default `min-inline-size: min-content` keeps an intrinsic minimum and
+                  overflows a phone rather than shrinking (#719). */}
+              <fieldset className="min-w-0 border-0 p-0 m-0">
+                <legend className="block text-sm font-medium text-slate-300 mb-1">{t('form.roles')}</legend>
+                {roles.length === 0 ? (
+                  <p className="text-xs text-amber-300/90">{t('form.noRoles')}</p>
+                ) : (
+                  <div className="flex flex-wrap gap-x-4 gap-y-1">
+                    {roles.map((r) => (
+                      <label key={r} htmlFor={`grant-role-${r}`}
+                        className="flex items-center gap-2 min-h-[44px] cursor-pointer min-w-0">
+                        <input type="checkbox" id={`grant-role-${r}`}
+                          checked={pickedRoles.includes(r)}
+                          onChange={(e) =>
+                            setPickedRoles((prev) =>
+                              e.target.checked
+                                ? [...prev, r].sort((a, b) => a.localeCompare(b))
+                                : prev.filter((x) => x !== r),
+                            )
+                          }
+                          className="w-4 h-4 shrink-0 rounded border-slate-600 bg-slate-800 text-brand-500 focus:ring-brand-500" />
+                        <span className="text-sm font-mono text-slate-200 break-all">{r}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <p className="text-xs text-slate-500 mt-1">{t('form.rolesHint')}</p>
+              </fieldset>
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="grant-ttl" className="block text-sm font-medium text-slate-300 mb-1">{t('form.tokenTtl')}</label>
+              <input id="grant-ttl" type="number" min={1} inputMode="numeric" value={ttlSeconds}
+                onChange={(e) => setTtlSeconds(e.target.value)}
+                placeholder={t('form.tokenTtlPlaceholder')} className={field} />
+              <HintWithDetail lead={t('form.tokenTtlLead')} detail={t('form.tokenTtlHint')} />
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="grant-max-ttl" className="block text-sm font-medium text-slate-300 mb-1">{t('form.tokenMaxTtl')}</label>
+              <input id="grant-max-ttl" type="number" min={1} inputMode="numeric" value={maxTtlSeconds}
+                onChange={(e) => setMaxTtlSeconds(e.target.value)}
+                placeholder={t('form.tokenMaxTtlPlaceholder')} className={field} />
+              <HintWithDetail lead={t('form.tokenMaxTtlLead')} detail={t('form.tokenMaxTtlHint')} />
             </div>
             <div className="min-w-0">
               <label htmlFor="grant-desc" className="block text-sm font-medium text-slate-300 mb-1">{t('form.description')}</label>
@@ -389,6 +480,7 @@ export default function OIDCGrantsPage() {
                     <SortableHeader label={t('columns.issuer')} sortKey="issuer" sortState={sortState} onSort={toggleSort} />
                     <th className="px-4 py-3 text-left text-xs font-medium text-slate-400 uppercase tracking-wider">{t('columns.conditions')}</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-slate-400 uppercase tracking-wider">{t('columns.roles')}</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-slate-400 uppercase tracking-wider">{t('columns.tokenTtl')}</th>
                     <th className="px-4 py-3 text-right text-xs font-medium text-slate-400 uppercase tracking-wider">{t('columns.actions')}</th>
                   </tr>
                 </thead>
@@ -408,6 +500,9 @@ export default function OIDCGrantsPage() {
                             <span key={r} className="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-brand-900/50 text-brand-200">{r}</span>
                           ))}
                         </div>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm font-mono text-slate-300">
+                        {lifetimeLabel(p.attributes['token-ttl-seconds'], t('columns.tokenTtlDefault'), locale)}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex gap-2 justify-end">
@@ -449,6 +544,12 @@ export default function OIDCGrantsPage() {
                         {(p.attributes.roles ?? []).map((r) => (
                           <span key={r} className="inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-brand-900/50 text-brand-200">{r}</span>
                         ))}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-slate-400">{t('columns.tokenTtl')}</dt>
+                      <dd className="mt-1 font-mono text-slate-300">
+                        {lifetimeLabel(p.attributes['token-ttl-seconds'], t('columns.tokenTtlDefault'), locale)}
                       </dd>
                     </div>
                   </dl>

@@ -112,6 +112,14 @@ async def exchange_oidc_token(
     # among what the token already satisfies and can never widen it, so the rule that
     # nothing the caller sends steers the trust decision is untouched.
     grant = attrs.get("grant")
+    # Optional, in seconds. Absent takes the grant's default. A value above the grant's
+    # maximum is CLAMPED rather than refused -- see `_lifespan_seconds_for`: refusing
+    # would tell an unauthenticated caller what that maximum is.
+    duration = attrs.get("duration-seconds")
+    if duration is not None and (isinstance(duration, bool) or not isinstance(duration, int)):
+        raise HTTPException(
+            status_code=422, detail="duration-seconds: must be a whole number of seconds"
+        )
     if not isinstance(raw, str) or not raw:
         # The one refusal that is NOT the generic message, because it describes the
         # request's shape rather than the deployment's trust configuration -- it leaks
@@ -124,7 +132,9 @@ async def exchange_oidc_token(
         raise HTTPException(status_code=422, detail="grant: required")
 
     try:
-        result = await exchange(db, raw, grant=grant, verifier_factory=_verifier_factory)
+        result = await exchange(
+            db, raw, grant=grant, duration=duration, verifier_factory=_verifier_factory
+        )
     except ExchangeRefused as exc:
         logger.warning(
             "OIDC exchange refused",

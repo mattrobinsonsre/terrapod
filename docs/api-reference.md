@@ -4863,17 +4863,24 @@ route has no Terrapod credential yet, which is the whole point.
 }
 ```
 
-Both attributes are **required**. `grant` names the grant being assumed, as `RoleArn` is
-to AWS and `role=` is to Vault. Naming one **selects** among what the presented token
+`token` and `grant` are **required**. `grant` names the grant being assumed, as `RoleArn`
+is to AWS and `role=` is to Vault. Naming one **selects** among what the presented token
 already satisfies and can never widen it: the named grant must still be for that token's
 issuer, must still be enabled, and every one of its conditions must still hold.
+
+`duration-seconds` is **optional** — AWS's `DurationSeconds`, Vault's `ttl` at login — and
+asks for a shorter token than the grant's own default. **A value above the grant's ceiling
+is CLAMPED to it, not refused**, which is a deliberate divergence from AWS: every refusal
+of a presented token is one indistinguishable message (below), and refusing a long request
+would tell an unauthenticated caller what the ceiling is. Read `expires-at` to see what you
+actually got; nothing in the response discloses the limit itself.
 
 Response attributes (`data.type` = `authentication-tokens`):
 
 | | |
 |---|---|
 | `token` | the API token, returned **once**, as every minted token is |
-| `expires-at` | RFC3339. An exchanged token lasts one hour, and that is fixed |
+| `expires-at` | RFC3339, and the only place a caller learns the lifetime it was actually given — a requested duration above the grant's ceiling is clamped silently |
 | `roles` | the roles it is pinned to, as an absolute ceiling |
 | `grant` | the grant it was issued under, so the job's own log records that |
 
@@ -4957,6 +4964,22 @@ the inversion is the point — a grant *is* the authentication.
 **`roles` is the exchanged token's ceiling**, not an addition to anything the subject
 already holds.
 
+**`token-ttl-seconds` and `token-max-ttl-seconds` are optional and in SECONDS**, as both
+prior arts express a duration. They are Vault's `token_ttl` and `token_max_ttl`; AWS's
+equivalents are a fixed one-hour default and the role's `MaxSessionDuration`.
+
+| | |
+|---|---|
+| `token-ttl-seconds` | the **default** lifetime of a token exchanged under this grant. Omit, or send `null`, to inherit **one hour** |
+| `token-max-ttl-seconds` | this grant's **own ceiling** on that lifetime, and what a requested `duration-seconds` is clamped to. Omit, or send `null`, to inherit `auth.service_token_max_ttl_hours` |
+
+Neither is resolved into the stored row: the deployment's own values are applied at the
+exchange, so lowering `auth.service_token_max_ttl_hours` shortens every grant that inherits
+it rather than only the ones written afterwards. A grant can therefore only ever **narrow**
+what the deployment allows, never extend it — the write boundary refuses a value above
+either ceiling, and the exchange clamps again, so a row written around the API cannot mint
+a token outliving the maximum an operator set.
+
 Refused with `422`, naming the field:
 
 | | |
@@ -4968,6 +4991,9 @@ Refused with `422`, naming the field:
 | a platform role (`admin`, `audit`) in `roles` | a pipeline that can administer the platform can rewrite the trust that granted it — a loop no condition can close |
 | an unknown role | |
 | a `self` grant conditioned only on `terrapod_organization` | that claim is the literal constant `default` in a single-organization deployment, so it matches every workspace while technically being a condition |
+| either lifetime not a whole number, or below `1` | a boolean is refused explicitly: `true` is a plausible thing to send into a numeric field by accident |
+| `token-ttl-seconds` above `token-max-ttl-seconds` | the grant's default cannot exceed the grant's own ceiling |
+| `token-max-ttl-seconds` above `auth.service_token_max_ttl_hours` | a grant narrows the deployment's maximum, it does not raise it |
 
 ### Update an OIDC Grant
 
@@ -4983,6 +5009,12 @@ refused at the exchange. Supplying a *new* bad issuer is refused as on create.
 
 `conditions` and `roles` **replace** rather than merge, so sending one condition where the
 grant had three widens it.
+
+**The two lifetimes distinguish an omitted key from an explicit `null`**, and this is the
+only way to undo a per-grant lifetime: omitting `token-ttl-seconds` leaves the stored value
+standing, while sending it as `null` clears it back to inheriting. `0` is not the clear
+signal — it is refused as a lifetime — so a client that cannot send a JSON null cannot
+clear one.
 
 ### Delete an OIDC Grant
 

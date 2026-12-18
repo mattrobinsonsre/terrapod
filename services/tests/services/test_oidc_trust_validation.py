@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 import pytest
 
+from terrapod.auth.builtin_roles import BUILTIN_ROLES
 from terrapod.config import TrustedIssuerConfig, settings
 from terrapod.services.oidc_trust_service import (
     SELF_DISCRIMINATING_CLAIMS,
@@ -24,7 +25,11 @@ from terrapod.services.oidc_trust_service import (
 
 GH_URL = "https://token.actions.githubusercontent.com"
 SELF_AUD = "https://tp.example/self"
-ROLES = {"publisher", "planner", "admin", "audit"}
+# The roles a grant may name: the custom ones PLUS the built-ins, which is what the
+# router's `_known_roles` now returns. It unions `BUILTIN_ROLES` because the built-ins
+# have no row in the roles table, so a table-only query refused `admin` as "unknown"
+# even after the explicit platform-role refusal was lifted -- both halves had to move.
+ROLES = {"publisher", "deployer"} | set(BUILTIN_ROLES)
 
 
 def _declared(**extra):
@@ -152,13 +157,107 @@ class TestPinnedRoles:
         with _declared(), pytest.raises(GrantInvalid, match="at least one is required"):
             validate_grant(**_ok(roles=[]))
 
-    @pytest.mark.parametrize("role", ["admin", "audit"])
-    def test_a_platform_role_cannot_be_granted_by_federation(self, role):
-        """A pipeline that can administer the platform can rewrite the trust that granted
-        it — a loop no condition can close."""
-        with _declared(), pytest.raises(GrantInvalid, match="platform role"):
+    @pytest.mark.parametrize("role", ["admin", "audit", "everyone"])
+    def test_a_BUILTIN_role_CAN_be_granted_by_federation(self, role):
+        """Federating into an administrator role is the ordinary way a pipeline provisions
+        the platform it runs on, and is what AWS and Vault both allow.
+
+        This previously REFUSED `admin` and `audit`, reasoning that a pipeline able to
+        administer the platform can rewrite the trust that granted it. The loop is real and
+        the refusal was the wrong answer to it: an operator who needs an admin pipeline and
+        cannot have one puts a static admin token in CI instead, which does not expire, is
+        bound to no repository or branch, and leaves no issuer in the audit trail. What
+        bounds the loop is the pair this feature already has — only a platform admin may
+        write a grant, and the grant's conditions decide which workload may assume it.
+
+        `everyone` was refused by a second mechanism rather than this one: the built-ins
+        have no row in the roles table, so a table-only `known_roles` reported all three as
+        "unknown". Both halves had to move for any of them to be nameable.
+        """
+        with _declared():
             validate_grant(**_ok(roles=[role]))
 
     def test_an_unknown_role_is_refused(self):
         with _declared(), pytest.raises(GrantInvalid, match="unknown role"):
             validate_grant(**_ok(roles=["nope"]))
+
+
+class TestTheTokenLifetime:
+    """Three tiers, each clamped by the one above, and a grant may only ever narrow."""
+
+    def test_omitting_both_is_accepted_and_means_inherit(self):
+        with _declared():
+            validate_grant(**_ok())
+            validate_grant(**_ok(token_ttl_seconds=None, token_max_ttl_seconds=None))
+
+    @pytest.mark.parametrize("field", ["token_ttl_seconds", "token_max_ttl_seconds"])
+    @pytest.mark.parametrize("value", [1, 60, 900, 3600, 86400])
+    def test_a_sane_value_is_accepted_on_either_field(self, field, value):
+        with _declared():
+            validate_grant(**_ok(**{field: value}))
+
+    @pytest.mark.parametrize("field", ["token_ttl_seconds", "token_max_ttl_seconds"])
+    def test_either_field_above_the_platform_maximum_is_refused(self, field):
+        """Both are bounded by the operator's cap, not just the ceiling -- a default above
+        it would be a grant promising more than the deployment allows."""
+        with _declared(), patch.object(settings.auth, "service_token_max_ttl_hours", 1):
+            validate_grant(**_ok(**{field: 3600}))
+            with pytest.raises(GrantInvalid, match="deployment maximum of 3600"):
+                validate_grant(**_ok(**{field: 3601}))
+
+    def test_the_refusal_names_the_field_that_was_wrong(self):
+        """Two numeric fields with one message between them would leave an operator
+        guessing which of the pair to change."""
+        with _declared(), patch.object(settings.auth, "service_token_max_ttl_hours", 1):
+            with pytest.raises(GrantInvalid, match="^token-ttl-seconds:"):
+                validate_grant(**_ok(token_ttl_seconds=99999))
+            with pytest.raises(GrantInvalid, match="^token-max-ttl-seconds:"):
+                validate_grant(**_ok(token_max_ttl_seconds=99999))
+
+    def test_a_default_above_the_grants_own_ceiling_is_refused(self):
+        """The grant would contradict itself: it promises an hour by default and refuses
+        to mint more than ten minutes."""
+        with _declared():
+            with pytest.raises(GrantInvalid, match="above this grant's own maximum"):
+                validate_grant(**_ok(token_ttl_seconds=3600, token_max_ttl_seconds=600))
+
+    def test_a_default_at_the_ceiling_is_accepted(self):
+        with _declared():
+            validate_grant(**_ok(token_ttl_seconds=600, token_max_ttl_seconds=600))
+
+    def test_the_pair_is_compared_as_SUPPLIED_rather_than_against_the_stored_row(self):
+        """A caller raising both in one request must be held to what they sent. Comparing
+        a new default against a stored ceiling would refuse a legitimate widening."""
+        with _declared():
+            validate_grant(**_ok(token_ttl_seconds=7200, token_max_ttl_seconds=7200))
+
+    def test_the_cap_is_the_live_config_rather_than_a_constant(self):
+        """Lowering `service_token_max_ttl_hours` must narrow what a grant may ask for. A
+        hardcoded ceiling would pass every test above and ignore the operator."""
+        with _declared(), patch.object(settings.auth, "service_token_max_ttl_hours", 12):
+            validate_grant(**_ok(token_max_ttl_seconds=12 * 3600))
+            with pytest.raises(GrantInvalid, match="maximum of 43200"):
+                validate_grant(**_ok(token_max_ttl_seconds=12 * 3600 + 1))
+
+    @pytest.mark.parametrize("field", ["token_ttl_seconds", "token_max_ttl_seconds"])
+    def test_a_non_positive_value_is_refused_rather_than_read_as_unbounded(self, field):
+        """`0` means "no limit" for every other token kind here, so it must not reach a
+        column where it would be read that way."""
+        with _declared():
+            for bad in (0, -1):
+                with pytest.raises(GrantInvalid, match="at least 1"):
+                    validate_grant(**_ok(**{field: bad}))
+
+    @pytest.mark.parametrize("field", ["token_ttl_seconds", "token_max_ttl_seconds"])
+    def test_a_boolean_is_refused_although_it_is_an_int_in_python(self, field):
+        """`true` is a plausible accident in a numeric field, and `True == 1`, so without
+        an explicit check it would silently become a one-second lifetime."""
+        with _declared():
+            with pytest.raises(GrantInvalid, match="whole number"):
+                validate_grant(**_ok(**{field: True}))
+
+    @pytest.mark.parametrize("bad", ["3600", 1.5, [], {}])
+    def test_a_non_integer_is_refused(self, bad):
+        with _declared():
+            with pytest.raises(GrantInvalid, match="whole number"):
+                validate_grant(**_ok(token_ttl_seconds=bad))

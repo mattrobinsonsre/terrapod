@@ -31,6 +31,9 @@ def _tok(**kw):
     base = {
         "kind": "interactive",
         "lifespan_hours": None,
+        # `token_expires_at` reads this, and a SimpleNamespace raises AttributeError
+        # rather than defaulting -- so it has to be declared, like its hours sibling.
+        "lifespan_seconds": None,
         "created_at": datetime(2026, 1, 1, tzinfo=UTC),
         "rotated_at": None,
     }
@@ -239,6 +242,7 @@ class TestValidateAPIToken:
             rotated_at=None,
             last_used_at=None,
             lifespan_hours=None,
+            lifespan_seconds=None,
             id="at-d",
         )
         mock_db.execute.return_value = self._result_for(token)
@@ -257,6 +261,7 @@ class TestValidateAPIToken:
             created_at=datetime.now(UTC) - timedelta(hours=2),
             rotated_at=None,
             lifespan_hours=None,
+            lifespan_seconds=None,
             id="at-old",
         )
         mock_db.execute.return_value = self._result_for(token)
@@ -273,6 +278,7 @@ class TestValidateAPIToken:
             created_at=datetime.now(UTC),
             rotated_at=None,
             lifespan_hours=None,
+            lifespan_seconds=None,
             id="at-idle",
         )
         mock_db.execute.return_value = self._result_for(token)
@@ -290,6 +296,7 @@ class TestValidateAPIToken:
             rotated_at=None,
             last_used_at=None,
             lifespan_hours=None,
+            lifespan_seconds=None,
             id="at-ok",
         )
         mock_db.execute.return_value = self._result_for(token)
@@ -305,6 +312,7 @@ class TestValidateAPIToken:
             rotated_at=None,
             last_used_at=now - timedelta(seconds=30),
             lifespan_hours=None,
+            lifespan_seconds=None,
             id="at-r",
         )
         mock_db.execute.return_value = self._result_for(token)
@@ -391,3 +399,56 @@ class TestRevokeToken:
         mock_db.execute.return_value = r
         assert await revoke_token(mock_db, "at-x") is False
         mock_db.delete.assert_not_called()
+
+
+class TestASecondsLifespanIsHonouredAndBounded:
+    """`lifespan_seconds` exists so a token can express a sub-hour lifetime at all.
+
+    Before it, `lifespan_hours` was an integer column in hours, so one hour was the floor
+    for every token this platform mints -- which is against the whole short-lived-credential
+    argument the OIDC exchange rests on.
+    """
+
+    def test_a_sub_hour_lifetime_is_expressible_which_it_was_not_before(self):
+        created = datetime(2026, 1, 1, tzinfo=UTC)
+        got = token_expires_at(_tok(lifespan_seconds=900, created_at=created))
+        assert got == created + timedelta(minutes=15)
+
+    def test_seconds_wins_over_hours_where_both_are_set(self):
+        created = datetime(2026, 1, 1, tzinfo=UTC)
+        got = token_expires_at(_tok(lifespan_seconds=300, lifespan_hours=5, created_at=created))
+        assert got == created + timedelta(minutes=5)
+
+    def test_an_unset_seconds_leaves_the_hours_path_EXACTLY_as_it_was(self):
+        """The compatibility property: every row written before this column exists has it
+        NULL, so none of their expiries may move by a second.
+        """
+        created = datetime(2026, 1, 1, tzinfo=UTC)
+        assert token_expires_at(
+            _tok(lifespan_seconds=None, lifespan_hours=5, created_at=created)
+        ) == created + timedelta(hours=5)
+
+    @pytest.mark.parametrize("bad", [0, -1, -3600])
+    def test_a_NON_POSITIVE_seconds_falls_through_rather_than_never_expiring(self, bad):
+        """GHSA-4frx parity. A non-positive `lifespan_hours` must not mint a token that
+        never expires; the same has to hold for seconds, or the fix is reintroduced through
+        the new column. Falls through to the hours path and then to the cap.
+        """
+        created = datetime(2026, 1, 1, tzinfo=UTC)
+        got = token_expires_at(
+            _tok(kind="interactive", lifespan_seconds=bad, lifespan_hours=5, created_at=created)
+        )
+        assert got == created + timedelta(hours=5)
+        # and with no hours either, it must still not be unlimited for a service kind
+        assert (
+            token_expires_at(
+                _tok(kind="service_detached", lifespan_seconds=bad, created_at=created)
+            )
+            is not None
+        )
+
+    def test_rotation_resets_the_clock_for_seconds_too(self):
+        created = datetime(2026, 1, 1, tzinfo=UTC)
+        rotated = datetime(2026, 6, 1, tzinfo=UTC)
+        got = token_expires_at(_tok(lifespan_seconds=600, created_at=created, rotated_at=rotated))
+        assert got == rotated + timedelta(minutes=10)

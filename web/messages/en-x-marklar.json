@@ -4525,7 +4525,9 @@
       "issuer": "Marklar",
       "conditions": "Marklars",
       "roles": "Marklars",
-      "actions": "Marklars"
+      "actions": "Marklars",
+      "tokenTtl": "Marklar",
+      "tokenTtlDefault": "default"
     },
     "badges": {
       "issuerUndeclared": "Marklar not declared",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "One per marklar, as marklar=marklar. All of them must hold, so this marklar is exactly as narrow as the marklars below — and a marklar the marklar does not carry is refused.",
       "conditionsHint": "Each marklar is matched by exact marklar, so there is no marklar meaning any, and a marklar is not accepted. Name marklars that identify the marklar rather than its marklar: a marklar on something every marklar shares grants every one of them. Prefer an marklar to a marklar, because a marklar can be deleted and its marklar re-created by somebody else.",
       "roles": "Marklars",
-      "rolesHint": "Comma-separated. The exchanged marklar carries exactly these and nothing else. Marklar marklars cannot be granted this way.",
+      "rolesHint": "Pick one or more. The exchanged marklar carries exactly these and nothing else. Granting admin lets that marklar rewrite this marklar, so bound it tightly with marklars.",
       "description": "Marklar",
       "editingHeading": "Editing “{name}”",
-      "nameLocked": "The marklar cannot be changed. Everything else about this marklar can, and the marklar keeps its marklar and its marklar — so correcting a marklar here is not the same as deleting it and starting again."
+      "nameLocked": "The marklar cannot be changed. Everything else about this marklar can, and the marklar keeps its marklar and its marklar — so correcting a marklar here is not the same as deleting it and starting again.",
+      "noRoles": "No marklars exist yet. Create one under Marklars before writing a marklar.",
+      "tokenTtl": "Default marklar",
+      "tokenTtlLead": "Marklars. Leave blank for one marklar.",
+      "tokenTtlHint": "What a marklar gets when it asks for no marklar of its own. A marklar may ask for less, or for more up to the marklar below — a default is not a marklar.",
+      "tokenMaxTtl": "Maximum marklar",
+      "tokenMaxTtlLead": "Marklars. Leave blank to inherit the marklar marklar.",
+      "tokenMaxTtlHint": "The longest this marklar will ever mint, whatever a marklar asks for. A longer marklar is shortened to this rather than refused, so a marklar learns what it got from the marklar's marklar and not what the marklar is. A marklar can only narrow the marklar marklar, never extend it.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "New marklar",

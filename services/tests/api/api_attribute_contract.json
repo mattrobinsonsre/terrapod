@@ -735,6 +735,8 @@
     "last-used-at",
     "name",
     "roles",
+    "token-max-ttl-seconds",
+    "token-ttl-seconds",
     "updated-at"
   ],
   "oidc_trust.list_declared_issuers:meta": [

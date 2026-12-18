@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import structlog
 
-from terrapod.auth.builtin_roles import is_platform_role
+from terrapod.auth.api_tokens import effective_service_token_cap_hours
 from terrapod.config import SELF_TRUSTED_ISSUER, settings
 
 logger = structlog.get_logger(__name__)
@@ -57,6 +57,8 @@ def validate_grant(
     conditions: dict,
     roles: list,
     known_roles: set[str],
+    token_ttl_seconds: int | None = None,
+    token_max_ttl_seconds: int | None = None,
     validate_issuer: bool = True,
 ) -> None:
     """Refuse anything that would be a wider grant than it appears to be.
@@ -122,11 +124,41 @@ def validate_grant(
     for role in roles:
         if not isinstance(role, str) or not role:
             raise GrantInvalid("roles: every role must be a non-empty string")
-        if is_platform_role(role):
-            raise GrantInvalid(
-                f"roles: {role!r} is a platform role and cannot be granted by "
-                "federation. A pipeline that can administer the platform can rewrite the "
-                "trust that granted it, which is a loop no condition can close"
-            )
         if role not in known_roles:
             raise GrantInvalid(f"roles: unknown role {role!r}")
+
+    # NULL inherits; anything supplied is validated. Only what the CALLER sent reaches
+    # here -- the router passes None for an omitted key -- so a stored value is never
+    # re-validated into making its own row uneditable (#316).
+    platform_max = effective_service_token_cap_hours() * 3600
+    for field, value in (
+        ("token-ttl-seconds", token_ttl_seconds),
+        ("token-max-ttl-seconds", token_max_ttl_seconds),
+    ):
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, int):
+            # bool is an int in Python, and `true` is a plausible thing for a client to
+            # send into a numeric field by accident.
+            raise GrantInvalid(f"{field}: must be a whole number of seconds")
+        if value < 1:
+            raise GrantInvalid(
+                f"{field}: must be at least 1 — 0 would read as 'no limit', which is how "
+                "every other token kind here treats it"
+            )
+        if value > platform_max:
+            raise GrantInvalid(
+                f"{field}: {value} is above the deployment maximum of {platform_max} "
+                "seconds. A grant may narrow the lifetime of the token it mints, never "
+                "extend it past auth.service_token_max_ttl_hours"
+            )
+
+    # The default must sit inside this grant's own ceiling, or the grant contradicts
+    # itself. Compared against the SUPPLIED maximum where there is one, so a caller
+    # setting both in one request is held to what they sent rather than to the stored row.
+    if token_ttl_seconds is not None and token_max_ttl_seconds is not None:
+        if token_ttl_seconds > token_max_ttl_seconds:
+            raise GrantInvalid(
+                f"token-ttl-seconds: {token_ttl_seconds} is above this grant's own maximum "
+                f"of {token_max_ttl_seconds}"
+            )

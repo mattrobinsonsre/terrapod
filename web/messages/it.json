@@ -4525,7 +4525,9 @@
       "issuer": "Emittente",
       "conditions": "Condizioni",
       "roles": "Ruoli",
-      "actions": "Azioni"
+      "actions": "Azioni",
+      "tokenTtl": "Durata",
+      "tokenTtlDefault": "predefinito"
     },
     "badges": {
       "issuerUndeclared": "Emittente non dichiarato",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "Una per riga, nella forma key=value. Devono valere tutte, quindi questa concessione è esattamente ristretta quanto le rivendicazioni qui sotto — e una rivendicazione che il token non porta viene rifiutata.",
       "conditionsHint": "Ogni condizione è confrontata per uguaglianza esatta, quindi non esiste un valore che significhi qualsiasi, e un pattern non viene accettato. Indica rivendicazioni che identificano la pipeline anziché la sua organizzazione: una condizione su qualcosa che ogni repository condivide li concede tutti. Preferisci un id a un nome, perché un repository può essere eliminato e il suo nome ricreato da qualcun altro.",
       "roles": "Ruoli",
-      "rolesHint": "Separati da virgole. Il token scambiato porta esattamente questi e nient''altro. I ruoli della piattaforma non possono essere concessi in questo modo.",
+      "rolesHint": "Scegline uno o più. Il token scambiato porta esattamente questi e nient''altro. Concedere admin permette a quella pipeline di riscrivere la concessione stessa, quindi restringila bene con delle condizioni.",
       "description": "Descrizione",
       "editingHeading": "Modifica di «{name}»",
-      "nameLocked": "Il nome non può essere modificato. Tutto il resto di questa concessione può esserlo, e la concessione mantiene la sua identità e la sua cronologia — quindi correggere qui una condizione non equivale a eliminare la concessione e ricominciare."
+      "nameLocked": "Il nome non può essere modificato. Tutto il resto di questa concessione può esserlo, e la concessione mantiene la sua identità e la sua cronologia — quindi correggere qui una condizione non equivale a eliminare la concessione e ricominciare.",
+      "noRoles": "Non esiste ancora alcun ruolo. Creane uno in Ruoli prima di scrivere una concessione.",
+      "tokenTtl": "Durata predefinita",
+      "tokenTtlLead": "Secondi. Lascia vuoto per un''ora.",
+      "tokenTtlHint": "Ciò che una pipeline ottiene quando non chiede una durata propria. Una pipeline può chiederne di meno, o di più fino al massimo qui sotto: un valore predefinito non è un tetto.",
+      "tokenMaxTtl": "Durata massima",
+      "tokenMaxTtlLead": "Secondi. Lascia vuoto per ereditare il massimo del deployment.",
+      "tokenMaxTtlHint": "La durata più lunga che questa concessione emetterà mai, qualunque cosa chieda una pipeline. Una richiesta più lunga viene ridotta a questo valore anziché rifiutata, così una pipeline scopre che cosa ha ottenuto dalla scadenza del token e non da un limite annunciato. Una concessione può solo restringere il massimo del deployment, mai estenderlo.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "Nuova concessione",

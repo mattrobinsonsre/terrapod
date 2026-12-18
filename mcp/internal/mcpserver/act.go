@@ -32,6 +32,33 @@ var mutating = &mcp.ToolAnnotations{DestructiveHint: ptrBool(false)}
 // Everything goes through the normal server-side run lifecycle: no bypass of
 // plan-only, policy, VCS-apply rules, or RBAC. The token's capabilities decide
 // what actually succeeds.
+// lifetimeUpdate turns a tool's one-pointer lifetime input into the SDK's three-state
+// update field (#2782).
+//
+// The SDK deliberately carries no sentinel -- its double pointer keeps "omit", "clear"
+// and "set" structurally distinct, because the Terraform provider needs that precision
+// and encoding presence in a value is what the server's own write path takes care to
+// avoid. So the translation happens HERE, at the one boundary that can document it.
+//
+// A tool input cannot use the same shape: an agent sending JSON null and an agent
+// omitting the key both arrive as a nil pointer, so there would be no way to ask for a
+// clear at all -- and clearing is the only way to hand a grant back to the deployment
+// default once it has named a lifetime of its own. 0 carries it instead, and 0 is safe to
+// overload precisely because the write boundary refuses it as a lifetime: it can never
+// collide with a value somebody meant to store. Both field descriptions say so outright
+// and the catalogue golden freezes them, so the convention cannot drift away from what an
+// agent is told.
+func lifetimeUpdate(v *int64) **int64 {
+	if v == nil {
+		return nil // omit the attribute; the stored value stands
+	}
+	if *v == 0 {
+		var null *int64
+		return &null // send JSON null; clear it back to inheriting
+	}
+	return &v
+}
+
 func registerAct(s *mcp.Server, c *terrapod.Client) {
 	// ── terrapod_module_autodiscovery_rule_scan ──────────────────────
 	type moduleRuleSelectionIn struct {
@@ -328,9 +355,14 @@ func registerAct(s *mcp.Server, c *terrapod.Client) {
 		Name        string            `json:"name" jsonschema:"unique handle for the grant, and the name a pipeline passes as the exchange request's grant attribute to assume it -- so it is a contract with whoever owns that pipeline, not merely a label, and it also lets an audit row name the grant rather than referencing a UUID"`
 		Issuer      string            `json:"issuer" jsonschema:"the NAME of an issuer the Helm chart declares, never its URL -- read terrapod_oidc_trust_issuers for the valid names. The URL is the chart's to change, so a grant pinning it would silently stop matching after a legitimate issuer migration. An undeclared name is refused: declaring an issuer is an operator's act on api.config.oidc_trust.issuers and cannot be done through the API"`
 		Conditions  map[string]string `json:"conditions" jsonschema:"claim equality conditions, ALL of which must hold, matched by EXACT EQUALITY -- never a pattern, so there is no value meaning any. A claim the presented token does not carry REFUSES. This is the inverse of login claim mapping, where an absent claim skips its rule and any one matching rule grants. AT LEAST ONE IS REQUIRED and an empty map is refused, because a grant with no conditions is trust every identity this issuer will mint. Name the claims that actually narrow the subject -- a repository id and a ref, not an organisation that every pipeline shares"`
-		Roles       []string          `json:"roles" jsonschema:"exactly the roles the exchanged token carries -- the whole of what it reaches, never an addition to anything, because an exchanged token is detached and its bearer holds no other Terrapod identity to add to. At least one is required. A platform role (admin, audit) is REFUSED: a pipeline that can administer the platform can rewrite the trust that granted it, which is a loop no condition can close"`
+		Roles       []string          `json:"roles" jsonschema:"exactly the roles the exchanged token carries -- the whole of what it reaches, never an addition to anything, because an exchanged token is detached and its bearer holds no other Terrapod identity to add to. At least one is required. ANY role may be named, admin included -- federating into an administrator role is how a pipeline provisions the platform it runs on. Be clear what that means: a pipeline holding admin can rewrite the very grant that conferred it, and no condition closes that loop. What bounds it is that only a platform admin may write a grant, and that the conditions decide which workload may assume it -- so condition an admin grant on a claim no other pipeline satisfies"`
 		Description string            `json:"description,omitempty" jsonschema:"free-text note for whoever reads the grant later"`
 		Enabled     *bool             `json:"enabled,omitempty" jsonschema:"omit for true. Set false to create a grant that is not yet honoured"`
+		// SECONDS on both, as both prior arts express a duration. These are a FIELD
+		// description apiece, so the catalogue golden freezes them -- unlike the
+		// tool-level Description above it, which nothing pins.
+		TokenTTLSeconds    *int64 `json:"token_ttl_seconds,omitempty" jsonschema:"DEFAULT lifetime in SECONDS of the token an exchange under this grant mints -- Vault calls this token_ttl. OMIT TO INHERIT ONE HOUR; the default is applied at the exchange rather than written into the grant, so a deployment that later shortens its own default moves every grant that inherits it. Bounded by token_max_ttl_seconds when that is set and by the deployment maximum either way: A GRANT MAY ONLY EVER SHORTEN A LIFETIME, NEVER EXTEND ONE, and a value above either ceiling is REFUSED with a message naming the field. Prefer the shortest lifetime the pipeline can finish in -- the whole value of an exchanged token over a long-lived one is how briefly it exists. OMIT IT, do not send 0: 0 is not a lifetime and is refused here. 0 means something different on terrapod_oidc_grant_update, where it CLEARS an already-set lifetime -- on a create there is nothing to clear"`
+		TokenMaxTTLSeconds *int64 `json:"token_max_ttl_seconds,omitempty" jsonschema:"this grant's own CEILING in SECONDS on the lifetime of a token exchanged under it -- Vault's token_max_ttl, AWS's MaxSessionDuration. OMIT TO INHERIT the deployment's auth.service_token_max_ttl_hours; a value above that is REFUSED. Set this when the pipeline is allowed to ask the exchange for a duration of its own: a requested duration LONGER THAN THIS IS CLAMPED TO IT RATHER THAN REFUSED, deliberately, because the exchange answers every refusal with one indistinguishable message and refusing a long request would tell an unauthenticated caller what the ceiling is. The caller learns what it actually got from the response's expires-at, never the limit. OMIT IT rather than sending 0, which is refused here -- 0 clears on terrapod_oidc_grant_update, but a create has nothing to clear"`
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "terrapod_oidc_grant_create",
@@ -345,7 +377,13 @@ func registerAct(s *mcp.Server, c *terrapod.Client) {
 			"takes a RoleArn and Vault takes `role=`, so tell whoever owns it the `name` you chose here — naming it selects " +
 			"among the grants that pipeline's token already satisfies and can never widen what it reaches, which is why " +
 			"adding a grant cannot quietly broaden an existing pipeline. The refusals are deliberate and name their field: " +
-			"no conditions, an empty condition value, no roles, a platform role, an unknown role.",
+			"no conditions, an empty condition value, no roles, an unknown role. `admin` is NOT refused and is a " +
+			"deliberate, bounded choice -- see the roles field. HOW LONG THE TOKEN " +
+			"LASTS is three tiers, all in SECONDS: `token_ttl_seconds` is the grant's default (omit for one hour), " +
+			"`token_max_ttl_seconds` is the grant's own ceiling (omit to inherit the deployment maximum), and a pipeline " +
+			"may ask the exchange for a shorter duration still. A grant can only ever SHORTEN what the deployment " +
+			"allows — a value above either ceiling is refused, naming the field — so setting these can never widen " +
+			"anything, and the shortest lifetime the pipeline can finish in is the right one.",
 		Annotations: mutating,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in oidcGrantCreateIn) (*mcp.CallToolResult, *terrapod.OIDCGrant, error) {
 		enabled := true
@@ -359,6 +397,10 @@ func registerAct(s *mcp.Server, c *terrapod.Client) {
 			Roles:       in.Roles,
 			Description: in.Description,
 			Enabled:     enabled,
+			// Passed straight through. nil omits the attribute, which the server reads as
+			// "inherit" -- never a zero, which the write boundary refuses outright.
+			TokenTTLSeconds:    in.TokenTTLSeconds,
+			TokenMaxTTLSeconds: in.TokenMaxTTLSeconds,
 		})
 		if err != nil {
 			return errResult(err), nil, nil
@@ -370,9 +412,17 @@ func registerAct(s *mcp.Server, c *terrapod.Client) {
 		ID          string             `json:"id" jsonschema:"the grant id, as terrapod_oidc_grants reports it"`
 		Issuer      *string            `json:"issuer,omitempty" jsonschema:"omit to leave unchanged. An issuer the chart no longer declares is TOLERATED when left untouched -- so a grant whose issuer was withdrawn stays editable and can be repointed or disabled -- but supplying a new undeclared one is refused"`
 		Conditions  *map[string]string `json:"conditions,omitempty" jsonschema:"omit to leave unchanged. REPLACES the whole set rather than merging, so send every condition that should hold, not just the new one. An empty map is refused here exactly as it is on create"`
-		Roles       *[]string          `json:"roles,omitempty" jsonschema:"omit to leave unchanged. REPLACES the whole list rather than adding to it. A platform role is refused"`
+		Roles       *[]string          `json:"roles,omitempty" jsonschema:"omit to leave unchanged. REPLACES the whole list rather than adding to it. Any role may be named, admin included; raising a grant to admin lets that pipeline rewrite this grant, so check its conditions are narrow enough first"`
 		Description *string            `json:"description,omitempty" jsonschema:"omit to leave unchanged"`
 		Enabled     *bool              `json:"enabled,omitempty" jsonschema:"omit to leave unchanged. FALSE is the reversible way to stop honouring a grant -- prefer it to deleting when it may be wanted again"`
+		// On the update path these carry THREE states, so the schema has to name the
+		// clear signal: omitted leaves the stored value alone and 0 clears it back to
+		// inheriting. 0 is free to mean that because the write boundary refuses it as a
+		// lifetime, so it can never collide with a real setting -- and the convention is
+		// stated HERE, in a field description the catalogue golden freezes, rather than
+		// being left for an agent to infer.
+		TokenTTLSeconds    *int64 `json:"token_ttl_seconds,omitempty" jsonschema:"the grant's DEFAULT token lifetime in SECONDS (Vault's token_ttl). OMIT TO LEAVE UNCHANGED. SEND 0 TO CLEAR IT back to inheriting one hour -- 0 is not a storable lifetime, so it is unambiguous, and clearing is the only way to hand a grant back to the deployment default once it has named one. Any other value must be at or below this grant's token_max_ttl_seconds and the deployment maximum, or the update is REFUSED with a message naming the field. Narrowing applies to the NEXT exchange only: tokens already minted keep the lifetime they were issued with, so shortening this is not a revocation of what is outstanding"`
+		TokenMaxTTLSeconds *int64 `json:"token_max_ttl_seconds,omitempty" jsonschema:"the grant's own CEILING in SECONDS on an exchanged token's lifetime (Vault's token_max_ttl, AWS's MaxSessionDuration). OMIT TO LEAVE UNCHANGED. SEND 0 TO CLEAR IT back to inheriting the deployment's auth.service_token_max_ttl_hours. A value above the deployment maximum is REFUSED; lowering it below the grant's current default is also refused, so send both together when tightening a grant. A duration a pipeline requests above this ceiling is CLAMPED to it rather than refused, because the exchange's refusals are one indistinguishable message by design"`
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "terrapod_oidc_grant_update",
@@ -383,15 +433,22 @@ func registerAct(s *mcp.Server, c *terrapod.Client) {
 			"grant's contract with whoever calls the exchange. Narrowing takes effect on the next exchange; tokens already " +
 			"minted keep the roles they were issued with until they expire, so narrowing a grant is not a revocation of " +
 			"what is already outstanding. To stop honouring a grant entirely, set `enabled: false` rather than deleting " +
-			"it: that is reversible and leaves the record in place.",
+			"it: that is reversible and leaves the record in place. THE TWO LIFETIME FIELDS ARE IN SECONDS and take a " +
+			"third value the others do not: omitting one leaves it alone, a number sets it, and 0 CLEARS it back to " +
+			"inheriting — one hour for `token_ttl_seconds`, the deployment maximum for `token_max_ttl_seconds`. " +
+			"Clearing is the only way to hand a grant back to the deployment default once it has named a lifetime of " +
+			"its own. Shortening either one applies to the next exchange; tokens already minted keep what they were " +
+			"issued with.",
 		Annotations: mutating,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in oidcGrantUpdateIn) (*mcp.CallToolResult, *terrapod.OIDCGrant, error) {
 		out, err := c.UpdateOIDCGrant(ctx, in.ID, terrapod.UpdateOIDCGrantRequest{
-			Issuer:      in.Issuer,
-			Conditions:  in.Conditions,
-			Roles:       in.Roles,
-			Description: in.Description,
-			Enabled:     in.Enabled,
+			Issuer:             in.Issuer,
+			Conditions:         in.Conditions,
+			Roles:              in.Roles,
+			Description:        in.Description,
+			Enabled:            in.Enabled,
+			TokenTTLSeconds:    lifetimeUpdate(in.TokenTTLSeconds),
+			TokenMaxTTLSeconds: lifetimeUpdate(in.TokenMaxTTLSeconds),
 		})
 		if err != nil {
 			return errResult(err), nil, nil

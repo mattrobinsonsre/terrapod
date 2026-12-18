@@ -4525,7 +4525,9 @@
       "issuer": "Utsteder",
       "conditions": "Betingelser",
       "roles": "Roller",
-      "actions": "Handlinger"
+      "actions": "Handlinger",
+      "tokenTtl": "Levetid",
+      "tokenTtlDefault": "standard"
     },
     "badges": {
       "issuerUndeclared": "Utsteder ikke deklarert",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "Én per linje, som nøkkel=verdi. Alle må være oppfylt, så denne tildelingen er nøyaktig like snever som claimene nedenfor – og et claim tokenet ikke bærer, blir avvist.",
       "conditionsHint": "Hver betingelse matches på nøyaktig likhet, så det finnes ingen verdi som betyr hva som helst, og et mønster godtas ikke. Navngi claim som identifiserer selve pipelinen framfor organisasjonen dens: en betingelse på noe alle repositorier deler, gir tilgang til hvert eneste av dem. Foretrekk en id framfor et navn, for et repositorium kan slettes og navnet opprettes på nytt av noen andre.",
       "roles": "Roller",
-      "rolesHint": "Kommaseparert. Det byttede tokenet bærer nøyaktig disse og ingenting annet. Plattformroller kan ikke tildeles på denne måten.",
+      "rolesHint": "Velg én eller flere. Det byttede tokenet bærer nøyaktig disse og ingenting annet. Å gi admin lar den pipelinen skrive om selve denne tildelingen, så avgrens den stramt med betingelser.",
       "description": "Beskrivelse",
       "editingHeading": "Redigerer «{name}»",
-      "nameLocked": "Navnet kan ikke endres. Alt annet ved denne tildelingen kan endres, og tildelingen beholder identiteten og historikken sin – å rette en betingelse her er altså ikke det samme som å slette den og begynne på nytt."
+      "nameLocked": "Navnet kan ikke endres. Alt annet ved denne tildelingen kan endres, og tildelingen beholder identiteten og historikken sin – å rette en betingelse her er altså ikke det samme som å slette den og begynne på nytt.",
+      "noRoles": "Det finnes ingen roller ennå. Opprett en under Roller før du skriver en tildeling.",
+      "tokenTtl": "Standard levetid",
+      "tokenTtlLead": "Sekunder. La stå tom for én time.",
+      "tokenTtlHint": "Det en pipeline får når den ikke ber om noen egen varighet. En pipeline kan be om mindre, eller om mer opp til maksimum nedenfor – en standardverdi er ikke et tak.",
+      "tokenMaxTtl": "Maksimal levetid",
+      "tokenMaxTtlLead": "Sekunder. La stå tom for å arve utrullingens maksimum.",
+      "tokenMaxTtlHint": "Det lengste denne tildelingen noen gang utsteder, uansett hva en pipeline ber om. En lengre forespørsel kortes ned til dette i stedet for å bli avvist, så en pipeline lærer hva den fikk av tokenets utløp og ikke av en oppgitt grense. En tildeling kan bare snevre inn utrullingens maksimum, aldri utvide det.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "Ny tildeling",

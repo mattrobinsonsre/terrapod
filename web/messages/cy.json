@@ -4525,7 +4525,9 @@
       "issuer": "Cyhoeddwr",
       "conditions": "Amodau",
       "roles": "Rolau",
-      "actions": "Gweithredoedd"
+      "actions": "Gweithredoedd",
+      "tokenTtl": "Hyd oes",
+      "tokenTtlDefault": "rhagosodedig"
     },
     "badges": {
       "issuerUndeclared": "Cyhoeddwr heb ei ddatgan",
@@ -4538,10 +4540,19 @@
       "conditionsLead": "Un fesul llinell, ar ffurf allwedd=gwerth. Rhaid i bob un ohonynt ddal, felly mae'r grant hwn yn union mor gul â'r hawliadau isod — a gwrthodir hawliad nad yw'r tocyn yn ei gario.",
       "conditionsHint": "Cymharir pob amod trwy gydraddoldeb union, felly nid oes gwerth sy'n golygu 'unrhyw un', ac ni dderbynnir patrwm. Enwch hawliadau sy'n adnabod y biblinell ei hun yn hytrach na'i sefydliad: mae amod ar rywbeth y mae pob ystorfa yn ei rannu yn caniatáu pob un ohonynt. Mae'n well defnyddio id nag enw, am y gellir dileu ystorfa a chaiff ei henw ei ail-greu gan rywun arall.",
       "roles": "Rolau",
-      "rolesHint": "Wedi'u gwahanu gan atalnodau. Mae'r tocyn a gyfnewidiwyd yn cario'r rhain yn union a dim byd arall. Ni ellir rhoi rolau platfform fel hyn.",
+      "rolesHint": "Dewiswch un neu fwy. Mae'r tocyn a gyfnewidiwyd yn cario'r rhain yn union a dim byd arall. Mae rhoi admin yn caniatáu i'r biblinell honno ailysgrifennu'r grant hwn ei hun, felly cyfyngwch arno'n dynn gydag amodau.",
       "description": "Disgrifiad",
       "editingHeading": "Golygu „{name}”",
-      "nameLocked": "Ni ellir newid yr enw. Gellir newid popeth arall am y grant hwn, ac mae'r grant yn cadw ei hunaniaeth a'i hanes — felly nid yw cywiro amod yma yr un peth â'i ddileu a dechrau eto."
+      "nameLocked": "Ni ellir newid yr enw. Gellir newid popeth arall am y grant hwn, ac mae'r grant yn cadw ei hunaniaeth a'i hanes — felly nid yw cywiro amod yma yr un peth â'i ddileu a dechrau eto.",
+      "noRoles": "Nid oes rolau eto. Crëwch un o dan Rolau cyn ysgrifennu grant.",
+      "tokenTtl": "Hyd oes rhagosodedig",
+      "tokenTtlLead": "Eiliadau. Gadewch yn wag am un awr.",
+      "tokenTtlHint": "Yr hyn a gaiff biblinell pan nad yw'n gofyn am hyd ei hun. Caiff biblinell ofyn am lai, neu am fwy hyd at y terfyn uchaf isod — nid terfyn yw rhagosodiad.",
+      "tokenMaxTtl": "Hyd oes uchaf",
+      "tokenMaxTtlLead": "Eiliadau. Gadewch yn wag i etifeddu terfyn uchaf y defnydd.",
+      "tokenMaxTtlHint": "Yr hiraf y bydd y grant hwn byth yn ei roi, beth bynnag y mae biblinell yn gofyn amdano. Caiff cais hirach ei dorri i lawr i hyn yn hytrach na'i wrthod, felly mae biblinell yn dysgu beth a gafodd o ddiwedd oes y tocyn ac nid o derfyn a gyhoeddwyd. Ni all grant ond culhau terfyn uchaf y defnydd, byth ei ymestyn.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
     },
     "actions": {
       "new": "Grant Newydd",

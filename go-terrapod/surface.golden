@@ -368,6 +368,8 @@ field CreateOIDCGrantRequest.Enabled bool
 field CreateOIDCGrantRequest.Issuer string
 field CreateOIDCGrantRequest.Name string
 field CreateOIDCGrantRequest.Roles []string
+field CreateOIDCGrantRequest.TokenMaxTTLSeconds *int64
+field CreateOIDCGrantRequest.TokenTTLSeconds *int64
 field CreateOnboardingSessionRequest.Provider string
 field CreateOnboardingSessionRequest.ProviderVersion string
 field CreateOnboardingSessionRequest.WorkspaceID string
@@ -868,6 +870,8 @@ field OIDCGrant.IssuerDeclared bool `json:"issuer-declared"`
 field OIDCGrant.LastUsedAt string `json:"last-used-at,omitempty"`
 field OIDCGrant.Name string `json:"name"`
 field OIDCGrant.Roles []string `json:"roles,omitempty"`
+field OIDCGrant.TokenMaxTTLSeconds *int64 `json:"token-max-ttl-seconds,omitempty"`
+field OIDCGrant.TokenTTLSeconds *int64 `json:"token-ttl-seconds,omitempty"`
 field OIDCGrant.UpdatedAt string `json:"updated-at,omitempty"`
 field OIDCSigningKey.ActivatesAt string `json:"activates-at,omitempty"`
 field OIDCSigningKey.CreatedAt string `json:"created-at,omitempty"`
@@ -1396,6 +1400,8 @@ field UpdateOIDCGrantRequest.Description *string
 field UpdateOIDCGrantRequest.Enabled *bool
 field UpdateOIDCGrantRequest.Issuer *string
 field UpdateOIDCGrantRequest.Roles *[]string
+field UpdateOIDCGrantRequest.TokenMaxTTLSeconds **int64
+field UpdateOIDCGrantRequest.TokenTTLSeconds **int64
 field UpdatePolicyRequest.Description *string
 field UpdatePolicyRequest.Name *string
 field UpdatePolicyRequest.Rego *string
@@ -1911,6 +1917,7 @@ func GetBoolAttr(r *Resource, key string) bool
 func GetBoolPtrAttr(r *Resource, key string) *bool
 func GetFloat64Attr(r *Resource, key string) float64
 func GetIntAttr(r *Resource, key string) int64
+func GetIntPtrAttr(r *Resource, key string) *int64
 func GetListAttr(r *Resource, key string) []string
 func GetMapAttr(r *Resource, key string) map[string]string
 func GetObjectAttr(r *Resource, key string) map[string]any
