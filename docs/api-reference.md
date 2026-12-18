@@ -4853,9 +4853,20 @@ What the chart declares, so a client can offer a choice rather than a free-text 
 free-text issuer is how a policy comes to name one that does not exist: it passes
 validation when written and refuses at the exchange months later.
 
-`self` appears only when this deployment publishes its own issuer
-(`api.config.auth.oidc_issuer.enabled`). With the issuer off there are no self-signed
-tokens for anything to present, so trusting one would be a grant with no subject.
+`self` appears only when **all three** of these hold, and the first two do not imply each
+other:
+
+| | why |
+|---|---|
+| `api.config.auth.oidc_issuer.enabled` | with the issuer off there are no self-signed tokens for anything to present, so trusting one would be a grant with no subject |
+| `api.config.oidc_trust.self_audience` | a self-minted token carries its *cloud target's* audience, so with nothing to demand, whoever holds that audience could replay one here for a platform token |
+| no declared issuer names this deployment's own issuer URL | if one does, the exchange resolves it first and every self-minted token routes there, so a policy on `self` could never fire |
+
+The last of those is the one most likely to surprise. Declaring your own issuer URL under a
+name in `oidc_trust.issuers` is supported and means "verify my own tokens the long way
+round, over the network" — see [Inbound OIDC federation](oidc-federation.md#terrapod-itself-self).
+This route reports what the exchange would actually route to, rather than what is
+configured, so a client never offers an issuer that cannot be reached.
 
 ### Create an OIDC Trust Policy
 

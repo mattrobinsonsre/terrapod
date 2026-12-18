@@ -90,11 +90,17 @@ def _declared_issuer_for(issuer_url: str) -> tuple[str, TrustedIssuerConfig]:
     """
     wanted = issuer_url.rstrip("/")
 
-    # SELF FIRST, and it short-circuits rather than resolving to a declared entry. A pod
-    # cannot fetch its own discovery document -- egress permits 5432/6379/443/53 only,
-    # API->API is not an admitted ingress peer, and the public host commonly resolves to
-    # loopback inside the cluster -- so the ordinary path would hang or fail on a token
-    # this deployment itself signed and can verify from memory.
+    # DECLARED FIRST. Self-trust is the FALLBACK for a round trip that cannot be made --
+    # a pod usually cannot fetch its own discovery document, because egress permits
+    # 5432/6379/443/53 only, API->API is not an admitted ingress peer, and the public host
+    # commonly resolves to loopback in-cluster -- so it is not a claim on the URL. An
+    # operator who declares this deployment's own issuer URL explicitly is asserting the
+    # round trip CAN be made in their topology and asking for the full OIDC flow against
+    # it; checking self first made that entry unreachable and its policies silently inert.
+    for name, cfg in settings.oidc_trust.issuers.items():
+        if cfg.issuer_url.rstrip("/") == wanted:
+            return name, cfg
+
     from terrapod.api.routers.oidc_issuer import issuer_url as own_issuer_url
 
     if settings.auth.oidc_issuer.enabled and own_issuer_url().rstrip("/") == wanted:
@@ -107,9 +113,6 @@ def _declared_issuer_for(issuer_url: str) -> tuple[str, TrustedIssuerConfig]:
             issuer_url=own_issuer_url(), audience=settings.oidc_trust.self_audience
         )
 
-    for name, cfg in settings.oidc_trust.issuers.items():
-        if cfg.issuer_url.rstrip("/") == wanted:
-            return name, cfg
     raise ExchangeRefused("no declared issuer matches the token's iss", iss=issuer_url)
 
 

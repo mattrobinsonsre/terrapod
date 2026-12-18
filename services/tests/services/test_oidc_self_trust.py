@@ -12,9 +12,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from terrapod.auth import oidc_signing
-from terrapod.config import settings
+from terrapod.config import TrustedIssuerConfig, settings
 from terrapod.db.models import OIDCTrustPolicy
 from terrapod.services.oidc_exchange_service import ExchangeRefused, exchange
+from terrapod.services.oidc_trust_service import known_issuer_names
 
 ISS = "https://terrapod.example.com"
 SELF_AUD = "https://terrapod.example.com/self"
@@ -196,3 +197,123 @@ class TestThePolicyStillApplies:
                     _mint(SELF_AUD),
                     verifier_factory=_never_called,
                 )
+
+
+def _declared(url, name="meta-self"):
+    return patch.object(
+        settings.oidc_trust,
+        "issuers",
+        {name: TrustedIssuerConfig(issuer_url=url, audience=SELF_AUD)},
+    )
+
+
+class TestADeclaredEntryWinsOverSelf:
+    """Declaring this deployment's own issuer URL gets the full OIDC flow against it.
+
+    Self-trust is the FALLBACK for a round trip a pod usually cannot make, not a claim on
+    the URL. Checking self first made such an entry unreachable and every policy written
+    against it silently inert, with nothing anywhere saying so.
+
+    THE CONTRAST IS THE TEST. The same token routes to `self` when no entry claims the
+    URL, so a fixture carrying only one of the two states passes whichever way the
+    precedence is written -- which is why the control below is not decoration.
+    """
+
+    async def test_the_declared_entry_is_selected_not_self(self, loaded):
+        seen = []
+
+        def factory(name, cfg):
+            seen.append((name, cfg.issuer_url))
+            raise ExchangeRefused("outbound verifier reached")
+
+        e, u = _self_on()
+        with (
+            e,
+            u,
+            patch.object(settings.oidc_trust, "self_audience", SELF_AUD),
+            _declared(ISS),
+        ):
+            with pytest.raises(ExchangeRefused, match="outbound verifier reached"):
+                await exchange(_db([_policy()]), _mint(SELF_AUD), verifier_factory=factory)
+        # Selected BY NAME: the declared entry, not a synthesised self entry that happens
+        # to carry the same URL.
+        assert seen == [("meta-self", ISS)]
+
+    async def test_without_it_the_SAME_token_routes_to_self(self, loaded):
+        """The control. Identical token, identical issuer config -- only the declared
+        entry is gone -- and now the in-memory path serves it."""
+        e, u = _self_on()
+        with (
+            e,
+            u,
+            patch.object(settings.oidc_trust, "self_audience", SELF_AUD),
+            patch.object(settings.oidc_trust, "issuers", {}),
+        ):
+            out = await exchange(_db([_policy()]), _mint(SELF_AUD), verifier_factory=_never_called)
+        assert out["token"].identity_provider == "oidc-trust:self"
+
+    async def test_a_declared_entry_at_ANOTHER_url_does_not_shadow_self(self, loaded):
+        """Narrowness: the precedence is per URL, not "any declared issuer wins". A
+        deployment federating GitHub Actions and trusting itself must keep doing both."""
+        e, u = _self_on()
+        with (
+            e,
+            u,
+            patch.object(settings.oidc_trust, "self_audience", SELF_AUD),
+            _declared("https://token.actions.githubusercontent.com", name="gha"),
+        ):
+            out = await exchange(_db([_policy()]), _mint(SELF_AUD), verifier_factory=_never_called)
+        assert out["token"].identity_provider == "oidc-trust:self"
+
+
+class TestThePickerWithholdsAShadowedSelf:
+    """The picker must not offer what the EXCHANGE cannot route to.
+
+    Same contract as not offering what the write would refuse, one layer out: with a
+    declared entry claiming our URL, every self-minted token resolves to that entry, so a
+    policy on `self` could never fire.
+    """
+
+    def test_self_is_offered_when_nothing_claims_the_url(self):
+        e, u = _self_on()
+        with (
+            e,
+            u,
+            patch.object(settings.oidc_trust, "self_audience", SELF_AUD),
+            patch.object(settings.oidc_trust, "issuers", {}),
+        ):
+            assert "self" in known_issuer_names()
+
+    def test_self_is_WITHHELD_when_a_declared_entry_claims_it(self):
+        e, u = _self_on()
+        with (
+            e,
+            u,
+            patch.object(settings.oidc_trust, "self_audience", SELF_AUD),
+            _declared(ISS),
+        ):
+            names = known_issuer_names()
+        assert "self" not in names
+        assert names == {"meta-self"}
+
+    def test_a_trailing_slash_does_not_defeat_the_shadow_check(self):
+        """The routing strips it on both sides, so a precedence that disagreed by one
+        character would offer an issuer the exchange then refuses to route to."""
+        e, u = _self_on()
+        with (
+            e,
+            u,
+            patch.object(settings.oidc_trust, "self_audience", SELF_AUD),
+            _declared(ISS + "/"),
+        ):
+            assert "self" not in known_issuer_names()
+
+    def test_an_entry_at_another_url_leaves_self_offered(self):
+        e, u = _self_on()
+        with (
+            e,
+            u,
+            patch.object(settings.oidc_trust, "self_audience", SELF_AUD),
+            _declared("https://token.actions.githubusercontent.com", name="gha"),
+        ):
+            assert known_issuer_names() == {"gha", "self"}

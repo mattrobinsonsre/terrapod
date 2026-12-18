@@ -208,6 +208,31 @@ every run, and is refused for that reason. Both halves are checked at the exchan
 when you write the policy, so removing the audience stops an existing policy working — the
 same way removing an issuer does.
 
+**`self` is a fallback, not a claim on the URL.** If you declare this deployment's own issuer
+URL as an ordinary entry in `issuers`, that entry wins: every token this deployment signs
+resolves to it and is verified by fetching your published key set, exactly as a third party's
+would be. `self` then disappears from the issuer picker, because a policy written against it
+could never fire.
+
+That is deliberate, and it is the escape hatch for the case `self` cannot serve. Self-trust
+exists because a pod usually cannot reach its own issuer; declaring the URL explicitly is you
+saying it can in your topology, and asking for the full round trip — a real JWKS fetch, key
+rotation picked up the way every other issuer's is, and one code path for every token you
+accept. If your pod cannot in fact reach it, the exchange fails at the fetch rather than
+falling back, which is the honest failure for a trust root you asked to be verified over the
+network.
+
+```yaml
+api:
+  config:
+    oidc_trust:
+      # Trust our own issuer the long way round. `self_audience` is now unused.
+      issuers:
+        terrapod:
+          issuer_url: "https://terrapod.example.com"
+          audience: "https://terrapod.example.com/self"
+```
+
 ## What this does not fix, stated plainly
 
 **Verifying a federated token needs outbound reach to the issuer.** Terrapod fetches the

@@ -40,11 +40,35 @@ def known_issuer_names() -> set[str]:
     `oidc_trust.self_audience` empty there is no audience to demand, and a self token
     carries its CLOUD TARGET's audience -- so accepting one unconditionally would let a
     credential minted for AWS be replayed here for a platform token.
+
+    And it is withheld once a DECLARED entry names this deployment's own issuer URL,
+    because the exchange resolves declared entries first: every self-minted token would
+    route to that entry, so offering `self` here would let an operator write a policy
+    against an issuer nothing can ever reach. The picker must not offer what the exchange
+    cannot route to, which is the same contract as not offering what the write refuses.
     """
     names = set(settings.oidc_trust.issuers)
     if settings.auth.oidc_issuer.enabled and settings.oidc_trust.self_audience:
-        names.add(SELF_TRUSTED_ISSUER)
+        if not _self_is_shadowed():
+            names.add(SELF_TRUSTED_ISSUER)
     return names
+
+
+def _self_is_shadowed() -> bool:
+    """Does a declared entry claim this deployment's own issuer URL?
+
+    Compared with the trailing slash stripped on both sides, the same normalisation
+    `_declared_issuer_for` and the config's own collision check use -- a precedence that
+    disagreed with the routing by one character would be worse than either answer.
+    """
+    from terrapod.api.routers.oidc_issuer import issuer_url as own_issuer_url
+
+    own = (own_issuer_url() or "").rstrip("/")
+    if not own:
+        # Nothing to shadow: an issuer with no URL publishes no trust root, and every
+        # declared entry carries an https URL, so none of them can collide with "".
+        return False
+    return any(cfg.issuer_url.rstrip("/") == own for cfg in settings.oidc_trust.issuers.values())
 
 
 def validate_policy(
