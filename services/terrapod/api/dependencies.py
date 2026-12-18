@@ -155,7 +155,7 @@ async def _resolve_user_roles(
     identity_provider: str | None,
     identity_subject: str | None = None,
 ) -> list[str]:
-    """Resolve a principal's roles from role_assignments + platform_role_assignments.
+    """Resolve a principal's roles: the assignment tables plus what login derived.
 
     **Both assignment tables are keyed (provider, email), and this must join on
     both.** It used to query on email alone, so a token minted after a login at
@@ -183,6 +183,7 @@ async def _resolve_user_roles(
     finding and fixing every one of them -- missing one leaves a stale role set
     serving after a demotion, which is the failure this function exists to avoid.
     """
+    from terrapod.auth.derived_roles import load_derived_roles
     from terrapod.db.models import PlatformRoleAssignment, RoleAssignment
     from terrapod.redis.client import get_redis_client
 
@@ -229,6 +230,15 @@ async def _resolve_user_roles(
         )
     )
     roles.update(row[0] for row in result.all())
+
+    # What the principal's last login derived from its IdP -- groups and
+    # `claims_to_roles`. Neither can be re-derived here (a token carries no
+    # claims), so without this a claims grant reached the session and not the
+    # token: an admin console and a token that was not admin, silently. Written
+    # only by a successful login for this exact (provider, subject), already past
+    # the platform-role refusal in `sso_service`, and expiring with the idle
+    # window that already rejects a bound token whose owner stopped logging in.
+    roles.update(await load_derived_roles(identity_provider, email, identity_subject))
 
     roles.add("everyone")
     role_list = _drop_roles_requiring_external_sso(sorted(roles), identity_provider, email)

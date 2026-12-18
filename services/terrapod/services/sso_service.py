@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from terrapod.api.metrics import AUTH_LOGIN
 from terrapod.auth.builtin_roles import PLATFORM_ROLE_NAMES
 from terrapod.auth.claims_mapper import map_claims_to_roles
+from terrapod.auth.derived_roles import store_derived_roles
 from terrapod.auth.recent_users import mark_user_seen, record_recent_user
 from terrapod.auth.sso import AuthenticatedIdentity
 from terrapod.config import ClaimsToRolesMapping, settings
@@ -55,7 +56,10 @@ async def process_login(
     """Process a login and return email + role names.
 
     This function is read-only with respect to roles — it never writes to
-    the role_assignments table. Role resolution merges three sources:
+    the role_assignments table. It does record what sources 1 and 2 derived,
+    in Redis under the idle window, because the token path cannot re-derive
+    them and resolved without them until it could read this. Role resolution
+    merges three sources:
     1. IDP groups from connector (prefix-filtered there; platform roles refused
        here — see Source 1 below)
     2. claims_to_roles config mapping
@@ -132,6 +136,12 @@ async def process_login(
         mapped = map_claims_to_roles(identity.raw_claims, claims_rules)
         roles.update(mapped)
 
+    # Sources 1 and 2 are everything the IDENTITY carried. The token path cannot
+    # re-derive them -- it reconstructs a principal from a stored row, and no
+    # claim survives into that request -- so a grant made this way reached a
+    # session and not a token until this was recorded for it to read.
+    derived = set(roles)
+
     # Source 3: Internal role assignments from DB
     internal = await _load_internal_assignments(
         db, identity.provider_name, identity.email, identity.subject
@@ -142,11 +152,22 @@ async def process_login(
 
     await db.commit()
 
+    idle_window = settings.auth.bound_token_idle_days * 86400
+
     # Refresh the idle-login marker (#495). This is load-bearing for auth —
     # a user-bound token is rejected once this marker expires — so it is NOT
     # in the best-effort block below: a Redis failure here should surface
     # rather than silently let tokens die within the idle window later.
-    await mark_user_seen(identity.email, settings.auth.bound_token_idle_days * 86400)
+    await mark_user_seen(identity.email, idle_window)
+
+    # Same reasoning, same window: these roles are what a token for this
+    # principal resolves to, so a write that failed silently would be a
+    # demotion nobody asked for. Assignments (source 3) are deliberately NOT
+    # included -- the token path reads those from the tables itself, and
+    # caching them here would outlive a revocation the tables already record.
+    await store_derived_roles(
+        identity.provider_name, identity.email, identity.subject, derived, idle_window
+    )
 
     # Record recent user in Redis (fire-and-forget, don't block login)
     try:
