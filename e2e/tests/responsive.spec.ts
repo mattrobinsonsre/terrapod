@@ -3582,7 +3582,7 @@ test.describe('Inbound OIDC federation (#2782)', () => {
 
     // Every action is a real button with a real tap target rather than a coloured run of
     // text. This stack declares `self`, so the create action is enabled here.
-    const newButton = page.getByRole('button', { name: 'New policy' });
+    const newButton = page.getByRole('button', { name: 'New grant' });
     await expect(newButton).toBeVisible();
     const box = await newButton.boundingBox();
     expect(box).not.toBeNull();
