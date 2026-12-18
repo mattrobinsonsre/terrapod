@@ -25,19 +25,21 @@ const res = (status, body) => ({
 test('resolveInputs refuses every configuration that cannot mean one thing', async (t) => {
   const bad = [
     [{}, 'host'],
-    [{ host: 'terrapod.example.com', audience: 'a' }, 'http(s) URL'],
-    [{ host: 'https://h', audience: 'a', token: 't' }, 'mutually exclusive'],
-    [{ host: 'https://h' }, 'one of'],
-    [{ host: 'https://h', audience: 'a', retries: '0' }, 'positive integer'],
-    [{ host: 'https://h', audience: 'a', retries: 'three' }, 'positive integer']
+    [{ host: 'terrapod.example.com', audience: 'a', grant: 'g' }, 'http(s) URL'],
+    [{ host: 'https://h', audience: 'a', token: 't', grant: 'g' }, 'mutually exclusive'],
+    [{ host: 'https://h', grant: 'g' }, 'one of'],
+    // Required since #2782: the caller names the grant it assumes.
+    [{ host: 'https://h', audience: 'a' }, '`grant` is required'],
+    [{ host: 'https://h', audience: 'a', grant: 'g', retries: '0' }, 'positive integer'],
+    [{ host: 'https://h', audience: 'a', grant: 'g', retries: 'three' }, 'positive integer']
   ]
   for (const [inputs, needle] of bad) {
     assert.throws(() => resolveInputs(inputs), (e) => e instanceof Final && e.message.includes(needle),
       `expected a Final naming ${needle} for ${JSON.stringify(inputs)}`)
   }
   // And the two that are legitimate.
-  assert.equal(resolveInputs({ host: 'https://h/', audience: 'a' }).host, 'https://h/')
-  assert.equal(resolveInputs({ host: 'https://h', token: JWT }).token, JWT)
+  assert.equal(resolveInputs({ host: 'https://h/', audience: 'a', grant: 'g' }).host, 'https://h/')
+  assert.equal(resolveInputs({ host: 'https://h', token: JWT, grant: 'g' }).token, JWT)
 })
 
 test('BOUNDED RETRY: a transient failure is retried, a 4xx never is', async (t) => {
@@ -45,10 +47,26 @@ test('BOUNDED RETRY: a transient failure is retried, a 4xx never is', async (t) 
     let calls = 0
     const fetchImpl = async () => { calls++; return res(503, {}) }
     await assert.rejects(
-      exchange({ host: 'https://h', token: JWT, fetchImpl, attempts: 3, sleep: NOSLEEP }),
+      exchange({ host: 'https://h', token: JWT, grant: 'g', fetchImpl, attempts: 3, sleep: NOSLEEP }),
       /failed after 3 attempt\(s\)/
     )
     assert.equal(calls, 3, 'every attempt in the bound should be spent on a 5xx')
+  })
+
+  await t.test('the request body carries BOTH the token and the grant', async () => {
+    // The gate this file did not have. Nothing captured the outbound body, so when the
+    // server made `grant` required (#2782) the action went on posting `{token}` alone
+    // and every exchange got `422 grant: required` -- with all 17 tests green, because
+    // the only `grant` in this file was in a RESPONSE fixture. CI runs these tests and
+    // nothing calls the action, so there was no other signal.
+    let body = null
+    const fetchImpl = async (_url, opts) => {
+      body = JSON.parse(opts.body)
+      return res(200, { data: { attributes: { token: APITOK } } })
+    }
+    await exchange({ host: 'https://h', token: JWT, grant: 'gh-publish', fetchImpl, attempts: 1, sleep: NOSLEEP })
+    assert.equal(body.data.attributes.token, JWT, 'the OIDC token must reach the server')
+    assert.equal(body.data.attributes.grant, 'gh-publish', 'the grant being assumed must reach the server')
   })
 
   await t.test('a 5xx that then succeeds returns the token', async () => {
@@ -57,7 +75,7 @@ test('BOUNDED RETRY: a transient failure is retried, a 4xx never is', async (t) 
       calls++
       return calls < 3 ? res(500, {}) : res(200, { data: { attributes: { token: APITOK } } })
     }
-    const attrs = await exchange({ host: 'https://h', token: JWT, fetchImpl, attempts: 3, sleep: NOSLEEP })
+    const attrs = await exchange({ host: 'https://h', token: JWT, grant: 'g', fetchImpl, attempts: 3, sleep: NOSLEEP })
     assert.equal(attrs.token, APITOK)
     assert.equal(calls, 3)
   })
@@ -66,7 +84,7 @@ test('BOUNDED RETRY: a transient failure is retried, a 4xx never is', async (t) 
     let calls = 0
     const fetchImpl = async () => { calls++; return res(401, { detail: 'nope' }) }
     await assert.rejects(
-      exchange({ host: 'https://h', token: JWT, fetchImpl, attempts: 5, sleep: NOSLEEP }),
+      exchange({ host: 'https://h', token: JWT, grant: 'g', fetchImpl, attempts: 5, sleep: NOSLEEP }),
       (e) => e instanceof Final
     )
     assert.equal(calls, 1, 'a definitive refusal must not be retried')
@@ -76,7 +94,7 @@ test('BOUNDED RETRY: a transient failure is retried, a 4xx never is', async (t) 
     let calls = 0
     const fetchImpl = async () => { calls++; return res(422, { detail: 'token: required' }) }
     await assert.rejects(
-      exchange({ host: 'https://h', token: JWT, fetchImpl, attempts: 5, sleep: NOSLEEP }),
+      exchange({ host: 'https://h', token: JWT, grant: 'g', fetchImpl, attempts: 5, sleep: NOSLEEP }),
       (e) => e instanceof Final && e.message.includes('token: required')
     )
     assert.equal(calls, 1)
@@ -86,7 +104,7 @@ test('BOUNDED RETRY: a transient failure is retried, a 4xx never is', async (t) 
     let calls = 0
     const fetchImpl = async () => { calls++; throw new Error('ECONNRESET') }
     await assert.rejects(
-      exchange({ host: 'https://h', token: JWT, fetchImpl, attempts: 2, sleep: NOSLEEP }),
+      exchange({ host: 'https://h', token: JWT, grant: 'g', fetchImpl, attempts: 2, sleep: NOSLEEP }),
       /failed after 2 attempt\(s\)/
     )
     assert.equal(calls, 2)
@@ -103,11 +121,11 @@ test('BOUNDED RETRY: a transient failure is retried, a 4xx never is', async (t) 
 test('the refusal does NOT pretend to diagnose what Terrapod would not say', async () => {
   const fetchImpl = async () => res(401, {})
   await assert.rejects(
-    exchange({ host: 'https://h', token: JWT, fetchImpl, attempts: 1, sleep: NOSLEEP }),
+    exchange({ host: 'https://h', token: JWT, grant: 'g', fetchImpl, attempts: 1, sleep: NOSLEEP }),
     (e) => {
       assert.match(e.message, /deliberately indistinguishable/)
       // It must point at the three things an OPERATOR can check, and claim none of them.
-      for (const n of ['trust policy', 'issuer', 'audience']) assert.ok(e.message.includes(n), n)
+      for (const n of ['the grant you named', 'issuer', 'audience']) assert.ok(e.message.includes(n), n)
       return true
     }
   )
@@ -141,7 +159,7 @@ test('MASKING HAPPENS BEFORE THE OUTPUT IS WRITTEN', async () => {
   // in the log by the time it is masked. Asserted as an ORDER, not as both being present.
   const order = []
   emit({
-    attrs: { token: APITOK, 'expires-at': '2026-01-01T00:00:00Z', 'pinned-roles': ['publisher'], policies: ['p'] },
+    attrs: { token: APITOK, 'expires-at': '2026-01-01T00:00:00Z', roles: ['publisher'], grant: 'gh-publish' },
     env: { GITHUB_OUTPUT: '/dev/null' },
     stdout: (s) => order.push(['mask', s]),
     appendFile: (_f, s) => order.push(['output', s])
@@ -154,13 +172,13 @@ test('MASKING HAPPENS BEFORE THE OUTPUT IS WRITTEN', async () => {
 test('emit writes every output, heredoc-delimited', async () => {
   const written = []
   emit({
-    attrs: { token: APITOK, 'expires-at': '2026-01-01T00:00:00Z', 'pinned-roles': ['a', 'b'], policies: ['p1'] },
+    attrs: { token: APITOK, 'expires-at': '2026-01-01T00:00:00Z', roles: ['a', 'b'], grant: 'gh-publish' },
     env: { GITHUB_OUTPUT: '/dev/null' },
     stdout: () => {},
     appendFile: (_f, s) => written.push(s)
   })
   const all = written.join('')
-  for (const k of ['token', 'expires-at', 'pinned-roles', 'policies']) {
+  for (const k of ['token', 'expires-at', 'roles', 'grant']) {
     assert.match(all, new RegExp(`^${k}<<ghadelim_`, 'm'), `${k} missing`)
   }
   assert.ok(all.includes(JSON.stringify(['a', 'b'])), 'roles should be JSON')
@@ -189,12 +207,12 @@ test('end to end: mint, exchange, mask, output', async () => {
     if (u.startsWith('https://r/')) return res(200, { value: JWT })
     assert.equal(JSON.parse(o.body).data.attributes.token, JWT, 'the minted token is what is exchanged')
     assert.equal(o.headers['content-type'], 'application/vnd.api+json')
-    return res(200, { data: { attributes: { token: APITOK, 'expires-at': 'Z', 'pinned-roles': ['r'], policies: ['p'] } } })
+    return res(200, { data: { attributes: { token: APITOK, 'expires-at': 'Z', roles: ['r'], grant: 'gh-publish' } } })
   }
   const masked = []
   const outs = []
   await run({
-    inputs: { host: 'https://tp.example.com/', audience: 'aud' },
+    inputs: { host: 'https://tp.example.com/', audience: 'aud', grant: 'gh-publish' },
     env: { ACTIONS_ID_TOKEN_REQUEST_URL: 'https://r/t?v=1', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'bt', GITHUB_OUTPUT: '/dev/null' },
     fetchImpl, stdout: (s) => masked.push(s), appendFile: (_f, s) => outs.push(s), sleep: NOSLEEP
   })
@@ -212,7 +230,7 @@ test('a supplied token skips minting entirely', async () => {
     return res(200, { data: { attributes: { token: APITOK } } })
   }
   await run({
-    inputs: { host: 'https://tp.example.com', token: JWT },
+    inputs: { host: 'https://tp.example.com', token: JWT, grant: 'gh-publish' },
     env: { GITHUB_OUTPUT: '/dev/null' },   // no id-token permission, and none needed
     fetchImpl, stdout: () => {}, appendFile: () => {}, sleep: NOSLEEP
   })

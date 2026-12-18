@@ -48,10 +48,20 @@ from terrapod.db.models import OIDCGrant
 
 logger = structlog.get_logger(__name__)
 
-#: One hour. `create_api_token` clamps to the service-kind cap, so this is a floor on
-#: brevity rather than the whole policy: an operator who wants shorter lowers
-#: `auth.service_token_max_ttl_hours`. A CI job is the consumer, and the ones that run
-#: longer than this re-exchange.
+#: One hour, and currently NOT shortenable by any means.
+#:
+#: This used to say `create_api_token` clamps to the service-kind cap, so an operator
+#: wanting shorter lowers `auth.service_token_max_ttl_hours`. That was false, and false
+#: in the direction that matters: `token_expires_at` is
+#: `lifespan_hours if lifespan_hours is not None else cap` with no `min()`, and its own
+#: docstring says the per-token lifespan TAKES PRECEDENCE over the kind's cap. The
+#: exchange sets `lifespan_hours` explicitly, so the cap never reaches an exchanged
+#: token at all -- an operator following that instruction would lower the setting and
+#: believe they had shortened something.
+#:
+#: A CI job is the consumer and the ones that run longer than this re-exchange, so the
+#: value is defensible; what was wrong was the claim about how to change it. Making it
+#: per-grant is tracked on #2782.
 EXCHANGED_TOKEN_LIFESPAN_HOURS = 1
 
 #: What a caller is told, always, whatever actually went wrong.

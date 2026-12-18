@@ -1,6 +1,6 @@
 """Inbound OIDC grant management (#2782).
 
-UX CONTRACT: consumed by web/src/app/admin/oidc-trust/page.tsx. Changes to response
+UX CONTRACT: consumed by web/src/app/admin/oidc-grants/page.tsx. Changes to response
 shapes, attribute names or status codes here MUST be matched there.
 
 Native surface only. A grant is not a Terraform concept and no CLI consumes it, so
@@ -13,7 +13,7 @@ it does not belong on `/api/tfe/v2` (the rule in docs/tfe-cli-surface.md).
     PATCH  /api/v1/oidc-grants/{id}       — update (admin)
     DELETE /api/v1/oidc-grants/{id}       — delete (admin)
 
-**Admin, not a workspace capability.** A policy grants roles, so whoever can write one can
+**Admin, not a workspace capability.** A grant grants roles, so whoever can write one can
 grant whatever those roles reach. That is platform-level by construction, and the same
 reasoning that keeps role assignments on `require_admin`.
 
@@ -56,7 +56,7 @@ def _grant_json(p: OIDCGrant) -> dict:
             "roles": list(p.roles or []),
             "description": p.description or "",
             "enabled": bool(p.enabled),
-            # Whether the issuer this policy names is STILL declared. A policy whose
+            # Whether the issuer this grant names is STILL declared. A grant whose
             # issuer has left the chart is kept and refused at the exchange -- removing an
             # issuer IS the withdrawal of trust -- so the operator needs to see which ones
             # are inert rather than having to diff the row against their values file.
@@ -83,7 +83,7 @@ async def _load(db: AsyncSession, grant_id: str) -> OIDCGrant:
 
 
 @router.get("/oidc-grants")
-async def list_policies(
+async def list_grants(
     request: Request,
     user: AuthenticatedUser = Depends(require_admin_or_audit),
     db: AsyncSession = Depends(get_db),
@@ -100,7 +100,7 @@ async def list_declared_issuers(
 ):
     """What Helm has declared, so the UI can offer a picker rather than a free-text box.
 
-    A free-text box here is how a policy comes to name an issuer that does not exist: it
+    A free-text box here is how a grant comes to name an issuer that does not exist: it
     passes validation when written, and then silently refuses at the exchange months later.
     `self` is reported only when it is actually AVAILABLE -- which is both halves,
     derived from `known_issuer_names()` rather than restated here.
@@ -135,7 +135,7 @@ async def list_declared_issuers(
 
 
 @router.get("/oidc-grants/{grant_id}")
-async def show_policy(
+async def show_grant(
     grant_id: str = Path(...),
     user: AuthenticatedUser = Depends(require_admin_or_audit),
     db: AsyncSession = Depends(get_db),
@@ -144,7 +144,7 @@ async def show_policy(
 
 
 @router.post("/oidc-grants", status_code=201)
-async def create_policy(
+async def create_grant(
     payload: dict = Body(...),
     user: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
@@ -186,7 +186,7 @@ async def create_policy(
     await db.commit()
     logger.info(
         "OIDC grant created",
-        policy=name,
+        grant=name,
         issuer=issuer,
         condition_count=len(conditions or {}),
         roles=list(pinned or []),
@@ -196,7 +196,7 @@ async def create_policy(
 
 
 @router.patch("/oidc-grants/{grant_id}")
-async def update_policy(
+async def update_grant(
     grant_id: str = Path(...),
     payload: dict = Body(...),
     user: AuthenticatedUser = Depends(require_admin),
@@ -204,9 +204,9 @@ async def update_policy(
 ):
     """Validates what the CALLER SENT, never the merged row.
 
-    Re-validating stored values is how a row becomes uneditable (#316): a policy whose
+    Re-validating stored values is how a row becomes uneditable (#316): a grant whose
     issuer has since left the chart must still be editable -- not least so an operator can
-    repoint or disable it -- while a policy that names a departed issuer still refuses at
+    repoint or disable it -- while a grant that names a departed issuer still refuses at
     the exchange. Those are deliberately different answers to deliberately different
     questions.
     """
@@ -245,12 +245,12 @@ async def update_policy(
         p.enabled = attrs["enabled"]
 
     await db.commit()
-    logger.info("OIDC grant updated", policy=p.name, actor=user.email)
+    logger.info("OIDC grant updated", grant=p.name, actor=user.email)
     return {"data": _grant_json(p)}
 
 
 @router.delete("/oidc-grants/{grant_id}", status_code=204)
-async def delete_policy(
+async def delete_grant(
     grant_id: str = Path(...),
     user: AuthenticatedUser = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
@@ -259,5 +259,5 @@ async def delete_policy(
     name = p.name
     await db.delete(p)
     await db.commit()
-    logger.info("OIDC grant deleted", policy=name, actor=user.email)
+    logger.info("OIDC grant deleted", grant=name, actor=user.email)
     return None

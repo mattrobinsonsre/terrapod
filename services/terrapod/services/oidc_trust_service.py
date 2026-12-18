@@ -3,7 +3,7 @@
 **Every refusal here is enforced TWICE — at this write boundary and again at the
 exchange.** That is not belt-and-braces: `allowed_repositories` was checked where input
 was accepted and unchecked where the credential was used, which is the same shape of
-hole. A policy written before an issuer was removed, or copied straight into the database,
+hole. A grant written before an issuer was removed, or copied straight into the database,
 must not be honoured because it passed validation once.
 """
 
@@ -18,28 +18,28 @@ logger = structlog.get_logger(__name__)
 
 
 class GrantInvalid(ValueError):
-    """A policy a router answers 422 for, naming the field."""
+    """A grant a router answers 422 for, naming the field."""
 
 
 #: Claims Terrapod's own issuer mints that actually DISCRIMINATE between runs.
 #: `terrapod_organization` is deliberately absent: it is the literal constant `default`
-#: in a single-organization deployment, so a self policy conditioned only on it matches
+#: in a single-organization deployment, so a self grant conditioned only on it matches
 #: every workspace and every run while technically "having a condition". That is the
-#: `sub: repo:org/name:*` weak-policy shape in local dress.
+#: `sub: repo:org/name:*` weak-grant shape in local dress.
 SELF_DISCRIMINATING_CLAIMS = frozenset(
     {"workspace_id", "agent_pool_id", "sub", "run_id", "workspace"}
 )
 
 
 def known_issuer_names() -> set[str]:
-    """Issuer names a policy may reference right now.
+    """Issuer names a grant may reference right now.
 
     `self` needs BOTH halves and neither implies the other. With
     `auth.oidc_issuer.enabled` false there are no self-signed tokens for anything to
     present, so trusting one would be a grant with no subject. With
     `oidc_trust.self_trust` false the operator has not turned the trust root on -- and
-    that stays a chart decision rather than being implied by a policy existing, because
-    writing a policy is RBAC-governed while enabling a trust root is the operator's.
+    that stays a chart decision rather than being implied by a grant existing, because
+    writing a grant is RBAC-governed while enabling a trust root is the operator's.
 
     There is deliberately no third condition about shadowing. `self` is identified by
     `SELF_IDENTITY_URI`, which no declared entry can hold, so an operator who declares
@@ -63,7 +63,7 @@ def validate_grant(
 
     `validate_issuer=False` tolerates an issuer that has since left the chart, for the
     EDIT path only (#316: re-validating a stored value is how a row becomes uneditable --
-    and an operator editing such a policy is most likely repointing or disabling it).
+    and an operator editing such a grant is most likely repointing or disabling it).
     The exchange never passes it: there, a departed issuer MUST refuse, because removing
     one IS the withdrawal of trust and folding it would make the removal cosmetic.
     """
@@ -92,7 +92,7 @@ def validate_grant(
 
     if not isinstance(conditions, dict) or not conditions:
         raise GrantInvalid(
-            "conditions: at least one is required — a policy with none is 'trust every "
+            "conditions: at least one is required — a grant with none is 'trust every "
             "identity this issuer will mint', which is what an empty issuer list exists "
             "to prevent, one level down"
         )
@@ -107,17 +107,17 @@ def validate_grant(
 
     if issuer == SELF_TRUSTED_ISSUER and not (set(conditions) & SELF_DISCRIMINATING_CLAIMS):
         raise GrantInvalid(
-            "conditions: a 'self' policy must name at least one claim that "
+            "conditions: a 'self' grant must name at least one claim that "
             f"discriminates between runs ({', '.join(sorted(SELF_DISCRIMINATING_CLAIMS))}). "
             "terrapod_organization is the literal constant 'default' in a "
-            "single-organization deployment, so a policy conditioned only on it matches "
+            "single-organization deployment, so a grant conditioned only on it matches "
             "every workspace"
         )
 
     if not isinstance(roles, list) or not roles:
         raise GrantInvalid(
             "roles: at least one is required — a token pinned to nothing can do "
-            "nothing, so an empty list is a policy that cannot be the one intended"
+            "nothing, so an empty list is a grant that cannot be the one intended"
         )
     for role in roles:
         if not isinstance(role, str) or not role:
