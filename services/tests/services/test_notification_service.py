@@ -11,6 +11,7 @@ import pytest
 from terrapod.services.notification_service import (
     VALID_TRIGGERS,
     build_run_payload,
+    build_slack_payload,
     build_verification_payload,
     deliver_generic,
     deliver_slack,
@@ -162,7 +163,7 @@ class TestDeliverGeneric:
 
 class TestDeliverSlack:
     @patch("terrapod.services.notification_service.httpx.AsyncClient")
-    async def test_slack_block_kit_format(self, mock_client_cls):
+    async def test_slack_attachment_format(self, mock_client_cls):
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.text = "ok"
@@ -181,16 +182,106 @@ class TestDeliverSlack:
             workspace_id="ws-1",
             workspace_name="test-ws",
             trigger="run:completed",
+            run_url="https://terrapod.test/runs/r-1",
+            run_created_by="dev@example.com",
         )
 
         result = await deliver_slack("https://hooks.slack.com/test", payload)
         assert result["success"] is True
 
-        # Verify the posted content has blocks
+        # One attachment, carrying colour and Block Kit -- and none of the
+        # legacy attachment fields the colour used to arrive with.
         call_args = mock_client.post.call_args
         posted = json.loads(call_args.kwargs.get("content", b"{}"))
-        assert "blocks" in posted
-        assert posted["blocks"][0]["type"] == "header"
+        assert posted["text"] == "Run notification for test-ws"
+
+        (attachment,) = posted["attachments"]
+        assert attachment["color"] == "#2EB67D"
+        assert set(attachment) == {"color", "blocks"}
+
+        section, context = attachment["blocks"]
+        assert section["text"]["text"].startswith("*<https://terrapod.test/runs/r-1|Run r-1>*")
+        assert context["elements"][0]["text"].startswith("Applied · triggered by dev")
+
+    @patch("terrapod.services.notification_service.httpx.AsyncClient")
+    async def test_slack_verification_single_card(self, mock_client_cls):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.text = "ok"
+
+        mock_client = AsyncMock()
+        mock_client.post.return_value = mock_resp
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client_cls.return_value = mock_client
+
+        result = await deliver_slack(
+            "https://hooks.slack.com/test", build_verification_payload("test-nc")
+        )
+        assert result["success"] is True
+
+        posted = json.loads(mock_client.post.call_args.kwargs.get("content", b"{}"))
+        (attachment,) = posted["attachments"]
+        # No run to link to, so no context line either -- just the message.
+        (section,) = attachment["blocks"]
+        assert section["text"]["text"].startswith("*Verification of test-nc*")
+
+
+class TestBuildSlackPayload:
+    def test_mrkdwn_is_escaped(self):
+        """A run message is arbitrary user text; Slack reads `<`, `>` and `&`
+        as markup, so an unescaped `<` swallows the rest of the line."""
+        payload = build_run_payload(
+            nc_name="test",
+            run_id="r-1",
+            run_status="errored",
+            run_created_at="",
+            workspace_id="ws-1",
+            workspace_name="test-ws",
+            trigger="run:errored",
+            run_message="bump <nginx> & restart",
+        )
+        section = build_slack_payload(payload)["attachments"][0]["blocks"][0]
+        assert "bump &lt;nginx&gt; &amp; restart" in section["text"]["text"]
+
+    def test_an_unparseable_timestamp_drops_the_stamp_not_the_message(self):
+        payload = build_run_payload(
+            nc_name="test",
+            run_id="r-1",
+            run_status="applied",
+            run_created_at="not-a-date",
+            workspace_id="ws-1",
+            workspace_name="test-ws",
+            trigger="run:completed",
+        )
+        blocks = build_slack_payload(payload)["attachments"][0]["blocks"]
+        assert blocks[0]["text"]["text"] == "*Run r-1*"
+        assert blocks[1]["elements"][0]["text"] == "Applied"
+
+    def test_the_timestamp_renders_in_the_readers_timezone(self):
+        payload = build_run_payload(
+            nc_name="test",
+            run_id="r-1",
+            run_status="applied",
+            run_created_at="2026-12-17T18:04:11Z",
+            workspace_id="ws-1",
+            workspace_name="test-ws",
+            trigger="run:completed",
+        )
+        context = build_slack_payload(payload)["attachments"][0]["blocks"][1]
+        assert "<!date^1797530651^" in context["elements"][0]["text"]
+
+    def test_an_unknown_trigger_gets_the_neutral_colour(self):
+        payload = build_run_payload(
+            nc_name="test",
+            run_id="r-1",
+            run_status="planning",
+            run_created_at="",
+            workspace_id="ws-1",
+            workspace_name="test-ws",
+            trigger="run:planning",
+        )
+        assert build_slack_payload(payload)["attachments"][0]["color"] == "#2563EB"
 
 
 class TestRecordDeliveryResponse:
