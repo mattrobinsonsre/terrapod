@@ -4102,14 +4102,14 @@
                 "type": "object"
             }
         },
-        "terrapod:index/oidcTrustPolicy:OidcTrustPolicy": {
+        "terrapod:index/oidcGrant:OidcGrant": {
             "properties": {
                 "conditions": {
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     },
-                    "description": "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a policy with none is \"trust every identity this issuer will mint\"."
+                    "description": "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a grant with none is \"trust every identity this issuer will mint\"."
                 },
                 "createdAt": {
                     "type": "string",
@@ -4125,7 +4125,7 @@
                 },
                 "enabled": {
                     "type": "boolean",
-                    "description": "Set false to stop honouring the policy without deleting it — the reversible half of a revocation."
+                    "description": "Set false to stop honouring the grant without deleting it — the reversible half of a revocation."
                 },
                 "issuer": {
                     "type": "string",
@@ -4133,22 +4133,22 @@
                 },
                 "issuerDeclared": {
                     "type": "boolean",
-                    "description": "Whether the issuer this policy names is still declared in the chart. A policy whose issuer has been removed is kept and refused at the exchange, because removing an issuer IS the withdrawal of trust — so this is how an inert policy is visible without diffing against the values file."
+                    "description": "Whether the issuer this grant names is still declared in the chart. A grant whose issuer has been removed is kept and refused at the exchange, because removing an issuer IS the withdrawal of trust — so this is how an inert grant is visible without diffing against the values file."
                 },
                 "lastUsedAt": {
                     "type": "string",
-                    "description": "When a token was last exchanged under it, so an unused policy is visible."
+                    "description": "When a token was last exchanged under it, so an unused grant is visible."
                 },
                 "name": {
                     "type": "string",
-                    "description": "Unique handle, so the policy can be referenced in an audit row and a resource address without carrying a UUID around."
+                    "description": "Unique handle, and what the exchange names — a client must send `grant: \"\u003cname\u003e\"` to say which grant it is assuming — so this is also what the audit row and the resource address carry, rather than a UUID."
                 },
-                "pinnedRoles": {
+                "roles": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     },
-                    "description": "The exchanged token's absolute ceiling, not an addition to anything the subject already holds. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the trust that granted it."
+                    "description": "The roles the exchanged token carries, and the whole of what it can do. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the grant that let it in."
                 },
                 "updatedAt": {
                     "type": "string",
@@ -4165,7 +4165,7 @@
                 "issuerDeclared",
                 "lastUsedAt",
                 "name",
-                "pinnedRoles",
+                "roles",
                 "updatedAt"
             ],
             "inputProperties": {
@@ -4174,7 +4174,7 @@
                     "additionalProperties": {
                         "type": "string"
                     },
-                    "description": "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a policy with none is \"trust every identity this issuer will mint\"."
+                    "description": "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a grant with none is \"trust every identity this issuer will mint\"."
                 },
                 "description": {
                     "type": "string",
@@ -4182,7 +4182,7 @@
                 },
                 "enabled": {
                     "type": "boolean",
-                    "description": "Set false to stop honouring the policy without deleting it — the reversible half of a revocation."
+                    "description": "Set false to stop honouring the grant without deleting it — the reversible half of a revocation."
                 },
                 "issuer": {
                     "type": "string",
@@ -4190,30 +4190,30 @@
                 },
                 "name": {
                     "type": "string",
-                    "description": "Unique handle, so the policy can be referenced in an audit row and a resource address without carrying a UUID around."
+                    "description": "Unique handle, and what the exchange names — a client must send `grant: \"\u003cname\u003e\"` to say which grant it is assuming — so this is also what the audit row and the resource address carry, rather than a UUID."
                 },
-                "pinnedRoles": {
+                "roles": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     },
-                    "description": "The exchanged token's absolute ceiling, not an addition to anything the subject already holds. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the trust that granted it."
+                    "description": "The roles the exchanged token carries, and the whole of what it can do. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the grant that let it in."
                 }
             },
             "requiredInputs": [
                 "conditions",
                 "issuer",
-                "pinnedRoles"
+                "roles"
             ],
             "stateInputs": {
-                "description": "Input properties used for looking up and filtering OidcTrustPolicy resources.\n",
+                "description": "Input properties used for looking up and filtering OidcGrant resources.\n",
                 "properties": {
                     "conditions": {
                         "type": "object",
                         "additionalProperties": {
                             "type": "string"
                         },
-                        "description": "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a policy with none is \"trust every identity this issuer will mint\"."
+                        "description": "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a grant with none is \"trust every identity this issuer will mint\"."
                     },
                     "createdAt": {
                         "type": "string",
@@ -4229,7 +4229,7 @@
                     },
                     "enabled": {
                         "type": "boolean",
-                        "description": "Set false to stop honouring the policy without deleting it — the reversible half of a revocation."
+                        "description": "Set false to stop honouring the grant without deleting it — the reversible half of a revocation."
                     },
                     "issuer": {
                         "type": "string",
@@ -4237,22 +4237,22 @@
                     },
                     "issuerDeclared": {
                         "type": "boolean",
-                        "description": "Whether the issuer this policy names is still declared in the chart. A policy whose issuer has been removed is kept and refused at the exchange, because removing an issuer IS the withdrawal of trust — so this is how an inert policy is visible without diffing against the values file."
+                        "description": "Whether the issuer this grant names is still declared in the chart. A grant whose issuer has been removed is kept and refused at the exchange, because removing an issuer IS the withdrawal of trust — so this is how an inert grant is visible without diffing against the values file."
                     },
                     "lastUsedAt": {
                         "type": "string",
-                        "description": "When a token was last exchanged under it, so an unused policy is visible."
+                        "description": "When a token was last exchanged under it, so an unused grant is visible."
                     },
                     "name": {
                         "type": "string",
-                        "description": "Unique handle, so the policy can be referenced in an audit row and a resource address without carrying a UUID around."
+                        "description": "Unique handle, and what the exchange names — a client must send `grant: \"\u003cname\u003e\"` to say which grant it is assuming — so this is also what the audit row and the resource address carry, rather than a UUID."
                     },
-                    "pinnedRoles": {
+                    "roles": {
                         "type": "array",
                         "items": {
                             "type": "string"
                         },
-                        "description": "The exchanged token's absolute ceiling, not an addition to anything the subject already holds. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the trust that granted it."
+                        "description": "The roles the exchanged token carries, and the whole of what it can do. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the grant that let it in."
                     },
                     "updatedAt": {
                         "type": "string",

@@ -1,5 +1,5 @@
-// Package oidc_trust_policy implements the terrapod_oidc_trust_policy resource (#2782).
-package oidc_trust_policy
+// Package oidc_grant implements the terrapod_oidc_grant resource (#2782).
+package oidc_grant
 
 import (
 	"context"
@@ -20,12 +20,12 @@ import (
 	"github.com/mattrobinsonsre/terrapod/provider/internal/client"
 )
 
-type oidcTrustPolicyModel struct {
+type oidcGrantModel struct {
 	ID             types.String `tfsdk:"id"`
 	Name           types.String `tfsdk:"name"`
 	Issuer         types.String `tfsdk:"issuer"`
 	Conditions     types.Map    `tfsdk:"conditions"`
-	PinnedRoles    types.List   `tfsdk:"pinned_roles"`
+	Roles          types.List   `tfsdk:"roles"`
 	Description    types.String `tfsdk:"description"`
 	Enabled        types.Bool   `tfsdk:"enabled"`
 	IssuerDeclared types.Bool   `tfsdk:"issuer_declared"`
@@ -36,33 +36,33 @@ type oidcTrustPolicyModel struct {
 }
 
 var (
-	_ resource.Resource                = &oidcTrustPolicyResource{}
-	_ resource.ResourceWithImportState = &oidcTrustPolicyResource{}
+	_ resource.Resource                = &oidcGrantResource{}
+	_ resource.ResourceWithImportState = &oidcGrantResource{}
 )
 
-type oidcTrustPolicyResource struct {
+type oidcGrantResource struct {
 	client *client.Client
 	tc     *terrapod.Client
 }
 
-func NewResource() resource.Resource { return &oidcTrustPolicyResource{} }
+func NewResource() resource.Resource { return &oidcGrantResource{} }
 
-func (r *oidcTrustPolicyResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_oidc_trust_policy"
+func (r *oidcGrantResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_oidc_grant"
 }
 
-func (r *oidcTrustPolicyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *oidcGrantResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages an inbound OIDC trust policy — a principal Terrapod will mint a token for, under an issuer the Helm chart has declared. This is the GRANT half of federation; the issuer list itself is deliberately chart configuration, because adding one is adding a root of trust. A policy names a role and nothing is set on the role, so removing the policy withdraws the grant without touching the role. Requires platform admin.",
+		Description: "Manages an inbound OIDC grant — the thing a workload identity ASSUMES to obtain a short-lived Terrapod token, under an issuer the Helm chart has declared. A Vault JWT auth role is the nearest prior art: it binds claims and confers roles, exactly as this does. The issuer LIST stays chart configuration, deliberately, because adding one is adding a root of trust; a grant under an already-trusted issuer is ordinary RBAC-governed data. A grant names roles and nothing is set on a role, so deleting the grant withdraws it without touching them. Requires platform admin.",
 		Attributes: map[string]schema.Attribute{
-			"id":   schema.StringAttribute{Computed: true, Description: "Policy ID.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"name": schema.StringAttribute{Required: true, Description: "Unique handle, so the policy can be referenced in an audit row and a resource address without carrying a UUID around.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
+			"id":   schema.StringAttribute{Computed: true, Description: "Grant ID.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"name": schema.StringAttribute{Required: true, Description: "Unique handle, and what the exchange names — a client must send `grant: \"<name>\"` to say which grant it is assuming — so this is also what the audit row and the resource address carry, rather than a UUID.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"issuer": schema.StringAttribute{
 				Required: true,
-				// The NAME, not the URL -- the URL is the chart's to change, and a policy
+				// The NAME, not the URL -- the URL is the chart's to change, and a grant
 				// pinning it would silently stop matching after a legitimate issuer
 				// migration. A name the chart no longer declares is refused on CREATE and
-				// tolerated on UPDATE, so a policy can still be repointed or disabled
+				// tolerated on UPDATE, so a grant can still be repointed or disabled
 				// after its issuer is withdrawn; read `issuer_declared` to see which.
 				Description: "Name of an entry in api.config.oidc_trust.issuers, or the reserved \"self\". Not the issuer URL.",
 			},
@@ -70,26 +70,29 @@ func (r *oidcTrustPolicyResource) Schema(_ context.Context, _ resource.SchemaReq
 				ElementType: types.StringType,
 				Required:    true,
 				// AND, and exact equality. The inverse of login claim mapping on both
-				// axes, because a trust policy IS the authentication.
-				Description: "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a policy with none is \"trust every identity this issuer will mint\".",
+				// axes, because assuming a grant IS the authentication.
+				Description: "Claim equality conditions, ALL of which must hold, matched by exact equality — never a pattern, so there is no value meaning \"any\". A claim the presented token does not carry REFUSES. At least one is required: a grant with none is \"trust every identity this issuer will mint\".",
 			},
-			"pinned_roles": schema.ListAttribute{
+			"roles": schema.ListAttribute{
 				ElementType: types.StringType,
 				Required:    true,
-				Description: "The exchanged token's absolute ceiling, not an addition to anything the subject already holds. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the trust that granted it.",
+				// Conferred, not narrowed: an exchanged token has no owner whose roles it
+				// could be a subset of, which is why this is `roles` and not the
+				// `pinned_roles` an API token carries.
+				Description: "The roles the exchanged token carries, and the whole of what it can do. At least one is required. A platform role (admin, audit) is refused: a pipeline that can administer the platform can rewrite the grant that let it in.",
 			},
 			"description":     schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), Description: "Free-text note."},
-			"enabled":         schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(true), Description: "Set false to stop honouring the policy without deleting it — the reversible half of a revocation."},
-			"issuer_declared": schema.BoolAttribute{Computed: true, Description: "Whether the issuer this policy names is still declared in the chart. A policy whose issuer has been removed is kept and refused at the exchange, because removing an issuer IS the withdrawal of trust — so this is how an inert policy is visible without diffing against the values file."},
+			"enabled":         schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(true), Description: "Set false to stop honouring the grant without deleting it — the reversible half of a revocation."},
+			"issuer_declared": schema.BoolAttribute{Computed: true, Description: "Whether the issuer this grant names is still declared in the chart. A grant whose issuer has been removed is kept and refused at the exchange, because removing an issuer IS the withdrawal of trust — so this is how an inert grant is visible without diffing against the values file."},
 			"created_at":      schema.StringAttribute{Computed: true, Description: "Creation timestamp.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"updated_at":      schema.StringAttribute{Computed: true, Description: "Update timestamp."},
 			"created_by":      schema.StringAttribute{Computed: true, Description: "Who created it.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-			"last_used_at":    schema.StringAttribute{Computed: true, Description: "When a token was last exchanged under it, so an unused policy is visible."},
+			"last_used_at":    schema.StringAttribute{Computed: true, Description: "When a token was last exchanged under it, so an unused grant is visible."},
 		},
 	}
 }
 
-func (r *oidcTrustPolicyResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+func (r *oidcGrantResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	if req.ProviderData == nil {
 		return
 	}
@@ -133,17 +136,17 @@ func rolesFrom(m types.List) []string {
 	return out
 }
 
-func (r *oidcTrustPolicyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan oidcTrustPolicyModel
+func (r *oidcGrantResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan oidcGrantModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	p, err := r.tc.CreateOIDCTrustPolicy(ctx, terrapod.CreateOIDCTrustPolicyRequest{
+	p, err := r.tc.CreateOIDCGrant(ctx, terrapod.CreateOIDCGrantRequest{
 		Name:        plan.Name.ValueString(),
 		Issuer:      plan.Issuer.ValueString(),
 		Conditions:  conditionsFrom(plan.Conditions),
-		PinnedRoles: rolesFrom(plan.PinnedRoles),
+		Roles:       rolesFrom(plan.Roles),
 		Description: plan.Description.ValueString(),
 		Enabled:     plan.Enabled.ValueBool(),
 	})
@@ -155,13 +158,13 @@ func (r *oidcTrustPolicyResource) Create(ctx context.Context, req resource.Creat
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
-func (r *oidcTrustPolicyResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state oidcTrustPolicyModel
+func (r *oidcGrantResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state oidcGrantModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	p, err := r.tc.GetOIDCTrustPolicy(ctx, state.ID.ValueString())
+	p, err := r.tc.GetOIDCGrant(ctx, state.ID.ValueString())
 	if err != nil {
 		var nf *terrapod.NotFoundError
 		if errors.As(err, &nf) {
@@ -175,21 +178,21 @@ func (r *oidcTrustPolicyResource) Read(ctx context.Context, req resource.ReadReq
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-func (r *oidcTrustPolicyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan oidcTrustPolicyModel
+func (r *oidcGrantResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan oidcGrantModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	issuer := plan.Issuer.ValueString()
 	conds := conditionsFrom(plan.Conditions)
-	roles := rolesFrom(plan.PinnedRoles)
+	roles := rolesFrom(plan.Roles)
 	desc := plan.Description.ValueString()
 	enabled := plan.Enabled.ValueBool()
-	p, err := r.tc.UpdateOIDCTrustPolicy(ctx, plan.ID.ValueString(), terrapod.UpdateOIDCTrustPolicyRequest{
+	p, err := r.tc.UpdateOIDCGrant(ctx, plan.ID.ValueString(), terrapod.UpdateOIDCGrantRequest{
 		Issuer:      &issuer,
 		Conditions:  &conds,
-		PinnedRoles: &roles,
+		Roles:       &roles,
 		Description: &desc,
 		Enabled:     &enabled,
 	})
@@ -201,13 +204,13 @@ func (r *oidcTrustPolicyResource) Update(ctx context.Context, req resource.Updat
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
-func (r *oidcTrustPolicyResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state oidcTrustPolicyModel
+func (r *oidcGrantResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state oidcGrantModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if err := r.tc.DeleteOIDCTrustPolicy(ctx, state.ID.ValueString()); err != nil {
+	if err := r.tc.DeleteOIDCGrant(ctx, state.ID.ValueString()); err != nil {
 		var nf *terrapod.NotFoundError
 		if !errors.As(err, &nf) {
 			resp.Diagnostics.AddError("Delete failed", err.Error())
@@ -215,11 +218,11 @@ func (r *oidcTrustPolicyResource) Delete(ctx context.Context, req resource.Delet
 	}
 }
 
-func (r *oidcTrustPolicyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+func (r *oidcGrantResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
-func readFromSDK(ctx context.Context, p *terrapod.OIDCTrustPolicy, m *oidcTrustPolicyModel, diags *diag.Diagnostics) {
+func readFromSDK(ctx context.Context, p *terrapod.OIDCGrant, m *oidcGrantModel, diags *diag.Diagnostics) {
 	m.ID = types.StringValue(p.ID)
 	m.Name = types.StringValue(p.Name)
 	// The server stores the issuer NAME verbatim and echoes it, so this round-trips. It is
@@ -228,7 +231,7 @@ func readFromSDK(ctx context.Context, p *terrapod.OIDCTrustPolicy, m *oidcTrustP
 	m.Issuer = types.StringValue(p.Issuer)
 
 	// Both are REQUIRED, so neither is ever legitimately null -- an empty map or list
-	// would be a policy the write boundary refuses. Emitting an empty collection rather
+	// would be a grant the write boundary refuses. Emitting an empty collection rather
 	// than a null keeps the result equal to any configuration that could have produced it.
 	conds := p.Conditions
 	if conds == nil {
@@ -238,13 +241,13 @@ func readFromSDK(ctx context.Context, p *terrapod.OIDCTrustPolicy, m *oidcTrustP
 	diags.Append(d...)
 	m.Conditions = cv
 
-	roles := p.PinnedRoles
+	roles := p.Roles
 	if roles == nil {
 		roles = []string{}
 	}
 	rv, d2 := types.ListValueFrom(ctx, types.StringType, roles)
 	diags.Append(d2...)
-	m.PinnedRoles = rv
+	m.Roles = rv
 
 	m.Description = types.StringValue(p.Description)
 	m.Enabled = types.BoolValue(p.Enabled)

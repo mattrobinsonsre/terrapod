@@ -26,7 +26,7 @@ otherwise click through in the web UI or call over the API, expressed as HCL:
 | Workspaces | `terrapod_workspace`, `terrapod_autodiscovery_rule`, `terrapod_remote_state_consumer`, `terrapod_module_workspace_link` |
 | Variables | `terrapod_variable`, `terrapod_variable_set`, `terrapod_variable_set_variable`, `terrapod_variable_set_workspace` |
 | RBAC & identity | `terrapod_role`, `terrapod_role_assignment`, `terrapod_user` |
-| Inbound OIDC federation | `terrapod_oidc_trust_policy` — which CI principals may exchange their own provider's OIDC token for a Terrapod one, and for which roles. The issuer LIST stays Helm configuration, deliberately: adding an issuer is adding a root of trust, where a policy under an already-trusted issuer is ordinary RBAC-governed data |
+| Inbound OIDC federation | `terrapod_oidc_grant` — what a workload identity assumes to exchange its own provider's OIDC token for a short-lived Terrapod one, and the roles that token then carries. The issuer LIST stays Helm configuration, deliberately: adding an issuer is adding a root of trust, where a grant under an already-trusted issuer is ordinary RBAC-governed data |
 | VCS | `terrapod_vcs_connection` |
 | Agent pools | `terrapod_agent_pool`, `terrapod_agent_pool_token` |
 | Governance | `terrapod_policy_set`, `terrapod_policy`, `terrapod_run_task`, `terrapod_run_trigger`, `terrapod_notification_configuration`, `terrapod_execution_hook`, `terrapod_execution_hook_workspace` |
