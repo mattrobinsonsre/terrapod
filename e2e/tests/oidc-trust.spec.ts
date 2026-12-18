@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { uniqueName } from '../helpers/api';
+import { createRole, deleteRole, getStoredToken, uniqueName } from '../helpers/api';
 
 // This stack enables Terrapod's OWN issuer (`TERRAPOD_AUTH__OIDC_ISSUER__ENABLED` plus a
 // `self_audience` in docker-compose.e2e.yml), which is what makes this page's mutations
@@ -52,15 +52,21 @@ test.describe('Inbound OIDC federation', () => {
     await page.goto('/admin/oidc-trust');
     await expect(page.locator('h1:has-text("Inbound OIDC Federation")')).toBeVisible({ timeout: 15_000 });
 
-    // The audience is displayed rather than blanked: a reader comparing it against what
-    // their pipeline presents is the whole point of the field.
+    // Its identifier is the sentinel, carried as both issuer and audience -- so the
+    // chip shows it once rather than printing the same value twice.
     const list = page.getByText('Declared issuers').locator('..');
     await expect(list.getByText('self', { exact: true })).toBeVisible();
-    await expect(page.getByText('https://e2e.terrapod.test/self')).toBeVisible();
+    await expect(list.getByText('urn:terrapod:self')).toBeVisible();
   });
 
   test('a policy can be created, EDITED, and deleted', async ({ page }) => {
     const name = uniqueName('e2e-selfpol');
+    // A role that EXISTS. `pinned_roles` is validated against the Role TABLE, and
+    // `everyone` is a built-in rather than a row -- so pinning it is refused at the
+    // write boundary, which presents as the row simply never appearing.
+    const role = uniqueName('e2e-selfrole');
+    const adminToken = getStoredToken();
+    await createRole(adminToken, role, ['workspace:read']);
     page.on('dialog', (d) => d.accept());
 
     await page.goto('/admin/oidc-trust');
@@ -72,7 +78,7 @@ test.describe('Inbound OIDC federation', () => {
     // `self` requires a claim that tells runs apart — a policy matching only "a token
     // from this deployment" grants its roles to every run and is refused for that reason.
     await page.getByLabel('Conditions').fill('workspace_id=ws-e2e-one');
-    await page.getByLabel('Pinned roles').fill('everyone');
+    await page.getByLabel('Pinned roles').fill(role);
     await page.getByRole('button', { name: 'Create' }).click();
 
     const row = page.locator('tr', { hasText: name });
@@ -102,6 +108,7 @@ test.describe('Inbound OIDC federation', () => {
     // --- teardown: this spec owns the row it made -----------------------------
     await row.getByRole('button', { name: 'Delete' }).click();
     await expect(page.locator('tr', { hasText: name })).toHaveCount(0, { timeout: 15_000 });
+    await deleteRole(adminToken, role);
   });
 
   // NOTE on the RBAC negative: every Playwright project in this suite carries the ADMIN

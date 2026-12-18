@@ -303,9 +303,17 @@ export default function OIDCTrustPage() {
             <p className="text-xs text-slate-500 mb-3">{t('issuers.hint')}</p>
             <div className="flex flex-wrap gap-2">
               {issuers.map((i) => (
-                <span key={i.name} className="inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-slate-700/60 text-xs">
+                <span key={i.name} className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2 py-1 rounded-lg bg-slate-700/60 text-xs">
                   <span className="font-mono text-slate-200">{i.name}</span>
                   <span className="text-slate-500 break-all">{i['issuer-url']}</span>
+                  {/* The audience is what a reader compares against what their pipeline
+                      presents, which is the whole purpose of the field -- the API has
+                      always served it and nothing showed it. Omitted for `self`, where it
+                      is the same sentinel as the issuer and printing it twice would read
+                      as two different facts. */}
+                  {i.audience && i.audience !== i['issuer-url'] && (
+                    <span className="text-slate-500 break-all">{i.audience}</span>
+                  )}
                 </span>
               ))}
             </div>

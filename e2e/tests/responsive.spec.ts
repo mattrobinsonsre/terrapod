@@ -2252,9 +2252,19 @@ test.describe('Per-workspace run identity (#1901)', () => {
     await expect(page.getByRole('button', { name: 'Add audience' }).first()).toBeVisible()
     await expectNoHorizontalPageScroll(page)
 
-    // The issuer is off by default, so the editor says it is inert rather than
-    // letting an operator configure something that can never be minted for.
-    await expect(page.getByTestId('oidc-issuer-disabled')).toBeVisible()
+    // The issuer-off state, which this stack no longer has: #2782 enables the issuer
+    // so self-trust is exercisable, and that is a DIFFERENT feature's switch. Stubbed
+    // rather than configured, so the assertion survives whatever the stack does --
+    // `issuerEnabled` comes from `GET /api/terrapod/v1/oidc/audience-defaults`.
+    await page.route('**/oidc/audience-defaults', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: { attributes: { 'issuer-enabled': false, audiences: {} } } }),
+      }),
+    )
+    await page.reload()
+    await expect(page.getByTestId('oidc-issuer-disabled')).toBeVisible({ timeout: 15_000 })
     await expectNoHorizontalPageScroll(page)
 
     // A row's action is a real button with a tap target, not bare coloured
