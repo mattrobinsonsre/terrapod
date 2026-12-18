@@ -44,6 +44,8 @@ data terrapod_module_autodiscovery_rule_repositories.rule_id required=true optio
 data terrapod_module_autodiscovery_rule_repositories.status required=false optional=true computed=false sensitive=false type=basetypes.StringType
 data terrapod_oidc_audience_defaults.audiences required=false optional=false computed=true sensitive=false type=types.MapType[types.ListType[basetypes.StringType]]
 data terrapod_oidc_audience_defaults.issuer_enabled required=false optional=false computed=true sensitive=false type=basetypes.BoolType
+data terrapod_oidc_issuer.issuers required=false optional=false computed=true sensitive=false type=types.ListType[types.ObjectType["audience":basetypes.StringType, "issuer_url":basetypes.StringType, "name":basetypes.StringType]]
+data terrapod_oidc_issuer.names required=false optional=false computed=true sensitive=false type=types.ListType[basetypes.StringType]
 data terrapod_role.allow_all required=false optional=false computed=true sensitive=false type=basetypes.BoolType
 data terrapod_role.allow_labels required=false optional=false computed=true sensitive=false type=types.MapType[types.ListType[basetypes.StringType]]
 data terrapod_role.allow_names required=false optional=false computed=true sensitive=false type=types.ListType[basetypes.StringType]

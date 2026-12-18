@@ -48,9 +48,22 @@ provider or MCP, because it names a pipeline inside an organization you have alr
 chosen to federate with.
 
 ```hcl
+# The issuer list is the one half Terraform cannot manage, so read it back
+# rather than trusting that the name you typed is declared. Without this the
+# mistake is quiet: a grant naming an issuer that is later REMOVED from the
+# chart keeps existing and simply stops matching.
+data "terrapod_oidc_issuer" "trusted" {}
+
+locals {
+  # Named once so the precondition and the resource cannot disagree about which
+  # issuer is being asserted. `self` is not available in a precondition — only in
+  # a postcondition — so the value has to come from somewhere both can see.
+  issuer = "github-actions"
+}
+
 resource "terrapod_oidc_grant" "release" {
   name   = "release-publisher"
-  issuer = "github-actions"
+  issuer = local.issuer
 
   conditions = {
     repository_id = "123456"
@@ -58,6 +71,26 @@ resource "terrapod_oidc_grant" "release" {
   }
 
   roles = ["registry-publisher"]
+
+  lifecycle {
+    precondition {
+      condition     = contains(data.terrapod_oidc_issuer.trusted.names, local.issuer)
+      error_message = "issuer is not declared on this deployment"
+    }
+  }
+}
+```
+
+`names` is the flat list because `issuer` takes a name; `issuers` carries the
+same entries with their `issuer_url` and `audience`, which is what a pipeline
+must be configured to present:
+
+```hcl
+output "audience_to_present" {
+  value = one([
+    for i in data.terrapod_oidc_issuer.trusted.issuers :
+    i.audience if i.name == "github-actions"
+  ])
 }
 ```
 

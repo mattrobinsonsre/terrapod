@@ -796,6 +796,33 @@
                 }
             }
         },
+        "terrapod:index/getOidcIssuerIssuer:getOidcIssuerIssuer": {
+            "properties": {
+                "audience": {
+                    "type": "string",
+                    "description": "The \u003cspan pulumi-lang-nodejs=\"`aud`\" pulumi-lang-dotnet=\"`Aud`\" pulumi-lang-go=\"`aud`\" pulumi-lang-python=\"`aud`\" pulumi-lang-yaml=\"`aud`\" pulumi-lang-java=\"`aud`\" pulumi-lang-hcl=\"`aud`\"\u003e`aud`\u003c/span\u003e a presented token must carry. Never empty: an empty audience would read as 'any audience', which is the one thing it must not mean.\n"
+                },
+                "issuerUrl": {
+                    "type": "string",
+                    "description": "The \u003cspan pulumi-lang-nodejs=\"`iss`\" pulumi-lang-dotnet=\"`Iss`\" pulumi-lang-go=\"`iss`\" pulumi-lang-python=\"`iss`\" pulumi-lang-yaml=\"`iss`\" pulumi-lang-java=\"`iss`\" pulumi-lang-hcl=\"`iss`\"\u003e`iss`\u003c/span\u003e a presented token must carry, exactly as the deployment declares it.\n"
+                },
+                "name": {
+                    "type": "string",
+                    "description": "What a grant's \u003cspan pulumi-lang-nodejs=\"`issuer`\" pulumi-lang-dotnet=\"`Issuer`\" pulumi-lang-go=\"`issuer`\" pulumi-lang-python=\"`issuer`\" pulumi-lang-yaml=\"`issuer`\" pulumi-lang-java=\"`issuer`\" pulumi-lang-hcl=\"`issuer`\"\u003e`issuer`\u003c/span\u003e names.\n"
+                }
+            },
+            "type": "object",
+            "required": [
+                "audience",
+                "issuerUrl",
+                "name"
+            ],
+            "language": {
+                "nodejs": {
+                    "requiredInputs": []
+                }
+            }
+        },
         "terrapod:index/getSshHostKeysEntries:getSshHostKeysEntries": {
             "properties": {
                 "keyType": {
@@ -8190,6 +8217,30 @@
                 "required": [
                     "audiences",
                     "issuerEnabled"
+                ],
+                "type": "object"
+            }
+        },
+        "terrapod:index/getOidcIssuer:getOidcIssuer": {
+            "outputs": {
+                "description": "A collection of values returned by getOidcIssuer.\n",
+                "properties": {
+                    "issuers": {
+                        "items": {
+                            "$ref": "#/types/terrapod:index/getOidcIssuerIssuer:getOidcIssuerIssuer"
+                        },
+                        "type": "array"
+                    },
+                    "names": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    }
+                },
+                "required": [
+                    "issuers",
+                    "names"
                 ],
                 "type": "object"
             }
