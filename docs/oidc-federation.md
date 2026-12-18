@@ -10,10 +10,10 @@ issuer so a cloud can federate to it. The two are constantly confused, so:
 | | direction | who verifies | configured in |
 |---|---|---|---|
 | [Cloud identity](cloud-identity.md) | **outbound** — Terrapod publishes an issuer | your cloud | `auth.oidc_issuer` |
-| This page | **inbound** — Terrapod accepts tokens | Terrapod | `oidc_trust` + trust policies |
+| This page | **inbound** — Terrapod accepts tokens | Terrapod | `oidc_trust` + grants |
 
 Nothing here is on by default. A deployment that declares no issuer accepts no federated
-token, and declaring an issuer still grants nothing until a policy names a principal.
+token, and declaring an issuer still grants nothing until a grant names a principal.
 
 ## What it replaces
 
@@ -43,12 +43,12 @@ deployment* — the pipeline asks its platform for a token with that audience, a
 minted for anything else is refused. Reusing a value another system also accepts is how a
 token intended for one place becomes usable in another.
 
-**A policy under an already-trusted issuer is ordinary data**, managed through the API, the
+**A grant under an already-trusted issuer is ordinary data**, managed through the API, the
 provider or MCP, because it names a pipeline inside an organization you have already
 chosen to federate with.
 
 ```hcl
-resource "terrapod_oidc_trust_policy" "release" {
+resource "terrapod_oidc_grant" "release" {
   name   = "release-publisher"
   issuer = "github-actions"
 
@@ -57,9 +57,34 @@ resource "terrapod_oidc_trust_policy" "release" {
     ref           = "refs/heads/main"
   }
 
-  pinned_roles = ["registry-publisher"]
+  roles = ["registry-publisher"]
 }
 ```
+
+## Why it is called a grant
+
+A workload identity **assumes a grant** to obtain a short-lived API token. The name is
+deliberate, because the obvious alternative inverts a relationship you probably already
+hold.
+
+AWS and Vault agree with each other that a *role* is the assumable thing and a *policy* is
+the permission unit. Terrapod's `Role` plays the part both of them call a policy — it is
+the permission unit you attach — so calling this object a trust policy made it sound like
+the permissions rather than the thing you assume to get them.
+
+The nearest prior art is **HashiCorp Vault's JWT auth role**: it binds claims and confers
+token policies, exactly as a Terrapod grant binds conditions and confers roles.
+
+| Vault JWT auth | AWS | Terrapod |
+|---|---|---|
+| role | role | **grant** |
+| `bound_claims` | trust policy `Condition` | `conditions` |
+| `token_policies` | the role's attached policies | `roles` |
+| `role=` at login | `RoleArn` in the request | the grant the caller names |
+| `token_ttl` on the role | `DurationSeconds` on the request | not settable — a fixed one hour |
+
+The last row is the one place Terrapod is less flexible than either: an exchanged token
+lasts one hour and nothing configures that.
 
 ## Conditions are the whole control
 
@@ -67,10 +92,10 @@ Every condition must hold, and each is matched by **exact equality** — never a
 there is no value meaning "any". A claim the presented token does not carry **refuses**.
 
 That is the opposite of how login claim mapping works, where an absent claim skips its rule
-and any one matching rule grants. Do not reason about one from the other: a trust policy
-*is* the authentication, so it combines with AND and fails closed.
+and any one matching rule grants. Do not reason about one from the other: a grant *is* the
+authentication, so it combines with AND and fails closed.
 
-So a policy is exactly as narrow as the claims it names. Two consequences worth stating
+So a grant is exactly as narrow as the claims it names. Two consequences worth stating
 before you write one:
 
 - **Name claims that identify the pipeline, not its organization.** A condition on an
@@ -78,41 +103,66 @@ before you write one:
 - **Prefer an id to a name.** A repository can be deleted and its name re-created by
   somebody else; `repository_id` cannot.
 
-`pinned_roles` is the exchanged token's **ceiling**, not an addition to anything. A
-platform role (`admin`, `audit`) is refused: a pipeline that can administer the platform
-can rewrite the trust that granted it, which is a loop no condition can close.
+`roles` is the exchanged token's **ceiling**, not an addition to anything. A platform role
+(`admin`, `audit`) is refused: a pipeline that can administer the platform can rewrite the
+trust that granted it, which is a loop no condition can close.
 
 ## Exchanging the token
 
 One request, and the presented token is the credential — there is no Terrapod credential to
-hold yet, which is the point.
+hold yet, which is the point. **The caller names the grant it is assuming**, the way AWS
+takes a `RoleArn` and Vault takes `role=`:
 
 ```sh
 curl -sS -X POST "$TERRAPOD_HOST/api/v1/auth/oidc-exchange" \
   -H 'Content-Type: application/vnd.api+json' \
   --data @- <<JSON
-{"data": {"attributes": {"token": "$CI_OIDC_TOKEN"}}}
+{"data": {"attributes": {"token": "$CI_OIDC_TOKEN", "grant": "release-publisher"}}}
 JSON
 ```
 
-The response carries the token once, with its expiry and the roles it was pinned to:
+The response carries the token once, with its expiry, the roles it is pinned to, and the
+grant it was issued under — so the job's own log records that rather than leaving an
+operator to re-derive it:
 
 ```json
 {"data": {"type": "authentication-tokens", "id": "at-...", "attributes": {
   "token": "...", "expires-at": "2026-01-01T01:00:00Z",
-  "pinned-roles": ["registry-publisher"], "policies": ["release-publisher"]}}}
+  "roles": ["registry-publisher"], "grant": "release-publisher"}}}
 ```
 
-**Every refusal answers `401` with the same body**, whatever went wrong — a malformed
-token, an issuer this deployment does not declare, a signature that does not verify, no
-matching policy. That is deliberate: distinguishing them would tell anyone who can reach
-the API which issuers are declared and which principals are trusted. The reason is in the
-API log, where an operator can read it.
+### Naming the grant can only narrow
+
+Naming one **selects** among what the presented token already satisfies; it can never
+widen anything. The named grant must still be for that token's issuer, must still be
+enabled, and every one of its conditions must still hold — so a caller naming a grant it
+does not satisfy is refused exactly as if it had named nothing at all.
+
+Requiring the name is what makes that true. The alternative — accepting a token and
+merging the roles of *every* grant it happens to satisfy — gives a subject satisfying two
+the union of both: a set nobody wrote down, which widens on its own the moment a new grant
+is added that an existing pipeline also matches. Both prior arts make the caller name one,
+and this follows them.
+
+### Refusals
+
+**Every refusal of a presented token answers `401` with the same body** —
+`The presented token was not accepted` — whatever went wrong: a malformed token, an issuer
+this deployment does not declare, a signature that does not verify, no grant of that name,
+a grant belonging to another issuer, one that is disabled, or one whose conditions do not
+hold. That is deliberate: distinguishing them would tell anyone who can reach the API which
+issuers are declared and which principals are trusted. The reason is in the API log, where
+an operator can read it.
+
+A request that omits `token` or `grant` is the one exception, answering `422` with
+`token: required` or `grant: required`. That describes the shape of the request rather than
+this deployment's trust configuration, so it discloses nothing — and a client that sent the
+wrong body otherwise has no way to tell.
 
 So when a pipeline is refused, diagnose from the deployment side rather than from the
-response. Two fields answer most cases, and both are on the policy: `issuer-declared` is
+response. Two fields answer most cases, and both are on the grant: `issuer-declared` is
 false when the chart no longer declares that issuer, and `enabled` is false when somebody
-turned the policy off on purpose.
+turned the grant off on purpose.
 
 ## Per provider
 
@@ -170,8 +220,8 @@ It needs **both** of these, and neither implies the other:
 
 | | why |
 |---|---|
-| `api.config.auth.oidc_issuer.enabled` | with no issuer published there are no self-signed tokens, so the grant would have no subject |
-| `api.config.oidc_trust.self_trust` | the operator's switch. Writing a policy is RBAC-governed; turning on a trust root is the chart's |
+| `api.config.auth.oidc_issuer.enabled` | with no issuer published there are no self-signed tokens, so there would be no subject to assume anything |
+| `api.config.oidc_trust.self_trust` | the operator's switch. Writing a grant is RBAC-governed; turning on a trust root is the chart's |
 
 **The issuer and the audience are one fixed value, and it is not a URL.** A self token
 carries `urn:terrapod:self` as both its `iss` and its `aud`, so it says exactly one thing:
@@ -214,10 +264,10 @@ api:
 The token then appears at `<token dir>/terrapod-self/token` alongside the run's cloud ones,
 and that is what you exchange.
 
-Condition a `self` policy on a claim that tells runs apart (`workspace_id`, `agent_pool_id`
-or `sub`). A policy matching only "a token from this deployment" would grant its roles to
+Condition a `self` grant on a claim that tells runs apart (`workspace_id`, `agent_pool_id`
+or `sub`). A grant matching only "a token from this deployment" would confer its roles on
 every run, and is refused for that reason. Both halves are checked at the exchange as well as
-when you write the policy, so turning `self_trust` off stops an existing policy working — the
+when you write the grant, so turning `self_trust` off stops an existing grant working — the
 same way removing an issuer does.
 
 ## What this does not fix, stated plainly
@@ -238,6 +288,8 @@ cannot federate with anything outside.
 **An exchanged token is bounded by RBAC, not by workspace.** It reaches whatever its pinned
 roles reach. Scoping an exchange to a single workspace, or to plan-only, is not built.
 
-**Narrowing a policy is not a revocation.** It applies to the next exchange; tokens already
-minted keep their roles until they expire. Where that matters, keep the exchanged lifetime
-short — it is capped by `auth.service_token_max_ttl_hours`.
+**Narrowing a grant is not a revocation.** It applies to the next exchange; tokens already
+minted keep their roles until they expire. An exchanged token lasts **one hour**, and that
+is fixed — `auth.service_token_max_ttl_hours` does not reach it, because the exchange sets
+the token's own lifespan and a per-token lifespan takes precedence over the kind's cap. Where
+a narrowing has to take effect sooner than that, delete the token.

@@ -4761,21 +4761,28 @@ to that axis. The workspace axis is also promoted to the top level as
 
 ---
 
-## OIDC Trust Policies
+## OIDC Grants
 
 Inbound OIDC federation: the principals this deployment will mint a token for, under an
-issuer the chart has declared. Distinct from
+issuer the chart has declared. A workload identity **assumes a grant** to obtain a
+short-lived API token. Distinct from
 [per-workspace cloud identity](cloud-identity.md), which is the **outbound** direction —
 Terrapod publishing a discovery document for a cloud to federate *to*.
 
 The split is deliberate. The **issuer list is Helm configuration**
 (`api.config.oidc_trust.issuers`), because adding one is adding a root of trust. A
-**policy** under an already-trusted issuer is ordinary RBAC-governed data, because it
+**grant** under an already-trusted issuer is ordinary RBAC-governed data, because it
 names a pipeline inside an organization the operator already chose to federate with.
 
-A policy names a role; nothing is set on the role. So removing a policy withdraws the
-grant without touching the role, and a role's own definition is never a place a trust
+A grant names a role; nothing is set on the role. So removing a grant withdraws it
+without touching the role, and a role's own definition is never a place a trust
 relationship can hide.
+
+The nearest prior art is HashiCorp Vault's JWT auth **role**, which binds claims and
+confers token policies exactly as a grant binds `conditions` and confers `roles`. Terrapod
+calls the assumable thing a grant rather than a role because `Role` here is already the
+permission unit — the part AWS and Vault both call a policy. See
+[Inbound OIDC federation → Why it is called a grant](oidc-federation.md#why-it-is-called-a-grant).
 
 ### Trusting this deployment's own issuer (`self`)
 
@@ -4791,8 +4798,8 @@ It needs **both** of these, and neither implies the other:
 
 | | why |
 |---|---|
-| `api.config.auth.oidc_issuer.enabled` | with no issuer published there are no self-signed tokens, so trusting one would be a grant with no subject |
-| `api.config.oidc_trust.self_trust` | the operator's switch. Writing a policy is RBAC-governed; turning on a trust root is the chart's |
+| `api.config.auth.oidc_issuer.enabled` | with no issuer published there are no self-signed tokens, so there would be no subject to assume anything |
+| `api.config.oidc_trust.self_trust` | the operator's switch. Writing a grant is RBAC-governed; turning on a trust root is the chart's |
 
 **The issuer and the audience are one fixed identifier, `urn:terrapod:self`, and it is not
 a URL.** A self token carries it as both claims, so it says exactly one thing: this
@@ -4828,37 +4835,85 @@ api:
 ```
 
 A run then gets a token for it at `<token dir>/terrapod-self/token`, alongside its cloud
-ones, and can exchange that for an API token scoped by a `self` policy.
+ones, and can exchange that for an API token scoped by a `self` grant.
 
-A `self` policy's conditions must name at least one claim that discriminates between runs
-(`workspace_id`, `agent_pool_id` or `sub`); a policy that merely matches "a token from
-this deployment" would grant its roles to every run. Both halves are enforced at the
-exchange as well as at the write, so turning `self_trust` off stops an existing policy
-working — the same way a policy whose issuer has left the chart does.
+A `self` grant's conditions must name at least one claim that discriminates between runs
+(`workspace_id`, `agent_pool_id` or `sub`); a grant that merely matches "a token from
+this deployment" would confer its roles on every run. Both halves are enforced at the
+exchange as well as at the write, so turning `self_trust` off stops an existing grant
+working — the same way a grant whose issuer has left the chart does.
 
-### List OIDC Trust Policies
+### Exchange a Federated Token
 
 ```
-GET /api/v1/oidc-trust-policies
+POST /api/v1/auth/oidc-exchange
+```
+
+**No authentication.** The presented token *is* the credential — a caller reaching this
+route has no Terrapod credential yet, which is the whole point.
+
+```json
+{
+  "data": {
+    "attributes": {
+      "token": "<the OIDC token the caller's own platform minted>",
+      "grant": "release-publisher"
+    }
+  }
+}
+```
+
+Both attributes are **required**. `grant` names the grant being assumed, as `RoleArn` is
+to AWS and `role=` is to Vault. Naming one **selects** among what the presented token
+already satisfies and can never widen it: the named grant must still be for that token's
+issuer, must still be enabled, and every one of its conditions must still hold.
+
+Response attributes (`data.type` = `authentication-tokens`):
+
+| | |
+|---|---|
+| `token` | the API token, returned **once**, as every minted token is |
+| `expires-at` | RFC3339. An exchanged token lasts one hour, and that is fixed |
+| `roles` | the roles it is pinned to, as an absolute ceiling |
+| `grant` | the grant it was issued under, so the job's own log records that |
+
+The minted token is `service_detached` — unbound, so it owns nothing and cannot rotate
+itself.
+
+**Every refusal of a presented token answers `401` with one body**, `The presented token
+was not accepted`, whatever went wrong: a malformed token, an undeclared issuer, a
+signature that does not verify, no grant of that name, a grant belonging to another
+issuer, a disabled grant, or conditions that do not hold. Distinguishing them would be an
+enumeration oracle for the deployment's trust configuration, reachable by anyone who can
+reach the API. The reason goes to the API log.
+
+A request omitting either attribute is the one exception, answering `422` with
+`token: required` or `grant: required` — that describes the request's shape rather than
+the deployment's configuration, so it discloses nothing.
+
+### List OIDC Grants
+
+```
+GET /api/v1/oidc-grants
 ```
 
 **Required permission:** Platform `admin` or `audit`.
 
-Each policy reports `issuer-declared`: whether the issuer it names is **still** in the
-chart. A policy whose issuer has been removed is kept and refused at the exchange —
+Each grant reports `issuer-declared`: whether the issuer it names is **still** in the
+chart. A grant whose issuer has been removed is kept and refused at the exchange —
 removing an issuer *is* the withdrawal of trust — so this is how an operator sees which
-policies are inert without diffing each row against their values file.
+grants are inert without diffing each row against their values file.
 
 ### List Declared Issuers
 
 ```
-GET /api/v1/oidc-trust-policies/issuers
+GET /api/v1/oidc-grants/issuers
 ```
 
 **Required permission:** Platform `admin` or `audit`.
 
 What the chart declares, so a client can offer a choice rather than a free-text box. A
-free-text issuer is how a policy comes to name one that does not exist: it passes
+free-text issuer is how a grant comes to name one that does not exist: it passes
 validation when written and refuses at the exchange months later.
 
 `self` appears only when **both** of these hold, and neither implies the other:
@@ -4868,13 +4923,13 @@ for anything to present) and `api.config.oidc_trust.self_trust` (the operator's 
 Its `issuer-url` and `audience` are both `urn:terrapod:self`. See
 [Inbound OIDC federation](oidc-federation.md#terrapod-itself-self).
 
-### Create an OIDC Trust Policy
+### Create an OIDC Grant
 
 ```
-POST /api/v1/oidc-trust-policies
+POST /api/v1/oidc-grants
 ```
 
-**Required permission:** Platform `admin`. A policy grants roles, so whoever can write one
+**Required permission:** Platform `admin`. A grant confers roles, so whoever can write one
 can grant whatever those roles reach.
 
 ```json
@@ -4884,20 +4939,23 @@ can grant whatever those roles reach.
       "name": "release-publisher",
       "issuer": "github-actions",
       "conditions": { "repository_id": "123456", "ref": "refs/heads/main" },
-      "pinned-roles": ["registry-publisher"]
+      "roles": ["registry-publisher"]
     }
   }
 }
 ```
 
+`name` is the handle a caller presents as `grant` at the exchange, so it is unique across
+the deployment; a duplicate is refused with `409`.
+
 **`conditions` are ALL required to hold**, and matching is exact equality — never a
 pattern, so there is no value meaning "any". Every claim named must be present on the
 presented token: an absent claim **refuses**. That is the opposite of how login claim
 mapping works, where an absent claim skips its rule and any one matching rule grants, and
-the inversion is the point — a trust policy *is* the authentication.
+the inversion is the point — a grant *is* the authentication.
 
-**`pinned-roles` is the exchanged token's ceiling**, not an addition to anything the
-subject already holds.
+**`roles` is the exchanged token's ceiling**, not an addition to anything the subject
+already holds.
 
 Refused with `422`, naming the field:
 
@@ -4906,27 +4964,30 @@ Refused with `422`, naming the field:
 | an issuer the chart has not declared | the message lists what is known |
 | `conditions` empty | "trust every identity this issuer will mint", written as an empty map |
 | a condition value that is empty or not a string | matching is exact equality |
-| `pinned-roles` empty | a token pinned to nothing can do nothing |
-| a platform role (`admin`, `audit`) in `pinned-roles` | a pipeline that can administer the platform can rewrite the trust that granted it — a loop no condition can close |
+| `roles` empty | a token pinned to nothing can do nothing |
+| a platform role (`admin`, `audit`) in `roles` | a pipeline that can administer the platform can rewrite the trust that granted it — a loop no condition can close |
 | an unknown role | |
-| a `self` policy conditioned only on `terrapod_organization` | that claim is the literal constant `default` in a single-organization deployment, so it matches every workspace while technically being a condition |
+| a `self` grant conditioned only on `terrapod_organization` | that claim is the literal constant `default` in a single-organization deployment, so it matches every workspace while technically being a condition |
 
-### Update an OIDC Trust Policy
+### Update an OIDC Grant
 
 ```
-PATCH /api/v1/oidc-trust-policies/{id}
+PATCH /api/v1/oidc-grants/{id}
 ```
 
 **Required permission:** Platform `admin`.
 
-Validates **what was sent**, not the merged row. A policy whose issuer has since left the
+Validates **what was sent**, not the merged row. A grant whose issuer has since left the
 chart stays editable — not least so it can be repointed or disabled — while still being
 refused at the exchange. Supplying a *new* bad issuer is refused as on create.
 
-### Delete an OIDC Trust Policy
+`conditions` and `roles` **replace** rather than merge, so sending one condition where the
+grant had three widens it.
+
+### Delete an OIDC Grant
 
 ```
-DELETE /api/v1/oidc-trust-policies/{id}
+DELETE /api/v1/oidc-grants/{id}
 ```
 
 **Required permission:** Platform `admin`. Returns `204`. Set `enabled: false` instead for
