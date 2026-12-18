@@ -3556,18 +3556,28 @@ test.describe('Inbound OIDC federation (#2782)', () => {
     // shrinking (#719).
     await expectNoHorizontalPageScroll(page);
 
-    // The one action available with no issuer declared, and it must be a real button with
-    // a real tap target rather than a coloured run of text.
+    // Every action is a real button with a real tap target rather than a coloured run of
+    // text. This stack declares `self`, so the create action is enabled here.
     const newButton = page.getByRole('button', { name: 'New policy' });
     await expect(newButton).toBeVisible();
     const box = await newButton.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.height).toBeGreaterThanOrEqual(44);
 
-    // The explanation of the default state has to be readable at this width too: it names
-    // a chart key, which is long and unbreakable, and it is the only thing telling an
-    // operator where the issuer list actually lives.
-    await expect(page.getByText(/api\.config\.oidc_trust\.issuers/)).toBeVisible();
+    // The FORM is the densest thing on this page and the part most likely to overflow: a
+    // two-column grid that has to collapse, a monospace textarea whose placeholder carries
+    // an unbreakable `repository_id=123456`, and a disabled name field in edit mode. It is
+    // only reachable at all because an issuer is declared, which is why this assertion
+    // replaced the no-issuer notice rather than sitting beside it.
+    await newButton.click();
+    await expect(page.getByLabel('Conditions')).toBeVisible();
+    await expectNoHorizontalPageScroll(page);
+
+    // The submit stays a real tap target once the form is open, below the fold or not.
+    const submit = page.getByRole('button', { name: 'Create' });
+    const sbox = await submit.boundingBox();
+    expect(sbox).not.toBeNull();
+    expect(sbox!.height).toBeGreaterThanOrEqual(44);
     await expectNoHorizontalPageScroll(page);
   });
 

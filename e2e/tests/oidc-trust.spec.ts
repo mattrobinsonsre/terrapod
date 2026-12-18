@@ -1,23 +1,33 @@
 import { test, expect } from '@playwright/test';
-import { expectNoHorizontalPageScroll } from '../helpers/responsive';
+import { uniqueName } from '../helpers/api';
 
-// The page is admin-only and its create form is gated on the chart declaring at least one
-// OIDC issuer. The e2e stack declares none, which is the DEFAULT posture and is exactly
-// the state an operator first meets — so these assert what that state looks like rather
-// than skipping, because "no issuers" is the case most likely to be got wrong.
+// This stack enables Terrapod's OWN issuer (`TERRAPOD_AUTH__OIDC_ISSUER__ENABLED` plus a
+// `self_audience` in docker-compose.e2e.yml), which is what makes this page's mutations
+// reachable at all. `self` is the one issuer needing nothing in `oidc_trust.issuers` and
+// no outbound reach — a token this deployment signed is verified in process against the
+// key set it publishes — so it is the only trust root an e2e stack can hold without
+// federating with something real.
+//
+// The NO-ISSUER state is still covered, by stubbing the issuers route rather than by
+// configuring the stack for it. That state is what an operator meets on day one and is
+// worth asserting; doing it with `page.route` means both states are covered through the
+// real page, instead of the stack's configuration deciding which one we can see.
 test.describe('Inbound OIDC federation', () => {
-  test('the page loads and explains the default state', async ({ page }) => {
+  const ISSUERS = '**/api/v1/oidc-trust-policies/issuers';
+
+  test('with no issuer declared the action is disabled and the page says where to fix it', async ({ page }) => {
+    await page.route(ISSUERS, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '{"data":[]}' }),
+    );
     await page.goto('/admin/oidc-trust');
     await expect(page.locator('h1:has-text("Inbound OIDC Federation")')).toBeVisible({ timeout: 15_000 });
 
-    // With no issuer declared there is nothing to create a policy against, so the
-    // action is disabled rather than offering a form that can only be refused.
-    const newButton = page.getByRole('button', { name: 'New policy' });
-    await expect(newButton).toBeVisible();
-    await expect(newButton).toBeDisabled();
+    // There is nothing to create a policy against, so the action is disabled rather than
+    // offering a form that can only be refused.
+    await expect(page.getByRole('button', { name: 'New policy' })).toBeDisabled();
 
-    // And the reason is on the page, naming the chart key, because this cannot be
-    // fixed from here and an operator needs to know where it is fixed.
+    // And the reason is on the page, naming the chart key, because this cannot be fixed
+    // from here and an operator needs to know where it is fixed.
     await expect(page.getByText(/No OIDC issuers are declared/)).toBeVisible();
     await expect(page.getByText(/api\.config\.oidc_trust\.issuers/)).toBeVisible();
   });
@@ -38,17 +48,61 @@ test.describe('Inbound OIDC federation', () => {
     await expect(page.getByRole('button', { name: /issuer/i })).toHaveCount(0);
   });
 
-  // NOTE on the MUTATION flows -- create, edit, enable/disable and delete. NONE of them
-  // is reachable in this stack, and that is a property of the stack rather than an
-  // oversight here: it declares no OIDC issuer, so the create action is disabled, no
-  // policy row can exist, and therefore no row action can be clicked. Declaring one
-  // would invert the three tests above, which assert the default posture an operator
-  // first meets. The wiring those flows depend on is gated instead by
-  // `web/tests/oidc-trust-row-actions.test.ts` -- that every row action reaches BOTH the
-  // desktop table and the phone cards, which is the defect a desktop-only test cannot
-  // see -- and the server side by `services/tests/api/test_oidc_trust_policies.py`.
-  // Stated rather than left blank, because an absent test reads as an untested feature
-  // and this one is untestable here for a reason worth knowing.
+  test('self is offered as an issuer, and its real audience is shown', async ({ page }) => {
+    await page.goto('/admin/oidc-trust');
+    await expect(page.locator('h1:has-text("Inbound OIDC Federation")')).toBeVisible({ timeout: 15_000 });
+
+    // The audience is displayed rather than blanked: a reader comparing it against what
+    // their pipeline presents is the whole point of the field.
+    const list = page.getByText('Declared issuers').locator('..');
+    await expect(list.getByText('self', { exact: true })).toBeVisible();
+    await expect(page.getByText('https://e2e.terrapod.test/self')).toBeVisible();
+  });
+
+  test('a policy can be created, EDITED, and deleted', async ({ page }) => {
+    const name = uniqueName('e2e-selfpol');
+    page.on('dialog', (d) => d.accept());
+
+    await page.goto('/admin/oidc-trust');
+    await expect(page.locator('h1:has-text("Inbound OIDC Federation")')).toBeVisible({ timeout: 15_000 });
+
+    // --- create ---------------------------------------------------------------
+    await page.getByRole('button', { name: 'New policy' }).click();
+    await page.getByLabel('Name').fill(name);
+    // `self` requires a claim that tells runs apart — a policy matching only "a token
+    // from this deployment" grants its roles to every run and is refused for that reason.
+    await page.getByLabel('Conditions').fill('workspace_id=ws-e2e-one');
+    await page.getByLabel('Pinned roles').fill('everyone');
+    await page.getByRole('button', { name: 'Create' }).click();
+
+    const row = page.locator('tr', { hasText: name });
+    await expect(row).toBeVisible({ timeout: 15_000 });
+    await expect(row.getByText('workspace_id=ws-e2e-one')).toBeVisible();
+
+    // --- edit: the thing that previously needed a delete and a recreate --------
+    await row.getByRole('button', { name: 'Edit' }).click();
+
+    // The name is shown but NOT editable: PATCH does not read it, so an editable field
+    // would silently discard whatever was typed.
+    const nameField = page.getByLabel('Name');
+    await expect(nameField).toHaveValue(name);
+    await expect(nameField).toBeDisabled();
+
+    // The conditions read back in the same notation they were written in.
+    await expect(page.getByLabel('Conditions')).toHaveValue('workspace_id=ws-e2e-one');
+    await page.getByLabel('Conditions').fill('workspace_id=ws-e2e-two\nagent_pool_id=ap-e2e');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+
+    // The row carries the new conditions, and the policy is the SAME row — which is the
+    // whole point of editing rather than recreating.
+    await expect(row.getByText('workspace_id=ws-e2e-two')).toBeVisible({ timeout: 15_000 });
+    await expect(row.getByText('agent_pool_id=ap-e2e')).toBeVisible();
+    await expect(page.locator('tr', { hasText: name })).toHaveCount(1);
+
+    // --- teardown: this spec owns the row it made -----------------------------
+    await row.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.locator('tr', { hasText: name })).toHaveCount(0, { timeout: 15_000 });
+  });
 
   // NOTE on the RBAC negative: every Playwright project in this suite carries the ADMIN
   // session, so a "non-admin is redirected" test here would run as admin and pass without
