@@ -244,6 +244,14 @@ class APIToken(Base):
     # Set by the rotate action; expiry basis = rotated_at or created_at.
     rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     lifespan_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: Lifetime in SECONDS, which takes precedence over `lifespan_hours` when set. Added so
+    #: a token can express a sub-hour lifetime at all: `lifespan_hours` is an integer column
+    #: in hours, so before this an hour was the floor for every token this platform mints --
+    #: which is against the whole short-lived-credential argument. NULL on every row written
+    #: before it existed, and `token_expires_at` only prefers it when set, so no existing
+    #: token's expiry moves. Replacing `lifespan_hours` needs a deprecation window and is a
+    #: separate arc (#2890).
+    lifespan_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     __table_args__ = (Index("ix_api_tokens_bound_to", "bound_to"),)
 
@@ -1610,24 +1618,30 @@ class RegistryProvider(Base):
     __table_args__ = (sa.UniqueConstraint("namespace", "name", name="uq_registry_providers"),)
 
 
-class OIDCTrustPolicy(Base):
-    """A principal this deployment will mint a token for, under a trusted issuer (#2782).
+class OIDCGrant(Base):
+    """What a workload identity assumes to obtain a short-lived API token (#2782).
 
-    The grant half of inbound OIDC federation. The ISSUER list is Helm config -- adding
-    one is adding a root of trust -- while a policy UNDER an already-trusted issuer is
-    ordinary RBAC-governed data, because it names a pipeline inside an org the operator
-    already chose to federate with.
+    A GRANT, not a policy, and the name is load-bearing. AWS and Vault agree with each
+    other that a *role* is the assumable thing and a *policy* is the permission unit;
+    Terrapod's `Role` plays the part both of them call a policy, so calling this a policy
+    inverted the relationship a reader arriving from either product already holds. The
+    nearest prior art is Vault's JWT auth ROLE: it binds claims and confers
+    `token_policies`, exactly as this binds `conditions` and confers `roles`.
 
-    **The reference direction is policy -> role, never role -> policy.** Nothing is set on
+    The ISSUER list is Helm config -- adding one is adding a root of trust -- while a
+    grant UNDER an already-trusted issuer is ordinary RBAC-governed data, because it
+    names a pipeline inside an org the operator already chose to federate with.
+
+    **The reference direction is grant -> role, never role -> grant.** Nothing is set on
     a role to mark it OIDC-trusted; a role stays an ordinary role and does not know it is
-    referenced. So removing a policy withdraws the grant without touching the role, and a
-    role's own definition is never a place a trust relationship can hide.
+    referenced. So removing a grant withdraws it without touching the role, and a role's
+    own definition is never a place a trust relationship can hide.
     """
 
-    __tablename__ = "oidc_trust_policies"
+    __tablename__ = "oidc_grants"
     __table_args__ = (
-        UniqueConstraint("name", name="uq_oidc_trust_policies_name"),
-        Index("ix_oidc_trust_policies_issuer", "issuer"),
+        UniqueConstraint("name", name="uq_oidc_grants_name"),
+        Index("ix_oidc_grants_issuer", "issuer"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -1657,10 +1671,32 @@ class OIDCTrustPolicy(Base):
     #: The roles an exchanged token is PINNED to. Absolute: the minted token is
     #: `service_detached`, so these are its ceiling rather than an addition to whatever
     #: the subject already has.
-    pinned_roles: Mapped[list[str]] = mapped_column(
+    roles: Mapped[list[str]] = mapped_column(
         JSONB, nullable=False, default=list, server_default="[]"
     )
     description: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    #: The DEFAULT lifetime, in seconds, of the token this grant mints. NULL means one
+    #: hour. Vault's JWT auth role calls this `token_ttl`; AWS has no equivalent, since its
+    #: default is a fixed 3600.
+    token_ttl_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: This grant's OWN ceiling, in seconds. NULL inherits the platform maximum
+    #: (`auth.service_token_max_ttl_hours`). Vault calls this `token_max_ttl`; AWS puts it
+    #: on the role as `MaxSessionDuration`.
+    #:
+    #: Three tiers, each clamped by the one above it, which is what a single value could
+    #: not express: the platform's maximum, this grant's maximum, and the duration a
+    #: caller asks for at the exchange. A grant can only ever NARROW.
+    #:
+    #: Seconds rather than hours, and `api_tokens.lifespan_seconds` is what makes that
+    #: honest: `lifespan_hours` is an integer column in hours, so without it an hour was
+    #: the floor for every token this platform mints and a seconds field here would have
+    #: rounded silently.
+    #:
+    #: The write boundary refuses a default above this, and this above the platform's. The
+    #: exchange clamps again rather than trusting either, because `token_expires_at` does
+    #: not bound a per-token lifespan by the kind's cap (#2890), so a row written around
+    #: the API would otherwise outlive the operator's maximum.
+    token_max_ttl_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     #: Set false to stop honouring a policy without deleting it -- the reversible half of
     #: a revocation, where deleting is the irreversible one.
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
@@ -3342,6 +3378,15 @@ class SlackIdentityLink(Base):
     # before the column) resolves to no roles and the action is refused, rather
     # than guessing a provider.
     identity_provider: Mapped[str | None] = mapped_column(String(63), nullable=True)
+    # The IdP SUBJECT, for the same reason one step further on. Roles derived from
+    # the identity -- an IdP group, a `claims_to_roles` rule -- are keyed
+    # (provider, subject) because two principals can share an address at one
+    # provider (#2913). Without it the Slack path resolved no derived roles at
+    # all, so a claims-granted admin was refused here while holding an admin
+    # console and admin API tokens (#2919). NULL (a link made before the column)
+    # resolves from the assignment tables alone, as it did before -- the same
+    # grant-nothing-rather-than-guess rule as the provider above.
+    identity_subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
     linked_via: Mapped[str] = mapped_column(String(32), nullable=False, default="slash_command")
     linked_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=now_utc

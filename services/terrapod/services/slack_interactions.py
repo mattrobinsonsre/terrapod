@@ -169,7 +169,7 @@ async def _act(
             return
 
         # 2. LIVE roles for this email → AuthenticatedUser (identity ≠ entitlement).
-        roles = await _resolve_user_roles(db, email, link.identity_provider)
+        roles = await _resolve_user_roles(db, email, link.identity_provider, link.identity_subject)
         user = AuthenticatedUser(
             email=email,
             display_name=None,

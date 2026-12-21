@@ -155,7 +155,7 @@ async def _resolve_user_roles(
     identity_provider: str | None,
     identity_subject: str | None = None,
 ) -> list[str]:
-    """Resolve a principal's roles from role_assignments + platform_role_assignments.
+    """Resolve a principal's roles: the assignment tables plus what login derived.
 
     **Both assignment tables are keyed (provider, email), and this must join on
     both.** It used to query on email alone, so a token minted after a login at
@@ -183,6 +183,7 @@ async def _resolve_user_roles(
     finding and fixing every one of them -- missing one leaves a stale role set
     serving after a demotion, which is the failure this function exists to avoid.
     """
+    from terrapod.auth.derived_roles import load_derived_roles
     from terrapod.db.models import PlatformRoleAssignment, RoleAssignment
     from terrapod.redis.client import get_redis_client
 
@@ -230,6 +231,15 @@ async def _resolve_user_roles(
     )
     roles.update(row[0] for row in result.all())
 
+    # What the principal's last login derived from its IdP -- groups and
+    # `claims_to_roles`. Neither can be re-derived here (a token carries no
+    # claims), so without this a claims grant reached the session and not the
+    # token: an admin console and a token that was not admin, silently. Written
+    # only by a successful login for this exact (provider, subject), already past
+    # the platform-role refusal in `sso_service`, and expiring with the idle
+    # window that already rejects a bound token whose owner stopped logging in.
+    roles.update(await load_derived_roles(identity_provider, email, identity_subject))
+
     roles.add("everyone")
     role_list = _drop_roles_requiring_external_sso(sorted(roles), identity_provider, email)
 
@@ -237,6 +247,41 @@ async def _resolve_user_roles(
     await redis.set(cache_key, json.dumps(by_provider), ex=_TOKEN_ROLES_CACHE_TTL)
 
     return role_list
+
+
+async def resolve_api_token_roles(db: AsyncSession, api_token) -> list[str]:
+    """The live roles an API token's principal holds. ONE producer for four paths.
+
+    `get_current_user`, the SSE authenticator, the package-cache authenticator and
+    the OCI authenticator each reconstructed this identically: the bound address,
+    the provider, the subject, and `[]` when there is no address. Four copies of
+    one rule is how the copies come to disagree -- and #2911 was exactly that one
+    layer down, two resolvers reading different sources, so this is not a
+    hypothetical tidiness argument here.
+
+    **The unattributable-token warning was on one of the four and is now on all of
+    them.** That is a deliberate widening rather than a side effect: the actual
+    complaint in #2911 was that an affected operator sees 403s with no way to tell
+    what dropped the roles, and three of these paths said nothing at all.
+    """
+    email = api_token.bound_to or ""
+    if not email:
+        return []
+
+    if api_token.identity_provider is None:
+        # Fails closed to no roles, which is right but undiagnosable from the
+        # outside: the caller just starts getting 403s. Name the token so an
+        # operator can find and re-mint it. Only reachable for a token minted
+        # before the provider was recorded.
+        logger.warning(
+            "API token has no recorded identity provider; it resolves to no roles",
+            token_id=api_token.id,
+            bound_to=email,
+        )
+
+    return await _resolve_user_roles(
+        db, email, api_token.identity_provider, api_token.identity_subject
+    )
 
 
 def _drop_roles_requiring_external_sso(
@@ -357,23 +402,7 @@ async def get_current_user(
 
             # Resolve roles from DB (cached in Redis for 60s)
             email = api_token.bound_to or ""
-            if email and api_token.identity_provider is None:
-                # Fails closed to no roles, which is right but undiagnosable from
-                # the outside: the caller just starts getting 403s. Name the token
-                # so an operator can find and re-mint it. Only reachable for a
-                # token minted before the provider was recorded.
-                logger.warning(
-                    "API token has no recorded identity provider; it resolves to no roles",
-                    token_id=api_token.id,
-                    bound_to=email,
-                )
-            roles = (
-                await _resolve_user_roles(
-                    db, email, api_token.identity_provider, api_token.identity_subject
-                )
-                if email
-                else []
-            )
+            roles = await resolve_api_token_roles(db, api_token)
 
             request.state.user_email = email  # for audit middleware
             return AuthenticatedUser(
@@ -481,13 +510,7 @@ async def authenticate_request(request: Request) -> AuthenticatedUser:
                     headers={"WWW-Authenticate": "Bearer"},
                 )
             email = api_token.bound_to or ""
-            roles = (
-                await _resolve_user_roles(
-                    db, email, api_token.identity_provider, api_token.identity_subject
-                )
-                if email
-                else []
-            )
+            roles = await resolve_api_token_roles(db, api_token)
             request.state.user_email = email
             return AuthenticatedUser(
                 email=email,

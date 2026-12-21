@@ -8,7 +8,15 @@ credential yet. Three properties make that safe, and each is load-bearing.
 
 **Nothing a caller sends steers the trust decision.** The issuer is read out of the token
 itself, matched against what the chart declares, and then VERIFIED against that issuer's
-own keys. There is no issuer field, no policy field, no role field in the request.
+own keys. There is no issuer field and no role field in the request.
+
+The caller DOES name the grant it is assuming, as AWS takes a `RoleArn` and Vault takes
+`role=`, and that is not an exception to the line above. The named grant must still be for
+this token's issuer, still be enabled, and still have every condition hold -- so naming one
+can only SELECT among what the token already satisfies, never widen it. What it replaced
+was worse: every matching grant's roles were unioned, so a subject satisfying two held a
+set nobody had written, which widened silently whenever a new grant was added that an
+existing pipeline also happened to satisfy.
 
 **Garbage costs nothing.** Selecting the trust root is free -- a base64 decode and a dict
 lookup -- so a token that is malformed, or that names an issuer the chart has not
@@ -17,9 +25,13 @@ cannot make this deployment fetch anything, or touch Postgres, without already h
 token naming a declared issuer.
 
 **Every refusal is the same message.** A caller learns the exchange failed and nothing
-else; the reason goes to the log. Distinguishing "no such issuer" from "no matching
-policy" would be an enumeration oracle for the deployment's trust configuration, reachable
-by anyone who can reach the API.
+else; the reason goes to the log. Distinguishing "no such issuer" from "no such grant"
+from "that grant is not yours" would be an enumeration oracle for the deployment's trust
+configuration, reachable by anyone who can reach the API.
+
+The one refusal that is NOT that message is a caller naming no grant at all, or no token:
+that is a request-shape error, and saying so discloses nothing about this deployment.
+Only decisions ABOUT a presented token collapse into the single message.
 
 Rate limiting is the ordinary anonymous per-IP bucket, deliberately rather than a tighter
 one: CI runners share egress addresses, so a tight per-IP limit throttles one
@@ -96,14 +108,33 @@ async def exchange_oidc_token(
 ):
     attrs = (payload.get("data") or {}).get("attributes") or {}
     raw = attrs.get("token")
+    # REQUIRED, as `RoleArn` is to AWS and `role=` is to Vault. Naming the grant selects
+    # among what the token already satisfies and can never widen it, so the rule that
+    # nothing the caller sends steers the trust decision is untouched.
+    grant = attrs.get("grant")
+    # Optional, in seconds. Absent takes the grant's default. A value above the grant's
+    # maximum is CLAMPED rather than refused -- see `_lifespan_seconds_for`: refusing
+    # would tell an unauthenticated caller what that maximum is.
+    duration = attrs.get("duration-seconds")
+    if duration is not None and (isinstance(duration, bool) or not isinstance(duration, int)):
+        raise HTTPException(
+            status_code=422, detail="duration-seconds: must be a whole number of seconds"
+        )
     if not isinstance(raw, str) or not raw:
         # The one refusal that is NOT the generic message, because it describes the
         # request's shape rather than the deployment's trust configuration -- it leaks
         # nothing and a client that sent the wrong body otherwise cannot tell.
         raise HTTPException(status_code=422, detail="token: required")
+    if not isinstance(grant, str) or not grant:
+        # Also NOT the generic refusal: a caller that named no grant has made a request
+        # shape error, which tells them nothing about this deployment's configuration.
+        # Only decisions ABOUT a presented token collapse into the single message.
+        raise HTTPException(status_code=422, detail="grant: required")
 
     try:
-        result = await exchange(db, raw, verifier_factory=_verifier_factory)
+        result = await exchange(
+            db, raw, grant=grant, duration=duration, verifier_factory=_verifier_factory
+        )
     except ExchangeRefused as exc:
         logger.warning(
             "OIDC exchange refused",
@@ -126,10 +157,10 @@ async def exchange_oidc_token(
                 # column -- so this goes through the one producer rather than recomputing
                 # it, which is what keeps it in step with the kind-aware cap.
                 "expires-at": serialization.rfc3339(token_expires_at(token)),
-                "pinned-roles": result["roles"],
-                # Which policies granted it, so a pipeline's own log records what it was
-                # issued under rather than leaving an operator to re-derive it.
-                "policies": [p.name for p in result["policies"]],
+                "roles": result["roles"],
+                # The grant it was issued under, so a pipeline's own log records that
+                # rather than leaving an operator to re-derive it.
+                "grant": result["grant"].name,
             },
         }
     }

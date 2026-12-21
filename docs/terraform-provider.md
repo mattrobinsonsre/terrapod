@@ -26,7 +26,7 @@ otherwise click through in the web UI or call over the API, expressed as HCL:
 | Workspaces | `terrapod_workspace`, `terrapod_autodiscovery_rule`, `terrapod_remote_state_consumer`, `terrapod_module_workspace_link` |
 | Variables | `terrapod_variable`, `terrapod_variable_set`, `terrapod_variable_set_variable`, `terrapod_variable_set_workspace` |
 | RBAC & identity | `terrapod_role`, `terrapod_role_assignment`, `terrapod_user` |
-| Inbound OIDC federation | `terrapod_oidc_trust_policy` — which CI principals may exchange their own provider's OIDC token for a Terrapod one, and for which roles. The issuer LIST stays Helm configuration, deliberately: adding an issuer is adding a root of trust, where a policy under an already-trusted issuer is ordinary RBAC-governed data |
+| Inbound OIDC federation | `terrapod_oidc_grant` — what a workload identity assumes to exchange its own provider's OIDC token for a short-lived Terrapod one, the roles that token then carries, and how long it lasts (`token_ttl_seconds` for the default, `token_max_ttl_seconds` for this grant's own ceiling; omit either to inherit, and a grant can only ever shorten what the deployment allows). The issuer LIST stays Helm configuration, deliberately: adding an issuer is adding a root of trust, where a grant under an already-trusted issuer is ordinary RBAC-governed data |
 | VCS | `terrapod_vcs_connection` |
 | Agent pools | `terrapod_agent_pool`, `terrapod_agent_pool_token` |
 | Governance | `terrapod_policy_set`, `terrapod_policy`, `terrapod_run_task`, `terrapod_run_trigger`, `terrapod_notification_configuration`, `terrapod_execution_hook`, `terrapod_execution_hook_workspace` |
@@ -63,7 +63,15 @@ when the module could not be parsed), `terrapod_module_autodiscovery_rule_reposi
 origin and candidates; kept out of the rule resource so polls never change its
 state), `terrapod_oidc_audience_defaults` (the deployment-wide cloud-identity
 audience catalogue a workspace's `oidc_audiences` merges over — what a workspace
-would INHERIT if it overrode nothing), `terrapod_inventory_resolved` (what a
+would INHERIT if it overrode nothing), `terrapod_oidc_issuer` and
+`terrapod_oidc_issuers` (one declared OIDC issuer by name, and the whole set —
+what a `terrapod_oidc_grant`'s `issuer` may name. Declaring one is adding a root
+of trust and so is Helm configuration rather than a resource, which leaves the
+grant referring to something no configuration in the same workspace can produce.
+The singular is the ASSERTION: a name that is not declared fails the plan, so a
+grant taking its `issuer` from it cannot be applied against a deployment that
+does not trust it. Both carry each issuer's `audience`, the value a pipeline must
+present and which otherwise lives only in the chart), `terrapod_inventory_resolved` (what a
 workspace's [ansible inventory](ansible-inventory.md) resolves to — every host
 with its merged variables, each group's **direct** membership, and the nesting
 carried separately, with an optional `limit` that ansible itself expands through
@@ -211,6 +219,39 @@ Configuration attributes (all also settable via environment variables):
 | `token` | `TERRAPOD_TOKEN` | API token. Prefer `terraform login <host>` (writes `~/.terraform.d/credentials.tfrc.json`) or the env var over hard-coding it. |
 | `skip_tls_verify` | — | Skip TLS verification (local/dev only). |
 | `workspace` | `TERRAPOD_WORKSPACE` | The workspace a resource uses when its own `workspace_id` is not set. **A Terrapod run exports this from its own workspace, in both the plan and the apply phase** — so inside a run `provider "terrapod" {}` needs nothing and no resource needs a workspace id. Supply it for a local apply, where there is no run to export it. |
+
+Four further attributes authenticate by assuming a Terrapod **grant** with an
+OIDC token the surrounding platform already mints for the job, so a CI pipeline
+needs no long-lived Terrapod token at all:
+
+```hcl
+provider "terrapod" {
+  hostname = "terrapod.example.com"
+
+  oidc_grant      = "release-publisher"
+  oidc_token_file = "/var/run/secrets/oidc/token"
+}
+```
+
+| Attribute | Env var | Purpose |
+|---|---|---|
+| `oidc_grant` | `TERRAPOD_OIDC_GRANT` | The grant to assume, by name — as `role_arn` is to AWS's `assume_role_with_web_identity`. Naming it **selects** among the grants the presented token already satisfies; it can never widen what the token reaches. Setting this attribute is what chooses the exchange: the environment variable alone does not. |
+| `oidc_token_file` | `TERRAPOD_OIDC_TOKEN_FILE` | Path to the OIDC token. **Preferred** — the value then never passes through Terraform configuration or state, and most CI platforms write a file precisely so it does not have to. |
+| `oidc_token` | `TERRAPOD_OIDC_TOKEN` | The OIDC token inline. Exactly one of `oidc_token` or `oidc_token_file`. |
+| `oidc_duration` | — | Requested lifetime in **seconds**. Omitting it takes the grant's own default; a value above the grant's maximum is clamped rather than refused, so read the expiry rather than assuming. |
+
+`token` and `oidc_grant` are **mutually exclusive and setting both is refused** —
+two ways to obtain one credential means one of them silently does nothing. An
+exported `TERRAPOD_TOKEN` is not a conflict, because every Terrapod run exports
+one and federating from inside a run is an ordinary thing to write. See
+[inbound OIDC federation](oidc-federation.md).
+
+These are flat attributes rather than a nested block, which is worth a word
+because AWS groups the equivalent settings into one. A nested block becomes an
+object-typed entry in the bridged Pulumi schema, and Pulumi's C# generator then
+emits a reference to it that does not compile — so the .NET SDK could not be
+built, and the only fix on our side would have been renaming the C# root
+namespace, which breaks every C# consumer.
 
 "Not set" means not set in the configuration. A `workspace_id` pointing at a
 workspace created in the same configuration is set, even though its value is not

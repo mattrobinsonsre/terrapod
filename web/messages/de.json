@@ -39,7 +39,8 @@
     "vault": "OpenBao/Vault-Status",
     "darkTheme": "Dunkles Design",
     "lightTheme": "Helles Design",
-    "vcsIdentities": "VCS-Identitäten"
+    "vcsIdentities": "VCS-Identitäten",
+    "oidcTrust": "OIDC-Föderation"
   },
   "switcher": {
     "language": "Sprache",
@@ -4504,6 +4505,80 @@
       "drift_status": "Drift-Status",
       "locked": "Gesperrt",
       "has_vcs": "Mit VCS verbunden"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "Eingehende OIDC-Föderation",
+    "description": "Welche CI-Pipelines das OIDC-Token ihres eigenen Providers gegen ein Terrapod-Token eintauschen dürfen und für welche Rollen. Die Issuer selbst werden im Helm-Chart deklariert, denn einen hinzuzufügen heißt, einen Vertrauensanker hinzuzufügen.",
+    "empty": "Noch keine Gewährungen. Einen Issuer zu deklarieren gewährt für sich genommen nichts — eine Gewährung benennt die Pipeline, der sie vertraut.",
+    "noConditions": "keine",
+    "noIssuers": {
+      "lead": "Es sind keine OIDC-Issuer deklariert, daher kann sich auf diesem Weg keine Pipeline authentifizieren.",
+      "detail": "Ein Issuer wird im Helm-Chart unter api.config.oidc_trust.issuers deklariert. Einen hinzuzufügen heißt, einen Vertrauensanker hinzuzufügen, daher ist es eine Änderung des Betreibers und nichts, was diese Seite leisten kann."
+    },
+    "issuers": {
+      "heading": "Deklarierte Issuer",
+      "hint": "Eine Gewährung kann einen davon benennen. Die Liste stammt aus dem Helm-Chart und kann hier nicht geändert werden."
+    },
+    "columns": {
+      "name": "Name",
+      "issuer": "Issuer",
+      "conditions": "Bedingungen",
+      "roles": "Rollen",
+      "actions": "Aktionen",
+      "tokenTtl": "Lebensdauer",
+      "tokenTtlDefault": "Standard"
+    },
+    "badges": {
+      "issuerUndeclared": "Issuer nicht deklariert",
+      "disabled": "Deaktiviert"
+    },
+    "form": {
+      "name": "Name",
+      "issuer": "Issuer",
+      "conditions": "Bedingungen",
+      "conditionsLead": "Eine pro Zeile, als Schlüssel=Wert. Alle müssen zutreffen, diese Gewährung ist also genau so eng wie die untenstehenden Claims — und ein Claim, den das Token nicht trägt, führt zur Ablehnung.",
+      "conditionsHint": "Jede Bedingung wird auf exakte Gleichheit geprüft, es gibt also keinen Wert mit der Bedeutung „beliebig“, und ein Muster wird nicht akzeptiert. Benennen Sie Claims, die die Pipeline selbst identifizieren und nicht ihre Organisation: Eine Bedingung auf etwas, das alle Repositorys teilen, gewährt jedem einzelnen davon Zugriff. Ziehen Sie eine ID einem Namen vor, denn ein Repository kann gelöscht und sein Name von jemand anderem neu angelegt werden.",
+      "roles": "Rollen",
+      "rolesHint": "Eine oder mehrere auswählen. Das eingetauschte Token trägt genau diese und sonst nichts. Mit admin darf diese Pipeline die Gewährung selbst umschreiben — also eng mit Bedingungen eingrenzen.",
+      "description": "Beschreibung",
+      "editingHeading": "„{name}“ wird bearbeitet",
+      "nameLocked": "Der Name kann nicht geändert werden. Alles andere an dieser Gewährung lässt sich ändern, und die Gewährung behält dabei ihre Identität und ihre Historie — eine Bedingung hier zu korrigieren ist also nicht dasselbe, wie sie zu löschen und von vorn anzufangen.",
+      "noRoles": "Es gibt noch keine Rollen. Zuerst unter Rollen eine anlegen, dann eine Gewährung schreiben.",
+      "tokenTtl": "Standard-Lebensdauer",
+      "tokenTtlLead": "Sekunden. Leer lassen für eine Stunde.",
+      "tokenTtlHint": "Was eine Pipeline erhält, wenn sie keine eigene Dauer verlangt. Eine Pipeline darf weniger verlangen oder mehr, bis zum Maximum darunter — ein Standardwert ist keine Obergrenze.",
+      "tokenMaxTtl": "Maximale Lebensdauer",
+      "tokenMaxTtlLead": "Sekunden. Leer lassen, um das Maximum der Bereitstellung zu übernehmen.",
+      "tokenMaxTtlHint": "Das Längste, was diese Gewährung je ausstellt, ganz gleich was eine Pipeline verlangt. Eine längere Anfrage wird darauf gekürzt statt abgelehnt, sodass eine Pipeline am Ablauf des Tokens erfährt, was sie bekommen hat, und nicht an einer genannten Grenze. Eine Gewährung kann das Maximum der Bereitstellung nur verengen, nie erweitern.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
+    },
+    "actions": {
+      "new": "Neue Gewährung",
+      "cancel": "Abbrechen",
+      "create": "Erstellen",
+      "creating": "Wird erstellt…",
+      "enable": "Aktivieren",
+      "disable": "Deaktivieren",
+      "delete": "Löschen",
+      "edit": "Bearbeiten",
+      "save": "Änderungen speichern",
+      "saving": "Wird gespeichert…"
+    },
+    "confirm": {
+      "enable": "\"{name}\" wieder berücksichtigen? Pipelines, die sie benennen, können dann ein Token eintauschen.",
+      "disable": "\"{name}\" nicht mehr berücksichtigen? Pipelines, die sie benennen, werden abgelehnt, bis die Gewährung wieder aktiviert wird.",
+      "delete": "\"{name}\" endgültig löschen? Jede Pipeline, die sie nutzt, wird beim nächsten Eintausch abgelehnt, und der Fehler wird ihrem Besitzer nicht mitteilen, dass eine Gewährung entfernt wurde. Deaktivieren ist stattdessen umkehrbar."
+    },
+    "errors": {
+      "load": "Gewährungen konnten nicht geladen werden",
+      "create": "Die Gewährung konnte nicht erstellt werden",
+      "createStatus": "Die Gewährung konnte nicht erstellt werden ({status})",
+      "toggle": "Die Gewährung konnte nicht geändert werden",
+      "delete": "Die Gewährung konnte nicht gelöscht werden",
+      "update": "Die Gewährung konnte nicht aktualisiert werden",
+      "updateStatus": "Die Gewährung konnte nicht aktualisiert werden ({status})"
     }
   }
 }

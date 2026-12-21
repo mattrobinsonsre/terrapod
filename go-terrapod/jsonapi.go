@@ -221,6 +221,35 @@ func GetBoolPtrAttr(r *Resource, key string) *bool {
 	return &b
 }
 
+// GetIntPtrAttr returns an int64-typed attribute from r, or nil where the
+// attribute is absent or JSON null.
+//
+// The sibling of GetStringPtrAttr and GetBoolPtrAttr, for the same reason: where
+// the server uses null to mean "inherit the deployment's value" rather than
+// zero, collapsing the two loses the distinction the column exists to carry. An
+// OIDC grant's `token-ttl-seconds` is the case it was added for -- null means
+// the deployment default and the write boundary refuses 0 outright, so reading
+// null as 0 would report a lifetime no grant can hold.
+//
+// Note GetIntAttr returns 0 for both, which is why a nullable integer must not
+// be read through it. Reading one as "non-zero means set" is a near-miss that
+// works only while 0 happens to be an illegal value.
+func GetIntPtrAttr(r *Resource, key string) *int64 {
+	raw, ok := r.Attributes[key]
+	if !ok || len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	var n json.Number
+	if err := json.Unmarshal(raw, &n); err != nil {
+		return nil
+	}
+	i, err := n.Int64()
+	if err != nil {
+		return nil
+	}
+	return &i
+}
+
 // GetIntAttr returns an int64-typed attribute from r. Floats from
 // the wire (Terrapod's API sometimes returns ints as JSON numbers
 // without fractional parts) are coerced to int64.

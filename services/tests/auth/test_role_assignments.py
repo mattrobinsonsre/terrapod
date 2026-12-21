@@ -15,6 +15,15 @@ class TestProcessLogin:
         db = AsyncMock(spec=AsyncSession)
         return db
 
+    @pytest.fixture(autouse=True)
+    def _derived_roles(self):
+        """The third Redis-touching helper on this path, stubbed like the two
+        patched per test. What it records is covered in
+        `tests/api/test_claims_roles_reach_tokens.py`; these tests are about
+        which roles login resolves."""
+        with patch("terrapod.services.sso_service.store_derived_roles"):
+            yield
+
     @pytest.fixture
     def sso_identity(self):
         return AuthenticatedIdentity(

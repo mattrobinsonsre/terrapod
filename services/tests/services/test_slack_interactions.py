@@ -54,6 +54,7 @@ def _patches(
     db,
     link,
     roles=None,
+    resolver=None,
     caps=frozenset(),
     confirm=None,
     discard=None,
@@ -65,7 +66,10 @@ def _patches(
     return [
         patch("terrapod.db.session.get_db_session", return_value=FakeCM(db)),
         patch("terrapod.services.slack_link_service.get_link", AsyncMock(return_value=link)),
-        patch("terrapod.api.dependencies._resolve_user_roles", AsyncMock(return_value=roles)),
+        patch(
+            "terrapod.api.dependencies._resolve_user_roles",
+            resolver or AsyncMock(return_value=roles),
+        ),
         patch(
             "terrapod.services.workspace_rbac_service.resolve_workspace_capabilities_for",
             AsyncMock(return_value=caps),
@@ -121,7 +125,9 @@ async def test_linked_but_unauthorised_is_denied_without_mutation():
     )
     ws = SimpleNamespace(id="ws-1", name="prod")
     db = _db_with(run, ws)
-    link = SimpleNamespace(terrapod_email="dev@example.com", identity_provider="okta")
+    link = SimpleNamespace(
+        terrapod_email="dev@example.com", identity_provider="okta", identity_subject="U-subject"
+    )
     confirm, nudge = AsyncMock(), AsyncMock()
     # caps without RUN_APPLY (e.g. read only)
     ps = _patches(db=db, link=link, caps=frozenset({"run:read"}), confirm=confirm, nudge=nudge)
@@ -149,7 +155,9 @@ async def test_authorised_approve_confirms_commits_and_updates_message():
     )
     ws = SimpleNamespace(id="ws-1", name="prod")
     db = _db_with(run, ws)
-    link = SimpleNamespace(terrapod_email="lead@example.com", identity_provider="okta")
+    link = SimpleNamespace(
+        terrapod_email="lead@example.com", identity_provider="okta", identity_subject="U-subject"
+    )
     confirm, update = AsyncMock(), AsyncMock()
     ps = _patches(db=db, link=link, caps=frozenset({RUN_APPLY}), confirm=confirm, update=update)
     for p in ps:
@@ -179,7 +187,9 @@ async def test_authorised_discard_calls_discard_run():
     )
     ws = SimpleNamespace(id="ws-1", name="prod")
     db = _db_with(run, ws)
-    link = SimpleNamespace(terrapod_email="lead@example.com", identity_provider="okta")
+    link = SimpleNamespace(
+        terrapod_email="lead@example.com", identity_provider="okta", identity_subject="U-subject"
+    )
     confirm, discard, update = AsyncMock(), AsyncMock(), AsyncMock()
     ps = _patches(
         db=db,
@@ -214,7 +224,9 @@ async def test_stale_run_valueerror_is_surfaced_not_crashed():
     )
     ws = SimpleNamespace(id="ws-1", name="prod")
     db = _db_with(run, ws)
-    link = SimpleNamespace(terrapod_email="lead@example.com", identity_provider="okta")
+    link = SimpleNamespace(
+        terrapod_email="lead@example.com", identity_provider="okta", identity_subject="U-subject"
+    )
     confirm = AsyncMock(side_effect=ValueError("Can only confirm runs in 'planned' status"))
     nudge, update = AsyncMock(), AsyncMock()
     ps = _patches(
@@ -303,7 +315,11 @@ class TestASlackDrivenDecisionIsAudited:
         audit = AsyncMock()
         await _click(
             ACTION_APPROVE,
-            link=SimpleNamespace(terrapod_email="lead@example.com", identity_provider="okta"),
+            link=SimpleNamespace(
+                terrapod_email="lead@example.com",
+                identity_provider="okta",
+                identity_subject="U-subject",
+            ),
             caps=frozenset({RUN_APPLY}),
             audit=audit,
         )
@@ -324,7 +340,11 @@ class TestASlackDrivenDecisionIsAudited:
         audit = AsyncMock()
         await _click(
             ACTION_DISCARD,
-            link=SimpleNamespace(terrapod_email="lead@example.com", identity_provider="okta"),
+            link=SimpleNamespace(
+                terrapod_email="lead@example.com",
+                identity_provider="okta",
+                identity_subject="U-subject",
+            ),
             caps=frozenset({RUN_APPLY}),
             audit=audit,
         )
@@ -341,7 +361,11 @@ class TestASlackDrivenDecisionIsAudited:
         audit = AsyncMock()
         await _click(
             ACTION_APPROVE,
-            link=SimpleNamespace(terrapod_email="dev@example.com", identity_provider="okta"),
+            link=SimpleNamespace(
+                terrapod_email="dev@example.com",
+                identity_provider="okta",
+                identity_subject="U-subject",
+            ),
             caps=frozenset({"run:read"}),
             audit=audit,
         )
@@ -383,7 +407,11 @@ class TestASlackDrivenDecisionIsAudited:
         audit = AsyncMock(side_effect=lambda *a, **k: order.append("audit"))
         await _click(
             ACTION_APPROVE,
-            link=SimpleNamespace(terrapod_email="lead@example.com", identity_provider="okta"),
+            link=SimpleNamespace(
+                terrapod_email="lead@example.com",
+                identity_provider="okta",
+                identity_subject="U-subject",
+            ),
             caps=frozenset({RUN_APPLY}),
             audit=audit,
             db=db,
@@ -396,7 +424,11 @@ class TestASlackDrivenDecisionIsAudited:
         audit = AsyncMock()
         await _click(
             ACTION_APPROVE,
-            link=SimpleNamespace(terrapod_email="lead@example.com", identity_provider="okta"),
+            link=SimpleNamespace(
+                terrapod_email="lead@example.com",
+                identity_provider="okta",
+                identity_subject="U-subject",
+            ),
             caps=frozenset({RUN_APPLY}),
             audit=audit,
             confirm=AsyncMock(side_effect=ValueError("Can only confirm runs in 'planned' status")),
@@ -411,7 +443,11 @@ class TestASlackDrivenDecisionIsAudited:
         update = AsyncMock()
         await _click(
             ACTION_APPROVE,
-            link=SimpleNamespace(terrapod_email="lead@example.com", identity_provider="okta"),
+            link=SimpleNamespace(
+                terrapod_email="lead@example.com",
+                identity_provider="okta",
+                identity_subject="U-subject",
+            ),
             caps=frozenset({RUN_APPLY}),
             audit=AsyncMock(side_effect=RuntimeError("audit table is gone")),
             update=update,
@@ -440,7 +476,11 @@ class TestADestroyNeedsTheDestroyCapability:
         )
         ws = SimpleNamespace(id="ws-1", name="prod")
         db = _db_with(run, ws)
-        link = SimpleNamespace(terrapod_email="lead@example.com", identity_provider="okta")
+        link = SimpleNamespace(
+            terrapod_email="lead@example.com",
+            identity_provider="okta",
+            identity_subject="U-subject",
+        )
         confirm, nudge = AsyncMock(), AsyncMock()
         ps = _patches(db=db, link=link, caps=frozenset({RUN_APPLY}), confirm=confirm, nudge=nudge)
         for p in ps:
@@ -468,7 +508,11 @@ class TestADestroyNeedsTheDestroyCapability:
         )
         ws = SimpleNamespace(id="ws-1", name="prod")
         db = _db_with(run, ws)
-        link = SimpleNamespace(terrapod_email="lead@example.com", identity_provider="okta")
+        link = SimpleNamespace(
+            terrapod_email="lead@example.com",
+            identity_provider="okta",
+            identity_subject="U-subject",
+        )
         confirm, update = AsyncMock(), AsyncMock()
         ps = _patches(
             db=db,
@@ -508,7 +552,9 @@ class TestTheSlackPathIsProviderScoped:
         )
         ws = SimpleNamespace(id="ws-1", name="prod")
         db = _db_with(run, ws)
-        link = SimpleNamespace(terrapod_email="dev@example.com", identity_provider="okta")
+        link = SimpleNamespace(
+            terrapod_email="dev@example.com", identity_provider="okta", identity_subject="U-subject"
+        )
         ps = _patches(db=db, link=link, caps=frozenset())
         ps = [p for p in ps if "_resolve_user_roles" not in str(p)]
         ps.append(patch("terrapod.api.dependencies._resolve_user_roles", resolver))
@@ -526,3 +572,77 @@ class TestTheSlackPathIsProviderScoped:
             "the binding's identity_provider is not reaching _resolve_user_roles, so "
             f"Slack actions resolve roles across every provider again: {passed!r}"
         )
+
+
+@pytest.mark.asyncio
+async def test_the_slack_path_resolves_roles_with_the_links_subject():
+    """#2919. Derived roles -- an IdP group, a `claims_to_roles` rule -- are keyed
+    (provider, subject), so a Slack action that resolves without the subject gets
+    none of them: a claims-granted admin held an admin console and admin API
+    tokens and was still refused here.
+
+    This asserts the CALL, not the resolver. Testing the resolver alone leaves the
+    Slack path free to stop passing the subject with every other test still green,
+    which is exactly how the omission survived #2913.
+    """
+    run = SimpleNamespace(
+        id="run-1",
+        workspace_id="ws-1",
+        is_destroy=False,
+        resource_additions=1,
+        resource_changes=0,
+        resource_destructions=0,
+    )
+    ws = SimpleNamespace(id="ws-1", name="prod")
+    db = _db_with(run, ws)
+    link = SimpleNamespace(
+        terrapod_email="lead@example.com", identity_provider="okta", identity_subject="U-subject"
+    )
+    resolver = AsyncMock(return_value=["admin"])
+    ps = _patches(db=db, link=link, resolver=resolver, caps=frozenset({"run:apply"}))
+    for p in ps:
+        p.start()
+    try:
+        await si.handle_block_actions(_payload(ACTION_APPROVE))
+    finally:
+        for p in reversed(ps):
+            p.stop()
+
+    resolver.assert_awaited_once()
+    args = resolver.await_args.args
+    assert args[1:] == ("lead@example.com", "okta", "U-subject"), (
+        f"the Slack path resolved roles as {args[1:]} -- it must pass the link's "
+        "subject, or a claims-derived role reaches the console and not Slack"
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_link_made_before_the_subject_column_passes_none():
+    """The degrade, and it matches how `identity_provider` was added to this same
+    table: NULL means we do not know, so the answer is to grant nothing derived
+    rather than guess. Such a link resolves from the assignment tables alone,
+    exactly as it did before -- fail-closed, not a regression."""
+    run = SimpleNamespace(
+        id="run-1",
+        workspace_id="ws-1",
+        is_destroy=False,
+        resource_additions=1,
+        resource_changes=0,
+        resource_destructions=0,
+    )
+    ws = SimpleNamespace(id="ws-1", name="prod")
+    db = _db_with(run, ws)
+    link = SimpleNamespace(
+        terrapod_email="lead@example.com", identity_provider="okta", identity_subject=None
+    )
+    resolver = AsyncMock(return_value=["everyone"])
+    ps = _patches(db=db, link=link, resolver=resolver, caps=frozenset({"run:apply"}))
+    for p in ps:
+        p.start()
+    try:
+        await si.handle_block_actions(_payload(ACTION_APPROVE))
+    finally:
+        for p in reversed(ps):
+            p.stop()
+
+    assert resolver.await_args.args[1:] == ("lead@example.com", "okta", None)

@@ -23,6 +23,13 @@ inputs:
       Mutually exclusive with `audience`.
     required: false
     default: ''
+  grant:
+    description: |
+      The Terrapod OIDC grant this pipeline assumes, by name. Required: the caller names
+      the grant, as AWS takes a RoleArn and Vault takes role=. Naming one can only select
+      among what this token already satisfies -- the grant must still be for its issuer,
+      still be enabled, and every condition must still hold -- so it cannot widen access.
+    required: true
   retries:
     description: Attempts for each outbound call. Transient failures only; a 4xx is final.
     required: false
@@ -33,10 +40,12 @@ outputs:
     description: The Terrapod API token. Masked in logs; treat it as a secret.
   expires-at:
     description: RFC3339 expiry, so a long job can tell whether it must re-exchange.
-  pinned-roles:
-    description: JSON array of the roles the token is pinned to.
-  policies:
-    description: JSON array of the trust policies that granted it.
+  roles:
+    description: |
+      JSON array of the roles the token carries. Not a subset of anything: an exchanged
+      token is detached, so these are the whole of its authority rather than a ceiling.
+  grant:
+    description: The grant it was issued under, as the server reports it.
 
 # node24 deliberately, and this file is the ONE place the runtime is named -- see
 # check_action_runtime.py, which pins it. There is no `dist/`: the action has no

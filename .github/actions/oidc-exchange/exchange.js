@@ -76,21 +76,22 @@ async function mintWorkflowToken ({ audience, env, fetchImpl, attempts, sleep })
  * as a diagnosis: it reports the refusal and points at where the answer actually is,
  * which is the operator's trust-policy list, not anything the pipeline can see.
  */
-async function exchange ({ host, token, fetchImpl, attempts, sleep }) {
+async function exchange ({ host, token, grant, fetchImpl, attempts, sleep }) {
   const base = String(host).replace(/\/+$/, '')
   const url = `${base}/api/v1/auth/oidc-exchange`
   return withRetry('exchanging the token', attempts, async () => {
     const res = await fetchImpl(url, {
       method: 'POST',
       headers: { 'content-type': 'application/vnd.api+json' },
-      body: JSON.stringify({ data: { attributes: { token } } })
+      body: JSON.stringify({ data: { attributes: { token, grant } } })
     })
     if (res.status === 401) {
       throw new Final(
         'Terrapod refused the token. Its refusals are deliberately indistinguishable -- ' +
         'the same message whatever went wrong -- so this cannot say which. An operator ' +
-        'can see the reason: check that a trust policy matches this pipeline\'s claims, ' +
-        'that its issuer is still declared in the chart, and that the audience minted ' +
+        'can see the reason: check that the grant you named exists, is enabled, is for ' +
+        'this issuer, and that its conditions match this pipeline\'s claims; that the ' +
+        'issuer is still declared in the chart, and that the audience minted ' +
         'here equals the one declared for that issuer.'
       )
     }
@@ -130,8 +131,10 @@ function emit ({ attrs, env, stdout, appendFile = appendFileSync }) {
   const rows = [
     ['token', token],
     ['expires-at', attrs['expires-at'] || ''],
-    ['pinned-roles', JSON.stringify(attrs['pinned-roles'] || [])],
-    ['policies', JSON.stringify(attrs.policies || [])]
+    ['roles', JSON.stringify(attrs.roles || [])],
+    // The server's own answer rather than an echo of the input: it is the grant actually
+    // assumed, and it is authoritative if the two ever disagree.
+    ['grant', attrs.grant || '']
   ]
   // The heredoc form, because a value is not ours to assume is single-line even when
   // this one is -- and a delimiter collision would silently truncate the output file.
@@ -147,7 +150,13 @@ function resolveInputs (inputs) {
   const host = (inputs.host || '').trim()
   const audience = (inputs.audience || '').trim()
   const token = (inputs.token || '').trim()
+  const grant = (inputs.grant || '').trim()
   if (!host) throw new Final('`host` is required')
+  // Required by the server since #2782: the caller names the grant it is assuming, as
+  // AWS takes a `RoleArn` and Vault takes `role=`. Refused here rather than letting the
+  // server answer `422 grant: required` -- a request-shape error is ours to catch, and
+  // unlike the 401 it is NOT the deliberately indistinguishable refusal.
+  if (!grant) throw new Final('`grant` is required: name the Terrapod OIDC grant this pipeline assumes')
   if (!/^https?:\/\//.test(host)) throw new Final('`host` must be an http(s) URL')
   if (audience && token) {
     throw new Final('`audience` and `token` are mutually exclusive: supply the audience to mint one, or the token to exchange one')
@@ -157,13 +166,13 @@ function resolveInputs (inputs) {
   }
   const attempts = Number.parseInt(inputs.retries || '3', 10)
   if (!Number.isFinite(attempts) || attempts < 1) throw new Final('`retries` must be a positive integer')
-  return { host, audience, token, attempts }
+  return { host, audience, token, grant, attempts }
 }
 
 async function run ({ inputs, env, fetchImpl, stdout, appendFile, sleep }) {
-  const { host, audience, token, attempts } = resolveInputs(inputs)
+  const { host, audience, token, grant, attempts } = resolveInputs(inputs)
   const oidc = token || await mintWorkflowToken({ audience, env, fetchImpl, attempts, sleep })
-  const attrs = await exchange({ host, token: oidc, fetchImpl, attempts, sleep })
+  const attrs = await exchange({ host, token: oidc, grant, fetchImpl, attempts, sleep })
   emit({ attrs, env, stdout, appendFile })
   return attrs
 }

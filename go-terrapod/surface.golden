@@ -362,12 +362,14 @@ field CreateNotificationConfigurationRequest.Name string
 field CreateNotificationConfigurationRequest.Token string
 field CreateNotificationConfigurationRequest.Triggers []string
 field CreateNotificationConfigurationRequest.URL string
-field CreateOIDCTrustPolicyRequest.Conditions map[string]string
-field CreateOIDCTrustPolicyRequest.Description string
-field CreateOIDCTrustPolicyRequest.Enabled bool
-field CreateOIDCTrustPolicyRequest.Issuer string
-field CreateOIDCTrustPolicyRequest.Name string
-field CreateOIDCTrustPolicyRequest.PinnedRoles []string
+field CreateOIDCGrantRequest.Conditions map[string]string
+field CreateOIDCGrantRequest.Description string
+field CreateOIDCGrantRequest.Enabled bool
+field CreateOIDCGrantRequest.Issuer string
+field CreateOIDCGrantRequest.Name string
+field CreateOIDCGrantRequest.Roles []string
+field CreateOIDCGrantRequest.TokenMaxTTLSeconds *int64
+field CreateOIDCGrantRequest.TokenTTLSeconds *int64
 field CreateOnboardingSessionRequest.Provider string
 field CreateOnboardingSessionRequest.ProviderVersion string
 field CreateOnboardingSessionRequest.WorkspaceID string
@@ -618,6 +620,20 @@ field EvictionResult.NextCursor string `json:"next-cursor"`
 field EvictionResult.Sealed bool `json:"sealed"`
 field EvictionResult.Truncated bool `json:"truncated"`
 field EvictionResult.Warning string `json:"warning"`
+field ExchangeOptions.AllowInsecureTransport bool
+field ExchangeOptions.BaseURL string
+field ExchangeOptions.DurationSeconds int
+field ExchangeOptions.Grant string
+field ExchangeOptions.HTTPClient *http.Client
+field ExchangeOptions.MaxRetries int
+field ExchangeOptions.SkipTLSVerify bool
+field ExchangeOptions.Token string
+field ExchangeOptions.UserAgent string
+field ExchangedToken.ExpiresAt time.Time
+field ExchangedToken.Grant string
+field ExchangedToken.ID string
+field ExchangedToken.Roles []string
+field ExchangedToken.Token string
 field ExecutionHook.CreatedAt string `json:"created-at,omitempty"`
 field ExecutionHook.Description string `json:"description,omitempty"`
 field ExecutionHook.Enabled bool `json:"enabled"`
@@ -857,6 +873,20 @@ field NotificationConfiguration.UpdatedAt string `json:"updated-at,omitempty"`
 field NotificationConfiguration.WorkspaceID string `json:"workspace-id,omitempty"`
 field OIDCAudienceDefaults.Audiences map[string][]string `json:"audiences"`
 field OIDCAudienceDefaults.IssuerEnabled bool `json:"issuer-enabled"`
+field OIDCGrant.Conditions map[string]string `json:"conditions,omitempty"`
+field OIDCGrant.CreatedAt string `json:"created-at,omitempty"`
+field OIDCGrant.CreatedBy string `json:"created-by,omitempty"`
+field OIDCGrant.Description string `json:"description,omitempty"`
+field OIDCGrant.Enabled bool `json:"enabled"`
+field OIDCGrant.ID string `json:"id"`
+field OIDCGrant.Issuer string `json:"issuer"`
+field OIDCGrant.IssuerDeclared bool `json:"issuer-declared"`
+field OIDCGrant.LastUsedAt string `json:"last-used-at,omitempty"`
+field OIDCGrant.Name string `json:"name"`
+field OIDCGrant.Roles []string `json:"roles,omitempty"`
+field OIDCGrant.TokenMaxTTLSeconds *int64 `json:"token-max-ttl-seconds,omitempty"`
+field OIDCGrant.TokenTTLSeconds *int64 `json:"token-ttl-seconds,omitempty"`
+field OIDCGrant.UpdatedAt string `json:"updated-at,omitempty"`
 field OIDCSigningKey.ActivatesAt string `json:"activates-at,omitempty"`
 field OIDCSigningKey.CreatedAt string `json:"created-at,omitempty"`
 field OIDCSigningKey.Kid string `json:"kid"`
@@ -866,18 +896,6 @@ field OIDCSigningKeyRotation.Key OIDCSigningKey `json:"key"`
 field OIDCSigningKeyRotation.Note string `json:"note"`
 field OIDCSigningKeySet.Keys []OIDCSigningKey `json:"keys"`
 field OIDCSigningKeySet.SigningKID string `json:"signing-kid"`
-field OIDCTrustPolicy.Conditions map[string]string `json:"conditions,omitempty"`
-field OIDCTrustPolicy.CreatedAt string `json:"created-at,omitempty"`
-field OIDCTrustPolicy.CreatedBy string `json:"created-by,omitempty"`
-field OIDCTrustPolicy.Description string `json:"description,omitempty"`
-field OIDCTrustPolicy.Enabled bool `json:"enabled"`
-field OIDCTrustPolicy.ID string `json:"id"`
-field OIDCTrustPolicy.Issuer string `json:"issuer"`
-field OIDCTrustPolicy.IssuerDeclared bool `json:"issuer-declared"`
-field OIDCTrustPolicy.LastUsedAt string `json:"last-used-at,omitempty"`
-field OIDCTrustPolicy.Name string `json:"name"`
-field OIDCTrustPolicy.PinnedRoles []string `json:"pinned-roles,omitempty"`
-field OIDCTrustPolicy.UpdatedAt string `json:"updated-at,omitempty"`
 field OnboardingAvailability.AIAvailable bool `json:"ai-available"`
 field OnboardingAvailability.AIModelConfigured bool `json:"ai-model-configured"`
 field OnboardingDataSource.HasFilter bool `json:"has_filter"`
@@ -1391,11 +1409,13 @@ field UpdateNotificationConfigurationRequest.Name string
 field UpdateNotificationConfigurationRequest.Token string
 field UpdateNotificationConfigurationRequest.Triggers *[]string
 field UpdateNotificationConfigurationRequest.URL *string
-field UpdateOIDCTrustPolicyRequest.Conditions *map[string]string
-field UpdateOIDCTrustPolicyRequest.Description *string
-field UpdateOIDCTrustPolicyRequest.Enabled *bool
-field UpdateOIDCTrustPolicyRequest.Issuer *string
-field UpdateOIDCTrustPolicyRequest.PinnedRoles *[]string
+field UpdateOIDCGrantRequest.Conditions *map[string]string
+field UpdateOIDCGrantRequest.Description *string
+field UpdateOIDCGrantRequest.Enabled *bool
+field UpdateOIDCGrantRequest.Issuer *string
+field UpdateOIDCGrantRequest.Roles *[]string
+field UpdateOIDCGrantRequest.TokenMaxTTLSeconds **int64
+field UpdateOIDCGrantRequest.TokenTTLSeconds **int64
 field UpdatePolicyRequest.Description *string
 field UpdatePolicyRequest.Name *string
 field UpdatePolicyRequest.Rego *string
@@ -1905,12 +1925,14 @@ field WorkspaceVarset.Name string `json:"name"`
 field WorkspaceVarset.Priority bool `json:"priority"`
 field WorkspaceVarset.VariableCount int64 `json:"variable-count"`
 func AddPrefix(id, prefix string) string
+func ExchangeOIDCToken(ctx context.Context, opts ExchangeOptions) (*ExchangedToken, error)
 func GetAnsibleCollectionsAttr(r *Resource, key string) []AnsibleCollection
 func GetAudienceMapAttr(r *Resource, key string) map[string][]string
 func GetBoolAttr(r *Resource, key string) bool
 func GetBoolPtrAttr(r *Resource, key string) *bool
 func GetFloat64Attr(r *Resource, key string) float64
 func GetIntAttr(r *Resource, key string) int64
+func GetIntPtrAttr(r *Resource, key string) *int64
 func GetListAttr(r *Resource, key string) []string
 func GetMapAttr(r *Resource, key string) map[string]string
 func GetObjectAttr(r *Resource, key string) map[string]any
@@ -1968,7 +1990,7 @@ method (*Client) CreateInventoryHostVar( ctx context.Context, hostID string, req
 method (*Client) CreateModuleAutodiscoveryRule(ctx context.Context, req ModuleAutodiscoveryRuleRequest) (*ModuleAutodiscoveryRule, error)
 method (*Client) CreateModuleWorkspaceLink(ctx context.Context, req CreateModuleWorkspaceLinkRequest) (*ModuleWorkspaceLink, error)
 method (*Client) CreateNotificationConfiguration(ctx context.Context, workspaceID string, req CreateNotificationConfigurationRequest) (*NotificationConfiguration, error)
-method (*Client) CreateOIDCTrustPolicy(ctx context.Context, req CreateOIDCTrustPolicyRequest) (*OIDCTrustPolicy, error)
+method (*Client) CreateOIDCGrant(ctx context.Context, req CreateOIDCGrantRequest) (*OIDCGrant, error)
 method (*Client) CreateOnboardingSession(ctx context.Context, req CreateOnboardingSessionRequest) (*OnboardingSession, error)
 method (*Client) CreatePolicySet(ctx context.Context, req CreatePolicySetRequest) (*PolicySet, error)
 method (*Client) CreateProviderTemplate(ctx context.Context, attrs map[string]any) (*ProviderTemplate, error)
@@ -2005,7 +2027,7 @@ method (*Client) DeleteInventoryHostVar(ctx context.Context, id string) error
 method (*Client) DeleteModuleAutodiscoveryRule(ctx context.Context, id string) error
 method (*Client) DeleteModuleWorkspaceLink(ctx context.Context, moduleName, moduleProvider, linkID string) error
 method (*Client) DeleteNotificationConfiguration(ctx context.Context, id string) error
-method (*Client) DeleteOIDCTrustPolicy(ctx context.Context, id string) error
+method (*Client) DeleteOIDCGrant(ctx context.Context, id string) error
 method (*Client) DeletePackageCacheFile(ctx context.Context, id string) error
 method (*Client) DeletePolicy(ctx context.Context, policyID string) error
 method (*Client) DeletePolicySet(ctx context.Context, id string) error
@@ -2064,7 +2086,7 @@ method (*Client) GetModuleInterface(ctx context.Context, name, provider, version
 method (*Client) GetModuleWorkspaceLink(ctx context.Context, moduleName, moduleProvider, linkID string) (*ModuleWorkspaceLink, error)
 method (*Client) GetNotificationConfiguration(ctx context.Context, id string) (*NotificationConfiguration, error)
 method (*Client) GetOIDCAudienceDefaults(ctx context.Context) (*OIDCAudienceDefaults, error)
-method (*Client) GetOIDCTrustPolicy(ctx context.Context, id string) (*OIDCTrustPolicy, error)
+method (*Client) GetOIDCGrant(ctx context.Context, id string) (*OIDCGrant, error)
 method (*Client) GetOnboardingAvailability(ctx context.Context) (*OnboardingAvailability, error)
 method (*Client) GetOnboardingSession(ctx context.Context, sessionID string) (*OnboardingSession, error)
 method (*Client) GetPlanLog(ctx context.Context, runID string, opts *LogOptions) ([]byte, error)
@@ -2161,8 +2183,8 @@ method (*Client) ListModuleAutodiscoveryRuleRepositories(ctx context.Context, id
 method (*Client) ListModuleAutodiscoveryRules(ctx context.Context) ([]ModuleAutodiscoveryRule, error)
 method (*Client) ListModuleWorkspaceLinks(ctx context.Context, moduleName, moduleProvider string) ([]ModuleWorkspaceLink, error)
 method (*Client) ListNotificationConfigurations(ctx context.Context, workspaceID string) ([]NotificationConfiguration, error)
+method (*Client) ListOIDCGrants(ctx context.Context) ([]OIDCGrant, error)
 method (*Client) ListOIDCSigningKeys(ctx context.Context) (*OIDCSigningKeySet, error)
-method (*Client) ListOIDCTrustPolicies(ctx context.Context) ([]OIDCTrustPolicy, error)
 method (*Client) ListOnboardingSessions(ctx context.Context, workspaceID string) ([]OnboardingSession, error)
 method (*Client) ListOutboundRunTriggers(ctx context.Context, workspaceID string) ([]RunTrigger, error)
 method (*Client) ListPackageCache(ctx context.Context, opts PackageCacheListOptions) (*PackageCacheList, error)
@@ -2259,7 +2281,7 @@ method (*Client) UpdateInventoryHostKey( ctx context.Context, id string, req Upd
 method (*Client) UpdateInventoryHostVar( ctx context.Context, id string, req UpdateInventoryVarRequest, ) (*InventoryVar, error)
 method (*Client) UpdateModuleAutodiscoveryRule(ctx context.Context, id string, req ModuleAutodiscoveryRuleRequest) (*ModuleAutodiscoveryRule, error)
 method (*Client) UpdateNotificationConfiguration(ctx context.Context, id string, req UpdateNotificationConfigurationRequest) (*NotificationConfiguration, error)
-method (*Client) UpdateOIDCTrustPolicy(ctx context.Context, id string, req UpdateOIDCTrustPolicyRequest) (*OIDCTrustPolicy, error)
+method (*Client) UpdateOIDCGrant(ctx context.Context, id string, req UpdateOIDCGrantRequest) (*OIDCGrant, error)
 method (*Client) UpdatePolicy(ctx context.Context, policyID string, req UpdatePolicyRequest) (*Policy, error)
 method (*Client) UpdatePolicySet(ctx context.Context, id string, req UpdatePolicySetRequest) (*PolicySet, error)
 method (*Client) UpdateProviderTemplate(ctx context.Context, id string, attrs map[string]any) (*ProviderTemplate, error)
@@ -2362,7 +2384,7 @@ type CreateInventoryHostKeyRequest struct
 type CreateInventoryVarRequest struct
 type CreateModuleWorkspaceLinkRequest struct
 type CreateNotificationConfigurationRequest struct
-type CreateOIDCTrustPolicyRequest struct
+type CreateOIDCGrantRequest struct
 type CreateOnboardingSessionRequest struct
 type CreatePolicySetRequest struct
 type CreateRegistryModuleRequest struct
@@ -2397,6 +2419,8 @@ type EstateGraph struct
 type EstateGraphMeta struct
 type EstateNode struct
 type EvictionResult struct
+type ExchangeOptions struct
+type ExchangedToken struct
 type ExecutionHook struct
 type GPGKey struct
 type HAFinding struct
@@ -2438,10 +2462,10 @@ type ModuleWorkspaceLink struct
 type NotFoundError struct
 type NotificationConfiguration struct
 type OIDCAudienceDefaults struct
+type OIDCGrant struct
 type OIDCSigningKey struct
 type OIDCSigningKeyRotation struct
 type OIDCSigningKeySet struct
-type OIDCTrustPolicy struct
 type OnboardingAvailability struct
 type OnboardingDataSource struct
 type OnboardingSession struct
@@ -2515,7 +2539,7 @@ type UpdateExecutionHookRequest struct
 type UpdateInventoryHostKeyRequest struct
 type UpdateInventoryVarRequest struct
 type UpdateNotificationConfigurationRequest struct
-type UpdateOIDCTrustPolicyRequest struct
+type UpdateOIDCGrantRequest struct
 type UpdatePolicyRequest struct
 type UpdatePolicySetRequest struct
 type UpdateRegistryModuleRequest struct

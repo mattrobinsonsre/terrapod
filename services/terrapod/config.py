@@ -1099,6 +1099,29 @@ class OIDCIssuerConfig(BaseSettings):
 #: `TrustedIssuerConfig.issuer_url` for why a self-URL cannot be fetched.
 SELF_TRUSTED_ISSUER = "self"
 
+#: The issuer AND audience of a token this deployment mints for itself (#2782).
+#:
+#: One fixed identifier for both, and deliberately NOT a URL. Three things follow, and
+#: the third is the reason it exists:
+#:
+#: * **It cannot be invented.** This was an operator-supplied audience string whose VALUE
+#:   did no work beyond being equal to itself, while asking someone to choose it meant
+#:   they could choose one a cloud also accepts and silently re-open the
+#:   audience-confusion hole the check exists to close.
+#: * **It cannot collide with a declared issuer**, because `OIDCTrustConfig` refuses an
+#:   `issuer_url` that does not start with `https://`. That is a structural guarantee
+#:   rather than a convention, and it is what removes the whole question of precedence
+#:   between `self` and an entry naming this deployment's own URL -- there is nothing to
+#:   shadow. Declaring the real URL as an ordinary issuer is then simply a different
+#:   issuer, with no interaction.
+#: * **It needs no reachability and no issuer URL at all.** A self token is never sent to
+#:   a cloud; the only thing that validates it is `_SelfVerifier`, in process.
+#:
+#: Shaped after the relying party naming itself, which is what AWS does with
+#: `sts.amazonaws.com` and Azure with `api://AzureADTokenExchange`. Neither is a URL
+#: either; Azure's is a custom-scheme URI exactly like this one.
+SELF_IDENTITY_URI = "urn:terrapod:self"
+
 _TRUSTED_ISSUER_NAME_RE = re.compile(r"[a-z0-9-]{1,32}")
 
 
@@ -1148,29 +1171,22 @@ class OIDCTrustConfig(BaseModel):
     a deployment publishing no issuer has no self tokens for anything to present.
     """
 
-    #: The audience a SELF-minted token must carry to be exchangeable (#2782 phase 6).
-    #: Empty by default, and `self` is unavailable until it is set -- a grant with no
-    #: audience to demand would accept any token this deployment ever minted.
+    #: Whether a token THIS deployment signed may be exchanged for an API token
+    #: (#2782 phase 6). Off by default, because it is a trust root.
     #:
-    #: **This is what stops a token minted for a CLOUD becoming a platform credential.**
-    #: A run's identity token carries its cloud target's audience (`sts.amazonaws.com`,
-    #: say), so without an audience check the holder of that audience -- the cloud itself,
-    #: or anything that has obtained one of those tokens -- could present it here and get
-    #: an API token. That is the audience-confusion attack `aud` exists to prevent, and it
-    #: is the whole reason this key is required rather than optional.
+    #: A switch rather than the audience string it replaced: the audience is the fixed
+    #: `SELF_IDENTITY_URI`, so there is nothing for an operator to choose and nothing for
+    #: them to choose wrongly. What they are deciding here is whether self-trust happens
+    #: at all, which is the only question that was ever theirs.
     #:
-    #: It composes with the mechanism an operator already has rather than inventing a
-    #: second one: add a key to `auth.oidc_issuer.audiences` (`terrapod-self`, say) with
-    #: this value, and a run gets a token for it at the documented path alongside its
-    #: cloud ones. Pick a value that names THIS deployment and nothing else -- reusing an
-    #: audience a cloud also accepts re-opens exactly the hole above.
-    self_audience: str = Field(
-        default="",
+    #: It stays a CHART switch rather than being implied by a policy existing, because
+    #: writing a policy is RBAC-governed and enabling a trust root is the operator's.
+    self_trust: bool = Field(
+        default=False,
         description=(
-            "Audience a self-minted token must carry to be exchanged for an API token. "
-            "Empty disables self-trust entirely. Must name this deployment alone: an "
-            "audience a cloud also accepts would let a token minted for that cloud be "
-            "replayed here."
+            "Allow a token this deployment signed to be exchanged for an API token. The "
+            "issuer and audience are both the fixed urn:terrapod:self, so no cloud can "
+            "hold a token that satisfies it."
         ),
     )
 
@@ -1180,7 +1196,7 @@ class OIDCTrustConfig(BaseModel):
             "Named external OIDC issuers whose tokens may be exchanged for a Terrapod "
             "token. EMPTY BY DEFAULT -- nothing is trusted until declared, so the feature "
             "is inert on upgrade and the exchange endpoint refuses flatly until an "
-            "operator opts in. A trust policy then references an issuer BY NAME."
+            "operator opts in. A grant then references an issuer BY NAME."
         ),
     )
 
@@ -1216,7 +1232,7 @@ class OIDCTrustConfig(BaseModel):
         """Two names for one issuer URL is an ambiguity, not a convenience.
 
         The issuer URL IS the root of trust, so two entries naming the same one are two
-        names for the same trust relationship -- and a trust policy referencing either
+        names for the same trust relationship -- and a grant referencing either
         would work, which makes removing one of them look like a withdrawal of trust
         while changing nothing. Mirrors `storage.locations`'s collision refusal.
         """
@@ -1312,9 +1328,11 @@ class AuthConfig(BaseSettings):
     login_token_ttl_hours: int = Field(
         default=12,
         description="Lifespan in hours of the API token minted by `terraform login` (default: 12). "
-        "These are short-lived interactive credentials for a human's CLI session, distinct from the "
-        "api_token_max_ttl_hours cap (which is the upper bound on any token). Still clamped to that "
-        "cap. 0 = no per-login lifespan (falls back to the cap).",
+        "These are short-lived interactive credentials for a human's CLI session, distinct from "
+        "api_token_max_ttl_hours. It IS bounded by that cap: `create_api_token` applies "
+        "min(lifespan_hours, cap) at the mint, so a larger value here is STORED as the cap rather "
+        "than honoured. A cap of 0 means no limit and disables that clamp. 0 here = no per-login "
+        "lifespan, falling back to the cap.",
     )
     require_external_sso_for_roles: list[str] = Field(
         default_factory=list,

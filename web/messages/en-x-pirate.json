@@ -39,7 +39,8 @@
     "vault": "State o’ the OpenBao/Vault strongroom",
     "darkTheme": "Black flag theme",
     "lightTheme": "Sunny deck theme",
-    "vcsIdentities": "VCS hands"
+    "vcsIdentities": "VCS hands",
+    "oidcTrust": "OIDC Parley"
   },
   "switcher": {
     "language": "Tongue",
@@ -4504,6 +4505,80 @@
       "drift_status": "Drift status",
       "locked": "Battened down",
       "has_vcs": "VCS-moored"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "Incomin'' OIDC Parley",
+    "description": "Which CI pipelines may swap their own provider''s OIDC doubloon fer a Terrapod doubloon, an'' fer which roles. Th'' mints themselves be declared in th'' Helm chart, fer addin'' one be addin'' a root o'' trust.",
+    "empty": "No warrants yet. Declarin'' a mint grants naught by itself — a warrant names th'' pipeline it trusts.",
+    "noConditions": "naught",
+    "noIssuers": {
+      "lead": "No OIDC mints be declared, so no pipeline can come aboard this way.",
+      "detail": "A mint be declared in th'' Helm chart under api.config.oidc_trust.issuers. Addin'' one be addin'' a root o'' trust, so ''tis an operator''s doin'' an'' nowt this page can manage."
+    },
+    "issuers": {
+      "heading": "Mints on th'' books",
+      "hint": "A warrant may name one o'' these. Th'' roll comes from th'' Helm chart an'' can nay be shifted here."
+    },
+    "columns": {
+      "name": "Handle",
+      "issuer": "Mint",
+      "conditions": "Terms",
+      "roles": "Roles",
+      "actions": "Deeds",
+      "tokenTtl": "Time afloat",
+      "tokenTtlDefault": "ship''s own"
+    },
+    "badges": {
+      "issuerUndeclared": "Mint not on th'' books",
+      "disabled": "Disabled"
+    },
+    "form": {
+      "name": "Handle",
+      "issuer": "Mint",
+      "conditions": "Terms",
+      "conditionsLead": "One per line, as key=value. All o'' them must hold, so this warrant be exactly as tight as th'' claims below — an'' a claim th'' doubloon does nay carry be refused.",
+      "conditionsHint": "Each term be matched by exact likeness, so there be no value meanin'' any, an'' a pattern won''t be took. Name claims that mark out th'' pipeline an'' not its company: a term on somethin'' every cargo hold shares grants every last one o'' them. Favour an id over a handle, fer a cargo hold can be scuttled an'' its name raised afresh by some other soul.",
+      "roles": "Roles",
+      "rolesHint": "Pick one or more. Th'' swapped doubloon carries exactly these an'' naught else. Grantin'' admin lets that pipeline rewrite this warrant itself, so lash it down tight with terms.",
+      "description": "Description",
+      "editingHeading": "Amendin'' “{name}”",
+      "nameLocked": "Th'' handle can nay be shifted. Everythin'' else about this warrant can, an'' th'' warrant keeps who it be an'' all that be writ in its log — so settin'' a term straight here be nay th'' same as scuttlin'' it an'' startin'' afresh.",
+      "noRoles": "No roles be sailin'' yet. Make one under Roles afore ye scrawl a warrant.",
+      "tokenTtl": "Default time afloat",
+      "tokenTtlLead": "Ticks o'' th'' glass. Leave blank fer one hour.",
+      "tokenTtlHint": "What a pipeline be handed when it asks fer no span o'' its own. A pipeline may ask fer less, or fer more up t'' th'' maximum below — a default be no ceilin''.",
+      "tokenMaxTtl": "Longest time afloat",
+      "tokenMaxTtlLead": "Ticks o'' th'' glass. Leave blank t'' inherit th'' deployment''s maximum.",
+      "tokenMaxTtlHint": "Th'' longest this warrant will ever mint, whatever a pipeline asks fer. A longer request be cut down t'' this rather than refused, so a pipeline learns what it got from th'' doubloon''s expiry an'' not what th'' limit be. A warrant can only narrow th'' deployment''s maximum, never stretch it.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
+    },
+    "actions": {
+      "new": "New warrant",
+      "cancel": "Belay",
+      "create": "Build",
+      "creating": "Buildin''…",
+      "enable": "Enable",
+      "disable": "Disable",
+      "delete": "Send t'' Davy Jones",
+      "edit": "Amend",
+      "save": "Log th'' changes",
+      "saving": "Loggin''…"
+    },
+    "confirm": {
+      "enable": "Start honourin'' \"{name}\" again? Pipelines namin'' it will be able t'' swap a doubloon.",
+      "disable": "Stop honourin'' \"{name}\"? Pipelines namin'' it will be refused till it be enabled again.",
+      "delete": "Send \"{name}\" t'' Davy Jones fer good? Any pipeline usin'' it will be refused on its next swap, an'' th'' error won''t tell its owner that a warrant were took away. Disablin'' instead can be undone."
+    },
+    "errors": {
+      "load": "Could nay haul in th'' warrants",
+      "create": "Could nay build th'' warrant",
+      "createStatus": "Could nay build th'' warrant ({status})",
+      "toggle": "Could nay change th'' warrant",
+      "delete": "Could nay send th'' warrant t'' Davy Jones",
+      "update": "Could nay amend th'' warrant",
+      "updateStatus": "Could nay amend th'' warrant ({status})"
     }
   }
 }

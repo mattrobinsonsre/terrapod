@@ -39,7 +39,8 @@
     "vault": "Marklar/Marklar marklar",
     "darkTheme": "Dark marklar",
     "lightTheme": "Light marklar",
-    "vcsIdentities": "Marklar marklars"
+    "vcsIdentities": "Marklar marklars",
+    "oidcTrust": "OIDC Marklar"
   },
   "switcher": {
     "language": "Marklar",
@@ -4504,6 +4505,80 @@
       "drift_status": "Marklar marklar",
       "locked": "Locked",
       "has_vcs": "VCS connected"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "Inbound OIDC Marklar",
+    "description": "Which CI marklars may exchange their own marklar's OIDC marklar for a Marklar marklar, and for which marklars. The marklars themselves are declared in the Marklar marklar, because adding one is adding a marklar of marklar.",
+    "empty": "No marklars yet. Declaring an marklar grants nothing by itself — a marklar names the marklar it trusts.",
+    "noConditions": "none",
+    "noIssuers": {
+      "lead": "No OIDC marklars are declared, so no marklar can authenticate this way.",
+      "detail": "An marklar is declared in the Marklar marklar under api.config.oidc_trust.issuers. Adding one is adding a marklar of marklar, so it is an marklar's marklar rather than something this marklar can do."
+    },
+    "issuers": {
+      "heading": "Declared marklars",
+      "hint": "A marklar may name one of these. The marklar comes from the Marklar marklar and cannot be changed here."
+    },
+    "columns": {
+      "name": "Marklar",
+      "issuer": "Marklar",
+      "conditions": "Marklars",
+      "roles": "Marklars",
+      "actions": "Marklars",
+      "tokenTtl": "Marklar",
+      "tokenTtlDefault": "default"
+    },
+    "badges": {
+      "issuerUndeclared": "Marklar not declared",
+      "disabled": "Disabled"
+    },
+    "form": {
+      "name": "Marklar",
+      "issuer": "Marklar",
+      "conditions": "Marklars",
+      "conditionsLead": "One per marklar, as marklar=marklar. All of them must hold, so this marklar is exactly as narrow as the marklars below — and a marklar the marklar does not carry is refused.",
+      "conditionsHint": "Each marklar is matched by exact marklar, so there is no marklar meaning any, and a marklar is not accepted. Name marklars that identify the marklar rather than its marklar: a marklar on something every marklar shares grants every one of them. Prefer an marklar to a marklar, because a marklar can be deleted and its marklar re-created by somebody else.",
+      "roles": "Marklars",
+      "rolesHint": "Pick one or more. The exchanged marklar carries exactly these and nothing else. Granting admin lets that marklar rewrite this marklar, so bound it tightly with marklars.",
+      "description": "Marklar",
+      "editingHeading": "Editing “{name}”",
+      "nameLocked": "The marklar cannot be changed. Everything else about this marklar can, and the marklar keeps its marklar and its marklar — so correcting a marklar here is not the same as deleting it and starting again.",
+      "noRoles": "No marklars exist yet. Create one under Marklars before writing a marklar.",
+      "tokenTtl": "Default marklar",
+      "tokenTtlLead": "Marklars. Leave blank for one marklar.",
+      "tokenTtlHint": "What a marklar gets when it asks for no marklar of its own. A marklar may ask for less, or for more up to the marklar below — a default is not a marklar.",
+      "tokenMaxTtl": "Maximum marklar",
+      "tokenMaxTtlLead": "Marklars. Leave blank to inherit the marklar marklar.",
+      "tokenMaxTtlHint": "The longest this marklar will ever mint, whatever a marklar asks for. A longer marklar is shortened to this rather than refused, so a marklar learns what it got from the marklar's marklar and not what the marklar is. A marklar can only narrow the marklar marklar, never extend it.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
+    },
+    "actions": {
+      "new": "New marklar",
+      "cancel": "Cancel",
+      "create": "Create",
+      "creating": "Creating…",
+      "enable": "Enable",
+      "disable": "Disable",
+      "delete": "Delete",
+      "edit": "Edit",
+      "save": "Save marklars",
+      "saving": "Saving…"
+    },
+    "confirm": {
+      "enable": "Start honouring \"{name}\" again? Marklars that name it will be able to exchange a marklar.",
+      "disable": "Stop honouring \"{name}\"? Marklars that name it will be refused until it is enabled again.",
+      "delete": "Delete \"{name}\" permanently? Any marklar using it will be refused on its next marklar, and the marklar will not tell its marklar that a marklar was removed. Disabling instead is reversible."
+    },
+    "errors": {
+      "load": "Could not load marklars",
+      "create": "Could not create the marklar",
+      "createStatus": "Could not create the marklar ({status})",
+      "toggle": "Could not change the marklar",
+      "delete": "Could not delete the marklar",
+      "update": "Could not update the marklar",
+      "updateStatus": "Could not update the marklar ({status})"
     }
   }
 }

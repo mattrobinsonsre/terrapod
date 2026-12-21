@@ -39,7 +39,8 @@
     "vault": "Status OpenBao/Vault",
     "darkTheme": "Thema obscurum",
     "lightTheme": "Thema lucidum",
-    "vcsIdentities": "Identitates VCS"
+    "vcsIdentities": "Identitates VCS",
+    "oidcTrust": "Foederatio OIDC"
   },
   "switcher": {
     "language": "Lingua",
@@ -4504,6 +4505,80 @@
       "drift_status": "Status aberrationis",
       "locked": "Clausum",
       "has_vcs": "VCS connexum"
+    }
+  },
+  "adminOidcGrants": {
+    "title": "Foederatio OIDC Adveniens",
+    "description": "Quae fistulae CI tesseram OIDC praebitoris sui pro tessera Terrapod permutare possint, et pro quibus partibus. Ipsi emittentes in charta Helm declarantur, quia unum addere est radicem fiduciae addere.",
+    "empty": "Nullae adhuc concessiones. Emittentem declarare nihil per se dat: concessio fistulam nominat cui fidit.",
+    "noConditions": "nullae",
+    "noIssuers": {
+      "lead": "Nulli emittentes OIDC declarati sunt, itaque nulla fistula hoc modo se authenticare potest.",
+      "detail": "Emittens in charta Helm sub api.config.oidc_trust.issuers declaratur. Unum addere est radicem fiduciae addere, itaque mutatio operatoris est, non quod haec pagina facere possit."
+    },
+    "issuers": {
+      "heading": "Emittentes declarati",
+      "hint": "Concessio unum ex his nominare potest. Index ex charta Helm venit nec hic mutari potest."
+    },
+    "columns": {
+      "name": "Nomen",
+      "issuer": "Emittens",
+      "conditions": "Conditiones",
+      "roles": "Partes",
+      "actions": "Actiones",
+      "tokenTtl": "Vita",
+      "tokenTtlDefault": "praedefinitum"
+    },
+    "badges": {
+      "issuerUndeclared": "Emittens non declaratus",
+      "disabled": "Deactivata"
+    },
+    "form": {
+      "name": "Nomen",
+      "issuer": "Emittens",
+      "conditions": "Conditiones",
+      "conditionsLead": "Una in singulis versibus, ut clavis=valor. Omnes valere debent, itaque haec concessio tam angusta est quam vindicationes infra positae — et vindicatio quam tessera non fert recusatur.",
+      "conditionsHint": "Quaeque conditio aequalitate exacta comparatur, itaque nullus valor quemlibet significat, nec formula accipitur. Vindicationes elige quae fistulam potius quam eius societatem designant: conditio de re quam omne promptuarium communicat omnia concedit. Identificationem nomini praefer, quia promptuarium deleri potest et nomen eius ab alio recreari.",
+      "roles": "Partes",
+      "rolesHint": "Unam pluresve elige. Tessera permutata has ipsas et nihil aliud fert. Si admin das, illa fistula hanc ipsam concessionem rescribere potest, itaque eam conditionibus arte circumscribe.",
+      "description": "Descriptio",
+      "editingHeading": "«{name}» redigitur",
+      "nameLocked": "Nomen mutari non potest. Cetera omnia huius concessionis mutari possunt, et concessio identitatem suam historiamque servat — itaque conditionem hic corrigere non idem est ac concessionem delere et denuo incipere.",
+      "noRoles": "Nullae adhuc partes sunt. Priusquam concessionem scribas, unam sub Partibus crea.",
+      "tokenTtl": "Vita praedefinita",
+      "tokenTtlLead": "Secunda. Vacuum relinque ut hora una sit.",
+      "tokenTtlHint": "Quod fistula accipit cum nullum suum spatium petit. Fistula minus petere potest, aut plus usque ad maximum infra positum — praedefinitum non est limes supremus.",
+      "tokenMaxTtl": "Vita maxima",
+      "tokenMaxTtlLead": "Secunda. Vacuum relinque ut maximum instructionis hereditetur.",
+      "tokenMaxTtlHint": "Spatium longissimum quod haec concessio umquam dabit, quidquid fistula petat. Petitio longior ad hoc breviatur, non recusatur, itaque fistula ex exspiratione tesserae discit quid acceperit, non ex limite pronuntiato. Concessio maximum instructionis angustare tantum potest, numquam extendere.",
+      "tokenTtlPlaceholder": "3600",
+      "tokenMaxTtlPlaceholder": "86400"
+    },
+    "actions": {
+      "new": "Nova concessio",
+      "cancel": "Abrogare",
+      "create": "Creare",
+      "creating": "Creatur…",
+      "enable": "Activare",
+      "disable": "Deactivare",
+      "delete": "Delere",
+      "edit": "Redigere",
+      "save": "Mutationes servare",
+      "saving": "Servatur…"
+    },
+    "confirm": {
+      "enable": "Rursus \"{name}\" observare? Fistulae eam nominantes tesseram permutare poterunt.",
+      "disable": "Desinere \"{name}\" observare? Fistulae eam nominantes recusabuntur donec iterum activetur.",
+      "delete": "\"{name}\" perpetuo delere? Quaelibet fistula ea utens in proxima permutatione recusabitur, et error domino eius non dicet concessionem remotam esse. Deactivare autem reverti potest."
+    },
+    "errors": {
+      "load": "Concessiones onerari non potuerunt",
+      "create": "Concessio creari non potuit",
+      "createStatus": "Concessio creari non potuit ({status})",
+      "toggle": "Concessio mutari non potuit",
+      "delete": "Concessio deleri non potuit",
+      "update": "Concessio renovari non potuit",
+      "updateStatus": "Concessio renovari non potuit ({status})"
     }
   }
 }
