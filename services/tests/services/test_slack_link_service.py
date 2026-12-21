@@ -93,3 +93,61 @@ async def test_peek_rejects_tampered_and_expired():
         with patch.object(time, "time", return_value=time.time() + svc._STATE_TTL_SECONDS + 10):
             with pytest.raises(svc.LinkStateError):
                 await svc.peek_link_state(state)
+
+
+class _ExistingLinkDB:
+    """A db whose lookup finds an existing binding, so `create_link` takes its
+    re-link branch rather than its create branch."""
+
+    def __init__(self, existing):
+        self._existing = existing
+
+    async def execute(self, stmt):
+        from unittest.mock import MagicMock
+
+        result = MagicMock()
+        result.scalar_one_or_none.return_value = self._existing
+        return result
+
+    def add(self, obj):  # pragma: no cover - the create branch is not under test
+        raise AssertionError("expected the re-link branch, not a create")
+
+    async def commit(self):
+        return None
+
+    async def refresh(self, obj):
+        return None
+
+
+@pytest.mark.asyncio
+async def test_relinking_replaces_the_identity_subject():
+    """#2919. Re-linking has to REPLACE the subject, not leave the old one.
+
+    A stale subject is worse than an absent one: the binding now names this Slack
+    account's new owner by address while still carrying the previous owner's
+    identity, so roles derived from the identity would resolve for the person who
+    used to hold it. The create branch is covered at the route (#2919 again, in
+    `tests/api/test_slack_link.py`); this is the branch a re-link takes.
+    """
+    from types import SimpleNamespace
+
+    existing = SimpleNamespace(
+        terrapod_email="old@example.com",
+        identity_provider="okta",
+        identity_subject="U-previous-owner",
+        linked_via="slash_command",
+        linked_at=None,
+    )
+    link = await svc.create_link(
+        _ExistingLinkDB(existing),
+        team_id="T123",
+        user_id="U456",
+        email="new@example.com",
+        identity_provider="okta",
+        identity_subject="U-new-owner",
+    )
+    assert link.identity_subject == "U-new-owner", (
+        "re-linking left the previous owner's subject in place, so a role derived "
+        "from their identity would still resolve for this binding"
+    )
+    assert link.terrapod_email == "new@example.com"

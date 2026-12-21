@@ -52,7 +52,7 @@ these labels"; capabilities decide what you can do once matched.
 
 The resolution **order** is unchanged (platform admin → audit → owner →
 label-RBAC → everyone-floor → none) and the kind-aware attenuation is unchanged
-(`interactive` = live roles; `service_bound` = `min(user, token)`;
+(`interactive` = live roles as of the owner's last login; `service_bound` = `min(user, token)`;
 `service_detached` = token only). Capability resolution = the **union** of
 capabilities from every role that matches a resource, then (for tokens) the
 **intersection** with the token's pinned-role capabilities.

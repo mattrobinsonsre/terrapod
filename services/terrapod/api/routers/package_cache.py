@@ -144,7 +144,7 @@ async def authenticate_package_request(request: Request) -> AuthenticatedUser:
     credential set as everywhere else. Its own short-lived DB session, so nothing
     is held open across an artifact transfer.
     """
-    from terrapod.api.dependencies import PEER_KIND, _resolve_user_roles, validate_api_token
+    from terrapod.api.dependencies import PEER_KIND, resolve_api_token_roles, validate_api_token
     from terrapod.auth.runner_token_state import is_run_token_usable_on_its_own_session
     from terrapod.auth.runner_tokens import verify_runner_token_claims
     from terrapod.auth.sessions import get_session
@@ -190,13 +190,7 @@ async def authenticate_package_request(request: Request) -> AuthenticatedUser:
             if api_token.kind == PEER_KIND:
                 raise _unauthorised()
             email = api_token.bound_to or ""
-            roles = (
-                await _resolve_user_roles(
-                    db, email, api_token.identity_provider, api_token.identity_subject
-                )
-                if email
-                else []
-            )
+            roles = await resolve_api_token_roles(db, api_token)
             request.state.user_email = email
             return AuthenticatedUser(
                 email=email,

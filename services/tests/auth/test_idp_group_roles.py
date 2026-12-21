@@ -60,6 +60,15 @@ class TestPlatformRolesAreRefusedFromAnIdpGroup:
     def db(self):
         return AsyncMock(spec=AsyncSession)
 
+    @pytest.fixture(autouse=True)
+    def _derived_roles(self):
+        """The third Redis-touching helper on this path, stubbed like the two
+        patched per test. What it records is covered in
+        `tests/api/test_claims_roles_reach_tokens.py`; these tests are about
+        which roles resolution yields, not where they are then written."""
+        with patch("terrapod.services.sso_service.store_derived_roles"):
+            yield
+
     @staticmethod
     def _assignments(db, role_rows: list[str], platform_rows: list[str]) -> None:
         role_result = MagicMock()

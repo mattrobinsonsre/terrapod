@@ -100,6 +100,7 @@ async def link_account(
         user_id=slack_user_id,
         email=user.email,
         identity_provider=user.identity_provider,
+        identity_subject=user.identity_subject,
     )
     # A binding is a standing ability to act as this account from Slack, so it gets
     # a row naming who was bound to what (GHSA-5899-fm2p-88x3). There is no
