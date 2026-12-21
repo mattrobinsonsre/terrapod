@@ -1455,7 +1455,8 @@
       "setHardLimit": "Harde limiet instellen (een lege waarde verwijdert het plafond)",
       "setPlaybooks": "Toegestane playbooks instellen (vervangt de lijst op elke overeenkomende workspace; een lege lijst heft de beperking op)",
       "playbooksPairWarning": "Een niet-lege lijst moet het eigen standaard-playbook van elke overeenkomende workspace bevatten, dus stel dat in dezelfde update in als het nog niet een van deze is.",
-      "setScheduledConfigureCron": "Schema van de configuratie instellen (een lege waarde verwijdert het)"
+      "setScheduledConfigureCron": "Schema van de configuratie instellen (een lege waarde verwijdert het)",
+      "setSlackTriggers": "Slack-gebeurtenissen instellen (vervangt de lijst op elke overeenkomende workspace)"
     },
     "diff": {
       "colWorkspace": "Workspace",
@@ -3164,8 +3165,39 @@
       "title": "Slack-notificaties",
       "channel": "Kanaal",
       "channelPlaceholder": "#deploys of een kanaal-ID (bijv. C0123ABCD)",
-      "notSet": "Niet ingesteld — stil.",
-      "hint": "De Slack-app moet al lid zijn van het kanaal."
+      "notSet": "Niet ingesteld op deze workspace.",
+      "hint": "De Slack-app moet al lid zijn van het kanaal. Als dit leeg blijft, wordt het standaardkanaal van deployment gebruikt, als er een is ingesteld.",
+      "enabled": "In Slack posten",
+      "enabledHint": "Dit uitzetten dempt de workspace, wat de standaard van deployment ook zegt. De schakelaar wordt als eerste gecontroleerd, dus een standaard kan hem niet opnieuw inschakelen.",
+      "triggers": "Gebeurtenissen",
+      "triggersHint": "Een kanaal krijgt alle vier de gebeurtenissen, tenzij ze worden beperkt. Beperken is hoe een kanaal alleen draagt wat een mens nodig heeft: op een workspace met automatisch toepassen leidt elke samenvoeging tot een toepassing, dus Toegepast is ruis.",
+      "triggersInherit": "Standaard van deployment gebruiken",
+      "triggersChoose": "Gebeurtenissen kiezen",
+      "triggersNone": "Geen gebeurtenissen gekozen, dus deze workspace post niets. Kies er minstens één, of schakel terug naar de standaard van deployment.",
+      "triggersNoneConfirm": "Helemaal geen gebeurtenissen vanuit deze workspace posten? De uitvoeringen ervan verschijnen dan niet meer in het kanaal.",
+      "triggersApprovalNote": "Toegepast uitsluiten laat degene die heeft goedgekeurd niet in de steek: waar een goedkeuring is gepost, hangt het resultaat nog steeds als thread eronder.",
+      "disableConfirm": "Slack-notificaties voor deze workspace uitzetten? De uitvoeringen ervan posten dan niet meer, waar de standaard van deployment ook op staat.",
+      "events": {
+        "needsAttention": "Goedkeuring vereist",
+        "errored": "Mislukt",
+        "driftDetected": "Drift gedetecteerd",
+        "completed": "Toegepast"
+      },
+      "source": {
+        "workspace": "Ingesteld op deze workspace",
+        "default": "Overgenomen van de standaard van deployment",
+        "disabled": "Uitgezet voor deze workspace",
+        "unset": "Hier geen kanaal, en geen standaard van deployment"
+      },
+      "effective": {
+        "title": "Wat nu geldt",
+        "channel": "Effectief kanaal",
+        "triggers": "Effectieve gebeurtenissen",
+        "source": "Waarom",
+        "allEvents": "Alle vier de gebeurtenissen",
+        "nothing": "Niets",
+        "noChannel": "Geen kanaal, dus er wordt niets gepost"
+      }
     },
     "delete": {
       "title": "Workspace verwijderen",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Kan workspace niet vergrendelen",
       "unlockWorkspace": "Kan workspace niet ontgrendelen",
       "updateAiSummary": "Kan AI-samenvattingsinstellingen niet bijwerken",
-      "updateSlackChannel": "Kan Slack-kanaal niet bijwerken",
+      "updateSlackChannel": "Kan Slack-notificaties niet bijwerken",
       "updateDriftSettings": "Kan driftinstellingen niet bijwerken",
       "updateDriftInterval": "Kan drift-interval niet bijwerken",
       "updatePlanExpiry": "Kan planverval niet bijwerken",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "Iedereen die de PR kan samenvoegen, kan toepassen. Branch-beschermingsregels (vereiste beoordelingen, statuscontroles, goedkeuring van code-eigenaar) worden de poort. Terrapod-rol-/label-RBAC is in deze modus<em>niet</em> van toepassing op comment-gestuurde acties.",
         "vcsWorkflowWarningRecommended": "<strong>Aanbevolen:</strong> vereis lineaire geschiedenis (rebase/squash vóór samenvoegen) zodat de commit die u toepast de commit is die landt.",
-        "slackDescription": "Meld deze workspace aan voor Slack-uitvoeringsnotificaties — goedkeuringsverzoeken, applies, fouten en drift. Laat het kanaal leeg en deze workspace blijft stil (er is geen deployment-brede fan-out). Vereist dat de Slack-app door een beheerder is ingeschakeld.",
+        "slackDescription": "Meld deze workspace aan voor Slack-uitvoeringsnotificaties — goedkeuringsverzoeken, applies, fouten en drift. Als het kanaal leeg blijft, wordt het standaardkanaal van deployment gebruikt, als er een is ingesteld; In Slack posten uitzetten dempt deze workspace, wat de standaard ook zegt. Vereist dat de Slack-app door een beheerder is ingeschakeld.",
         "phaseLabelPlan": "Plan",
         "phaseLabelApply": "Apply",
         "policyOverrideConfirm": "De verplichte beleidsset overschrijven en deze uitvoering laten toepassen ondanks de fouten?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "preview + update",
         "vcsWorkflowWarningRbac": "Iedereen die de PR kan samenvoegen, kan bijwerken. Branch-beschermingsregels (vereiste beoordelingen, statuscontroles, goedkeuring van code-eigenaar) worden de poort. Terrapod-rol-/label-RBAC is in deze modus<em>niet</em> van toepassing op comment-gestuurde acties.",
         "vcsWorkflowWarningRecommended": "<strong>Aanbevolen:</strong> vereis lineaire geschiedenis (rebase/squash vóór samenvoegen) zodat de commit van waaruit u bijwerkt de commit is die landt.",
-        "slackDescription": "Meld deze workspace aan voor Slack-uitvoeringsnotificaties — goedkeuringsverzoeken, updates, fouten en drift. Laat het kanaal leeg en deze workspace blijft stil (er is geen deployment-brede fan-out). Vereist dat de Slack-app door een beheerder is ingeschakeld.",
+        "slackDescription": "Meld deze workspace aan voor Slack-uitvoeringsnotificaties — goedkeuringsverzoeken, updates, fouten en drift. Als het kanaal leeg blijft, wordt het standaardkanaal van deployment gebruikt, als er een is ingesteld; In Slack posten uitzetten dempt deze workspace, wat de standaard ook zegt. Vereist dat de Slack-app door een beheerder is ingeschakeld.",
         "phaseLabelPlan": "Preview",
         "phaseLabelApply": "Update",
         "policyOverrideConfirm": "De verplichte beleidsset overschrijven en deze uitvoering laten bijwerken ondanks de fouten?"

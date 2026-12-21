@@ -1635,7 +1635,18 @@
                 },
                 "slackChannel": {
                     "type": "string",
-                    "description": "Slack channel for run notifications on workspaces this rule creates. Empty means silent."
+                    "description": "Slack channel for run notifications on workspaces this rule creates (#556). **Empty means those workspaces INHERIT the deployment-wide `slack.default_channel` (#2885) — it does not mean silent.** To template silence, set \u003cspan pulumi-lang-nodejs=\"`slackEnabled \" pulumi-lang-dotnet=\"`SlackEnabled \" pulumi-lang-go=\"`slackEnabled \" pulumi-lang-python=\"`slack_enabled \" pulumi-lang-yaml=\"`slackEnabled \" pulumi-lang-java=\"`slackEnabled \" pulumi-lang-hcl=\"`slack_enabled \"\u003e`slackEnabled \u003c/span\u003e= false`."
+                },
+                "slackEnabled": {
+                    "type": "boolean",
+                    "description": "Slack off switch templated onto workspaces this rule creates (#2885). Defaults to true. \u003cspan pulumi-lang-nodejs=\"`false`\" pulumi-lang-dotnet=\"`False`\" pulumi-lang-go=\"`false`\" pulumi-lang-python=\"`false`\" pulumi-lang-yaml=\"`false`\" pulumi-lang-java=\"`false`\" pulumi-lang-hcl=\"`false`\"\u003e`false`\u003c/span\u003e silences them whatever `slack.default_channel` says — the switch is checked before any fallback, so a deployment default cannot override it."
+                },
+                "slackTriggers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Which run events reach Slack on workspaces this rule creates (#2865). Valid entries: `run:needs_attention`, `run:completed`, `run:errored`, `run:drift_detected`. OMIT the attribute (or set `= null`) and the materialised workspaces inherit the deployment-wide `slack.default_triggers`; set \u003cspan pulumi-lang-nodejs=\"`slackTriggers \" pulumi-lang-dotnet=\"`SlackTriggers \" pulumi-lang-go=\"`slackTriggers \" pulumi-lang-python=\"`slack_triggers \" pulumi-lang-yaml=\"`slackTriggers \" pulumi-lang-java=\"`slackTriggers \" pulumi-lang-hcl=\"`slack_triggers \"\u003e`slackTriggers \u003c/span\u003e= []` and they post NOTHING; name events and they post exactly those."
                 },
                 "sshHostKeyPolicy": {
                     "type": "string",
@@ -1727,6 +1738,7 @@
                 "securityScanEngine",
                 "securityScanSeverityThreshold",
                 "slackChannel",
+                "slackEnabled",
                 "sshHostKeyPolicy",
                 "terraformVersion",
                 "terragruntEnabled",
@@ -2002,7 +2014,18 @@
                 },
                 "slackChannel": {
                     "type": "string",
-                    "description": "Slack channel for run notifications on workspaces this rule creates. Empty means silent."
+                    "description": "Slack channel for run notifications on workspaces this rule creates (#556). **Empty means those workspaces INHERIT the deployment-wide `slack.default_channel` (#2885) — it does not mean silent.** To template silence, set \u003cspan pulumi-lang-nodejs=\"`slackEnabled \" pulumi-lang-dotnet=\"`SlackEnabled \" pulumi-lang-go=\"`slackEnabled \" pulumi-lang-python=\"`slack_enabled \" pulumi-lang-yaml=\"`slackEnabled \" pulumi-lang-java=\"`slackEnabled \" pulumi-lang-hcl=\"`slack_enabled \"\u003e`slackEnabled \u003c/span\u003e= false`."
+                },
+                "slackEnabled": {
+                    "type": "boolean",
+                    "description": "Slack off switch templated onto workspaces this rule creates (#2885). Defaults to true. \u003cspan pulumi-lang-nodejs=\"`false`\" pulumi-lang-dotnet=\"`False`\" pulumi-lang-go=\"`false`\" pulumi-lang-python=\"`false`\" pulumi-lang-yaml=\"`false`\" pulumi-lang-java=\"`false`\" pulumi-lang-hcl=\"`false`\"\u003e`false`\u003c/span\u003e silences them whatever `slack.default_channel` says — the switch is checked before any fallback, so a deployment default cannot override it."
+                },
+                "slackTriggers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Which run events reach Slack on workspaces this rule creates (#2865). Valid entries: `run:needs_attention`, `run:completed`, `run:errored`, `run:drift_detected`. OMIT the attribute (or set `= null`) and the materialised workspaces inherit the deployment-wide `slack.default_triggers`; set \u003cspan pulumi-lang-nodejs=\"`slackTriggers \" pulumi-lang-dotnet=\"`SlackTriggers \" pulumi-lang-go=\"`slackTriggers \" pulumi-lang-python=\"`slack_triggers \" pulumi-lang-yaml=\"`slackTriggers \" pulumi-lang-java=\"`slackTriggers \" pulumi-lang-hcl=\"`slack_triggers \"\u003e`slackTriggers \u003c/span\u003e= []` and they post NOTHING; name events and they post exactly those."
                 },
                 "sshHostKeyPolicy": {
                     "type": "string",
@@ -2319,7 +2342,18 @@
                     },
                     "slackChannel": {
                         "type": "string",
-                        "description": "Slack channel for run notifications on workspaces this rule creates. Empty means silent."
+                        "description": "Slack channel for run notifications on workspaces this rule creates (#556). **Empty means those workspaces INHERIT the deployment-wide `slack.default_channel` (#2885) — it does not mean silent.** To template silence, set \u003cspan pulumi-lang-nodejs=\"`slackEnabled \" pulumi-lang-dotnet=\"`SlackEnabled \" pulumi-lang-go=\"`slackEnabled \" pulumi-lang-python=\"`slack_enabled \" pulumi-lang-yaml=\"`slackEnabled \" pulumi-lang-java=\"`slackEnabled \" pulumi-lang-hcl=\"`slack_enabled \"\u003e`slackEnabled \u003c/span\u003e= false`."
+                    },
+                    "slackEnabled": {
+                        "type": "boolean",
+                        "description": "Slack off switch templated onto workspaces this rule creates (#2885). Defaults to true. \u003cspan pulumi-lang-nodejs=\"`false`\" pulumi-lang-dotnet=\"`False`\" pulumi-lang-go=\"`false`\" pulumi-lang-python=\"`false`\" pulumi-lang-yaml=\"`false`\" pulumi-lang-java=\"`false`\" pulumi-lang-hcl=\"`false`\"\u003e`false`\u003c/span\u003e silences them whatever `slack.default_channel` says — the switch is checked before any fallback, so a deployment default cannot override it."
+                    },
+                    "slackTriggers": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Which run events reach Slack on workspaces this rule creates (#2865). Valid entries: `run:needs_attention`, `run:completed`, `run:errored`, `run:drift_detected`. OMIT the attribute (or set `= null`) and the materialised workspaces inherit the deployment-wide `slack.default_triggers`; set \u003cspan pulumi-lang-nodejs=\"`slackTriggers \" pulumi-lang-dotnet=\"`SlackTriggers \" pulumi-lang-go=\"`slackTriggers \" pulumi-lang-python=\"`slack_triggers \" pulumi-lang-yaml=\"`slackTriggers \" pulumi-lang-java=\"`slackTriggers \" pulumi-lang-hcl=\"`slack_triggers \"\u003e`slackTriggers \u003c/span\u003e= []` and they post NOTHING; name events and they post exactly those."
                     },
                     "sshHostKeyPolicy": {
                         "type": "string",
@@ -6829,6 +6863,17 @@
                     "type": "string",
                     "description": "Memory request for the Ansible execution-environment sidecar (K8s format, e.g. '1Gi'). Limit is 2x. See \u003cspan pulumi-lang-nodejs=\"`eeResourceCpu`\" pulumi-lang-dotnet=\"`EeResourceCpu`\" pulumi-lang-go=\"`eeResourceCpu`\" pulumi-lang-python=\"`ee_resource_cpu`\" pulumi-lang-yaml=\"`eeResourceCpu`\" pulumi-lang-java=\"`eeResourceCpu`\" pulumi-lang-hcl=\"`ee_resource_cpu`\"\u003e`eeResourceCpu`\u003c/span\u003e."
                 },
+                "effectiveSlackChannel": {
+                    "type": "string",
+                    "description": "**Read-only.** The channel this workspace actually posts to: its own \u003cspan pulumi-lang-nodejs=\"`slackChannel`\" pulumi-lang-dotnet=\"`SlackChannel`\" pulumi-lang-go=\"`slackChannel`\" pulumi-lang-python=\"`slack_channel`\" pulumi-lang-yaml=\"`slackChannel`\" pulumi-lang-java=\"`slackChannel`\" pulumi-lang-hcl=\"`slack_channel`\"\u003e`slackChannel`\u003c/span\u003e, else the deployment's `slack.default_channel`, else empty. Empty means nothing is delivered — read \u003cspan pulumi-lang-nodejs=\"`slackChannelSource`\" pulumi-lang-dotnet=\"`SlackChannelSource`\" pulumi-lang-go=\"`slackChannelSource`\" pulumi-lang-python=\"`slack_channel_source`\" pulumi-lang-yaml=\"`slackChannelSource`\" pulumi-lang-java=\"`slackChannelSource`\" pulumi-lang-hcl=\"`slack_channel_source`\"\u003e`slackChannelSource`\u003c/span\u003e to find out which of the three reasons applies."
+                },
+                "effectiveSlackTriggers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "**Read-only.** The resolved run events this workspace posts, after \u003cspan pulumi-lang-nodejs=\"`slackTriggers`\" pulumi-lang-dotnet=\"`SlackTriggers`\" pulumi-lang-go=\"`slackTriggers`\" pulumi-lang-python=\"`slack_triggers`\" pulumi-lang-yaml=\"`slackTriggers`\" pulumi-lang-java=\"`slackTriggers`\" pulumi-lang-hcl=\"`slack_triggers`\"\u003e`slackTriggers`\u003c/span\u003e falls back to `slack.default_triggers`. **Always the concrete set**, so it can be used without re-deriving the two-level rule: an empty list means nothing posts and a four-element list means everything does, however it got there. Whether anything narrowed it is a different question, and \u003cspan pulumi-lang-nodejs=\"`slackTriggers`\" pulumi-lang-dotnet=\"`SlackTriggers`\" pulumi-lang-go=\"`slackTriggers`\" pulumi-lang-python=\"`slack_triggers`\" pulumi-lang-yaml=\"`slackTriggers`\" pulumi-lang-java=\"`slackTriggers`\" pulumi-lang-hcl=\"`slack_triggers`\"\u003e`slackTriggers`\u003c/span\u003e being null is what answers it."
+                },
                 "engine": {
                     "type": "string",
                     "description": "The execution engine family this workspace belongs to (\"terraform\" by default, or another engine the deployment enables). Distinct from execution_backend, which picks the binary within the Terraform engine. Changing it replaces the workspace."
@@ -6980,7 +7025,22 @@
                 },
                 "slackChannel": {
                     "type": "string",
-                    "description": "Slack channel this workspace's run notifications post to (#556) — approval / applied / errored / drift. Opt-in: leave empty and the workspace stays silent (there is no deployment-wide fan-out). Requires the Slack app to be enabled server-side."
+                    "description": "Slack channel this workspace's run notifications post to (#556). **Empty means this workspace INHERITS the deployment-wide `slack.default_channel` (#2885) — it does not mean silence.** To silence one workspace whatever the deployment default says, set \u003cspan pulumi-lang-nodejs=\"`slackEnabled \" pulumi-lang-dotnet=\"`SlackEnabled \" pulumi-lang-go=\"`slackEnabled \" pulumi-lang-python=\"`slack_enabled \" pulumi-lang-yaml=\"`slackEnabled \" pulumi-lang-java=\"`slackEnabled \" pulumi-lang-hcl=\"`slack_enabled \"\u003e`slackEnabled \u003c/span\u003e= false`. Read \u003cspan pulumi-lang-nodejs=\"`effectiveSlackChannel`\" pulumi-lang-dotnet=\"`EffectiveSlackChannel`\" pulumi-lang-go=\"`effectiveSlackChannel`\" pulumi-lang-python=\"`effective_slack_channel`\" pulumi-lang-yaml=\"`effectiveSlackChannel`\" pulumi-lang-java=\"`effectiveSlackChannel`\" pulumi-lang-hcl=\"`effective_slack_channel`\"\u003e`effectiveSlackChannel`\u003c/span\u003e for the channel that actually applies and \u003cspan pulumi-lang-nodejs=\"`slackChannelSource`\" pulumi-lang-dotnet=\"`SlackChannelSource`\" pulumi-lang-go=\"`slackChannelSource`\" pulumi-lang-python=\"`slack_channel_source`\" pulumi-lang-yaml=\"`slackChannelSource`\" pulumi-lang-java=\"`slackChannelSource`\" pulumi-lang-hcl=\"`slack_channel_source`\"\u003e`slackChannelSource`\u003c/span\u003e for why. Requires the Slack app to be enabled server-side."
+                },
+                "slackChannelSource": {
+                    "type": "string",
+                    "description": "**Read-only.** Why \u003cspan pulumi-lang-nodejs=\"`effectiveSlackChannel`\" pulumi-lang-dotnet=\"`EffectiveSlackChannel`\" pulumi-lang-go=\"`effectiveSlackChannel`\" pulumi-lang-python=\"`effective_slack_channel`\" pulumi-lang-yaml=\"`effectiveSlackChannel`\" pulumi-lang-java=\"`effectiveSlackChannel`\" pulumi-lang-hcl=\"`effective_slack_channel`\"\u003e`effectiveSlackChannel`\u003c/span\u003e is what it is: \u003cspan pulumi-lang-nodejs=\"`workspace`\" pulumi-lang-dotnet=\"`Workspace`\" pulumi-lang-go=\"`workspace`\" pulumi-lang-python=\"`workspace`\" pulumi-lang-yaml=\"`workspace`\" pulumi-lang-java=\"`workspace`\" pulumi-lang-hcl=\"`workspace`\"\u003e`workspace`\u003c/span\u003e (this workspace names its own), \u003cspan pulumi-lang-nodejs=\"`default`\" pulumi-lang-dotnet=\"`Default`\" pulumi-lang-go=\"`default`\" pulumi-lang-python=\"`default`\" pulumi-lang-yaml=\"`default`\" pulumi-lang-java=\"`default`\" pulumi-lang-hcl=\"`default`\"\u003e`default`\u003c/span\u003e (it inherits `slack.default_channel`), \u003cspan pulumi-lang-nodejs=\"`disabled`\" pulumi-lang-dotnet=\"`Disabled`\" pulumi-lang-go=\"`disabled`\" pulumi-lang-python=\"`disabled`\" pulumi-lang-yaml=\"`disabled`\" pulumi-lang-java=\"`disabled`\" pulumi-lang-hcl=\"`disabled`\"\u003e`disabled`\u003c/span\u003e (\u003cspan pulumi-lang-nodejs=\"`slackEnabled \" pulumi-lang-dotnet=\"`SlackEnabled \" pulumi-lang-go=\"`slackEnabled \" pulumi-lang-python=\"`slack_enabled \" pulumi-lang-yaml=\"`slackEnabled \" pulumi-lang-java=\"`slackEnabled \" pulumi-lang-hcl=\"`slack_enabled \"\u003e`slackEnabled \u003c/span\u003e= false`, so nothing is delivered) or \u003cspan pulumi-lang-nodejs=\"`unset`\" pulumi-lang-dotnet=\"`Unset`\" pulumi-lang-go=\"`unset`\" pulumi-lang-python=\"`unset`\" pulumi-lang-yaml=\"`unset`\" pulumi-lang-java=\"`unset`\" pulumi-lang-hcl=\"`unset`\"\u003e`unset`\u003c/span\u003e (neither names one). The attribute that makes \"why did my runs go quiet\" answerable — an empty effective channel is otherwise indistinguishable between a cleared workspace value, the switch being off, and a default nobody set."
+                },
+                "slackEnabled": {
+                    "type": "boolean",
+                    "description": "Per-workspace Slack off switch (#2885). Defaults to true. \u003cspan pulumi-lang-nodejs=\"`false`\" pulumi-lang-dotnet=\"`False`\" pulumi-lang-go=\"`false`\" pulumi-lang-python=\"`false`\" pulumi-lang-yaml=\"`false`\" pulumi-lang-java=\"`false`\" pulumi-lang-hcl=\"`false`\"\u003e`false`\u003c/span\u003e silences this workspace whatever `slack.default_channel` says — the switch is checked FIRST, so a deployment default cannot override it: an operator who silences one workspace has said something more specific than the default. This is how a workspace goes quiet; clearing \u003cspan pulumi-lang-nodejs=\"`slackChannel`\" pulumi-lang-dotnet=\"`SlackChannel`\" pulumi-lang-go=\"`slackChannel`\" pulumi-lang-python=\"`slack_channel`\" pulumi-lang-yaml=\"`slackChannel`\" pulumi-lang-java=\"`slackChannel`\" pulumi-lang-hcl=\"`slack_channel`\"\u003e`slackChannel`\u003c/span\u003e only falls it back to the default."
+                },
+                "slackTriggers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Which run events reach this workspace's Slack channel (#2865). Valid entries: `run:needs_attention`, `run:completed`, `run:errored`, `run:drift_detected`. Three states, all reachable: OMIT the attribute (or set `= null`) and the workspace INHERITS the deployment-wide `slack.default_triggers`; set \u003cspan pulumi-lang-nodejs=\"`slackTriggers \" pulumi-lang-dotnet=\"`SlackTriggers \" pulumi-lang-go=\"`slackTriggers \" pulumi-lang-python=\"`slack_triggers \" pulumi-lang-yaml=\"`slackTriggers \" pulumi-lang-java=\"`slackTriggers \" pulumi-lang-hcl=\"`slack_triggers \"\u003e`slackTriggers \u003c/span\u003e= []` and it posts NOTHING; name events and it posts exactly those. Read \u003cspan pulumi-lang-nodejs=\"`effectiveSlackTriggers`\" pulumi-lang-dotnet=\"`EffectiveSlackTriggers`\" pulumi-lang-go=\"`effectiveSlackTriggers`\" pulumi-lang-python=\"`effective_slack_triggers`\" pulumi-lang-yaml=\"`effectiveSlackTriggers`\" pulumi-lang-java=\"`effectiveSlackTriggers`\" pulumi-lang-hcl=\"`effective_slack_triggers`\"\u003e`effectiveSlackTriggers`\u003c/span\u003e for the resolved set. Note the asymmetry with \u003cspan pulumi-lang-nodejs=\"`slackChannel`\" pulumi-lang-dotnet=\"`SlackChannel`\" pulumi-lang-go=\"`slackChannel`\" pulumi-lang-python=\"`slack_channel`\" pulumi-lang-yaml=\"`slackChannel`\" pulumi-lang-java=\"`slackChannel`\" pulumi-lang-hcl=\"`slack_channel`\"\u003e`slackChannel`\u003c/span\u003e, which carries its inherit marker in-band as the empty string: `[]` is a real thing to say about a list, so it cannot double as \"unset\" and the inherit marker has to be null."
                 },
                 "sshHostKeyPolicy": {
                     "type": "string",
@@ -7098,6 +7158,8 @@
                 "dynamicInventoryEnabled",
                 "eeResourceCpu",
                 "eeResourceMemory",
+                "effectiveSlackChannel",
+                "effectiveSlackTriggers",
                 "engine",
                 "engineVersion",
                 "executionBackend",
@@ -7130,6 +7192,8 @@
                 "securityScanSeverityThreshold",
                 "securityScanSkipRules",
                 "slackChannel",
+                "slackChannelSource",
+                "slackEnabled",
                 "sshHostKeyPolicy",
                 "stateDiverged",
                 "terraformVersion",
@@ -7394,7 +7458,18 @@
                 },
                 "slackChannel": {
                     "type": "string",
-                    "description": "Slack channel this workspace's run notifications post to (#556) — approval / applied / errored / drift. Opt-in: leave empty and the workspace stays silent (there is no deployment-wide fan-out). Requires the Slack app to be enabled server-side."
+                    "description": "Slack channel this workspace's run notifications post to (#556). **Empty means this workspace INHERITS the deployment-wide `slack.default_channel` (#2885) — it does not mean silence.** To silence one workspace whatever the deployment default says, set \u003cspan pulumi-lang-nodejs=\"`slackEnabled \" pulumi-lang-dotnet=\"`SlackEnabled \" pulumi-lang-go=\"`slackEnabled \" pulumi-lang-python=\"`slack_enabled \" pulumi-lang-yaml=\"`slackEnabled \" pulumi-lang-java=\"`slackEnabled \" pulumi-lang-hcl=\"`slack_enabled \"\u003e`slackEnabled \u003c/span\u003e= false`. Read \u003cspan pulumi-lang-nodejs=\"`effectiveSlackChannel`\" pulumi-lang-dotnet=\"`EffectiveSlackChannel`\" pulumi-lang-go=\"`effectiveSlackChannel`\" pulumi-lang-python=\"`effective_slack_channel`\" pulumi-lang-yaml=\"`effectiveSlackChannel`\" pulumi-lang-java=\"`effectiveSlackChannel`\" pulumi-lang-hcl=\"`effective_slack_channel`\"\u003e`effectiveSlackChannel`\u003c/span\u003e for the channel that actually applies and \u003cspan pulumi-lang-nodejs=\"`slackChannelSource`\" pulumi-lang-dotnet=\"`SlackChannelSource`\" pulumi-lang-go=\"`slackChannelSource`\" pulumi-lang-python=\"`slack_channel_source`\" pulumi-lang-yaml=\"`slackChannelSource`\" pulumi-lang-java=\"`slackChannelSource`\" pulumi-lang-hcl=\"`slack_channel_source`\"\u003e`slackChannelSource`\u003c/span\u003e for why. Requires the Slack app to be enabled server-side."
+                },
+                "slackEnabled": {
+                    "type": "boolean",
+                    "description": "Per-workspace Slack off switch (#2885). Defaults to true. \u003cspan pulumi-lang-nodejs=\"`false`\" pulumi-lang-dotnet=\"`False`\" pulumi-lang-go=\"`false`\" pulumi-lang-python=\"`false`\" pulumi-lang-yaml=\"`false`\" pulumi-lang-java=\"`false`\" pulumi-lang-hcl=\"`false`\"\u003e`false`\u003c/span\u003e silences this workspace whatever `slack.default_channel` says — the switch is checked FIRST, so a deployment default cannot override it: an operator who silences one workspace has said something more specific than the default. This is how a workspace goes quiet; clearing \u003cspan pulumi-lang-nodejs=\"`slackChannel`\" pulumi-lang-dotnet=\"`SlackChannel`\" pulumi-lang-go=\"`slackChannel`\" pulumi-lang-python=\"`slack_channel`\" pulumi-lang-yaml=\"`slackChannel`\" pulumi-lang-java=\"`slackChannel`\" pulumi-lang-hcl=\"`slack_channel`\"\u003e`slackChannel`\u003c/span\u003e only falls it back to the default."
+                },
+                "slackTriggers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Which run events reach this workspace's Slack channel (#2865). Valid entries: `run:needs_attention`, `run:completed`, `run:errored`, `run:drift_detected`. Three states, all reachable: OMIT the attribute (or set `= null`) and the workspace INHERITS the deployment-wide `slack.default_triggers`; set \u003cspan pulumi-lang-nodejs=\"`slackTriggers \" pulumi-lang-dotnet=\"`SlackTriggers \" pulumi-lang-go=\"`slackTriggers \" pulumi-lang-python=\"`slack_triggers \" pulumi-lang-yaml=\"`slackTriggers \" pulumi-lang-java=\"`slackTriggers \" pulumi-lang-hcl=\"`slack_triggers \"\u003e`slackTriggers \u003c/span\u003e= []` and it posts NOTHING; name events and it posts exactly those. Read \u003cspan pulumi-lang-nodejs=\"`effectiveSlackTriggers`\" pulumi-lang-dotnet=\"`EffectiveSlackTriggers`\" pulumi-lang-go=\"`effectiveSlackTriggers`\" pulumi-lang-python=\"`effective_slack_triggers`\" pulumi-lang-yaml=\"`effectiveSlackTriggers`\" pulumi-lang-java=\"`effectiveSlackTriggers`\" pulumi-lang-hcl=\"`effective_slack_triggers`\"\u003e`effectiveSlackTriggers`\u003c/span\u003e for the resolved set. Note the asymmetry with \u003cspan pulumi-lang-nodejs=\"`slackChannel`\" pulumi-lang-dotnet=\"`SlackChannel`\" pulumi-lang-go=\"`slackChannel`\" pulumi-lang-python=\"`slack_channel`\" pulumi-lang-yaml=\"`slackChannel`\" pulumi-lang-java=\"`slackChannel`\" pulumi-lang-hcl=\"`slack_channel`\"\u003e`slackChannel`\u003c/span\u003e, which carries its inherit marker in-band as the empty string: `[]` is a real thing to say about a list, so it cannot double as \"unset\" and the inherit marker has to be null."
                 },
                 "sshHostKeyPolicy": {
                     "type": "string",
@@ -7603,6 +7678,17 @@
                         "type": "string",
                         "description": "Memory request for the Ansible execution-environment sidecar (K8s format, e.g. '1Gi'). Limit is 2x. See \u003cspan pulumi-lang-nodejs=\"`eeResourceCpu`\" pulumi-lang-dotnet=\"`EeResourceCpu`\" pulumi-lang-go=\"`eeResourceCpu`\" pulumi-lang-python=\"`ee_resource_cpu`\" pulumi-lang-yaml=\"`eeResourceCpu`\" pulumi-lang-java=\"`eeResourceCpu`\" pulumi-lang-hcl=\"`ee_resource_cpu`\"\u003e`eeResourceCpu`\u003c/span\u003e."
                     },
+                    "effectiveSlackChannel": {
+                        "type": "string",
+                        "description": "**Read-only.** The channel this workspace actually posts to: its own \u003cspan pulumi-lang-nodejs=\"`slackChannel`\" pulumi-lang-dotnet=\"`SlackChannel`\" pulumi-lang-go=\"`slackChannel`\" pulumi-lang-python=\"`slack_channel`\" pulumi-lang-yaml=\"`slackChannel`\" pulumi-lang-java=\"`slackChannel`\" pulumi-lang-hcl=\"`slack_channel`\"\u003e`slackChannel`\u003c/span\u003e, else the deployment's `slack.default_channel`, else empty. Empty means nothing is delivered — read \u003cspan pulumi-lang-nodejs=\"`slackChannelSource`\" pulumi-lang-dotnet=\"`SlackChannelSource`\" pulumi-lang-go=\"`slackChannelSource`\" pulumi-lang-python=\"`slack_channel_source`\" pulumi-lang-yaml=\"`slackChannelSource`\" pulumi-lang-java=\"`slackChannelSource`\" pulumi-lang-hcl=\"`slack_channel_source`\"\u003e`slackChannelSource`\u003c/span\u003e to find out which of the three reasons applies."
+                    },
+                    "effectiveSlackTriggers": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "**Read-only.** The resolved run events this workspace posts, after \u003cspan pulumi-lang-nodejs=\"`slackTriggers`\" pulumi-lang-dotnet=\"`SlackTriggers`\" pulumi-lang-go=\"`slackTriggers`\" pulumi-lang-python=\"`slack_triggers`\" pulumi-lang-yaml=\"`slackTriggers`\" pulumi-lang-java=\"`slackTriggers`\" pulumi-lang-hcl=\"`slack_triggers`\"\u003e`slackTriggers`\u003c/span\u003e falls back to `slack.default_triggers`. **Always the concrete set**, so it can be used without re-deriving the two-level rule: an empty list means nothing posts and a four-element list means everything does, however it got there. Whether anything narrowed it is a different question, and \u003cspan pulumi-lang-nodejs=\"`slackTriggers`\" pulumi-lang-dotnet=\"`SlackTriggers`\" pulumi-lang-go=\"`slackTriggers`\" pulumi-lang-python=\"`slack_triggers`\" pulumi-lang-yaml=\"`slackTriggers`\" pulumi-lang-java=\"`slackTriggers`\" pulumi-lang-hcl=\"`slack_triggers`\"\u003e`slackTriggers`\u003c/span\u003e being null is what answers it."
+                    },
                     "engine": {
                         "type": "string",
                         "description": "The execution engine family this workspace belongs to (\"terraform\" by default, or another engine the deployment enables). Distinct from execution_backend, which picks the binary within the Terraform engine. Changing it replaces the workspace."
@@ -7754,7 +7840,22 @@
                     },
                     "slackChannel": {
                         "type": "string",
-                        "description": "Slack channel this workspace's run notifications post to (#556) — approval / applied / errored / drift. Opt-in: leave empty and the workspace stays silent (there is no deployment-wide fan-out). Requires the Slack app to be enabled server-side."
+                        "description": "Slack channel this workspace's run notifications post to (#556). **Empty means this workspace INHERITS the deployment-wide `slack.default_channel` (#2885) — it does not mean silence.** To silence one workspace whatever the deployment default says, set \u003cspan pulumi-lang-nodejs=\"`slackEnabled \" pulumi-lang-dotnet=\"`SlackEnabled \" pulumi-lang-go=\"`slackEnabled \" pulumi-lang-python=\"`slack_enabled \" pulumi-lang-yaml=\"`slackEnabled \" pulumi-lang-java=\"`slackEnabled \" pulumi-lang-hcl=\"`slack_enabled \"\u003e`slackEnabled \u003c/span\u003e= false`. Read \u003cspan pulumi-lang-nodejs=\"`effectiveSlackChannel`\" pulumi-lang-dotnet=\"`EffectiveSlackChannel`\" pulumi-lang-go=\"`effectiveSlackChannel`\" pulumi-lang-python=\"`effective_slack_channel`\" pulumi-lang-yaml=\"`effectiveSlackChannel`\" pulumi-lang-java=\"`effectiveSlackChannel`\" pulumi-lang-hcl=\"`effective_slack_channel`\"\u003e`effectiveSlackChannel`\u003c/span\u003e for the channel that actually applies and \u003cspan pulumi-lang-nodejs=\"`slackChannelSource`\" pulumi-lang-dotnet=\"`SlackChannelSource`\" pulumi-lang-go=\"`slackChannelSource`\" pulumi-lang-python=\"`slack_channel_source`\" pulumi-lang-yaml=\"`slackChannelSource`\" pulumi-lang-java=\"`slackChannelSource`\" pulumi-lang-hcl=\"`slack_channel_source`\"\u003e`slackChannelSource`\u003c/span\u003e for why. Requires the Slack app to be enabled server-side."
+                    },
+                    "slackChannelSource": {
+                        "type": "string",
+                        "description": "**Read-only.** Why \u003cspan pulumi-lang-nodejs=\"`effectiveSlackChannel`\" pulumi-lang-dotnet=\"`EffectiveSlackChannel`\" pulumi-lang-go=\"`effectiveSlackChannel`\" pulumi-lang-python=\"`effective_slack_channel`\" pulumi-lang-yaml=\"`effectiveSlackChannel`\" pulumi-lang-java=\"`effectiveSlackChannel`\" pulumi-lang-hcl=\"`effective_slack_channel`\"\u003e`effectiveSlackChannel`\u003c/span\u003e is what it is: \u003cspan pulumi-lang-nodejs=\"`workspace`\" pulumi-lang-dotnet=\"`Workspace`\" pulumi-lang-go=\"`workspace`\" pulumi-lang-python=\"`workspace`\" pulumi-lang-yaml=\"`workspace`\" pulumi-lang-java=\"`workspace`\" pulumi-lang-hcl=\"`workspace`\"\u003e`workspace`\u003c/span\u003e (this workspace names its own), \u003cspan pulumi-lang-nodejs=\"`default`\" pulumi-lang-dotnet=\"`Default`\" pulumi-lang-go=\"`default`\" pulumi-lang-python=\"`default`\" pulumi-lang-yaml=\"`default`\" pulumi-lang-java=\"`default`\" pulumi-lang-hcl=\"`default`\"\u003e`default`\u003c/span\u003e (it inherits `slack.default_channel`), \u003cspan pulumi-lang-nodejs=\"`disabled`\" pulumi-lang-dotnet=\"`Disabled`\" pulumi-lang-go=\"`disabled`\" pulumi-lang-python=\"`disabled`\" pulumi-lang-yaml=\"`disabled`\" pulumi-lang-java=\"`disabled`\" pulumi-lang-hcl=\"`disabled`\"\u003e`disabled`\u003c/span\u003e (\u003cspan pulumi-lang-nodejs=\"`slackEnabled \" pulumi-lang-dotnet=\"`SlackEnabled \" pulumi-lang-go=\"`slackEnabled \" pulumi-lang-python=\"`slack_enabled \" pulumi-lang-yaml=\"`slackEnabled \" pulumi-lang-java=\"`slackEnabled \" pulumi-lang-hcl=\"`slack_enabled \"\u003e`slackEnabled \u003c/span\u003e= false`, so nothing is delivered) or \u003cspan pulumi-lang-nodejs=\"`unset`\" pulumi-lang-dotnet=\"`Unset`\" pulumi-lang-go=\"`unset`\" pulumi-lang-python=\"`unset`\" pulumi-lang-yaml=\"`unset`\" pulumi-lang-java=\"`unset`\" pulumi-lang-hcl=\"`unset`\"\u003e`unset`\u003c/span\u003e (neither names one). The attribute that makes \"why did my runs go quiet\" answerable — an empty effective channel is otherwise indistinguishable between a cleared workspace value, the switch being off, and a default nobody set."
+                    },
+                    "slackEnabled": {
+                        "type": "boolean",
+                        "description": "Per-workspace Slack off switch (#2885). Defaults to true. \u003cspan pulumi-lang-nodejs=\"`false`\" pulumi-lang-dotnet=\"`False`\" pulumi-lang-go=\"`false`\" pulumi-lang-python=\"`false`\" pulumi-lang-yaml=\"`false`\" pulumi-lang-java=\"`false`\" pulumi-lang-hcl=\"`false`\"\u003e`false`\u003c/span\u003e silences this workspace whatever `slack.default_channel` says — the switch is checked FIRST, so a deployment default cannot override it: an operator who silences one workspace has said something more specific than the default. This is how a workspace goes quiet; clearing \u003cspan pulumi-lang-nodejs=\"`slackChannel`\" pulumi-lang-dotnet=\"`SlackChannel`\" pulumi-lang-go=\"`slackChannel`\" pulumi-lang-python=\"`slack_channel`\" pulumi-lang-yaml=\"`slackChannel`\" pulumi-lang-java=\"`slackChannel`\" pulumi-lang-hcl=\"`slack_channel`\"\u003e`slackChannel`\u003c/span\u003e only falls it back to the default."
+                    },
+                    "slackTriggers": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Which run events reach this workspace's Slack channel (#2865). Valid entries: `run:needs_attention`, `run:completed`, `run:errored`, `run:drift_detected`. Three states, all reachable: OMIT the attribute (or set `= null`) and the workspace INHERITS the deployment-wide `slack.default_triggers`; set \u003cspan pulumi-lang-nodejs=\"`slackTriggers \" pulumi-lang-dotnet=\"`SlackTriggers \" pulumi-lang-go=\"`slackTriggers \" pulumi-lang-python=\"`slack_triggers \" pulumi-lang-yaml=\"`slackTriggers \" pulumi-lang-java=\"`slackTriggers \" pulumi-lang-hcl=\"`slack_triggers \"\u003e`slackTriggers \u003c/span\u003e= []` and it posts NOTHING; name events and it posts exactly those. Read \u003cspan pulumi-lang-nodejs=\"`effectiveSlackTriggers`\" pulumi-lang-dotnet=\"`EffectiveSlackTriggers`\" pulumi-lang-go=\"`effectiveSlackTriggers`\" pulumi-lang-python=\"`effective_slack_triggers`\" pulumi-lang-yaml=\"`effectiveSlackTriggers`\" pulumi-lang-java=\"`effectiveSlackTriggers`\" pulumi-lang-hcl=\"`effective_slack_triggers`\"\u003e`effectiveSlackTriggers`\u003c/span\u003e for the resolved set. Note the asymmetry with \u003cspan pulumi-lang-nodejs=\"`slackChannel`\" pulumi-lang-dotnet=\"`SlackChannel`\" pulumi-lang-go=\"`slackChannel`\" pulumi-lang-python=\"`slack_channel`\" pulumi-lang-yaml=\"`slackChannel`\" pulumi-lang-java=\"`slackChannel`\" pulumi-lang-hcl=\"`slack_channel`\"\u003e`slackChannel`\u003c/span\u003e, which carries its inherit marker in-band as the empty string: `[]` is a real thing to say about a list, so it cannot double as \"unset\" and the inherit marker has to be null."
                     },
                     "sshHostKeyPolicy": {
                         "type": "string",
@@ -8799,6 +8900,15 @@
                     "eeResourceMemory": {
                         "type": "string"
                     },
+                    "effectiveSlackChannel": {
+                        "type": "string"
+                    },
+                    "effectiveSlackTriggers": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    },
                     "engine": {
                         "type": "string"
                     },
@@ -8916,6 +9026,18 @@
                     "slackChannel": {
                         "type": "string"
                     },
+                    "slackChannelSource": {
+                        "type": "string"
+                    },
+                    "slackEnabled": {
+                        "type": "boolean"
+                    },
+                    "slackTriggers": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    },
                     "sshHostKeyPolicy": {
                         "type": "string"
                     },
@@ -9010,6 +9132,8 @@
                     "dynamicInventoryEnabled",
                     "eeResourceCpu",
                     "eeResourceMemory",
+                    "effectiveSlackChannel",
+                    "effectiveSlackTriggers",
                     "engine",
                     "engineVersion",
                     "executionBackend",
@@ -9043,6 +9167,9 @@
                     "securityScanSeverityThreshold",
                     "securityScanSkipRules",
                     "slackChannel",
+                    "slackChannelSource",
+                    "slackEnabled",
+                    "slackTriggers",
                     "sshHostKeyPolicy",
                     "stateDiverged",
                     "storageLocation",

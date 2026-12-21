@@ -1374,12 +1374,119 @@ def validate_terragrunt_version(raw: object) -> str:
 
 
 def validate_slack_channel(raw: object) -> str:
-    """Empty means silent for this workspace (#556)."""
+    """The channel this workspace posts to. **Empty means INHERIT** the
+    deployment default (#2885), not silence -- `slack-enabled=false` is silence.
+
+    Refuses rather than normalises (#2924). It used to `.strip()[:128]`, and the
+    attribute is read back by `terrapod_workspace`, so a configured
+    `" #ops "` planned as itself, applied, read back `"#ops"` and failed every
+    apply with "Provider produced inconsistent result after apply". The
+    truncation was worse: a name over the cap was silently stored as a DIFFERENT
+    channel, so the workspace posted somewhere nobody asked for -- or nowhere --
+    and the API reported success. An altered notification target is worse than a
+    refused one.
+    """
     if raw is None:
         return ""
     if not isinstance(raw, str):
         raise ValueError("slack-channel must be a string")
-    return raw.strip()[:MAX_SLACK_CHANNEL]
+    if raw != raw.strip():
+        raise ValueError(
+            "slack-channel must not have leading or trailing whitespace "
+            f"(got {raw!r}). A Slack channel name contains no spaces."
+        )
+    if len(raw) > MAX_SLACK_CHANNEL:
+        raise ValueError(
+            f"slack-channel must be at most {MAX_SLACK_CHANNEL} characters "
+            f"(got {len(raw)}). Storing a truncated name would point this "
+            "workspace at a different channel."
+        )
+    return raw
+
+
+def validate_slack_triggers(raw: object) -> list[str] | None:
+    """Which run events reach the channel (#2865).
+
+    `None` inherits `slack.default_triggers`; `[]` is an explicit "post
+    nothing". Both are meaningful, which is why this column is nullable where
+    `slack_channel` carries its inherit marker in-band -- `[]` is a real thing to
+    say about a list and so cannot double as "unset" (the
+    `effective_configure_parallelism` reasoning).
+    """
+    from terrapod.config import SLACK_TRIGGERS
+
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or not all(isinstance(t, str) for t in raw):
+        raise ValueError("slack-triggers must be a list of strings")
+    unknown = sorted(set(raw) - SLACK_TRIGGERS)
+    if unknown:
+        raise ValueError(
+            f"slack-triggers: unknown trigger(s) {unknown}. Valid: {sorted(SLACK_TRIGGERS)}"
+        )
+    deduped: list[str] = []
+    for t in raw:
+        if t not in deduped:
+            deduped.append(t)
+    return deduped
+
+
+def effective_slack_channel(
+    *, slack_channel: str | None, slack_enabled: bool, default_channel: str
+) -> str:
+    """The channel a workspace actually posts to; empty means it posts nothing.
+
+    The ONE producer -- the handler and the approval-backfill sweep both decide
+    this, and two sites deciding it is how a workspace comes to be swept for a
+    channel it will not post to.
+
+    Order matters: the switch is checked FIRST, so turning a workspace off is not
+    something a deployment default can override. An operator who silences one
+    workspace has said something more specific than the default, and a default
+    that could re-enable it would make the switch advisory.
+    """
+    if not slack_enabled:
+        return ""
+    return (slack_channel or "").strip() or (default_channel or "").strip()
+
+
+def effective_slack_triggers(
+    *, slack_triggers: list[str] | None, default_triggers: list[str] | None
+) -> frozenset[str]:
+    """The run events a workspace posts. Resolved against the same two-level
+    fallback as the channel, with "unset at both levels" meaning ALL of them --
+    which is what every workspace did before either setting existed, so adding
+    them changed nothing.
+    """
+    from terrapod.config import SLACK_TRIGGERS
+
+    if slack_triggers is not None:
+        return frozenset(slack_triggers)
+    if default_triggers is not None:
+        return frozenset(default_triggers)
+    return SLACK_TRIGGERS
+
+
+def resolve_slack(entity) -> tuple[str, frozenset[str]]:
+    """`(channel, triggers)` for a workspace or an autodiscovery rule.
+
+    Resolved together because every caller needs both and they read the same
+    config block; resolving them apart is two chances to consult a stale one.
+    """
+    from terrapod.config import settings
+
+    slack = settings.slack
+    return (
+        effective_slack_channel(
+            slack_channel=getattr(entity, "slack_channel", ""),
+            slack_enabled=getattr(entity, "slack_enabled", True),
+            default_channel=slack.default_channel,
+        ),
+        effective_slack_triggers(
+            slack_triggers=getattr(entity, "slack_triggers", None),
+            default_triggers=slack.default_triggers,
+        ),
+    )
 
 
 def validate_bool(raw: object, field: str) -> bool:

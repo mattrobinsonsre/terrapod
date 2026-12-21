@@ -20,6 +20,7 @@ import {
 import { Field, Group, type GroupCtx } from '@/components/workspace-field-groups'
 import { HintWithDetail, tieredHint } from '@/components/hint-with-detail'
 import { DynamicInventorySelect } from '@/components/dynamic-inventory-field'
+import { SlackTriggersEditor } from '@/components/slack-triggers-editor'
 import {
   SshHostKeyPolicySelect,
   sshHostKeyPolicyLabel,
@@ -222,6 +223,17 @@ interface WorkspaceAttrs {
   'security-scan-severity-threshold': 'critical' | 'high' | 'medium' | 'low'
   'security-scan-skip-rules': string[]
   'slack-channel': string
+  // `null` inherits `slack.default_triggers`; `[]` posts nothing (#2865).
+  'slack-triggers': string[] | null
+  'slack-enabled': boolean
+  // The three READ-ONLY resolutions (#2885). `effective-slack-triggers` is
+  // ALWAYS the concrete resolved set -- an empty list means nothing posts, four
+  // entries mean everything does. `null` is kept in the type only because an
+  // older server sends it for "all four, by default", and a lagging API is the
+  // one case this page still has to render sensibly.
+  'effective-slack-channel': string
+  'effective-slack-triggers': string[] | null
+  'slack-channel-source': 'workspace' | 'default' | 'disabled' | 'unset'
   'drift-detection-enabled': boolean
   'drift-detection-interval-seconds': number
   'plan-expiry-seconds': number | null
@@ -1878,7 +1890,19 @@ function WorkspaceDetailContent() {
   }
 
   // Slack run notifications (#556)
-  async function handleSlackChannelUpdate(channel: string) {
+  /**
+   * An instant PATCH of any subset of the three settable Slack attributes.
+   *
+   * ONE producer for all three, rather than a near-copy per attribute: they
+   * share a saving flag, an error message and the re-read that refreshes the
+   * card -- and the card shows the three READ-ONLY resolutions
+   * (`effective-slack-channel`, `effective-slack-triggers`,
+   * `slack-channel-source`), every one of which can change when ANY of the
+   * three is written. Three handlers would each have to remember to adopt the
+   * whole response, and the one that forgot would leave the "what applies now"
+   * block describing the previous state while reading as current.
+   */
+  async function handleSlackUpdate(patch: Record<string, unknown>) {
     if (!workspace) return
     setSavingSlackChannel(true)
     try {
@@ -1886,7 +1910,7 @@ function WorkspaceDetailContent() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/vnd.api+json' },
         body: JSON.stringify({
-          data: { type: 'workspaces', attributes: { 'slack-channel': channel } },
+          data: { type: 'workspaces', attributes: patch },
         }),
       })
       if (!res.ok) {
@@ -1900,6 +1924,10 @@ function WorkspaceDetailContent() {
     } finally {
       setSavingSlackChannel(false)
     }
+  }
+
+  async function handleSlackChannelUpdate(channel: string) {
+    return handleSlackUpdate({ 'slack-channel': channel })
   }
 
   async function handleDriftToggle() {
@@ -3291,6 +3319,55 @@ function WorkspaceDetailContent() {
     )
   }
 
+  /**
+   * One Slack event's name. Every key spelled LITERALLY, never looked up from
+   * a map: `i18n:check` reads the CALL SITES to verify a requested key resolves
+   * in all 32 catalogues, so a computed `t(MAP[x])` is invisible to it and a
+   * missing translation reaches an operator as a raw dotted key.
+   */
+  const slackEventLabel = (trigger: string): string =>
+    trigger === 'run:needs_attention'
+      ? t('slack.events.needsAttention')
+      : trigger === 'run:errored'
+        ? t('slack.events.errored')
+        : trigger === 'run:drift_detected'
+          ? t('slack.events.driftDetected')
+          : t('slack.events.completed')
+
+  /** The STORED value's view-mode text: `null` inherits, `[]` posts nothing. */
+  const triggersDisplay = (v: string[] | null | undefined): ReactNode =>
+    v === null || v === undefined ? (
+      <span className="text-slate-500 italic">{t('slack.triggersInherit')}</span>
+    ) : v.length === 0 ? (
+      <span className="text-amber-300">{t('slack.effective.nothing')}</span>
+    ) : (
+      v.map(slackEventLabel).join(', ')
+    )
+
+  /**
+   * The RESOLVED set. `null` here means "all four, inherited" rather than
+   * "unset" -- `_effective_slack` reports an inherited full set as null on
+   * purpose, so a client can tell it from a deliberate list of four. Reading it
+   * as empty would report a posting workspace as silent, which is the exact
+   * misreading this block exists to prevent.
+   */
+  const effectiveTriggersDisplay = (v: string[] | null | undefined): ReactNode =>
+    v === null || v === undefined
+      ? t('slack.effective.allEvents')
+      : v.length === 0
+        ? <span className="text-amber-300">{t('slack.effective.nothing')}</span>
+        : v.map(slackEventLabel).join(', ')
+
+  /** Why the effective channel is what it is. Four values, server-derived. */
+  const slackSourceLabel = (v: string | null | undefined): string =>
+    v === 'workspace'
+      ? t('slack.source.workspace')
+      : v === 'default'
+        ? t('slack.source.default')
+        : v === 'disabled'
+          ? t('slack.source.disabled')
+          : t('slack.source.unset')
+
   /** The three-way AI mode words, shared by the summary and the policy gate. */
   const aiModeLabel = (v: string | null | undefined): string =>
     v === 'enabled'
@@ -3362,10 +3439,54 @@ function WorkspaceDetailContent() {
     values: { ...storedValues, 'vcs-connection-id': true },
   }
 
+  /**
+   * The Slack card. Dispatches ON THE ATTRIBUTE, unlike the single-field cards
+   * beside it: three settings now share this context, and the previous form
+   * ignored `attr` and sent whatever it was given as the CHANNEL -- so the
+   * switch and the event list would each have written a stringified value into
+   * `slack-channel`. The hint is per attribute for the same reason.
+   */
   const slackCtx: GroupCtx = instantCtx(
-    (_attr, v) => handleSlackChannelUpdate(String(v).trim()),
+    (attr, v) => {
+      if (attr === 'slack-enabled') {
+        const next = Boolean(v)
+        // Guarded on turning OFF, which inverts `debugMode`/`allowForkPrPlans`
+        // beside it -- deliberately, because the consequential direction is
+        // the other way round. Those two WIDEN exposure when switched on, so
+        // that is the tap worth confirming. This one makes a workspace go
+        // quiet, and silence is not something an operator notices having
+        // caused: "why did my runs stop posting" is the exact question the
+        // read-only block below exists to answer.
+        if (!next && !confirmTouchMutation(t('slack.disableConfirm'))) return
+        return handleSlackUpdate({ 'slack-enabled': next })
+      }
+      if (attr === 'slack-triggers') {
+        // ONE prompt for the consequential transition, not one per tick: the
+        // touch tier guards a mis-tap on a single-tap mutation, and four
+        // checkboxes each confirming would be four prompts for one logical
+        // edit. So the guard sits on the OUTCOME that silences the workspace
+        // rather than on every box. An empty list IS that outcome -- `[]` is a
+        // real setting meaning "post nothing", not an in-progress state the
+        // next tick will fix.
+        const next = Array.isArray(v) ? (v as string[]) : null
+        if (
+          next !== null &&
+          next.length === 0 &&
+          !confirmTouchMutation(t('slack.triggersNoneConfirm'))
+        ) {
+          return
+        }
+        return handleSlackUpdate({ 'slack-triggers': next })
+      }
+      return handleSlackChannelUpdate(String(v).trim())
+    },
     savingSlackChannel,
-    () => savingHint('slack.hint', savingSlackChannel),
+    (attr) =>
+      attr === 'slack-enabled'
+        ? savingHint('slack.enabledHint', savingSlackChannel)
+        : attr === 'slack-triggers'
+          ? savingHint('slack.triggersHint', savingSlackChannel)
+          : savingHint('slack.hint', savingSlackChannel),
   )
 
   return (
@@ -5173,6 +5294,13 @@ function WorkspaceDetailContent() {
               </p>
               <dl className="mt-4 grid grid-cols-1 min-w-0">
                 <Field
+                  attr="slack-enabled"
+                  ctx={slackCtx}
+                  kind="checkbox"
+                  display={attrs['slack-enabled'] ? t('common.enabled') : t('common.disabled')}
+                  control={instantToggle('slack-enabled', slackCtx, !!attrs['slack-enabled'])}
+                />
+                <Field
                   attr="slack-channel"
                   ctx={slackCtx}
                   kind="text"
@@ -5207,7 +5335,78 @@ function WorkspaceDetailContent() {
                     />
                   }
                 />
+                <Field
+                  attr="slack-triggers"
+                  ctx={slackCtx}
+                  kind="list"
+                  display={triggersDisplay(attrs['slack-triggers'])}
+                  control={
+                    /* Through `ctx.onChange`, like every other control on this
+                       card, so the confirm and the PATCH live at the card's ONE
+                       dispatch point rather than here. A bespoke `control` may
+                       call anything it likes, which is exactly how a second
+                       write path gets added beside the first and then drifts
+                       from it. */
+                    <SlackTriggersEditor
+                      value={attrs['slack-triggers']}
+                      disabled={savingSlackChannel}
+                      onChange={(next) => slackCtx.onChange('slack-triggers', next)}
+                    />
+                  }
+                />
               </dl>
+
+              {/* The three READ-ONLY resolutions (#2885).
+                  `slack-channel-source` is the one that earns this block: an
+                  empty effective channel is otherwise three different
+                  situations -- a cleared workspace value, the switch turned
+                  off, or a default nobody set -- and they need different
+                  fixes. Rendered as a `<dl>` beside the controls rather than
+                  as hint text, because it is STATE and not advice: it changes
+                  when any of the three settings above is written. */}
+              <div className="mt-6 pt-4 border-t border-slate-700/50">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  {t('slack.effective.title')}
+                </h4>
+                <dl
+                  className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-4 min-w-0"
+                  data-testid="ws-slack-effective"
+                >
+                  <div className="min-w-0">
+                    <dt className="text-xs text-slate-400">{t('slack.effective.channel')}</dt>
+                    <dd
+                      className="mt-1 text-sm text-slate-200 break-words"
+                      data-testid="ws-effective-slack-channel"
+                    >
+                      {attrs['effective-slack-channel'] ? (
+                        <span className="font-mono">{attrs['effective-slack-channel']}</span>
+                      ) : (
+                        <span className="text-slate-500 italic">
+                          {t('slack.effective.noChannel')}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs text-slate-400">{t('slack.effective.triggers')}</dt>
+                    <dd
+                      className="mt-1 text-sm text-slate-200 break-words"
+                      data-testid="ws-effective-slack-triggers"
+                    >
+                      {effectiveTriggersDisplay(attrs['effective-slack-triggers'])}
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs text-slate-400">{t('slack.effective.source')}</dt>
+                    <dd
+                      className="mt-1 text-sm text-slate-200 break-words"
+                      data-testid="ws-slack-channel-source"
+                    >
+                      {slackSourceLabel(attrs['slack-channel-source'])}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
             </div>
 
             {/* Delete */}

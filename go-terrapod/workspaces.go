@@ -374,9 +374,32 @@ type Workspace struct {
 	// AISummaryContext is workspace-specific facts added on top of the
 	// deployment-wide fleet_context when the summariser builds its prompt.
 	AISummaryContext string `json:"ai-summary-context,omitempty"`
-	// SlackChannel is the opt-in Slack channel this workspace's run
-	// notifications post to (#556). Empty means the workspace is silent.
+	// SlackChannel is this workspace's OWN Slack channel (#556). Empty means
+	// it INHERITS slack.default_channel (#2885) -- not that it is silent. Read
+	// EffectiveSlackChannel for what actually applies.
 	SlackChannel string `json:"slack-channel,omitempty"`
+	// SlackTriggers is which run events reach the channel (#2865). Nil means
+	// this workspace names none of its own and inherits slack.default_triggers;
+	// a non-nil empty slice means it posts nothing. encoding/json preserves
+	// that distinction on decode -- `null` gives nil, `[]` gives an empty
+	// non-nil slice -- so compare against nil, never len().
+	SlackTriggers []string `json:"slack-triggers,omitempty"`
+	// SlackEnabled is the per-workspace off switch (#2885). False silences this
+	// workspace whatever the deployment default says. Defaults true.
+	SlackEnabled bool `json:"slack-enabled"`
+	// EffectiveSlackChannel is the channel this workspace actually posts to:
+	// its own, else the deployment default, else empty. Read-only.
+	EffectiveSlackChannel string `json:"effective-slack-channel,omitempty"`
+	// EffectiveSlackTriggers is the resolved event set -- always concrete, never
+	// nil, so it does not need interpreting the way SlackTriggers does.
+	// Read-only.
+	EffectiveSlackTriggers []string `json:"effective-slack-triggers,omitempty"`
+	// SlackChannelSource says WHY EffectiveSlackChannel is what it is:
+	// "workspace", "default", "disabled" or "unset". Read-only, and the field
+	// that makes "why did my runs go quiet" answerable -- an empty effective
+	// channel is otherwise indistinguishable between a cleared value, the switch
+	// being off, and a default nobody set.
+	SlackChannelSource string `json:"slack-channel-source,omitempty"`
 	// LatestRun is the newest primary run, or nil when there is none. Read-only.
 	LatestRun *WorkspaceLatestRun `json:"latest-run,omitempty"`
 	CreatedAt string              `json:"created-at,omitempty"`
@@ -629,9 +652,16 @@ type CreateWorkspaceRequest struct {
 	// AISummaryContext is workspace-specific context added to the model
 	// prompt. Capped at 4000 chars server-side.
 	AISummaryContext string `json:"ai-summary-context,omitempty"`
-	// SlackChannel opts this workspace into Slack run notifications (#556)
-	// on the given channel. Empty means silent.
+	// SlackChannel is this workspace's own Slack channel (#556). Empty inherits
+	// slack.default_channel (#2885).
 	SlackChannel string `json:"slack-channel,omitempty"`
+	// SlackTriggers is which run events reach the channel (#2865). Nil inherits
+	// slack.default_triggers; &[]string{} posts nothing. Pointer-typed so the
+	// two are distinguishable, which a plain slice could not express on encode.
+	SlackTriggers *[]string `json:"slack-triggers,omitempty"`
+	// SlackEnabled false silences this workspace whatever the default says.
+	// Nil leaves the server default (true).
+	SlackEnabled *bool `json:"slack-enabled,omitempty"`
 	// StorageLocation is settable ONLY here, and only to a name
 	// `ListStorageLocations` returned. It joins Engine and OwnerEmail as a
 	// field the UPDATE request deliberately does not carry, so this SDK cannot
@@ -837,10 +867,17 @@ type UpdateWorkspaceRequest struct {
 	// context, set this to "" — but note empty string also means
 	// "leave alone" (a Terrapod-side limitation; clear via the UI).
 	AISummaryContext *string `json:"ai-summary-context,omitempty"`
-	// SlackChannel opts this workspace into Slack run notifications (#556).
-	// Pointer-typed so "" (clear/go-silent) is distinguishable from nil
-	// (leave alone).
+	// SlackChannel is this workspace's own channel (#556). Pointer-typed so ""
+	// (clear it, and so inherit slack.default_channel -- #2885) is
+	// distinguishable from nil (leave alone).
 	SlackChannel *string `json:"slack-channel,omitempty"`
+	// SlackTriggers is which run events reach the channel (#2865). Three
+	// states: nil leaves it alone, &[]string{} posts nothing, and a pointer to
+	// a NIL slice (var s []string; &s) sends JSON null -- which is how a
+	// workspace goes back to inheriting slack.default_triggers.
+	SlackTriggers *[]string `json:"slack-triggers,omitempty"`
+	// SlackEnabled is the per-workspace off switch (#2885).
+	SlackEnabled *bool `json:"slack-enabled,omitempty"`
 }
 
 // WorkspaceListOptions filters and paginates ListWorkspaces. Zero
@@ -1257,6 +1294,18 @@ func workspaceCreateAttrs(req CreateWorkspaceRequest) map[string]any {
 	if req.SlackChannel != "" {
 		attrs["slack-channel"] = req.SlackChannel
 	}
+	if req.SlackTriggers != nil {
+		// Three states, which is why this is a pointer where TriggerPrefixes and
+		// SecurityScanSkipRules are plain slices: those need only "leave alone"
+		// (nil) and "set to this" (non-nil), and a plain slice carries both. This
+		// one also needs "go back to inheriting the deployment default", which is
+		// a JSON null -- reachable only as a non-nil POINTER to a nil slice. A
+		// plain slice cannot express it, because nil is already "leave alone".
+		attrs["slack-triggers"] = *req.SlackTriggers
+	}
+	if req.SlackEnabled != nil {
+		attrs["slack-enabled"] = *req.SlackEnabled
+	}
 	return attrs
 }
 
@@ -1490,8 +1539,17 @@ func workspaceUpdateAttrs(req UpdateWorkspaceRequest) map[string]any {
 		attrs["allow-fork-pr-plans"] = *req.AllowForkPRPlans
 	}
 	if req.SlackChannel != nil {
-		// *string so callers can explicitly go silent with &"".
+		// *string so clearing it (and so inheriting the deployment default --
+		// #2885) is distinguishable from leaving it alone.
 		attrs["slack-channel"] = *req.SlackChannel
+	}
+	if req.SlackTriggers != nil {
+		// Dereferenced, so &[]string{} sends `[]` -- an explicit "post nothing"
+		// rather than the nil that means "inherit".
+		attrs["slack-triggers"] = *req.SlackTriggers
+	}
+	if req.SlackEnabled != nil {
+		attrs["slack-enabled"] = *req.SlackEnabled
 	}
 	return attrs
 }
@@ -1633,8 +1691,16 @@ func workspaceFromResource(res *Resource) *Workspace {
 		AISummaryContext:              GetStringAttr(res, "ai-summary-context"),
 		AIPolicyMode:                  GetStringAttr(res, "ai-policy-mode"),
 		SlackChannel:                  GetStringAttr(res, "slack-channel"),
-		CreatedAt:                     GetStringAttr(res, "created-at"),
-		UpdatedAt:                     GetStringAttr(res, "updated-at"),
+		// GetListAttr preserves nil-vs-empty: `null`/absent gives nil (inherit),
+		// `[]` gives an empty non-nil slice (post nothing). That distinction is
+		// the whole of the column's meaning, so it must not be collapsed here.
+		SlackTriggers:          GetListAttr(res, "slack-triggers"),
+		SlackEnabled:           GetBoolAttr(res, "slack-enabled"),
+		EffectiveSlackChannel:  GetStringAttr(res, "effective-slack-channel"),
+		EffectiveSlackTriggers: GetListAttr(res, "effective-slack-triggers"),
+		SlackChannelSource:     GetStringAttr(res, "slack-channel-source"),
+		CreatedAt:              GetStringAttr(res, "created-at"),
+		UpdatedAt:              GetStringAttr(res, "updated-at"),
 	}
 	unmarshalAttr(res, "latest-run", &ws.LatestRun)
 	if v := GetIntAttr(res, "drift-detection-interval-seconds"); v > 0 {

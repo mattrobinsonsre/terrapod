@@ -1455,7 +1455,8 @@
       "setHardLimit": "Imposta il limite rigido (un valore vuoto rimuove il tetto)",
       "setPlaybooks": "Imposta i playbook consentiti (sostituisce l'elenco in ogni workspace corrispondente; un elenco vuoto rimuove la restrizione)",
       "playbooksPairWarning": "Un elenco non vuoto deve contenere il playbook predefinito di ogni workspace corrispondente, quindi impostalo nello stesso aggiornamento se non è già uno di questi.",
-      "setScheduledConfigureCron": "Imposta la pianificazione della configurazione (un valore vuoto la rimuove)"
+      "setScheduledConfigureCron": "Imposta la pianificazione della configurazione (un valore vuoto la rimuove)",
+      "setSlackTriggers": "Imposta gli eventi Slack (sostituisce l'elenco in ogni workspace corrispondente)"
     },
     "diff": {
       "colWorkspace": "Workspace",
@@ -3164,8 +3165,39 @@
       "title": "Notifiche Slack",
       "channel": "Canale",
       "channelPlaceholder": "#deploys o un ID di canale (es. C0123ABCD)",
-      "notSet": "Non impostato — silenzioso.",
-      "hint": "L''app Slack deve essere già membro del canale."
+      "notSet": "Non impostato su questo workspace.",
+      "hint": "L''app Slack deve essere già membro del canale. Lasciarlo vuoto usa il canale predefinito del deployment, se ne è impostato uno.",
+      "enabled": "Pubblica su Slack",
+      "enabledHint": "Disattivarlo silenzia il workspace, qualunque cosa dica l''impostazione predefinita del deployment. L''interruttore viene controllato per primo, quindi un valore predefinito non può riattivarlo.",
+      "triggers": "Eventi",
+      "triggersHint": "Un canale riceve tutti e quattro gli eventi, a meno che tu non li restringa. Restringerli è il modo per far sì che un canale porti solo ciò che richiede una persona: su un workspace con applicazione automatica ogni merge applica, quindi Applicato è rumore.",
+      "triggersInherit": "Usa l''impostazione predefinita del deployment",
+      "triggersChoose": "Scegli gli eventi",
+      "triggersNone": "Nessun evento scelto, quindi questo workspace non pubblica nulla. Scegline almeno uno, oppure torna all''impostazione predefinita del deployment.",
+      "triggersNoneConfirm": "Non pubblicare alcun evento da questo workspace? Le sue esecuzioni smetteranno di comparire nel canale.",
+      "triggersApprovalNote": "Escludere Applicato non lascia senza risposta chi approva: dove è stata pubblicata un''approvazione, il risultato compare comunque nel suo thread.",
+      "disableConfirm": "Disattivare le notifiche Slack per questo workspace? Le sue esecuzioni smetteranno di essere pubblicate, qualunque sia l''impostazione predefinita del deployment.",
+      "events": {
+        "needsAttention": "Richiede approvazione",
+        "errored": "In errore",
+        "driftDetected": "Deriva rilevata",
+        "completed": "Applicato"
+      },
+      "source": {
+        "workspace": "Impostato su questo workspace",
+        "default": "Ereditato dall''impostazione predefinita del deployment",
+        "disabled": "Disattivato per questo workspace",
+        "unset": "Nessun canale qui e nessuna impostazione predefinita del deployment"
+      },
+      "effective": {
+        "title": "Ciò che vale ora",
+        "channel": "Canale effettivo",
+        "triggers": "Eventi effettivi",
+        "source": "Motivo",
+        "allEvents": "Tutti e quattro gli eventi",
+        "nothing": "Nulla",
+        "noChannel": "Nessun canale, quindi non viene pubblicato nulla"
+      }
     },
     "delete": {
       "title": "Elimina workspace",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Impossibile bloccare il workspace",
       "unlockWorkspace": "Impossibile sbloccare il workspace",
       "updateAiSummary": "Impossibile aggiornare le impostazioni del riepilogo IA",
-      "updateSlackChannel": "Impossibile aggiornare il canale Slack",
+      "updateSlackChannel": "Impossibile aggiornare le notifiche Slack",
       "updateDriftSettings": "Impossibile aggiornare le impostazioni della deriva",
       "updateDriftInterval": "Impossibile aggiornare l''intervallo della deriva",
       "updatePlanExpiry": "Impossibile aggiornare la scadenza del plan",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "Chiunque possa fare il merge della PR può applicare. Le regole di protezione del branch (revisioni obbligatorie, controlli di stato, approvazione del code owner) diventano il cancello. L''RBAC per ruolo/etichetta di Terrapod<em>non</em> si applica alle azioni guidate dai commenti in questa modalità.",
         "vcsWorkflowWarningRecommended": "<strong>Consigliato:</strong> richiedi una cronologia lineare (rebase/squash prima del merge) in modo che il commit che applichi sia il commit che finisce nel branch.",
-        "slackDescription": "Iscrivi questo workspace alle notifiche Slack delle esecuzioni — richieste di approvazione, apply, errori e deriva. Lascia il canale vuoto e questo workspace rimane silenzioso (non esiste un fan-out a livello di deployment). Richiede che l''app Slack sia attivata da un amministratore.",
+        "slackDescription": "Iscrivi questo workspace alle notifiche Slack delle esecuzioni — richieste di approvazione, apply, errori e deriva. Lasciare il canale vuoto usa il canale predefinito del deployment, se ne è impostato uno; disattivare Pubblica su Slack silenzia questo workspace, qualunque cosa dica l''impostazione predefinita. Richiede che l''app Slack sia attivata da un amministratore.",
         "phaseLabelPlan": "Plan",
         "phaseLabelApply": "Apply",
         "policyOverrideConfirm": "Sovrascrivere il set di criteri obbligatorio e permettere l'applicazione di questa esecuzione nonostante i fallimenti?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "anteprima + aggiornamento",
         "vcsWorkflowWarningRbac": "Chiunque possa fare il merge della PR può aggiornare. Le regole di protezione del branch (revisioni obbligatorie, controlli di stato, approvazione del code owner) diventano il cancello. L''RBAC per ruolo/etichetta di Terrapod<em>non</em> si applica alle azioni guidate dai commenti in questa modalità.",
         "vcsWorkflowWarningRecommended": "<strong>Consigliato:</strong> richiedi una cronologia lineare (rebase/squash prima del merge) in modo che il commit da cui aggiorni sia il commit che finisce nel branch.",
-        "slackDescription": "Iscrivi questo workspace alle notifiche Slack delle esecuzioni — richieste di approvazione, aggiornamenti, errori e deriva. Lascia il canale vuoto e questo workspace rimane silenzioso (non esiste un fan-out a livello di deployment). Richiede che l''app Slack sia attivata da un amministratore.",
+        "slackDescription": "Iscrivi questo workspace alle notifiche Slack delle esecuzioni — richieste di approvazione, aggiornamenti, errori e deriva. Lasciare il canale vuoto usa il canale predefinito del deployment, se ne è impostato uno; disattivare Pubblica su Slack silenzia questo workspace, qualunque cosa dica l''impostazione predefinita. Richiede che l''app Slack sia attivata da un amministratore.",
         "phaseLabelPlan": "Anteprima",
         "phaseLabelApply": "Aggiornamento",
         "policyOverrideConfirm": "Sovrascrivere il set di criteri obbligatorio e permettere l'aggiornamento di questa esecuzione nonostante i fallimenti?"

@@ -157,6 +157,8 @@ _FIELD_MAP: dict[str, str] = {
     "scheduled-configure-cron": "scheduled_configure_cron",
     "scheduled-configure-timezone": "scheduled_configure_timezone",
     "slack-channel": "slack_channel",
+    "slack-triggers": "slack_triggers",
+    "slack-enabled": "slack_enabled",
     "debug-mode": "debug_mode",
     "allow-fork-pr-plans": "allow_fork_pr_plans",
 }
@@ -503,6 +505,8 @@ _SETTING_RULES: dict[str, Any] = {
     "scheduled-configure-cron": workspace_settings.validate_schedule_cron,
     "scheduled-configure-timezone": workspace_settings.validate_schedule_timezone,
     "slack-channel": workspace_settings.validate_slack_channel,
+    "slack-triggers": workspace_settings.validate_slack_triggers,
+    "slack-enabled": lambda v: workspace_settings.validate_bool(v, "slack-enabled"),
     # Type-checked, never coerced -- see `validate_bool`.
     "terragrunt-enabled": lambda v: workspace_settings.validate_bool(v, "terragrunt-enabled"),
     "auto-merge": lambda v: workspace_settings.validate_bool(v, "auto-merge"),

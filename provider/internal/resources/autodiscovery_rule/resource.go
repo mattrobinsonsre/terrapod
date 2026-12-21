@@ -166,6 +166,14 @@ type autodiscoveryRuleModel struct {
 	DriftIgnoreRules              types.List   `tfsdk:"drift_ignore_rules"`
 	PlanExpirySeconds             types.Int64  `tfsdk:"plan_expiry_seconds"`
 	SlackChannel                  types.String `tfsdk:"slack_channel"`
+	// Which run events the materialised workspaces post (#2865) and their
+	// Slack off switch (#2885). `SlackTriggers` is Optional-only for the
+	// same reason as on `terrapod_workspace`: the column is nullable and
+	// null MEANS "inherit slack.default_triggers", which Optional+Computed
+	// could not distinguish from an absent attribute. `SlackEnabled` is
+	// Optional+Computed like every other templated boolean.
+	SlackTriggers types.List `tfsdk:"slack_triggers"`
+	SlackEnabled  types.Bool `tfsdk:"slack_enabled"`
 	// Scheduled configure (#2538), templated like every setting above it.
 	// The rule carries the three columns the workspace does and no
 	// fourth: `scheduled-configure-last-at` is runtime state a workspace
@@ -831,11 +839,31 @@ func (r *autodiscoveryRuleResource) Schema(_ context.Context, _ resource.SchemaR
 				Optional:    true,
 			},
 			"slack_channel": schema.StringAttribute{
-				Description: "Slack channel for run notifications on workspaces this rule creates. Empty means silent.",
+				Description: "Slack channel for run notifications on workspaces this rule creates (#556). **Empty means those workspaces INHERIT the deployment-wide `slack.default_channel` (#2885) — it does not mean silent.** To template silence, set `slack_enabled = false`.",
 				Optional:    true,
 				Computed:    true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"slack_triggers": schema.ListAttribute{
+				Description: "Which run events reach Slack on workspaces this rule creates (#2865). Valid entries: `run:needs_attention`, `run:completed`, `run:errored`, `run:drift_detected`. OMIT the attribute (or set `= null`) and the materialised workspaces inherit the deployment-wide `slack.default_triggers`; set `slack_triggers = []` and they post NOTHING; name events and they post exactly those.",
+				// Optional WITHOUT Computed, matching `terrapod_workspace` and
+				// unlike the templated lists above it, because the column is
+				// nullable and null is the inherit marker rather than an
+				// absence -- see the model field. No client-side validator over
+				// the four event names: the set is Terrapod's own and can grow,
+				// which is the case validators.SSHHostKeyPolicy's docstring
+				// says to leave to the server's 422.
+				Optional:    true,
+				ElementType: types.StringType,
+			},
+			"slack_enabled": schema.BoolAttribute{
+				Description: "Slack off switch templated onto workspaces this rule creates (#2885). Defaults to true. `false` silences them whatever `slack.default_channel` says — the switch is checked before any fallback, so a deployment default cannot override it.",
+				Optional:    true,
+				Computed:    true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
 				},
 			},
 			// Scheduled configure (#2538), templated onto every workspace this
@@ -1425,9 +1453,36 @@ func buildAutodiscoveryRuleAttrs(m *autodiscoveryRuleModel) map[string]any {
 		{"auto-merge", m.AutoMerge},
 		{"drift-detection-enabled", m.DriftDetectionEnabled},
 		{"scheduled-configure-enabled", m.ScheduledConfigureEnabled},
+		// The Slack off switch (#2885). Membership-tested server-side like the
+		// ansible booleans above, so an explicit `false` is honoured -- which is
+		// the direction that matters here too, because the default is TRUE and
+		// `false` is the whole point of the attribute.
+		{"slack-enabled", m.SlackEnabled},
 	} {
 		if !f.val.IsNull() && !f.val.IsUnknown() {
 			attrs[f.key] = f.val.ValueBool()
+		}
+	}
+	// Slack triggers (#2865). NOT in the list loop above, which cannot express
+	// this attribute: that loop omits the key when the value is null, and here
+	// null is a MEANING -- "inherit slack.default_triggers" -- rather than
+	// "leave alone". The server membership-tests the key, so an explicit nil
+	// arrives as JSON null and clears the column; omitting it would leave a
+	// stored list in place while the Optional-only plan said null, which fails
+	// the apply with "Provider produced inconsistent result after apply".
+	// Unknown is the only state that omits the key.
+	if !m.SlackTriggers.IsUnknown() {
+		if m.SlackTriggers.IsNull() {
+			// Explicitly nil, which marshals to JSON null.
+			attrs["slack-triggers"] = nil
+		} else {
+			triggers := make([]string, 0, len(m.SlackTriggers.Elements()))
+			for _, v := range m.SlackTriggers.Elements() {
+				triggers = append(triggers, v.(types.String).ValueString())
+			}
+			// Non-nil even when empty, so `[]` arrives as `[]` -- an explicit
+			// "post nothing" rather than the null that means "inherit".
+			attrs["slack-triggers"] = triggers
 		}
 	}
 	for _, f := range []struct {
@@ -1676,6 +1731,21 @@ func readAutodiscoveryRuleIntoModel(ctx context.Context, res *terrapod.Resource,
 	m.VCSWorkflow = types.StringValue(terrapod.GetStringAttr(res, "vcs-workflow"))
 	m.AutoMergeStrategy = types.StringValue(terrapod.GetStringAttr(res, "auto-merge-strategy"))
 	m.SlackChannel = types.StringValue(terrapod.GetStringAttr(res, "slack-channel"))
+	// Slack triggers (#2865), keyed on NIL rather than len() -- unlike
+	// `drift-ignore-rules` and `security-scan-skip-rules` below, whose columns
+	// are NOT NULL so null and `[]` are the same answer. This column is
+	// nullable and the two are different: null inherits
+	// `slack.default_triggers`, `[]` templates "post nothing". A len() test
+	// would read a rule that had deliberately silenced its workspaces as one
+	// that never named any events, and plan a diff back to it on every run.
+	if triggers := terrapod.GetListAttr(res, "slack-triggers"); triggers != nil {
+		v, d := types.ListValueFrom(ctx, types.StringType, triggers)
+		diags.Append(d...)
+		m.SlackTriggers = v
+	} else {
+		m.SlackTriggers = types.ListNull(types.StringType)
+	}
+	m.SlackEnabled = types.BoolValue(terrapod.GetBoolAttr(res, "slack-enabled"))
 	// Scheduled configure (#2538). Unconditional projections: the server
 	// answers with a concrete value for all three on every read, and the
 	// two strings are stored verbatim, so reading them back cannot

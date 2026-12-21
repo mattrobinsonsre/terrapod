@@ -1455,7 +1455,8 @@
       "setHardLimit": "강제 limit 설정 (빈 값은 상한을 제거합니다)",
       "setPlaybooks": "허용된 플레이북 설정 (일치하는 모든 워크스페이스의 목록을 대체합니다. 빈 목록은 제한을 제거합니다)",
       "playbooksPairWarning": "비어 있지 않은 목록에는 일치하는 각 워크스페이스의 기본 플레이북이 반드시 포함되어야 합니다. 아직 포함되어 있지 않다면 같은 업데이트에서 기본 플레이북도 함께 설정하십시오.",
-      "setScheduledConfigureCron": "구성 일정 설정 (빈 값은 일정을 제거)"
+      "setScheduledConfigureCron": "구성 일정 설정 (빈 값은 일정을 제거)",
+      "setSlackTriggers": "Slack 이벤트 설정 (일치하는 모든 워크스페이스의 목록을 대체)"
     },
     "diff": {
       "colWorkspace": "워크스페이스",
@@ -3164,8 +3165,39 @@
       "title": "Slack 알림",
       "channel": "채널",
       "channelPlaceholder": "#deploys 또는 채널 ID (예: C0123ABCD)",
-      "notSet": "설정되지 않음 — 알림 없음.",
-      "hint": "Slack 앱이 이미 해당 채널의 멤버여야 합니다."
+      "notSet": "이 워크스페이스에 설정되지 않음.",
+      "hint": "Slack 앱이 이미 해당 채널의 멤버여야 합니다. 비워 두면 배포 기본 채널이 설정되어 있는 경우 그것을 사용합니다.",
+      "enabled": "Slack에 게시",
+      "enabledHint": "이를 끄면 배포 기본값이 무엇이든 이 워크스페이스는 알림을 보내지 않습니다. 이 스위치를 먼저 확인하므로 기본값으로는 다시 켤 수 없습니다.",
+      "triggers": "이벤트",
+      "triggersHint": "좁히지 않으면 채널은 네 가지 이벤트를 모두 받습니다. 좁히기는 사람이 봐야 할 것만 채널에 남기는 방법입니다. 자동 적용 워크스페이스에서는 병합할 때마다 적용되므로 “적용됨”은 잡음이 됩니다.",
+      "triggersInherit": "배포 기본값 사용",
+      "triggersChoose": "이벤트 선택",
+      "triggersNone": "선택된 이벤트가 없어 이 워크스페이스는 아무것도 게시하지 않습니다. 최소한 하나를 고르거나 배포 기본값으로 되돌리십시오.",
+      "triggersNoneConfirm": "이 워크스페이스에서 이벤트를 전혀 게시하지 않으시겠습니까? 실행이 채널에 더 이상 표시되지 않습니다.",
+      "triggersApprovalNote": "“적용됨”을 제외해도 승인자가 방치되지는 않습니다. 승인이 게시된 곳에는 그 아래에 결과가 스레드로 이어집니다.",
+      "disableConfirm": "이 워크스페이스의 Slack 알림을 끄시겠습니까? 배포 기본값이 무엇으로 설정되어 있든 실행이 게시되지 않습니다.",
+      "events": {
+        "needsAttention": "승인 필요",
+        "errored": "오류",
+        "driftDetected": "드리프트 감지됨",
+        "completed": "적용됨"
+      },
+      "source": {
+        "workspace": "이 워크스페이스에 설정됨",
+        "default": "배포 기본값에서 상속됨",
+        "disabled": "이 워크스페이스에서 꺼짐",
+        "unset": "여기에도 배포 기본값에도 채널이 없음"
+      },
+      "effective": {
+        "title": "현재 적용되는 설정",
+        "channel": "실제 채널",
+        "triggers": "실제 이벤트",
+        "source": "이유",
+        "allEvents": "네 가지 이벤트 모두",
+        "nothing": "없음",
+        "noChannel": "채널이 없어 아무것도 게시되지 않음"
+      }
     },
     "delete": {
       "title": "워크스페이스 삭제",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "워크스페이스를 잠그지 못했습니다",
       "unlockWorkspace": "워크스페이스 잠금을 해제하지 못했습니다",
       "updateAiSummary": "AI 요약 설정을 업데이트하지 못했습니다",
-      "updateSlackChannel": "Slack 채널을 업데이트하지 못했습니다",
+      "updateSlackChannel": "Slack 알림을 업데이트하지 못했습니다",
       "updateDriftSettings": "드리프트 설정을 업데이트하지 못했습니다",
       "updateDriftInterval": "드리프트 간격을 업데이트하지 못했습니다",
       "updatePlanExpiry": "계획 만료를 업데이트하지 못했습니다",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "계획 + 적용",
         "vcsWorkflowWarningRbac": "PR을 병합할 수 있는 사람은 누구나 적용할 수 있습니다. 브랜치 보호 규칙(필수 검토, 상태 검사, 코드 소유자 승인)이 관문이 됩니다. Terrapod 역할/라벨 RBAC는 이 모드에서 댓글 기반 작업에는 적용되지<em>않습니다</em>.",
         "vcsWorkflowWarningRecommended": "<strong>권장:</strong> 선형 히스토리(병합 전 rebase/squash)를 요구하여 적용하는 커밋이 실제로 반영되는 커밋이 되도록 하세요.",
-        "slackDescription": "이 워크스페이스를 Slack 실행 알림(승인 요청, 적용, 오류, 드리프트)에 등록합니다. 채널을 비워두면 이 워크스페이스는 알림을 보내지 않습니다(배포 전체 팬아웃은 없습니다). 관리자가 Slack 앱을 활성화해야 합니다.",
+        "slackDescription": "이 워크스페이스를 Slack 실행 알림(승인 요청, 적용, 오류, 드리프트)에 등록합니다. 채널을 비워 두면 배포 기본 채널이 설정되어 있는 경우 그것을 사용합니다. “Slack에 게시”를 끄면 기본값이 무엇이든 이 워크스페이스는 알림을 보내지 않습니다. 관리자가 Slack 앱을 활성화해야 합니다.",
         "phaseLabelPlan": "계획",
         "phaseLabelApply": "적용",
         "policyOverrideConfirm": "필수 정책 집합을 재정의하고 실패와 관계없이 이 실행의 적용을 허용하시겠습니까?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "미리보기 + 업데이트",
         "vcsWorkflowWarningRbac": "PR을 병합할 수 있는 사람은 누구나 업데이트할 수 있습니다. 브랜치 보호 규칙(필수 검토, 상태 검사, 코드 소유자 승인)이 관문이 됩니다. Terrapod 역할/라벨 RBAC는 이 모드에서 댓글 기반 작업에는 적용되지<em>않습니다</em>.",
         "vcsWorkflowWarningRecommended": "<strong>권장:</strong> 선형 히스토리(병합 전 rebase/squash)를 요구하여 업데이트의 기준이 되는 커밋이 실제로 반영되는 커밋이 되도록 하세요.",
-        "slackDescription": "이 워크스페이스를 Slack 실행 알림(승인 요청, 업데이트, 오류, 드리프트)에 등록합니다. 채널을 비워두면 이 워크스페이스는 알림을 보내지 않습니다(배포 전체 팬아웃은 없습니다). 관리자가 Slack 앱을 활성화해야 합니다.",
+        "slackDescription": "이 워크스페이스를 Slack 실행 알림(승인 요청, 업데이트, 오류, 드리프트)에 등록합니다. 채널을 비워 두면 배포 기본 채널이 설정되어 있는 경우 그것을 사용합니다. “Slack에 게시”를 끄면 기본값이 무엇이든 이 워크스페이스는 알림을 보내지 않습니다. 관리자가 Slack 앱을 활성화해야 합니다.",
         "phaseLabelPlan": "미리보기",
         "phaseLabelApply": "업데이트",
         "policyOverrideConfirm": "필수 정책 집합을 재정의하고 실패와 관계없이 이 실행의 업데이트를 허용하시겠습니까?"

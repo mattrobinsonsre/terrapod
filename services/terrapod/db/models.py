@@ -1094,10 +1094,36 @@ class Workspace(Base):
     state_diverged: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
 
     # Slack app run notifications (#556): channel this workspace's interactive
-    # approval / auto-apply / errored / drift messages post to. Opt-in — empty
-    # means this workspace posts NOTHING; there is no config-level fan-out. Only
-    # used when the Slack app is enabled.
+    # approval / auto-apply / errored / drift messages post to. Only used when
+    # the Slack app is enabled.
+    #
+    # **Empty means INHERIT `slack.default_channel`, not silence (#2885).** It
+    # meant silence until a deployment-wide default existed, because with no
+    # default to fall through to the two are the same thing. They part company
+    # the moment an operator sets one, and empty takes the reading
+    # `engine_version_attr` already gives it: "an empty string is a value, not an
+    # absence: it means the deployment's default". Resolve through
+    # `workspace_settings.effective_slack_channel` -- never read this column
+    # directly, or a workspace that inherits reads as one that posts nothing.
     slack_channel: Mapped[str] = mapped_column(String(128), nullable=False, server_default="")
+
+    # Which run events reach the channel (#2865). NULL means inherit
+    # `slack.default_triggers`, and an empty list means this workspace posts no
+    # events -- the `configure_parallelism` shape, because `[]` is a meaningful
+    # thing to say about a list and so cannot double as "unset". A list is
+    # validated against `SLACK_TRIGGERS`; anything outside it could never fire.
+    slack_triggers: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+
+    # The per-workspace off switch (#2885). FALSE silences this workspace
+    # whatever the deployment default says.
+    #
+    # It exists because the column above changed meaning: clearing the channel
+    # used to be how you silenced one workspace, and now it is how you opt into
+    # the default. Without this the change would REMOVE that capability rather
+    # than move it, which a release must not do -- so this is the thing that
+    # keeps #2885 additive. A boolean rather than a sentinel channel value,
+    # deliberately: a switch cannot be mistyped into a third meaning.
+    slack_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
 
     # AI plan summary (#401). `ai_summary_mode` is a three-state opt-in:
     # - "default": follow the global ai_summary.enabled toggle
@@ -2633,8 +2659,17 @@ class AutodiscoveryRule(Base):
     )
     #: NULL means no expiry, matching the workspace column.
     plan_expiry_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: Empty inherits `slack.default_channel`, matching the workspace column
+    #: (#2885) rather than meaning silence.
     slack_channel: Mapped[str] = mapped_column(
         String(128), nullable=False, default="", server_default=""
+    )
+    #: NULL inherits `slack.default_triggers`, matching the workspace column.
+    slack_triggers: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+    #: Defaults TRUE, matching the workspace column: a rule silences the
+    #: workspaces it materialises only when an operator says so.
+    slack_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
     )
     debug_mode: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"

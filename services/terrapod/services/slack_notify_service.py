@@ -1,8 +1,14 @@
 """Slack app run notifications (#556) — threaded per run.
 
-**Opt-in per workspace** via ``slack_channel``; there is no deployment-wide
-fan-out, so a channel gets traffic only because someone pointed a workspace at
-it. Everything about one run lives in **one thread**, keeping the channel quiet:
+A workspace posts to its own ``slack_channel``, or inherits
+``slack.default_channel`` when it names none (#2885), or stays quiet when its
+``slack_enabled`` is off. **There is still no fan-out** -- each run posts to
+exactly one channel; the default only decides where that one channel comes from.
+``slack_triggers`` narrows which of the four events reach it (#2865). All of it
+resolves through ``workspace_settings.resolve_slack``, which is the one producer:
+read the columns directly and a workspace that inherits reads as one that posts
+nothing. Everything about one run lives in **one thread**, keeping the channel
+quiet:
 
 * A run that needs manual approval posts a **parent** message with Approve /
   Discard buttons. The plan output (a ``.txt``), the approval decision
@@ -29,11 +35,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = structlog.get_logger(__name__)
 
-# Triggers we mirror to Slack. `run:planned` (auto-apply / plan-only / speculative)
-# is deliberately absent — only actionable or terminal events, never noise.
-_SLACK_TRIGGERS = frozenset(
-    {"run:needs_attention", "run:completed", "run:errored", "run:drift_detected"}
-)
+# The vocabulary now lives in `config.SLACK_TRIGGERS`, because the per-workspace
+# validator and `slack.default_triggers` need it too and a list written out twice
+# is how a trigger comes to be accepted on one surface and dropped on another
+# (#2865). Re-exported under the old private name so nothing below moves.
+from terrapod.config import SLACK_TRIGGERS as _SLACK_TRIGGERS  # noqa: E402
+from terrapod.services import workspace_settings  # noqa: E402
 
 # run_id → {"channel","ts"} of the parent approval message, so the plan file, the
 # approval decision, and the terminal result all thread under it.
@@ -381,9 +388,18 @@ async def handle_slack_run_notify(payload: dict) -> None:
         workspace = await db.get(Workspace, run.workspace_id)
         if workspace is None:
             return
-        channel = (workspace.slack_channel or "").strip()
-        if not channel:  # opt-in: no channel → no message
+        # The ONE producer (#2885): the workspace's own channel, else the
+        # deployment default, else nothing -- and nothing at all when the
+        # workspace's own switch is off.
+        channel, triggers = workspace_settings.resolve_slack(workspace)
+        if not channel:  # no channel here and none inherited → no message
             return
+        # Which events this workspace wants (#2865). NOT a plain `return`: a
+        # terminal event the list excludes must still thread under an approval
+        # parent if one was posted, or suppressing "applied" would orphan the
+        # approver from the result they are waiting on. Handled at each post
+        # site below rather than here, which is the whole of that distinction.
+        suppressed = trigger not in triggers
         ws_id = str(run.workspace_id)
         message = await _build_message(db, run, workspace, trigger)
 
@@ -398,6 +414,8 @@ async def handle_slack_run_notify(payload: dict) -> None:
             # runs first wins; a second fire must not post a duplicate parent.
             if await redis.hgetall(ref_key):
                 return
+            if suppressed:
+                return  # no parent, so no thread for a terminal event to join
             resp = await client.chat_postMessage(
                 channel=channel, blocks=message["blocks"], text=message["text"]
             )
@@ -423,6 +441,8 @@ async def handle_slack_run_notify(payload: dict) -> None:
             )
             return
 
+        if suppressed:
+            return  # excluded, and no parent to reply under → stay quiet
         resp = await client.chat_postMessage(
             channel=channel, blocks=message["blocks"], text=message["text"]
         )
@@ -444,6 +464,38 @@ async def handle_slack_run_notify(payload: dict) -> None:
 # summariser) with no parent message yet gets posted now — without the AI review
 # if it genuinely never arrived. Delivery is guaranteed; the AI review is not.
 _BACKFILL_GRACE_SECONDS = 180
+
+
+def _sweep_reachable_clauses() -> tuple:
+    """The WHERE clauses selecting workspaces the backfill could post for.
+
+    This used to be a flat `Workspace.slack_channel != ""`, which stopped being
+    correct the moment a deployment default existed (#2885): a workspace with an
+    empty channel now INHERITS one, so that clause excluded precisely the
+    workspaces the feature exists to serve -- and silently, because a sweep that
+    selects nothing looks exactly like a sweep with nothing to do. It is the one
+    consultation site that is a SQL predicate rather than a Python read, which is
+    why `effective_slack_channel` alone could not cover it.
+
+    The TRIGGER half is deliberately NOT expressed here. A workspace that
+    excludes `run:needs_attention` is dropped by the handler's own `suppressed`
+    check when the row reaches it, so filtering again in SQL would be a second
+    producer of that decision -- against a JSONB column, in a dialect that cannot
+    see the inherit fallback. The cost is a handful of rows read and discarded;
+    the alternative is two places deciding what a workspace wants.
+    """
+    from terrapod.config import settings
+    from terrapod.db.models import Workspace
+
+    clauses: list = [Workspace.slack_enabled.is_(True)]
+    if not settings.slack.default_channel:
+        # No default to fall back on, so only a workspace naming its own channel
+        # can be posted for -- the pre-#2885 behaviour, exactly.
+        clauses.append(Workspace.slack_channel != "")
+    # With a default set, an empty channel is reachable too, so no clause on the
+    # column at all -- deliberately absent rather than written as an always-true
+    # disjunction, which would be a tautology a reader has to stop and decode.
+    return tuple(clauses)
 
 
 async def slack_approval_backfill_cycle() -> None:
@@ -474,7 +526,7 @@ async def slack_approval_backfill_cycle() -> None:
                     Run.is_drift_detection.is_(False),
                     Run.plan_finished_at.is_not(None),
                     Run.plan_finished_at < cutoff,
-                    Workspace.slack_channel != "",
+                    *_sweep_reachable_clauses(),
                 )
                 .limit(200)
             )

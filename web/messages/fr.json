@@ -1455,7 +1455,8 @@
       "setHardLimit": "Définir la limite stricte (une valeur vide supprime le plafond)",
       "setPlaybooks": "Définir les playbooks autorisés (remplace la liste sur chaque espace de travail correspondant ; une liste vide supprime la restriction)",
       "playbooksPairWarning": "Une liste non vide doit contenir le playbook par défaut propre à chaque espace de travail correspondant ; définissez-le donc dans la même mise à jour s'il n'en fait pas déjà partie.",
-      "setScheduledConfigureCron": "Définir la planification de la configuration (une valeur vide la supprime)"
+      "setScheduledConfigureCron": "Définir la planification de la configuration (une valeur vide la supprime)",
+      "setSlackTriggers": "Définir les événements Slack (remplace la liste sur chaque espace de travail correspondant)"
     },
     "diff": {
       "colWorkspace": "Espace de travail",
@@ -3164,8 +3165,39 @@
       "title": "Notifications Slack",
       "channel": "Canal",
       "channelPlaceholder": "#deploys ou un ID de canal (par ex. C0123ABCD)",
-      "notSet": "Non défini — silencieux.",
-      "hint": "L'application Slack doit déjà être membre du canal."
+      "notSet": "Non défini sur cet espace de travail.",
+      "hint": "L'application Slack doit déjà être membre du canal. Laisser ce champ vide utilise le canal par défaut du déploiement, lorsqu'il y en a un.",
+      "enabled": "Publier sur Slack",
+      "enabledHint": "Le désactiver fait taire l'espace de travail, quelle que soit la valeur par défaut du déploiement. L'interrupteur est vérifié en premier, donc une valeur par défaut ne peut pas le réactiver.",
+      "triggers": "Événements",
+      "triggersHint": "Un canal reçoit les quatre événements, sauf si vous les restreignez. C'est ainsi qu'un canal ne porte que ce qui nécessite une personne : sur un espace de travail en application automatique, chaque fusion applique, donc Appliqué n'est que du bruit.",
+      "triggersInherit": "Utiliser la valeur par défaut du déploiement",
+      "triggersChoose": "Choisir les événements",
+      "triggersNone": "Aucun événement choisi : cet espace de travail ne publie donc rien. Choisissez-en au moins un, ou revenez à la valeur par défaut du déploiement.",
+      "triggersNoneConfirm": "Ne publier aucun événement depuis cet espace de travail ? Ses exécutions n'apparaîtront plus dans le canal.",
+      "triggersApprovalNote": "Exclure Appliqué ne laisse pas un approbateur sans réponse : là où une approbation a été publiée, le résultat s'affiche toujours dans son fil de discussion.",
+      "disableConfirm": "Désactiver les notifications Slack pour cet espace de travail ? Ses exécutions cesseront d'être publiées, quelle que soit la valeur par défaut du déploiement.",
+      "events": {
+        "needsAttention": "Nécessite une approbation",
+        "errored": "En erreur",
+        "driftDetected": "Dérive détectée",
+        "completed": "Appliqué"
+      },
+      "source": {
+        "workspace": "Défini sur cet espace de travail",
+        "default": "Hérité de la valeur par défaut du déploiement",
+        "disabled": "Désactivé pour cet espace de travail",
+        "unset": "Aucun canal ici, et aucune valeur par défaut du déploiement"
+      },
+      "effective": {
+        "title": "Ce qui s'applique maintenant",
+        "channel": "Canal effectif",
+        "triggers": "Événements effectifs",
+        "source": "Motif",
+        "allEvents": "Les quatre événements",
+        "nothing": "Rien",
+        "noChannel": "Aucun canal, donc rien n'est publié"
+      }
     },
     "delete": {
       "title": "Supprimer l'espace de travail",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Échec du verrouillage de l'espace de travail",
       "unlockWorkspace": "Échec du déverrouillage de l'espace de travail",
       "updateAiSummary": "Échec de la mise à jour des paramètres du résumé IA",
-      "updateSlackChannel": "Échec de la mise à jour du canal Slack",
+      "updateSlackChannel": "Échec de la mise à jour des notifications Slack",
       "updateDriftSettings": "Échec de la mise à jour des paramètres de dérive",
       "updateDriftInterval": "Échec de la mise à jour de l'intervalle de dérive",
       "updatePlanExpiry": "Échec de la mise à jour de l'expiration du plan",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "Quiconque peut fusionner la PR peut appliquer. Les règles de protection de branche (revues requises, vérifications de statut, approbation des propriétaires de code) deviennent le point de contrôle. Le RBAC par rôle/label de Terrapod ne s'applique <em>pas</em> aux actions pilotées par commentaire dans ce mode.",
         "vcsWorkflowWarningRecommended": "<strong>Recommandé :</strong> exigez un historique linéaire (rebase/squash avant fusion) pour que le commit appliqué soit le commit qui arrive.",
-        "slackDescription": "Abonnez cet espace de travail aux notifications d'exécution Slack — demandes d'approbation, applications, erreurs et dérives. Laissez le canal vide et cet espace de travail reste silencieux (il n'y a pas de diffusion à l'échelle du déploiement). Requiert que l'application Slack soit activée par un administrateur.",
+        "slackDescription": "Abonnez cet espace de travail aux notifications d'exécution Slack — demandes d'approbation, applications, erreurs et dérives. Laisser le canal vide utilise le canal par défaut du déploiement, lorsqu'il y en a un ; désactiver Publier sur Slack met cet espace de travail en silence, quelle que soit la valeur par défaut. Requiert que l'application Slack soit activée par un administrateur.",
         "phaseLabelPlan": "Plan",
         "phaseLabelApply": "Apply",
         "policyOverrideConfirm": "Contourner l'ensemble de politiques obligatoire et autoriser l'application de cette exécution malgré les échecs ?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "preview + update",
         "vcsWorkflowWarningRbac": "Quiconque peut fusionner la PR peut mettre à jour. Les règles de protection de branche (revues requises, vérifications de statut, approbation des propriétaires de code) deviennent le point de contrôle. Le RBAC par rôle/label de Terrapod ne s''applique <em>pas</em> aux actions pilotées par commentaire dans ce mode.",
         "vcsWorkflowWarningRecommended": "<strong>Recommandé :</strong> exigez un historique linéaire (rebase/squash avant fusion) pour que le commit depuis lequel vous mettez à jour soit le commit qui arrive.",
-        "slackDescription": "Abonnez cet espace de travail aux notifications d''exécution Slack — demandes d''approbation, mises à jour, erreurs et dérives. Laissez le canal vide et cet espace de travail reste silencieux (il n''y a pas de diffusion à l''échelle du déploiement). Requiert que l''application Slack soit activée par un administrateur.",
+        "slackDescription": "Abonnez cet espace de travail aux notifications d'exécution Slack — demandes d'approbation, mises à jour, erreurs et dérives. Laisser le canal vide utilise le canal par défaut du déploiement, lorsqu'il y en a un ; désactiver Publier sur Slack met cet espace de travail en silence, quelle que soit la valeur par défaut. Requiert que l'application Slack soit activée par un administrateur.",
         "phaseLabelPlan": "Preview",
         "phaseLabelApply": "Update",
         "policyOverrideConfirm": "Contourner l'ensemble de politiques obligatoire et autoriser cette exécution à mettre à jour malgré les échecs ?"

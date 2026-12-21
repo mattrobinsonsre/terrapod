@@ -935,6 +935,40 @@ def _merged_oidc_audiences(ws: Workspace) -> dict[str, list[str]]:
     return cloud_identity_resolver.resolve_for_workspace(ws, settings=settings)
 
 
+def _effective_slack(ws) -> tuple[str, list[str] | None, str]:
+    """`(channel, triggers, source)` for the read surface (#2885).
+
+    `source` is why the channel is what it is -- `workspace`, `default`,
+    `disabled` or `unset` -- because "my runs went quiet" is otherwise
+    unanswerable from the API: an empty effective channel could be any of a
+    cleared workspace value, a switch turned off, or a default nobody set.
+
+    `triggers` is ALWAYS the concrete resolved set, so a consumer can use it
+    without knowing the two-level rule. Whether anything narrowed it is a
+    different question, and `slack-triggers` being null already answers it.
+    """
+    from terrapod.services import workspace_settings
+
+    channel, triggers = workspace_settings.resolve_slack(ws)
+    if not ws.slack_enabled:
+        source = "disabled"
+    elif (ws.slack_channel or "").strip():
+        source = "workspace"
+    elif channel:
+        source = "default"
+    else:
+        source = "unset"
+    # ALWAYS concrete, never None. An earlier version returned None for
+    # "everything, because nothing narrowed it", to distinguish it from a
+    # workspace that names all four on purpose -- but that provenance is already
+    # what `slack-triggers` being null says, and encoding it HERE costs every
+    # consumer a branch that re-derives "null means all four". Four surfaces each
+    # re-implementing the resolver is the duplication this change exists to
+    # remove, and on an attribute called "effective" a null reads as "nothing",
+    # which is the wrong direction to be ambiguous in.
+    return channel, sorted(triggers), source
+
+
 def _workspace_json(
     ws: Workspace,
     caps: frozenset[str] | None = None,
@@ -1155,8 +1189,17 @@ def _workspace_json(
                 "ai-summary-mode": ws.ai_summary_mode,
                 "ai-policy-mode": ws.ai_policy_mode,
                 "ai-summary-context": ws.ai_summary_context,
-                # Slack app opt-in channel (#556); empty = this workspace posts nothing.
+                # Slack app (#556). `slack-channel` is the workspace's OWN value --
+                # empty means it inherits `slack.default_channel` (#2885), not that
+                # it posts nothing. The `effective-*` pair below is what actually
+                # applies; both are read-only, so a client writing a read straight
+                # back cannot pin a workspace to today's default.
                 "slack-channel": ws.slack_channel,
+                "slack-triggers": ws.slack_triggers,
+                "slack-enabled": ws.slack_enabled,
+                "effective-slack-channel": _effective_slack(ws)[0],
+                "effective-slack-triggers": _effective_slack(ws)[1],
+                "slack-channel-source": _effective_slack(ws)[2],
                 "drift-detection-enabled": ws.drift_detection_enabled,
                 "drift-detection-interval-seconds": ws.drift_detection_interval_seconds,
                 # Scheduled configure runs (#2538). `last-at` is read-only: it is
@@ -2200,8 +2243,13 @@ async def _create_workspace_impl(
         ai_summary_context=_422(
             workspace_settings.validate_ai_summary_context, attrs.get("ai-summary-context")
         ),
-        # Slack opt-in channel (#556): empty = silent for this workspace.
-        slack_channel=(attrs.get("slack-channel") or "").strip()[:128],
+        # Slack (#556). Through the validator rather than `.strip()[:128]` inline:
+        # a transform here made every apply of a configured value fail, and
+        # truncation stored a DIFFERENT channel (#2924). Empty inherits (#2885).
+        slack_channel=_422(workspace_settings.validate_slack_channel, attrs.get("slack-channel")),
+        slack_triggers=_422(
+            workspace_settings.validate_slack_triggers, attrs.get("slack-triggers")
+        ),
     )
     # A workspace must have at least one operation (#1966). Checked on the
     # CONSTRUCTED row rather than on `attrs`, so the defaults are included and
@@ -2852,8 +2900,17 @@ async def update_workspace(
     if "ansible-collections" in attrs:
         ws.ansible_collections = _validate_ansible_collections(attrs["ansible-collections"])
     if "slack-channel" in attrs:
-        # Slack opt-in channel (#556): empty clears it (workspace goes silent).
-        ws.slack_channel = (attrs["slack-channel"] or "").strip()[:128]
+        # Empty does NOT silence the workspace any more -- it opts into
+        # `slack.default_channel` (#2885). `slack-enabled` is silence.
+        ws.slack_channel = _422(workspace_settings.validate_slack_channel, attrs["slack-channel"])
+    if "slack-triggers" in attrs:
+        ws.slack_triggers = _422(
+            workspace_settings.validate_slack_triggers, attrs["slack-triggers"]
+        )
+    if "slack-enabled" in attrs:
+        ws.slack_enabled = _422(
+            workspace_settings.validate_bool, attrs["slack-enabled"], "slack-enabled"
+        )
     if "terragrunt-enabled" in attrs:
         ws.terragrunt_enabled = _422(
             workspace_settings.validate_bool, attrs["terragrunt-enabled"], "terragrunt-enabled"

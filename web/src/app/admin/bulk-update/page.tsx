@@ -21,6 +21,8 @@ import { PageHeader } from '@/components/page-header'
 import { ErrorBanner } from '@/components/error-banner'
 import { EmptyState } from '@/components/empty-state'
 import { LabelsEditor } from '@/components/labels-editor'
+import { SlackTriggersEditor } from '@/components/slack-triggers-editor'
+import type { SlackTrigger } from '@/lib/slack-triggers'
 import {
   FIELD_BY_ATTR,
   GROUPS,
@@ -282,6 +284,15 @@ export default function BulkUpdatePage() {
   const [uParallelism, setUParallelism] = useState('')
   const [uConfigureParallelism, setUConfigureParallelism] = useState('')
   const [uSlackChannel, setUSlackChannel] = useState('')
+  const [uSlackEnabled, setUSlackEnabled] = useState('')
+  // A checkbox gate rather than an in-band marker, for the var-files reason:
+  // this attribute's THREE states are all meaningful (`null` inherits the
+  // deployment default, `[]` posts nothing, a list is that list), so none of
+  // them is free to double as "leave this alone" on a form where every other
+  // box means that when empty. The checkbox carries the fourth state, which is
+  // this surface's own and belongs outside the shared editor (#2865).
+  const [uSetSlackTriggers, setUSetSlackTriggers] = useState(false)
+  const [uSlackTriggers, setUSlackTriggers] = useState<SlackTrigger[] | null>(null)
   const [uBindPlan, setUBindPlan] = useState('')
   const [uDebugMode, setUDebugMode] = useState('')
   const [uAllowForkPrPlans, setUAllowForkPrPlans] = useState('')
@@ -490,6 +501,12 @@ export default function BulkUpdatePage() {
     if (uConfigureParallelism.trim())
       u['configure-parallelism'] = Number(uConfigureParallelism)
     if (uSlackChannel.trim()) u['slack-channel'] = uSlackChannel.trim()
+    if (uSlackEnabled) u['slack-enabled'] = uSlackEnabled === 'true'
+    // `null` is sent, not omitted: with the box ticked, "use the deployment
+    // default" is a value the operator chose for the fleet, and dropping it
+    // would make that choice unexpressible here -- the only one of the three
+    // states that would then need the single-workspace form.
+    if (uSetSlackTriggers) u['slack-triggers'] = uSlackTriggers
     if (uBindPlan) u['pulumi-bind-plan'] = uBindPlan === 'true'
     if (uDebugMode) u['debug-mode'] = uDebugMode === 'true'
     if (uAllowForkPrPlans) u['allow-fork-pr-plans'] = uAllowForkPrPlans === 'true'
@@ -665,6 +682,7 @@ export default function BulkUpdatePage() {
     'pulumi-bind-plan': uBindPlan,
     'debug-mode': uDebugMode,
     'allow-fork-pr-plans': uAllowForkPrPlans,
+    'slack-enabled': uSlackEnabled,
   }
 
   /**
@@ -1701,6 +1719,18 @@ export default function BulkUpdatePage() {
           </select>
         </div>
         <div className="min-w-0">
+          <label className={labelCls}>{tWs('slack.enabled')}</label>
+          <select
+            value={uSlackEnabled}
+            onChange={(e) => setUSlackEnabled(e.target.value)}
+            className={inputCls}
+          >
+            <option value="">{t('unchanged')}</option>
+            <option value="true">{tCommon('yes')}</option>
+            <option value="false">{tCommon('no')}</option>
+          </select>
+        </div>
+        <div className="min-w-0">
           <label className={labelCls}>{tWs('slack.channel')}</label>
           <input
             type="text"
@@ -1709,6 +1739,23 @@ export default function BulkUpdatePage() {
             placeholder={t('unchanged')}
             className={inputCls}
           />
+        </div>
+        <div className="min-w-0 sm:col-span-2">
+          <label className="flex items-center gap-2 text-sm text-slate-300 mb-2">
+            <input
+              type="checkbox"
+              checked={uSetSlackTriggers}
+              onChange={(e) => setUSetSlackTriggers(e.target.checked)}
+            />
+            {t('update.setSlackTriggers')}
+          </label>
+          {uSetSlackTriggers && (
+            <SlackTriggersEditor
+              value={uSlackTriggers}
+              onChange={setUSlackTriggers}
+              idPrefix="bu-slack-triggers"
+            />
+          )}
         </div>
       </>
     ),

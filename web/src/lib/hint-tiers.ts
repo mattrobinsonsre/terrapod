@@ -156,4 +156,14 @@ export const NOT_TIERED: Record<string, string> = {
     'an empty-state description, not a hint under a control',
   'adminModuleAutodiscovery.howItWorks':
     'a standing explainer block, which is already the detail tier',
+  // Both are the <p> under the Slack panel's <h3> -- a section description,
+  // which the two entries above establish is already the detail tier. They
+  // crossed the threshold when the fan-out claim was corrected (#2885): the old
+  // text sat at 249 characters, one under it. A lead would mean a new catalogue
+  // key per engine across every locale, each itself bound by the
+  // engine-distinction gate, for a block that is not a hint under a control.
+  'phases.terraform.words.slackDescription':
+    'a section description under the panel heading, not a hint under a control',
+  'phases.pulumi.words.slackDescription':
+    'a section description under the panel heading, not a hint under a control',
 }

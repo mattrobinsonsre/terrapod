@@ -3338,6 +3338,23 @@
             "string"
           ]
         },
+        "slack_enabled": {
+          "description": "whether this workspace posts to Slack at all. False silences it whatever the deployment default says, and is checked BEFORE the default -- so this, not an empty slack_channel, is how one workspace is kept quiet. Omit to leave the stored value alone",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "slack_triggers": {
+          "description": "which run events reach this workspace's Slack channel -- any of run:needs_attention, run:completed, run:errored, run:drift_detected. Pass a list to narrow it (the usual case is dropping run:completed on an auto-applying workspace, where every merge applies and the applied messages are noise); pass an EMPTY LIST so it posts nothing; omitting the field leaves the stored value alone. A run the list excludes still threads its result under an existing approval message, so an approver never loses the follow-up",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "ssh_host_key_policy": {
           "description": "move how this workspace's configure runs verify SSH host keys: strict, accept-new or off. Omitting the field leaves the stored value alone; an empty string is REFUSED rather than read as the default. strict verifies every host and refuses an unknown one, accept-new trusts a host on first contact and refuses it once its key CHANGES, off verifies nothing. strict is the default and the pre-existing behaviour, so before reaching for off consider accept-new first: it is what keeps an unpinned host reachable on a workspace that has begun declaring approved keys with terrapod_inventory_host_declare, where strict would otherwise make every unpinned address unreachable. A RUN SNAPSHOTS the policy at creation, so changing this cannot weaken a run already in flight -- while the approved keys themselves are read live, so a revocation does reach a queued run",
           "type": "string"

@@ -91,6 +91,11 @@ type workspaceDataSourceModel struct {
 	AIPolicyMode                  types.String `tfsdk:"ai_policy_mode"`
 	AISummaryContext              types.String `tfsdk:"ai_summary_context"`
 	SlackChannel                  types.String `tfsdk:"slack_channel"`
+	SlackTriggers                 types.List   `tfsdk:"slack_triggers"`
+	SlackEnabled                  types.Bool   `tfsdk:"slack_enabled"`
+	EffectiveSlackChannel         types.String `tfsdk:"effective_slack_channel"`
+	EffectiveSlackTriggers        types.List   `tfsdk:"effective_slack_triggers"`
+	SlackChannelSource            types.String `tfsdk:"slack_channel_source"`
 	OwnerEmail                    types.String `tfsdk:"owner_email"`
 	DriftStatus                   types.String `tfsdk:"drift_status"`
 	DriftLastCheckedAt            types.String `tfsdk:"drift_last_checked_at"`
@@ -208,7 +213,12 @@ func (d *workspaceDataSource) Schema(_ context.Context, _ datasource.SchemaReque
 			"ai_policy_mode":                   computedString("Per-workspace AI policy gate override: 'default', 'enabled', or 'disabled'. 'disabled' opts out of an advisory verdict only -- a mandatory gate ignores it."),
 			"ai_summary_mode":                  computedString("Per-workspace AI plan-summary mode: 'default' (follow deployment global), 'enabled' (always summarise), or 'disabled' (never summarise)."),
 			"ai_summary_context":               computedString("Workspace-specific context appended to the AI summariser prompt."),
-			"slack_channel":                    computedString("Opt-in Slack channel for this workspace's run notifications (#556); empty = silent."),
+			"slack_channel":                    computedString("This workspace's OWN Slack channel for run notifications (#556). Empty means it INHERITS the deployment-wide `slack.default_channel` (#2885) -- not that it is silent. Read `effective_slack_channel` for the channel that actually applies."),
+			"slack_triggers":                   computedList("Which run events this workspace names for itself (#2865), from `run:needs_attention`, `run:completed`, `run:errored`, `run:drift_detected`. Null means it names none of its own and inherits `slack.default_triggers`; an EMPTY list means it posts nothing. Read `effective_slack_triggers` for the resolved set."),
+			"slack_enabled":                    computedBool("Per-workspace Slack off switch (#2885). False silences this workspace whatever the deployment default says; the switch is checked before any fallback, so a default cannot override it."),
+			"effective_slack_channel":          computedString("The channel this workspace actually posts to (#2885): its own `slack_channel`, else `slack.default_channel`, else empty. Empty means nothing is delivered -- `slack_channel_source` says which reason."),
+			"effective_slack_triggers":         computedList("The resolved run events this workspace posts (#2885), after `slack_triggers` falls back to `slack.default_triggers`. Always concrete: an empty list means nothing posts and a four-element list means everything does. Read `slack_triggers` to tell whether anything narrowed it."),
+			"slack_channel_source":             computedString("Why `effective_slack_channel` is what it is (#2885): `workspace`, `default`, `disabled` (the off switch) or `unset`. An empty effective channel is otherwise indistinguishable between a cleared workspace value, the switch being off, and a default nobody set."),
 			"owner_email":                      computedString("Owner email."),
 			"drift_status":                     computedString("Drift status."),
 			"drift_last_checked_at":            computedString("Last drift check."),
@@ -323,6 +333,34 @@ func readDataSourceModel(ctx context.Context, res *terrapod.Resource, m *workspa
 	m.AIPolicyMode = types.StringValue(policyMode)
 	m.AISummaryContext = types.StringValue(terrapod.GetStringAttr(res, "ai-summary-context"))
 	m.SlackChannel = types.StringValue(terrapod.GetStringAttr(res, "slack-channel"))
+	// Slack (#2865, #2885). Both lists are keyed on NIL rather than len(),
+	// unlike the five above: GetListAttr returns nil for JSON null and a
+	// non-nil empty slice for `[]`, and here those are two different answers
+	// the attributes exist to report. On `slack_triggers` it is "inherits the
+	// deployment default" against "posts nothing"; on
+	// `effective_slack_triggers` the server always sends a concrete list, so
+	// null only ever means "not read yet"; the nil handling below is tolerance
+	// rather than a described state. A len() test on `slack_triggers` would
+	// still report a silenced workspace as an inheriting one.
+	if triggers := terrapod.GetListAttr(res, "slack-triggers"); triggers != nil {
+		val, d := types.ListValueFrom(ctx, types.StringType, triggers)
+		diags.Append(d...)
+		m.SlackTriggers = val
+	} else {
+		m.SlackTriggers = types.ListNull(types.StringType)
+	}
+	m.SlackEnabled = types.BoolValue(terrapod.GetBoolAttr(res, "slack-enabled"))
+	m.EffectiveSlackChannel = types.StringValue(
+		terrapod.GetStringAttr(res, "effective-slack-channel"),
+	)
+	if eff := terrapod.GetListAttr(res, "effective-slack-triggers"); eff != nil {
+		val, d := types.ListValueFrom(ctx, types.StringType, eff)
+		diags.Append(d...)
+		m.EffectiveSlackTriggers = val
+	} else {
+		m.EffectiveSlackTriggers = types.ListNull(types.StringType)
+	}
+	m.SlackChannelSource = types.StringValue(terrapod.GetStringAttr(res, "slack-channel-source"))
 
 	// One version, both names — read whichever the server sent so this keeps
 	// working against a server from before the rename (#1559).

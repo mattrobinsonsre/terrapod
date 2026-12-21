@@ -1455,7 +1455,8 @@
       "setHardLimit": "Nastavit pevný limit (prázdná hodnota strop odstraní)",
       "setPlaybooks": "Nastavit povolené playbooky (nahradí seznam v každém odpovídajícím pracovním prostoru; prázdný seznam odstraní omezení)",
       "playbooksPairWarning": "Neprázdný seznam musí obsahovat vlastní výchozí playbook každého odpovídajícího pracovního prostoru, takže jej nastavte ve stejné aktualizaci, pokud ještě není jednou z těchto položek.",
-      "setScheduledConfigureCron": "Nastavit plán konfigurace (prázdná hodnota jej odebere)"
+      "setScheduledConfigureCron": "Nastavit plán konfigurace (prázdná hodnota jej odebere)",
+      "setSlackTriggers": "Nastavit Slack události (nahradí seznam v každém odpovídajícím pracovním prostoru)"
     },
     "diff": {
       "colWorkspace": "Pracovní prostor",
@@ -3164,8 +3165,39 @@
       "title": "Slack oznámení",
       "channel": "Kanál",
       "channelPlaceholder": "#deploys nebo ID kanálu (např. C0123ABCD)",
-      "notSet": "Nenastaveno — tiché.",
-      "hint": "Slack aplikace už musí být členem kanálu."
+      "notSet": "Nenastaveno pro tento pracovní prostor.",
+      "hint": "Slack aplikace už musí být členem kanálu. Ponecháte-li prázdné, použije se výchozí kanál nasazení, pokud je nějaký nastaven.",
+      "enabled": "Posílat do Slacku",
+      "enabledHint": "Vypnutím tento pracovní prostor ztichne bez ohledu na výchozí nastavení nasazení. Přepínač se kontroluje jako první, takže výchozí nastavení jej nemůže znovu zapnout.",
+      "triggers": "Události",
+      "triggersHint": "Kanál dostává všechny čtyři události, dokud je nezúžíte. Zúžení je způsob, jak v kanálu nechat jen to, co vyžaduje člověka: v pracovním prostoru s automatickým použitím se každé sloučení použije, takže „Aplikováno“ je šum.",
+      "triggersInherit": "Použít výchozí nastavení nasazení",
+      "triggersChoose": "Vybrat události",
+      "triggersNone": "Nejsou vybrány žádné události, takže tento pracovní prostor nic neposílá. Vyberte alespoň jednu, nebo se vraťte k výchozímu nastavení nasazení.",
+      "triggersApprovalNote": "Vyloučení „Aplikováno“ nenechá schvalujícího bez odpovědi: tam, kde byla odeslána žádost o schválení, výsledek stále přijde ve vlákně pod ní.",
+      "triggersNoneConfirm": "Neposílat z tohoto pracovního prostoru žádné události? Jeho běhy se v kanálu přestanou objevovat.",
+      "disableConfirm": "Vypnout Slack oznámení pro tento pracovní prostor? Jeho běhy se přestanou posílat, ať je výchozí nastavení nasazení jakékoli.",
+      "events": {
+        "needsAttention": "Vyžaduje schválení",
+        "errored": "Chyba",
+        "driftDetected": "Zjištěno odchýlení",
+        "completed": "Aplikováno"
+      },
+      "effective": {
+        "title": "Co platí teď",
+        "channel": "Platný kanál",
+        "triggers": "Platné události",
+        "source": "Proč",
+        "allEvents": "Všechny čtyři události",
+        "nothing": "Nic",
+        "noChannel": "Žádný kanál, takže se nic neposílá"
+      },
+      "source": {
+        "workspace": "Nastaveno pro tento pracovní prostor",
+        "default": "Zděděno z výchozího nastavení nasazení",
+        "disabled": "Vypnuto pro tento pracovní prostor",
+        "unset": "Žádný kanál zde ani žádné výchozí nastavení nasazení"
+      }
     },
     "delete": {
       "title": "Smazat pracovní prostor",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Nepodařilo se uzamknout pracovní prostor",
       "unlockWorkspace": "Nepodařilo se odemknout pracovní prostor",
       "updateAiSummary": "Nepodařilo se aktualizovat nastavení AI shrnutí",
-      "updateSlackChannel": "Nepodařilo se aktualizovat Slack kanál",
+      "updateSlackChannel": "Nepodařilo se aktualizovat Slack oznámení",
       "updateDriftSettings": "Nepodařilo se aktualizovat nastavení odchýlení",
       "updateDriftInterval": "Nepodařilo se aktualizovat interval odchýlení",
       "updatePlanExpiry": "Nepodařilo se aktualizovat vypršení plánu",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "Kdokoli, kdo může sloučit PR, může aplikovat. Bránou se stávají pravidla ochrany větve (povinné kontroly, status checks, schválení vlastníkem kódu). Terrapod role/label RBAC se<em>ne</em>vztahuje na akce řízené komentáři v tomto režimu.",
         "vcsWorkflowWarningRecommended": "<strong>Doporučeno:</strong> vyžadujte lineární historii (rebase/squash před sloučením), aby commit, který aplikujete, byl commitem, který přistane.",
-        "slackDescription": "Přihlaste tento pracovní prostor k Slack oznámením o bězích — žádosti o schválení, aplikace, chyby a odchýlení. Ponechte kanál prázdný a tento pracovní prostor zůstane tichý (neexistuje žádné rozeslání pro celé nasazení). Vyžaduje, aby Slack aplikace byla povolena administrátorem.",
+        "slackDescription": "Přihlaste tento pracovní prostor k Slack oznámením o bězích — žádosti o schválení, aplikace, chyby a odchýlení. Ponecháte-li kanál prázdný, použije se výchozí kanál nasazení, pokud je nějaký nastaven; vypnutím volby „Posílat do Slacku“ tento pracovní prostor ztichne bez ohledu na výchozí nastavení. Vyžaduje, aby Slack aplikace byla povolena administrátorem.",
         "phaseLabelPlan": "Plán",
         "phaseLabelApply": "Apply",
         "policyOverrideConfirm": "Přepsat povinnou sadu zásad a povolit v tomto běhu aplikaci navzdory selháním?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "preview + update",
         "vcsWorkflowWarningRbac": "Kdokoli, kdo může sloučit PR, může aktualizovat. Bránou se stávají pravidla ochrany větve (povinné kontroly, status checks, schválení vlastníkem kódu). Terrapod role/label RBAC se<em>ne</em>vztahuje na akce řízené komentáři v tomto režimu.",
         "vcsWorkflowWarningRecommended": "<strong>Doporučeno:</strong> vyžadujte lineární historii (rebase/squash před sloučením), aby commit, ze kterého aktualizujete, byl commitem, který přistane.",
-        "slackDescription": "Přihlaste tento pracovní prostor k Slack oznámením o bězích — žádosti o schválení, aktualizace, chyby a odchýlení. Ponechte kanál prázdný a tento pracovní prostor zůstane tichý (neexistuje žádné rozeslání pro celé nasazení). Vyžaduje, aby Slack aplikace byla povolena administrátorem.",
+        "slackDescription": "Přihlaste tento pracovní prostor k Slack oznámením o bězích — žádosti o schválení, aktualizace, chyby a odchýlení. Ponecháte-li kanál prázdný, použije se výchozí kanál nasazení, pokud je nějaký nastaven; vypnutím volby „Posílat do Slacku“ tento pracovní prostor ztichne bez ohledu na výchozí nastavení. Vyžaduje, aby Slack aplikace byla povolena administrátorem.",
         "phaseLabelPlan": "Náhled",
         "phaseLabelApply": "Update",
         "policyOverrideConfirm": "Přepsat povinnou sadu zásad a povolit v tomto běhu aktualizaci navzdory selháním?"

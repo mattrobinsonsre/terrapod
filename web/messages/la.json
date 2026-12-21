@@ -1455,7 +1455,8 @@
       "setHardLimit": "Limitem firmum statuere (valor vacuus limitem supremum tollit)",
       "setPlaybooks": "Libellos ludendi permissos statuere (indicem in omni loco operis congruenti substituit; index vacuus restrictionem tollit)",
       "playbooksPairWarning": "Index non vacuus libellum ludendi praedefinitum proprium cuiusque loci operis congruentis continere debet; itaque eum in eadem renovatione statue, nisi iam unus ex his est.",
-      "setScheduledConfigureCron": "Horarium configurationis statuere (valor vacuus illud removet)"
+      "setScheduledConfigureCron": "Horarium configurationis statuere (valor vacuus illud removet)",
+      "setSlackTriggers": "Eventus Slack statuere (indicem in omni loco operis congruenti substituit)"
     },
     "diff": {
       "colWorkspace": "Locus Operis",
@@ -3164,8 +3165,39 @@
       "title": "Nuntiationes Slack",
       "channel": "Canalis",
       "channelPlaceholder": "#deploys aut ID canalis (e.g. C0123ABCD)",
-      "notSet": "Non positum — silens.",
-      "hint": "App Slack iam membrum canalis esse debet."
+      "notSet": "In hoc loco operis non positum.",
+      "hint": "App Slack iam membrum canalis esse debet. Hoc vacuum relinquere canali praedefinito instructionis utitur, si quis positus est.",
+      "enabled": "In Slack publicare",
+      "enabledHint": "Hoc exstinguere locum operis silet, quidquid praedefinitum instructionis dicat. Haec optio prius inspicitur, ideo praedefinitum id iterum activare non potest.",
+      "triggers": "Eventus",
+      "triggersHint": "Canalis omnes quattuor eventus accipit, nisi eos artiores reddas. Ita canalis solum id fert quod hominem requirit: in loco operis automatice applicante omnis conflatio applicat, ideo Applicatum strepitus est.",
+      "triggersInherit": "Praedefinito instructionis uti",
+      "triggersChoose": "Eventus eligere",
+      "triggersNone": "Nullus eventus electus, ideo hic locus operis nihil publicat. Saltem unum elige, aut ad praedefinitum instructionis redi.",
+      "triggersNoneConfirm": "Nullum omnino eventum ex hoc loco operis publicare? Executiones eius in canali apparere desinent.",
+      "triggersApprovalNote": "Applicatum excludere probatorem sine responso non relinquit: ubi probatio publicata est, eventus adhuc in filo eius apparet.",
+      "disableConfirm": "Nuntiationes Slack huic loco operis exstinguere? Executiones eius publicari desinent, quodcumque praedefinitum instructionis positum sit.",
+      "events": {
+        "needsAttention": "Probationem requirit",
+        "errored": "Erratum",
+        "driftDetected": "Aberratio inventa",
+        "completed": "Applicatum"
+      },
+      "source": {
+        "workspace": "In hoc loco operis positum",
+        "default": "Ex praedefinito instructionis hereditatum",
+        "disabled": "Huic loco operis exstinctum",
+        "unset": "Nullus canalis hic, nullumque praedefinitum instructionis"
+      },
+      "effective": {
+        "title": "Quid nunc valeat",
+        "channel": "Canalis efficax",
+        "triggers": "Eventus efficaces",
+        "source": "Causa",
+        "allEvents": "Omnes quattuor eventus",
+        "nothing": "Nihil",
+        "noChannel": "Nullus canalis, ideo nihil publicatur"
+      }
     },
     "delete": {
       "title": "Locum Operis Delere",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Locus operis occludi non potuit",
       "unlockWorkspace": "Locus operis reserari non potuit",
       "updateAiSummary": "Optiones summarii AI renovari non potuerunt",
-      "updateSlackChannel": "Canalis Slack renovari non potuit",
+      "updateSlackChannel": "Nuntiationes Slack renovari non potuerunt",
       "updateDriftSettings": "Optiones aberrationis renovari non potuerunt",
       "updateDriftInterval": "Intervallum aberrationis renovari non potuit",
       "updatePlanExpiry": "Exspiratio consilii renovari non potuit",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "Quisquis PR conflare potest applicare potest. Regulae protectionis ramorum (recognitiones requisitae, probationes status, approbatio dominorum codicis) fiunt porta. RBAC partium/titulorum Terrapod<em>non</em> applicatur ad actiones commentario-actas in hoc modo.",
         "vcsWorkflowWarningRecommended": "<strong>Commendatum:</strong> historiam linearem require (rebase/squash ante conflationem) ut commissio quam applicas sit commissio quae terram tangit.",
-        "slackDescription": "Adscribe hoc locus operis ad nuntiationes exsecutionis Slack — petitiones approbationis, applicationes, errores et aberrationes. Relinque canalem vacuum et hoc locus operis silet (nulla per totam instructionem dispersio). Requirit ut app Slack ab administratore activetur.",
+        "slackDescription": "Adscribe hoc locus operis ad nuntiationes exsecutionis Slack — petitiones approbationis, applicationes, errores et aberrationes. Canalem vacuum relinquere canali praedefinito instructionis utitur, si quis positus est; optionem In Slack publicare exstinguere hunc locum operis silet, quodcumque praedefinitum dicat. Requirit ut app Slack ab administratore activetur.",
         "phaseLabelPlan": "Consilium",
         "phaseLabelApply": "Applicatio",
         "policyOverrideConfirm": "Copiam regularum obligatoriam supersedere et hanc exsecutionem contra defectus applicari sinere?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "praevisio + renovatio",
         "vcsWorkflowWarningRbac": "Quisquis PR conflare potest renovare potest. Regulae protectionis ramorum (recognitiones requisitae, probationes status, approbatio dominorum codicis) fiunt porta. RBAC partium/titulorum Terrapod<em>non</em> applicatur ad actiones commentario-actas in hoc modo.",
         "vcsWorkflowWarningRecommended": "<strong>Commendatum:</strong> historiam linearem require (rebase/squash ante conflationem) ut commissio ex qua renovas sit commissio quae terram tangit.",
-        "slackDescription": "Adscribe hoc locus operis ad nuntiationes exsecutionis Slack — petitiones approbationis, renovationes, errores et aberrationes. Relinque canalem vacuum et hoc locus operis silet (nulla per totam instructionem dispersio). Requirit ut app Slack ab administratore activetur.",
+        "slackDescription": "Adscribe hoc locus operis ad nuntiationes exsecutionis Slack — petitiones approbationis, renovationes, errores et aberrationes. Canalem vacuum relinquere canali praedefinito instructionis utitur, si quis positus est; optionem In Slack publicare exstinguere hunc locum operis silet, quodcumque praedefinitum dicat. Requirit ut app Slack ab administratore activetur.",
         "phaseLabelPlan": "Praevisio",
         "phaseLabelApply": "Renovatio",
         "policyOverrideConfirm": "Copiam regularum obligatoriam supersedere et hanc exsecutionem contra defectus renovare sinere?"

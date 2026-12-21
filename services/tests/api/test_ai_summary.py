@@ -113,6 +113,8 @@ def _mock_workspace(ws_id=None, **overrides):
     ws.ai_summary_mode = overrides.get("ai_summary_mode", "default")
     ws.ai_summary_context = overrides.get("ai_summary_context", "")
     ws.slack_channel = overrides.get("slack_channel", "")
+    ws.slack_triggers = overrides.get("slack_triggers")
+    ws.slack_enabled = overrides.get("slack_enabled", True)
     ws.created_at = datetime(2026, 1, 1, tzinfo=UTC)
     ws.updated_at = datetime(2026, 1, 1, tzinfo=UTC)
     return ws

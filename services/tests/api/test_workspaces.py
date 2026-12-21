@@ -180,6 +180,12 @@ def _mock_workspace(
     ws.ai_summary_mode = "default"
     ws.ai_summary_context = ""
     ws.slack_channel = ""
+    # Set explicitly, like every other serialized attribute here: an unset
+    # MagicMock attribute reaches `json.dumps` as a MagicMock and fails every
+    # test that reads the workspace document, naming neither the attribute
+    # nor this fixture. Not noise -- delete these and 98 tests break.
+    ws.slack_triggers = None
+    ws.slack_enabled = True
     ws.created_at = datetime(2026, 1, 1, tzinfo=UTC)
     ws.updated_at = datetime(2026, 1, 1, tzinfo=UTC)
     return ws
@@ -2420,6 +2426,134 @@ class TestTheRoutesTranslateAConstraintViolationNotJustTheHelper:
 
 
 # ── ansible-version (#2010) ─────────────────────────────────────────────
+
+
+class TestSlackDefaultsOnTheWorkspaceRoutes:
+    """The two-level resolution as the API presents it (#2885, #2865).
+
+    Driven through the ROUTE rather than the validator, deliberately: a test that
+    calls `validate_slack_channel` by hand passes with the route still inlining
+    its own `.strip()[:128]`, which is exactly how #2924 survived.
+    """
+
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    @patch("terrapod.api.routers.tfe_v2.resolve_workspace_capabilities_for")
+    async def test_a_read_reports_the_own_value_and_the_inherited_one_separately(
+        self, mock_resolve, *mocks
+    ):
+        """`slack-channel` stays the workspace's OWN value -- empty reads back
+        empty, never filled in -- so a client writing a read straight back cannot
+        pin an inheriting workspace to today's default. The resolved channel is a
+        separate, read-only attribute."""
+        mock_resolve.return_value = caps_for_level("read")
+        ws = _mock_workspace(name="slack-ws")
+        ws.slack_channel = ""
+        ws.slack_triggers = None
+        ws.slack_enabled = True
+        app, mock_db = _make_app(_user(roles=["admin"]))
+        ws_result = MagicMock()
+        ws_result.scalar_one_or_none.return_value = ws
+        no_run = MagicMock()
+        no_run.scalar_one_or_none.return_value = None
+        mock_db.execute.side_effect = [ws_result, no_run, _no_inert_vars()]
+
+        with patch.object(settings.slack, "default_channel", "#fleet"):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+                resp = await c.get(
+                    "/api/v2/organizations/default/workspaces/slack-ws", headers=_AUTH
+                )
+
+        assert resp.status_code == 200
+        attrs = resp.json()["data"]["attributes"]
+        assert attrs["slack-channel"] == ""
+        assert attrs["effective-slack-channel"] == "#fleet"
+        assert attrs["slack-channel-source"] == "default"
+
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    @patch("terrapod.api.routers.tfe_v2.resolve_workspace_capabilities_for")
+    async def test_the_source_tells_a_silenced_workspace_from_one_with_no_default(
+        self, mock_resolve, *mocks
+    ):
+        """The reason the attribute exists: an empty effective channel is three
+        situations needing three different fixes."""
+        mock_resolve.return_value = caps_for_level("read")
+        ws = _mock_workspace(name="slack-ws")
+        ws.slack_channel = "#own"
+        ws.slack_triggers = None
+        ws.slack_enabled = False
+        app, mock_db = _make_app(_user(roles=["admin"]))
+        ws_result = MagicMock()
+        ws_result.scalar_one_or_none.return_value = ws
+        no_run = MagicMock()
+        no_run.scalar_one_or_none.return_value = None
+        mock_db.execute.side_effect = [ws_result, no_run, _no_inert_vars()]
+
+        with patch.object(settings.slack, "default_channel", "#fleet"):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+                resp = await c.get(
+                    "/api/v2/organizations/default/workspaces/slack-ws", headers=_AUTH
+                )
+
+        attrs = resp.json()["data"]["attributes"]
+        assert attrs["slack-channel-source"] == "disabled"
+        assert attrs["effective-slack-channel"] == ""
+
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    @patch("terrapod.redis.client.publish_workspace_event", new_callable=AsyncMock)
+    @patch("terrapod.api.routers.tfe_v2.resolve_workspace_capabilities_for")
+    async def test_patch_refuses_a_channel_with_whitespace_through_the_route(
+        self, mock_resolve, _mock_publish, *mocks
+    ):
+        """#2924 at the CALL SITE, not at the validator. A test that calls
+        `validate_slack_channel` by hand passes with the route still inlining its
+        own `.strip()[:128]` -- which is how this survived: a configured " #ops "
+        planned as itself, applied, read back "#ops", and failed every apply with
+        a provider-inconsistency error naming no cause an operator could act on."""
+        mock_resolve.return_value = caps_for_level("admin")
+        ws = _mock_workspace(name="slack-ws")
+        app, mock_db = _make_app(_user(roles=["admin"]))
+        _by_entity(mock_db, ws)
+        mock_db.refresh = AsyncMock()
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.patch(
+                f"/api/v1/workspaces/ws-{ws.id}",
+                json={"data": {"attributes": {"slack-channel": " #ops "}}},
+                headers=_AUTH,
+            )
+        assert resp.status_code == 422, resp.text
+        assert "whitespace" in resp.text
+
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    @patch("terrapod.redis.client.publish_workspace_event", new_callable=AsyncMock)
+    @patch("terrapod.api.routers.tfe_v2.resolve_workspace_capabilities_for")
+    async def test_patch_refuses_an_unknown_trigger_through_the_route(
+        self, mock_resolve, _mock_publish, *mocks
+    ):
+        """A trigger outside the vocabulary could never fire, so accepting it
+        would silently drop the event it was meant to announce."""
+        mock_resolve.return_value = caps_for_level("admin")
+        ws = _mock_workspace(name="slack-ws")
+        app, mock_db = _make_app(_user(roles=["admin"]))
+        _by_entity(mock_db, ws)
+        mock_db.refresh = AsyncMock()
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.patch(
+                f"/api/v1/workspaces/ws-{ws.id}",
+                json={"data": {"attributes": {"slack-triggers": ["run:nope"]}}},
+                headers=_AUTH,
+            )
+        assert resp.status_code == 422, resp.text
+        assert "unknown trigger" in resp.text
 
 
 class TestAnsibleVersionOnTheWorkspaceRoutes:

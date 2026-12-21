@@ -481,7 +481,22 @@ export const FIELDS: readonly FieldSpec[] = [
 
   // --- diagnostics ------------------------------------------------------
   { attr: 'debug-mode', id: 'ws-debug-mode', group: 'diagnostics' },
+  // The three Slack settings, in the order they RESOLVE (#2885/#2865): the
+  // switch is checked first and a deployment default cannot override it, so
+  // reading the switch before the channel is reading them in the order the
+  // server does. `docs/slack-integration.md` carries the truth table.
+  //
+  // None of the three carries `dependsOn: 'slack-enabled'`, deliberately, and
+  // the reason is that the switch does not make the other two MEANINGLESS --
+  // it suspends them. Their values are kept and resume the moment it goes back
+  // on, so graying them out would say they are inert when they are stored and
+  // about to apply. `slack-channel` has never been gated on it either, and
+  // gating one of three would be the inconsistency rather than the fix. The
+  // `disabled` state is reported instead by `slack-channel-source`, which is
+  // where an operator asking "why did my runs go quiet" is actually looking.
+  { attr: 'slack-enabled', id: 'ws-slack-enabled', group: 'diagnostics' },
   { attr: 'slack-channel', id: 'ws-slack-channel', group: 'diagnostics' },
+  { attr: 'slack-triggers', id: 'ws-slack-triggers', group: 'diagnostics' },
 ]
 
 /** `FIELDS` indexed by attribute, for the gate and for dependency lookups. */
@@ -700,5 +715,7 @@ export const LABEL_KEY: Record<string, string> = {
   'oidc-audiences': 'fields.oidcAudiences',
   // diagnostics
   'debug-mode': 'debugMode.label',
+  'slack-enabled': 'slack.enabled',
   'slack-channel': 'slack.channel',
+  'slack-triggers': 'slack.triggers',
 }

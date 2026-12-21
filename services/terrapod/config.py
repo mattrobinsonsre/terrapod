@@ -2667,6 +2667,22 @@ class RunsConfig(BaseModel):
 # --- Slack Integration ---
 
 
+#: The run events the Slack app mirrors, and the whole vocabulary a workspace's
+#: `slack_triggers` or `slack.default_triggers` may name (#2865).
+#:
+#: `run:planned` is deliberately absent -- auto-apply, plan-only and speculative
+#: runs would make the channel noise rather than signal.
+#:
+#: It lives here rather than beside the handler because three places need it --
+#: the handler, the per-workspace validator and this config -- and a vocabulary
+#: written out twice is how a trigger comes to be accepted on one surface and
+#: dropped on another. `config.py` imports nothing from `terrapod` (#1151), so
+#: everything can import it from here without a cycle.
+SLACK_TRIGGERS = frozenset(
+    {"run:needs_attention", "run:completed", "run:errored", "run:drift_detected"}
+)
+
+
 class SlackConfig(BaseModel):
     """Interactive Slack integration (#556).
 
@@ -2712,6 +2728,64 @@ class SlackConfig(BaseModel):
             "Empty → omitted."
         ),
     )
+    # Deployment-wide defaults (#2885). A workspace that names no channel of its
+    # own inherits `default_channel`; one that names a channel overrides it.
+    # Absent by default, so nothing changes until an operator sets it -- which is
+    # what makes an empty `slack_channel` safe to re-read as "inherit".
+    default_channel: str = Field(
+        default="",
+        description=(
+            "Channel that workspaces naming none of their own post to. Empty → no "
+            "default, and a workspace with no channel stays silent, which is the "
+            "behaviour before this setting existed. A workspace overrides it by "
+            "naming a channel, or opts out entirely with slack-enabled=false."
+        ),
+    )
+    default_triggers: list[str] | None = Field(
+        default=None,
+        description=(
+            "Run events that workspaces naming none of their own post. Unset → all "
+            "of them, which is the behaviour before this setting existed. An empty "
+            "list means inheriting workspaces post nothing. Each entry must be one "
+            "of: " + ", ".join(sorted(SLACK_TRIGGERS)) + "."
+        ),
+    )
+
+    @field_validator("default_channel")
+    @classmethod
+    def _tidy_default_channel(cls, v: str) -> str:
+        """Strip rather than refuse: a stray space in a Helm value must not
+        CrashLoopBackOff the API, and unlike the workspace attribute nothing
+        reads this value back and compares it, so normalising cannot produce the
+        provider inconsistency `validate_slack_channel` refuses for (#2924)."""
+        return v.strip()
+
+    @field_validator("default_triggers")
+    @classmethod
+    def _known_default_triggers(cls, v: list[str] | None) -> list[str] | None:
+        """Refuse a trigger that could never fire.
+
+        One of the few things worth refusing at startup rather than warning
+        about: a mistyped trigger silently drops the event it was meant to
+        announce, which is the exact failure #2885 exists to remove, and it would
+        look like the integration working. `values.schema.json` carries the same
+        enum, so the chart refuses it before a pod is ever created; this is the
+        backstop for a deployment that sets the config another way.
+        """
+        if v is None:
+            return None
+        unknown = sorted(set(v) - SLACK_TRIGGERS)
+        if unknown:
+            raise ValueError(
+                f"slack.default_triggers: unknown trigger(s) {unknown}. "
+                f"Valid: {sorted(SLACK_TRIGGERS)}"
+            )
+        seen: list[str] = []
+        for t in v:
+            if t not in seen:
+                seen.append(t)
+        return seen
+
     # --- secrets: delivered via secretKeyRef → env, never rendered to the ConfigMap ---
     bot_token: str = Field(default="", description="Bot User OAuth Token (xoxb-…)")
     app_token: str = Field(

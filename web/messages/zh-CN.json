@@ -1455,7 +1455,8 @@
       "setHardLimit": "设置强制 limit（空值将移除上限）",
       "setPlaybooks": "设置允许的 playbook（替换每个匹配工作区上的列表；空列表将移除限制）",
       "playbooksPairWarning": "非空列表必须包含每个匹配工作区各自的默认 playbook；如果其中还没有，请在同一次更新中一并设置默认 playbook。",
-      "setScheduledConfigureCron": "设置配置计划（空值将其移除）"
+      "setScheduledConfigureCron": "设置配置计划（空值将其移除）",
+      "setSlackTriggers": "设置 Slack 事件（替换每个匹配工作区上的列表）"
     },
     "diff": {
       "colWorkspace": "工作区",
@@ -3164,8 +3165,39 @@
       "title": "Slack 通知",
       "channel": "频道",
       "channelPlaceholder": "#deploys 或频道 ID（例如 C0123ABCD）",
-      "notSet": "未设置 — 静默。",
-      "hint": "Slack 应用必须已经是该频道的成员。"
+      "notSet": "未在此工作区上设置。",
+      "hint": "Slack 应用必须已经是该频道的成员。留空则使用部署默认频道（如果已设置）。",
+      "enabled": "发布到 Slack",
+      "enabledHint": "关闭此项会让该工作区静默，无论部署默认值如何。此开关会被优先检查，因此默认值无法将其重新启用。",
+      "triggersHint": "除非加以收窄，否则频道会收到全部四个事件。收窄是让频道只承载需要人处理的内容的方式：在自动应用的工作区上，每次合并都会应用，因此“已应用”只是噪声。",
+      "triggers": "事件",
+      "triggersInherit": "使用部署默认值",
+      "triggersChoose": "选择事件",
+      "triggersNone": "未选择任何事件，因此此工作区不会发布任何内容。请至少选择一个，或切换回部署默认值。",
+      "triggersNoneConfirm": "完全不从此工作区发布任何事件？其运行将不再出现在频道中。",
+      "triggersApprovalNote": "排除“已应用”不会让审批者无人跟进：在发布过审批的地方，结果仍会在其下以同一线程呈现。",
+      "disableConfirm": "关闭此工作区的 Slack 通知？无论部署默认值设为什么，其运行都将不再发布。",
+      "events": {
+        "needsAttention": "需要审批",
+        "errored": "已出错",
+        "driftDetected": "检测到漂移",
+        "completed": "已应用"
+      },
+      "source": {
+        "workspace": "在此工作区上设置",
+        "default": "继承自部署默认值",
+        "disabled": "已为此工作区关闭",
+        "unset": "此处没有频道，也没有部署默认值"
+      },
+      "effective": {
+        "title": "当前生效的设置",
+        "channel": "生效频道",
+        "triggers": "生效事件",
+        "source": "原因",
+        "allEvents": "全部四个事件",
+        "nothing": "无",
+        "noChannel": "没有频道，因此不会发布任何内容"
+      }
     },
     "delete": {
       "title": "删除工作区",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "锁定工作区失败",
       "unlockWorkspace": "解锁工作区失败",
       "updateAiSummary": "更新 AI 摘要设置失败",
-      "updateSlackChannel": "更新 Slack 频道失败",
+      "updateSlackChannel": "更新 Slack 通知失败",
       "updateDriftSettings": "更新漂移设置失败",
       "updateDriftInterval": "更新漂移间隔失败",
       "updatePlanExpiry": "更新计划过期设置失败",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "任何能够合并 PR 的人都可以应用。分支保护规则（必需的审查、状态检查、代码所有者批准）成为把关。在此模式下，Terrapod 的角色/标签 RBAC <em>不</em>适用于由评论驱动的操作。",
         "vcsWorkflowWarningRecommended": "<strong>建议：</strong>要求线性历史（合并前进行 rebase/squash），以便您应用的提交就是最终落地的提交。",
-        "slackDescription": "让此工作区选择接收 Slack 运行通知 — 审批请求、应用、错误和漂移。将频道留空则此工作区保持静默（没有部署级扇出）。需要管理员启用 Slack 应用。",
+        "slackDescription": "让此工作区选择接收 Slack 运行通知 — 审批请求、应用、错误和漂移。将频道留空则使用部署默认频道（如果已设置）；关闭“发布到 Slack”会让此工作区静默，无论默认值如何。需要管理员启用 Slack 应用。",
         "phaseLabelPlan": "计划",
         "phaseLabelApply": "应用",
         "policyOverrideConfirm": "覆盖强制策略集并允许此运行在存在失败的情况下应用？"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "preview + update",
         "vcsWorkflowWarningRbac": "任何能够合并 PR 的人都可以更新。分支保护规则（必需的审查、状态检查、代码所有者批准）成为把关。在此模式下，Terrapod 的角色/标签 RBAC <em>不</em>适用于由评论驱动的操作。",
         "vcsWorkflowWarningRecommended": "<strong>建议：</strong>要求线性历史（合并前进行 rebase/squash），以便您据以更新的提交就是最终落地的提交。",
-        "slackDescription": "让此工作区选择接收 Slack 运行通知 — 审批请求、更新、错误和漂移。将频道留空则此工作区保持静默（没有部署级扇出）。需要管理员启用 Slack 应用。",
+        "slackDescription": "让此工作区选择接收 Slack 运行通知 — 审批请求、更新、错误和漂移。将频道留空则使用部署默认频道（如果已设置）；关闭“发布到 Slack”会让此工作区静默，无论默认值如何。需要管理员启用 Slack 应用。",
         "phaseLabelPlan": "预览",
         "phaseLabelApply": "更新",
         "policyOverrideConfirm": "覆盖强制策略集并允许此运行在存在失败的情况下更新？"

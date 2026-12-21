@@ -1508,6 +1508,7 @@
       "eeMemoryRequest": "Ansible memory request",
       "setLabels": "Set labels (replaces the labels map on every matched workspace)",
       "setVarFiles": "Set var files",
+      "setSlackTriggers": "Set Slack events (replaces the list on every matched workspace)",
       "addVarFile": "Add var file",
       "setConfigDirectory": "Set Ansible config directory (an empty value is the repository root)",
       "setDefaultPlaybook": "Set default playbook (an empty value clears it)",
@@ -3246,8 +3247,39 @@
       "title": "Slack notifications",
       "channel": "Channel",
       "channelPlaceholder": "#deploys or a channel ID (e.g. C0123ABCD)",
-      "notSet": "Not set — silent.",
-      "hint": "The Slack app must already be a member of the channel."
+      "notSet": "Not set on this workspace.",
+      "hint": "The Slack app must already be a member of the channel. Leaving this empty uses the deployment default channel, where one is set.",
+      "enabled": "Post to Slack",
+      "enabledHint": "Turning this off silences the workspace whatever the deployment default says. The switch is checked first, so a default cannot re-enable it.",
+      "triggers": "Events",
+      "triggersHint": "A channel gets all four events unless you narrow them. Narrowing is how a channel carries only what needs a person: on an auto-applying workspace every merge applies, so Applied is noise.",
+      "triggersInherit": "Use the deployment default",
+      "triggersChoose": "Choose events",
+      "triggersNone": "No events chosen, so this workspace posts nothing. Pick at least one, or switch back to the deployment default.",
+      "triggersApprovalNote": "Excluding Applied does not orphan an approver: where an approval was posted, the result still threads under it.",
+      "triggersNoneConfirm": "Post no events at all from this workspace? Its runs will stop appearing in the channel.",
+      "disableConfirm": "Turn off Slack notifications for this workspace? Its runs will stop posting, whatever the deployment default is set to.",
+      "events": {
+        "needsAttention": "Needs approval",
+        "errored": "Errored",
+        "driftDetected": "Drift detected",
+        "completed": "Applied"
+      },
+      "effective": {
+        "title": "What applies now",
+        "channel": "Effective channel",
+        "triggers": "Effective events",
+        "source": "Why",
+        "allEvents": "All four events",
+        "nothing": "Nothing",
+        "noChannel": "No channel, so nothing posts"
+      },
+      "source": {
+        "workspace": "Set on this workspace",
+        "default": "Inherited from the deployment default",
+        "disabled": "Turned off for this workspace",
+        "unset": "No channel here, and no deployment default"
+      }
     },
     "delete": {
       "title": "Delete Workspace",
@@ -3719,7 +3751,7 @@
       "lockWorkspace": "Failed to lock workspace",
       "unlockWorkspace": "Failed to unlock workspace",
       "updateAiSummary": "Failed to update AI summary settings",
-      "updateSlackChannel": "Failed to update Slack channel",
+      "updateSlackChannel": "Failed to update Slack notifications",
       "updateDriftSettings": "Failed to update drift settings",
       "updateDriftInterval": "Failed to update drift interval",
       "updatePlanExpiry": "Failed to update plan expiry",
@@ -4342,7 +4374,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "Anyone who can merge the PR can apply. Branch protection rules (required reviews, status checks, code owner approval) become the gate. Terrapod role/label RBAC does<em>not</em> apply to comment-driven actions in this mode.",
         "vcsWorkflowWarningRecommended": "<strong>Recommended:</strong> require linear history (rebase/squash before merge) so the commit you apply is the commit that lands.",
-        "slackDescription": "Opt this workspace into Slack run notifications — approval requests, applies, errors, and drift. Leave the channel empty and this workspace stays silent (there is no deployment-wide fan-out). Requires the Slack app to be enabled by an administrator.",
+        "slackDescription": "Opt this workspace into Slack run notifications — approval requests, applies, errors, and drift. Leaving the channel empty uses the deployment default channel, where one is set; turning off Post to Slack silences this workspace whatever the default says. Requires the Slack app to be enabled by an administrator.",
         "phaseLabelPlan": "Plan",
         "phaseLabelApply": "Apply"
       }
@@ -4431,7 +4463,7 @@
         "typePlanApply": "preview + update",
         "vcsWorkflowWarningRbac": "Anyone who can merge the PR can update. Branch protection rules (required reviews, status checks, code owner approval) become the gate. Terrapod role/label RBAC does<em>not</em> apply to comment-driven actions in this mode.",
         "vcsWorkflowWarningRecommended": "<strong>Recommended:</strong> require linear history (rebase/squash before merge) so the commit you update from is the commit that lands.",
-        "slackDescription": "Opt this workspace into Slack run notifications — approval requests, updates, errors, and drift. Leave the channel empty and this workspace stays silent (there is no deployment-wide fan-out). Requires the Slack app to be enabled by an administrator.",
+        "slackDescription": "Opt this workspace into Slack run notifications — approval requests, updates, errors, and drift. Leaving the channel empty uses the deployment default channel, where one is set; turning off Post to Slack silences this workspace whatever the default says. Requires the Slack app to be enabled by an administrator.",
         "phaseLabelPlan": "Preview",
         "phaseLabelApply": "Update"
       }

@@ -157,6 +157,8 @@ class TestAutodiscoveryRule:
             drift_ignore_rules=[],
             plan_expiry_seconds=None,
             slack_channel="",
+            slack_triggers=None,
+            slack_enabled=True,
             oidc_audiences=[],
             created_at=None,
             updated_at=None,

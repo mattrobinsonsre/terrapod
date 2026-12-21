@@ -10,7 +10,8 @@ set this up**: a **Slack admin** (often IT, who owns the Slack workspace) and a
 the other's system. Each part below says who does it.
 
 > **What you get.** An outbound Socket Mode connection, the `/terrapod` account
-> linking command, and opt-in per-workspace run notifications with interactive,
+> linking command, and per-workspace run notifications (with an optional
+> deployment-wide default channel) with interactive,
 > RBAC-checked Approve/Discard — all on one app and connection. Startup does a
 > logged connectivity check (`auth.test`); it does **not** post to any channel.
 
@@ -42,7 +43,7 @@ Socket Mode is the default and needs none of that.)
 | 5 | — | Verify the bot is online (API logs show `slack.bot_authenticated`) |
 
 The handoff between them is exactly three secret strings. (Channels are opt-in
-per workspace afterwards — see [Run notifications](#run-notifications-opt-in-per-workspace).)
+per workspace afterwards — see [Run notifications](#run-notifications).)
 
 ---
 
@@ -191,16 +192,96 @@ The name lookup needs the bot `users:read` and `team:read` scopes. An app create
 from a manifest predating them must be reinstalled, or the screen falls back to
 opaque ids and says it could not name the account.
 
-## Run notifications (opt-in, per workspace)
+## Run notifications
 
-Run notifications are **opt-in per workspace** — set the workspace's **Slack
-channel** (Workspace → Settings → *Slack notifications*, the `slack-channel` API
-attribute, or `slack_channel` on the `terrapod_workspace` resource) and that
-workspace posts to it. Leave it empty and the workspace stays silent. There is
-**no deployment-wide fan-out** — a channel receives traffic solely because
-someone pointed a workspace at it. The Slack app must already be a member of the
-channel (and needs the `files:write` scope to attach plan output — see
-Troubleshooting).
+Set a workspace's **Slack channel** (Workspace → Settings → *Slack
+notifications*, the `slack-channel` API attribute, or `slack_channel` on the
+`terrapod_workspace` resource) and that workspace posts to it. The Slack app must
+already be a member of the channel (and needs the `files:write` scope to attach
+plan output — see Troubleshooting).
+
+Setting it on every workspace by hand is easy to forget on a new one, so a
+deployment can name a default:
+
+```yaml
+api:
+  config:
+    slack:
+      enabled: true
+      default_channel: "#terraform"
+```
+
+A workspace with no channel of its own then posts there. Naming a channel on the
+workspace overrides the default, and `slack-enabled: false` on the workspace opts
+out of both.
+
+**There is still no fan-out.** Each run posts to exactly one channel; the default
+only fills in when the workspace does not name one. What changed is where that
+one channel comes from.
+
+| `slack-channel` | `slack-enabled` | `default_channel` | Posts to |
+|---|---|---|---|
+| `#ops` | true | anything | `#ops` |
+| empty | true | `#terraform` | `#terraform` |
+| empty | true | unset | nothing |
+| `#ops` | **false** | anything | nothing |
+
+The switch is checked first, deliberately: an operator who silences one workspace
+has said something more specific than the default, so a default cannot
+re-enable it.
+
+**Before you set a default, know what it turns on.** An empty `slack-channel`
+used to mean "this workspace is silent" and now means "use the default" — the
+same thing until a default exists, and not after. So the first `helm upgrade`
+that sets `default_channel` makes **every workspace without a channel of its own
+start posting**. That is the point of the setting, but check the list first if
+your deployment has workspaces you have been keeping quiet by leaving the channel
+empty, and set `slack-enabled: false` on those before you set the default.
+
+Nothing changes until you set it: `default_channel` is empty by default and
+nothing reads it.
+
+### Choosing which events post
+
+By default a channel gets all four events below. A workspace can narrow that with
+`slack-triggers`, and a deployment can set the default for workspaces that name
+none:
+
+```yaml
+api:
+  config:
+    slack:
+      default_triggers: ["run:needs_attention", "run:errored", "run:drift_detected"]
+```
+
+The common case is a channel that carries only what needs a person: on an
+auto-applying workspace every merge applies, so `run:completed` is noise. Leave
+it out and those "applied" messages stop.
+
+**A result still reaches an approver.** Excluding `run:completed` does not orphan
+someone who approved a run from its outcome: where an approval message was
+posted, the result threads under it as a reply regardless. What the list
+suppresses is the *standalone* post, so a workspace nobody is waiting on stays
+quiet while an approver still gets their follow-up ping.
+
+Unset at both levels means all four. An empty list (`[]`) means an inheriting
+workspace posts nothing — distinct from unset, which is why the setting is
+absent rather than empty by default.
+
+### Seeing what actually applies
+
+Three read-only attributes answer "why did my runs go quiet" without you having
+to work it out from the two levels:
+
+| Attribute | |
+|---|---|
+| `effective-slack-channel` | the channel this workspace actually posts to |
+| `effective-slack-triggers` | the resolved event set, always concrete |
+| `slack-channel-source` | **why**: `workspace`, `default`, `disabled` or `unset` |
+
+`slack-channel-source` is the useful one. An empty effective channel is otherwise
+three different situations — a cleared workspace value, the switch turned off, or
+a default nobody set — and they need different fixes.
 
 Everything about one run lives in **one thread**, so the channel stays quiet:
 
@@ -301,7 +382,7 @@ api:
 | Bot shows offline; no `slack.socket_mode_connected` log | App-level token missing or lacks `connections:write`; `enabled` false; wrong Secret name. |
 | `enabled: true` but nothing connects; log shows `slack.disabled_socket_mode_off_unsupported` | `socket_mode` is set to `false`. Socket Mode is the only supported mode — set `socket_mode: true`. |
 | Clicked Approve/Discard, the run acted, but the message still shows the buttons | The action succeeded in Terrapod; only the in-place message edit (which drops the buttons / adds *Approved by …*) failed — a transient Slack error. Re-clicking is a no-op (the run has already moved on); check the run in the UI. |
-| A workspace's run notifications never appear | The workspace's **Slack channel** is unset (notifications are opt-in per workspace), or the bot isn't in that channel (`/invite @terrapod`). |
+| A workspace's run notifications never appear | Read `slack-channel-source` on the workspace: `unset` means no channel here and no `default_channel`; `disabled` means `slack-enabled` is false. Otherwise the bot isn't in that channel (`/invite @terrapod`), or `slack-triggers` excludes the event. |
 | Messages post but the plan `.txt` never attaches | The app is missing the **`files:write`** bot scope. Add it under **OAuth & Permissions → Scopes**, then **Reinstall** the app (scope changes require reinstall). Apps created from the current manifest already include it. |
 | `not_in_channel` / `channel_not_found` in logs | Invite the bot to the channel, or use a channel the bot can post to (`chat:write.public` covers public channels). |
 | `invalid_auth` in logs | Bot token wrong or revoked — reinstall the app and update the Secret. |

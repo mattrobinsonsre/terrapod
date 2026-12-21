@@ -1455,7 +1455,8 @@
       "setHardLimit": "Sæt hård grænse (en tom værdi fjerner loftet)",
       "setPlaybooks": "Sæt tilladte playbooks (erstatter listen på hvert matchet arbejdsområde; en tom liste fjerner begrænsningen)",
       "playbooksPairWarning": "En ikke-tom liste skal indeholde hvert matchet arbejdsområdes egen standard-playbook, så sæt den i samme opdatering, hvis den ikke allerede er en af disse.",
-      "setScheduledConfigureCron": "Angiv konfigurationens tidsplan (en tom værdi fjerner den)"
+      "setScheduledConfigureCron": "Angiv konfigurationens tidsplan (en tom værdi fjerner den)",
+      "setSlackTriggers": "Angiv Slack-hændelser (erstatter listen på hvert matchet arbejdsområde)"
     },
     "diff": {
       "colWorkspace": "Arbejdsområde",
@@ -3164,8 +3165,39 @@
       "title": "Slack-notifikationer",
       "channel": "Kanal",
       "channelPlaceholder": "#deploys eller et kanal-ID (f.eks. C0123ABCD)",
-      "notSet": "Ikke angivet — tavs.",
-      "hint": "Slack-appen skal allerede være medlem af kanalen."
+      "notSet": "Ikke angivet på dette arbejdsområde.",
+      "hint": "Slack-appen skal allerede være medlem af kanalen. Står dette tomt, bruges deploymentets standardkanal, hvis der er angivet en.",
+      "enabled": "Poste i Slack",
+      "enabledHint": "At slå dette fra gør arbejdsområdet tavst, uanset hvad deploymentets standard siger. Kontakten tjekkes først, så en standard kan ikke slå det til igen.",
+      "triggers": "Hændelser",
+      "triggersHint": "En kanal får alle fire hændelser, medmindre de indsnævres. Indsnævring er måden, en kanal kun bærer det, der kræver et menneske: på et arbejdsområde med auto-apply fører hvert merge til en anvendelse, så Anvendt er støj.",
+      "triggersInherit": "Brug deploymentets standard",
+      "triggersChoose": "Vælg hændelser",
+      "triggersNone": "Ingen hændelser valgt, så dette arbejdsområde poster intet. Vælg mindst én, eller skift tilbage til deploymentets standard.",
+      "triggersNoneConfirm": "Poste slet ingen hændelser fra dette arbejdsområde? Dets kørsler holder op med at dukke op i kanalen.",
+      "triggersApprovalNote": "At udelade Anvendt efterlader ikke en godkender i uvished: hvor en godkendelse blev postet, hænger resultatet stadig som tråd under den.",
+      "disableConfirm": "Slå Slack-notifikationer fra for dette arbejdsområde? Dets kørsler holder op med at poste, uanset hvad deploymentets standard er sat til.",
+      "events": {
+        "needsAttention": "Kræver godkendelse",
+        "errored": "Fejlet",
+        "driftDetected": "Afdrift registreret",
+        "completed": "Anvendt"
+      },
+      "source": {
+        "workspace": "Angivet på dette arbejdsområde",
+        "default": "Nedarvet fra deploymentets standard",
+        "disabled": "Slået fra for dette arbejdsområde",
+        "unset": "Ingen kanal her og ingen deployment-standard"
+      },
+      "effective": {
+        "title": "Hvad der gælder nu",
+        "channel": "Effektiv kanal",
+        "triggers": "Effektive hændelser",
+        "source": "Hvorfor",
+        "allEvents": "Alle fire hændelser",
+        "nothing": "Intet",
+        "noChannel": "Ingen kanal, så intet bliver postet"
+      }
     },
     "delete": {
       "title": "Slet arbejdsområde",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Kunne ikke låse arbejdsområde",
       "unlockWorkspace": "Kunne ikke låse arbejdsområde op",
       "updateAiSummary": "Kunne ikke opdatere AI-oversigtsindstillinger",
-      "updateSlackChannel": "Kunne ikke opdatere Slack-kanal",
+      "updateSlackChannel": "Kunne ikke opdatere Slack-notifikationer",
       "updateDriftSettings": "Kunne ikke opdatere afdriftsindstillinger",
       "updateDriftInterval": "Kunne ikke opdatere afdriftsinterval",
       "updatePlanExpiry": "Kunne ikke opdatere planudløb",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "Enhver, der kan merge PR'en, kan anvende. Branch-beskyttelsesregler (påkrævede reviews, statustjek, code owner-godkendelse) bliver porten. Terrapods rolle-/label-RBAC gælder<em>ikke</em> for kommentar-drevne handlinger i denne tilstand.",
         "vcsWorkflowWarningRecommended": "<strong>Anbefalet:</strong> kræv lineær historik (rebase/squash før merge), så den commit, du anvender, er den commit, der lander.",
-        "slackDescription": "Tilmeld dette arbejdsområde Slack-kørselsnotifikationer — godkendelsesanmodninger, applies, fejl og afdrift. Lad kanalen stå tom, og dette arbejdsområde forbliver tavst (der er ingen deployment-dækkende udsendelse). Kræver, at Slack-appen er aktiveret af en administrator.",
+        "slackDescription": "Tilmeld dette arbejdsområde Slack-kørselsnotifikationer — godkendelsesanmodninger, applies, fejl og afdrift. Står kanalen tom, bruges deploymentets standardkanal, hvis der er angivet en; at slå Poste i Slack fra gør dette arbejdsområde tavst, uanset hvad standarden siger. Kræver, at Slack-appen er aktiveret af en administrator.",
         "phaseLabelPlan": "Plan",
         "phaseLabelApply": "Apply",
         "policyOverrideConfirm": "Tilsidesæt det obligatoriske politiksæt og lad denne kørsel blive anvendt på trods af fejlene?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "preview + update",
         "vcsWorkflowWarningRbac": "Enhver, der kan merge PR'en, kan opdatere. Branch-beskyttelsesregler (påkrævede reviews, statustjek, code owner-godkendelse) bliver porten. Terrapods rolle-/label-RBAC gælder<em>ikke</em> for kommentar-drevne handlinger i denne tilstand.",
         "vcsWorkflowWarningRecommended": "<strong>Anbefalet:</strong> kræv lineær historik (rebase/squash før merge), så den commit, du opdaterer fra, er den commit, der lander.",
-        "slackDescription": "Tilmeld dette arbejdsområde Slack-kørselsnotifikationer — godkendelsesanmodninger, opdateringer, fejl og afdrift. Lad kanalen stå tom, og dette arbejdsområde forbliver tavst (der er ingen deployment-dækkende udsendelse). Kræver, at Slack-appen er aktiveret af en administrator.",
+        "slackDescription": "Tilmeld dette arbejdsområde Slack-kørselsnotifikationer — godkendelsesanmodninger, opdateringer, fejl og afdrift. Står kanalen tom, bruges deploymentets standardkanal, hvis der er angivet en; at slå Poste i Slack fra gør dette arbejdsområde tavst, uanset hvad standarden siger. Kræver, at Slack-appen er aktiveret af en administrator.",
         "phaseLabelPlan": "Preview",
         "phaseLabelApply": "Opdatering",
         "policyOverrideConfirm": "Tilsidesæt det obligatoriske politiksæt og lad denne kørsel opdatere på trods af fejlene?"

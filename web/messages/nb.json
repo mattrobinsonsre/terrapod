@@ -1455,7 +1455,8 @@
       "setHardLimit": "Sett hard grense (en tom verdi fjerner taket)",
       "setPlaybooks": "Sett tillatte playbooks (erstatter listen på hvert samsvarende arbeidsområde; en tom liste fjerner begrensningen)",
       "playbooksPairWarning": "En ikke-tom liste må inneholde hvert samsvarende arbeidsområdes egen standard-playbook, så sett den i samme oppdatering hvis den ikke allerede er en av disse.",
-      "setScheduledConfigureCron": "Angi konfigurasjonens tidsplan (en tom verdi fjerner den)"
+      "setScheduledConfigureCron": "Angi konfigurasjonens tidsplan (en tom verdi fjerner den)",
+      "setSlackTriggers": "Sett Slack-hendelser (erstatter listen på hvert samsvarende arbeidsområde)"
     },
     "diff": {
       "colWorkspace": "Arbeidsområde",
@@ -3164,8 +3165,39 @@
       "title": "Slack-varsler",
       "channel": "Kanal",
       "channelPlaceholder": "#deploys eller en kanal-ID (f.eks. C0123ABCD)",
-      "notSet": "Ikke satt – stille.",
-      "hint": "Slack-appen må allerede være medlem av kanalen."
+      "notSet": "Ikke satt på dette arbeidsområdet.",
+      "hint": "Slack-appen må allerede være medlem av kanalen. Står dette tomt, brukes utrullingens standardkanal, hvis en er angitt.",
+      "enabled": "Poste i Slack",
+      "enabledHint": "Å slå dette av gjør arbeidsområdet stille, uansett hva utrullingens standard sier. Bryteren sjekkes først, så en standard kan ikke slå det på igjen.",
+      "triggers": "Hendelser",
+      "triggersHint": "En kanal får alle fire hendelsene, med mindre de snevres inn. Innsnevring er måten en kanal bare bærer det som krever et menneske: på et arbeidsområde med auto-anvend fører hver sammenslåing til en anvendelse, så Anvendt er støy.",
+      "triggersInherit": "Bruk utrullingens standard",
+      "triggersChoose": "Velg hendelser",
+      "triggersNone": "Ingen hendelser valgt, så dette arbeidsområdet poster ingenting. Velg minst én, eller bytt tilbake til utrullingens standard.",
+      "triggersNoneConfirm": "Ingen hendelser i det hele tatt fra dette arbeidsområdet? Kjøringene derfra slutter å dukke opp i kanalen.",
+      "triggersApprovalNote": "Å utelate Anvendt etterlater ingen godkjenner i uvisshet: der en godkjenning ble postet, henger resultatet fortsatt som tråd under den.",
+      "disableConfirm": "Slå av Slack-varsler for dette arbeidsområdet? Kjøringene derfra slutter å poste, uansett hva utrullingens standard er satt til.",
+      "events": {
+        "needsAttention": "Krever godkjenning",
+        "errored": "Feilet",
+        "driftDetected": "Avdrift oppdaget",
+        "completed": "Anvendt"
+      },
+      "source": {
+        "workspace": "Angitt på dette arbeidsområdet",
+        "default": "Arvet fra utrullingens standard",
+        "disabled": "Slått av for dette arbeidsområdet",
+        "unset": "Ingen kanal her og ingen utrullingsstandard"
+      },
+      "effective": {
+        "title": "Hva som gjelder nå",
+        "channel": "Effektiv kanal",
+        "triggers": "Effektive hendelser",
+        "source": "Hvorfor",
+        "allEvents": "Alle fire hendelsene",
+        "nothing": "Ingenting",
+        "noChannel": "Ingen kanal, så ingenting postes"
+      }
     },
     "delete": {
       "title": "Slett arbeidsområde",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Kunne ikke låse arbeidsområde",
       "unlockWorkspace": "Kunne ikke låse opp arbeidsområde",
       "updateAiSummary": "Kunne ikke oppdatere innstillinger for AI-sammendrag",
-      "updateSlackChannel": "Kunne ikke oppdatere Slack-kanal",
+      "updateSlackChannel": "Kunne ikke oppdatere Slack-varsler",
       "updateDriftSettings": "Kunne ikke oppdatere avdriftsinnstillinger",
       "updateDriftInterval": "Kunne ikke oppdatere avdriftsintervall",
       "updatePlanExpiry": "Kunne ikke oppdatere planutløp",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + anvend",
         "vcsWorkflowWarningRbac": "Alle som kan slå sammen PR-en kan anvende. Grenbeskyttelsesregler (påkrevde gjennomganger, statuskontroller, kodeierens godkjenning) blir porten. Terrapod rolle-/etikett-RBAC gjelder<em>ikke</em> for kommentardrevne handlinger i denne modusen.",
         "vcsWorkflowWarningRecommended": "<strong>Anbefalt:</strong> krev lineær historikk (rebase/squash før sammenslåing) slik at kommitteringen du anvender er den kommitteringen som lander.",
-        "slackDescription": "Meld dette arbeidsområdet på Slack-kjøringsvarsler – godkjenningsforespørsler, anvendelser, feil og avdrift. La kanalen stå tom, så forblir dette arbeidsområdet stille (det finnes ingen utrullingsdekkende utsending). Krever at Slack-appen er aktivert av en administrator.",
+        "slackDescription": "Meld dette arbeidsområdet på Slack-kjøringsvarsler – godkjenningsforespørsler, anvendelser, feil og avdrift. Står kanalen tom, brukes utrullingens standardkanal, hvis en er angitt; å slå av Poste i Slack gjør dette arbeidsområdet stille, uansett hva standarden sier. Krever at Slack-appen er aktivert av en administrator.",
         "phaseLabelPlan": "Plan",
         "phaseLabelApply": "Anvend",
         "policyOverrideConfirm": "Overstyre det obligatoriske regelsettet og la denne kjøringen bli anvendt til tross for feilene?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "preview + oppdater",
         "vcsWorkflowWarningRbac": "Alle som kan slå sammen PR-en kan oppdatere. Grenbeskyttelsesregler (påkrevde gjennomganger, statuskontroller, kodeierens godkjenning) blir porten. Terrapod rolle-/etikett-RBAC gjelder<em>ikke</em> for kommentardrevne handlinger i denne modusen.",
         "vcsWorkflowWarningRecommended": "<strong>Anbefalt:</strong> krev lineær historikk (rebase/squash før sammenslåing) slik at kommitteringen du oppdaterer fra er den kommitteringen som lander.",
-        "slackDescription": "Meld dette arbeidsområdet på Slack-kjøringsvarsler – godkjenningsforespørsler, oppdateringer, feil og avdrift. La kanalen stå tom, så forblir dette arbeidsområdet stille (det finnes ingen utrullingsdekkende utsending). Krever at Slack-appen er aktivert av en administrator.",
+        "slackDescription": "Meld dette arbeidsområdet på Slack-kjøringsvarsler – godkjenningsforespørsler, oppdateringer, feil og avdrift. Står kanalen tom, brukes utrullingens standardkanal, hvis en er angitt; å slå av Poste i Slack gjør dette arbeidsområdet stille, uansett hva standarden sier. Krever at Slack-appen er aktivert av en administrator.",
         "phaseLabelPlan": "Preview",
         "phaseLabelApply": "Oppdatering",
         "policyOverrideConfirm": "Overstyre det obligatoriske regelsettet og la denne kjøringen oppdatere til tross for feilene?"

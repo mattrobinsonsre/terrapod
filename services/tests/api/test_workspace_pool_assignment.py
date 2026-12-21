@@ -113,6 +113,8 @@ def _mock_workspace(ws_id=None, pool_id=None, extra_pool_ids=None):
     ws.ai_summary_mode = "default"
     ws.ai_summary_context = ""
     ws.slack_channel = ""
+    ws.slack_triggers = None
+    ws.slack_enabled = True
     ws.created_at = datetime(2026, 1, 1, tzinfo=UTC)
     ws.updated_at = datetime(2026, 1, 1, tzinfo=UTC)
     return ws
