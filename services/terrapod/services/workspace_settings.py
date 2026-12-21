@@ -1374,12 +1374,32 @@ def validate_terragrunt_version(raw: object) -> str:
 
 
 def validate_slack_channel(raw: object) -> str:
-    """Empty means silent for this workspace (#556)."""
+    """Empty means silent for this workspace (#556).
+
+    Refuses rather than normalises (#2924). It used to `.strip()[:128]`, and the
+    attribute is read back by `terrapod_workspace`, so a configured `" #ops "`
+    planned as itself, applied, read back `"#ops"` and failed every apply with
+    "Provider produced inconsistent result after apply". The truncation was
+    worse: a name over the cap was silently stored as a DIFFERENT channel, so the
+    workspace posted somewhere nobody asked for -- or nowhere -- and the API
+    reported success. An altered notification target is worse than a refused one.
+    """
     if raw is None:
         return ""
     if not isinstance(raw, str):
         raise ValueError("slack-channel must be a string")
-    return raw.strip()[:MAX_SLACK_CHANNEL]
+    if raw != raw.strip():
+        raise ValueError(
+            "slack-channel must not have leading or trailing whitespace "
+            f"(got {raw!r}). A Slack channel name contains no spaces."
+        )
+    if len(raw) > MAX_SLACK_CHANNEL:
+        raise ValueError(
+            f"slack-channel must be at most {MAX_SLACK_CHANNEL} characters "
+            f"(got {len(raw)}). Storing a truncated name would point this "
+            "workspace at a different channel."
+        )
+    return raw
 
 
 def validate_bool(raw: object, field: str) -> bool:

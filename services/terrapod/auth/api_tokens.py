@@ -78,13 +78,28 @@ def _max_ttl_hours_for_kind(kind: str) -> int:
 def token_expires_at(token: APIToken) -> datetime | None:
     """When the token expires, or None if it never does.
 
-    Expiry basis is ``rotated_at or created_at`` so rotation resets the
-    clock. The per-token ``lifespan_hours`` takes precedence over the
-    kind's global cap. None is only returned for interactive tokens when
-    the global cap is 0 and no per-token lifespan is set.
+    Expiry basis is ``rotated_at or created_at`` so rotation resets the clock.
+    The per-token ``lifespan_hours`` is **CLAMPED to the kind's cap** (#2890), so
+    it can only ever shorten, never reach past the operator's maximum -- which is
+    what AWS (``DurationSeconds`` against the role's ``MaxSessionDuration``) and
+    Vault (``token_ttl`` against the mount maximum) both do.
+
+    Clamped HERE, at interpretation, not only at the write. ``create_api_token``
+    has applied ``min(lifespan_hours, cap)`` since per-token lifespans existed, so
+    this changes nothing for a row written through any path that exists. What it
+    reaches is the two a write-time check cannot: a row stored before the operator
+    LOWERED the cap, and a row written around the API. The first is the one an
+    operator meets -- tightening ``api_token_max_ttl_hours`` now binds tokens
+    minted under the old value, which is what a maximum is for.
+
+    A cap of 0 is the documented "no limit" and clamps nothing. None is only
+    returned for interactive tokens when the cap is 0 and no per-token lifespan
+    is set.
     """
     cap = _max_ttl_hours_for_kind(token.kind)
     ttl = token.lifespan_hours if token.lifespan_hours is not None else cap
+    if cap > 0:
+        ttl = min(ttl, cap)
     # GHSA-4frx-7xrc-c96g. A non-positive per-token lifespan falls back to the
     # kind's cap for EVERY kind, not just service kinds. It used to be rescued
     # only for service tokens, so `lifespan_hours = 0` on an interactive token

@@ -3435,6 +3435,64 @@ class TestAWorkspaceMustHaveAtLeastOneOperation:
     @patch("terrapod.api.app.init_db")
     @patch("terrapod.redis.client.publish_workspace_event", new_callable=AsyncMock)
     @patch("terrapod.api.routers.tfe_v2.resolve_workspace_capabilities_for")
+    async def test_slack_channel_with_whitespace_is_refused_not_trimmed(
+        self, mock_resolve, _mock_publish, *mocks
+    ):
+        """#2924, at the CALL SITE rather than at the validator.
+
+        A test that calls `validate_slack_channel` by hand passes with the route
+        still inlining its own `.strip()[:128]`, which is how this survived: the
+        attribute is read back by `terrapod_workspace`, so a configured " #ops "
+        planned as itself, applied, read back "#ops", and failed every apply with
+        a provider-inconsistency error naming no cause an operator could act on.
+        """
+        mock_resolve.return_value = caps_for_level("admin")
+        ws = _mock_workspace(name="slack-ws")
+        app, mock_db = _make_app(_user(roles=["admin"]))
+        _by_entity(mock_db, ws)
+        mock_db.refresh = AsyncMock()
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.patch(
+                f"/api/v1/workspaces/ws-{ws.id}",
+                json={"data": {"attributes": {"slack-channel": " #ops "}}},
+                headers=_AUTH,
+            )
+        assert resp.status_code == 422, resp.text
+        assert "whitespace" in resp.text
+
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    @patch("terrapod.redis.client.publish_workspace_event", new_callable=AsyncMock)
+    @patch("terrapod.api.routers.tfe_v2.resolve_workspace_capabilities_for")
+    async def test_an_over_long_slack_channel_is_refused_not_truncated(
+        self, mock_resolve, _mock_publish, *mocks
+    ):
+        """The worse half. Truncation stored a DIFFERENT channel, so the
+        workspace posted somewhere nobody asked for -- or nowhere -- while the
+        API reported success. An altered notification target is worse than a
+        refused one, and nothing surfaced it."""
+        mock_resolve.return_value = caps_for_level("admin")
+        ws = _mock_workspace(name="slack-ws")
+        app, mock_db = _make_app(_user(roles=["admin"]))
+        _by_entity(mock_db, ws)
+        mock_db.refresh = AsyncMock()
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.patch(
+                f"/api/v1/workspaces/ws-{ws.id}",
+                json={"data": {"attributes": {"slack-channel": "#" + "x" * 200}}},
+                headers=_AUTH,
+            )
+        assert resp.status_code == 422, resp.text
+        assert "at most" in resp.text
+
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    @patch("terrapod.redis.client.publish_workspace_event", new_callable=AsyncMock)
+    @patch("terrapod.api.routers.tfe_v2.resolve_workspace_capabilities_for")
     async def test_a_stringified_boolean_is_refused_not_coerced(
         self, mock_resolve, _mock_publish, *mocks
     ):

@@ -196,6 +196,9 @@ class TestThePayloadSaysWhereAndWho:
         run.message = "Test run"
         run.created_by = created_by
         run.created_at = datetime(2026, 1, 1, tzinfo=UTC)
+        # Deliberately an HOUR later than created_at: #2923 is invisible on a run
+        # whose two timestamps match, which is every run that did not wait.
+        run.updated_at = datetime(2026, 1, 1, 1, tzinfo=UTC)
         ws = MagicMock()
         ws.id = ws_id
         ws.name = "test-ws"
@@ -248,6 +251,23 @@ class TestThePayloadSaysWhereAndWho:
         # Who changed the status isn't recorded, so it is left empty rather than
         # attributing a confirm or cancel to the creator.
         assert out["payload"]["notifications"][0]["run_updated_by"] == ""
+
+    async def test_the_payload_carries_when_the_run_FINISHED_not_when_it_started(self):
+        """#2923. The dispatcher is the only production caller, so this is the
+        call-site proof: drop `run_updated_at=` from it and `build_run_payload`'s
+        default silently restores the creation time, with every unit test of the
+        builder still passing.
+
+        A run that sat queued is the case that matters -- an operator reading a
+        `run:completed` notification wants the time it finished.
+        """
+        out = await self._deliver(
+            created_by="ops@example.com", external_url="https://tp.example.com"
+        )
+        notif = out["payload"]["notifications"][0]
+        assert notif["run_updated_at"] == "2026-01-01T01:00:00Z"
+        assert out["payload"]["run_created_at"] == "2026-01-01T00:00:00Z"
+        assert notif["run_updated_at"] != out["payload"]["run_created_at"]
 
     async def test_no_external_url_leaves_run_url_empty(self):
         # There is no honest link without the host people reach the UI on, and
