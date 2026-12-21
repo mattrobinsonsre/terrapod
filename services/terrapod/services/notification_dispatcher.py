@@ -86,6 +86,7 @@ async def handle_notification_delivery(payload: dict) -> None:
                 run_id=f"run-{run.id}",
                 run_status=run.status,
                 run_created_at=_rfc3339(run.created_at),
+                run_updated_at=_rfc3339(run.updated_at),
                 workspace_id=f"ws-{ws.id}",
                 workspace_name=ws.name,
                 trigger=trigger,
