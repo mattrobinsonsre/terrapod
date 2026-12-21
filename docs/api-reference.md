@@ -4807,7 +4807,7 @@ Authentication tokens come in three **kinds** (`kind` attribute):
 
 | Kind | Who creates | Effective permissions | Bound to |
 |---|---|---|---|
-| `interactive` | anyone (default) | the owner's full live roles | the owner |
+| `interactive` | anyone (default) | the owner's full live roles, as of their last login | the owner |
 | `service_bound` | anyone | **intersection** of the token's `pinned-roles` and the owner's live roles, per resource | the owner — and the token is **rejected if the owner hasn't logged in within `auth.bound_token_idle_days`** (default 7) |
 | `service_detached` | admins only | the token's `pinned-roles` as an **absolute** scope | nobody (unbound) — survives any single person leaving |
 
