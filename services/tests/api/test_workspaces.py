@@ -3435,11 +3435,6 @@ class TestAWorkspaceMustHaveAtLeastOneOperation:
     @patch("terrapod.api.app.init_db")
     @patch("terrapod.redis.client.publish_workspace_event", new_callable=AsyncMock)
     @patch("terrapod.api.routers.tfe_v2.resolve_workspace_capabilities_for")
-    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
-    @patch("terrapod.api.app.init_redis")
-    @patch("terrapod.api.app.init_db")
-    @patch("terrapod.redis.client.publish_workspace_event", new_callable=AsyncMock)
-    @patch("terrapod.api.routers.tfe_v2.resolve_workspace_capabilities_for")
     async def test_slack_channel_with_whitespace_is_refused_not_trimmed(
         self, mock_resolve, _mock_publish, *mocks
     ):
@@ -3493,6 +3488,11 @@ class TestAWorkspaceMustHaveAtLeastOneOperation:
         assert resp.status_code == 422, resp.text
         assert "at most" in resp.text
 
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    @patch("terrapod.redis.client.publish_workspace_event", new_callable=AsyncMock)
+    @patch("terrapod.api.routers.tfe_v2.resolve_workspace_capabilities_for")
     async def test_a_stringified_boolean_is_refused_not_coerced(
         self, mock_resolve, _mock_publish, *mocks
     ):
