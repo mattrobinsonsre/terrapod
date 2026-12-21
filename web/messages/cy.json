@@ -1455,7 +1455,8 @@
       "setHardLimit": "Gosod y terfyn caled (mae gwerth gwag yn tynnu''r terfyn uchaf)",
       "setPlaybooks": "Gosod y llyfrau chwarae a ganiateir (yn disodli'r rhestr ar bob gweithle sy'n cyfateb; mae rhestr wag yn tynnu'r cyfyngiad)",
       "playbooksPairWarning": "Mae'n rhaid i restr nad yw'n wag gynnwys llyfr chwarae rhagosodedig pob gweithle sy'n cyfateb, felly gosodwch hwnnw yn yr un diweddariad os nad yw'n un o'r rhain eisoes.",
-      "setScheduledConfigureCron": "Gosod amserlen y cyflunio (mae gwerth gwag yn ei dynnu)"
+      "setScheduledConfigureCron": "Gosod amserlen y cyflunio (mae gwerth gwag yn ei dynnu)",
+      "setSlackTriggers": "Gosod digwyddiadau Slack (yn disodli'r rhestr ar bob gweithle cyfatebol)"
     },
     "diff": {
       "colWorkspace": "Gweithfan",
@@ -3164,8 +3165,39 @@
       "title": "Hysbysiadau Slack",
       "channel": "Sianel",
       "channelPlaceholder": "#deploys neu ID sianel (e.e. C0123ABCD)",
-      "notSet": "Heb ei osod — tawel.",
-      "hint": "Rhaid i'r ap Slack fod yn aelod o'r sianel eisoes."
+      "notSet": "Heb ei gosod ar y weithfan hon.",
+      "hint": "Rhaid i'r ap Slack fod yn aelod o'r sianel eisoes. Mae gadael hwn yn wag yn defnyddio sianel ragosodedig y defnydd, lle gosodwyd un.",
+      "enabled": "Postio i Slack",
+      "enabledHint": "Mae diffodd hwn yn tawelu'r weithfan beth bynnag a ddywed rhagosodiad y defnydd. Gwirir hwn yn gyntaf, felly ni all rhagosodiad ei ail-alluogi.",
+      "triggers": "Digwyddiadau",
+      "triggersHint": "Mae sianel yn cael pob un o'r pedwar digwyddiad oni bai eich bod yn eu cyfyngu. Cyfyngu yw'r ffordd y mae sianel yn cario dim ond yr hyn sydd angen person: ar weithfan sy'n gweithredu'n awtomatig mae pob uno yn cael ei weithredu, felly sŵn yw Gweithredwyd.",
+      "triggersInherit": "Defnyddio rhagosodiad y defnydd",
+      "triggersChoose": "Dewis digwyddiadau",
+      "triggersNone": "Ni ddewiswyd unrhyw ddigwyddiad, felly nid yw'r weithfan hon yn postio dim. Dewiswch o leiaf un, neu ewch yn ôl i ragosodiad y defnydd.",
+      "triggersApprovalNote": "Nid yw eithrio Gweithredwyd yn gadael cymeradwywr heb ateb: lle postiwyd cais am gymeradwyaeth, mae'r canlyniad yn dal i ymddangos yn yr edefyn oddi tano.",
+      "triggersNoneConfirm": "Peidio â phostio unrhyw ddigwyddiad o gwbl o'r weithfan hon? Bydd ei rhediadau'n peidio ag ymddangos yn y sianel.",
+      "disableConfirm": "Diffodd hysbysiadau Slack ar gyfer y weithfan hon? Bydd ei rhediadau'n peidio â phostio, beth bynnag yw rhagosodiad y defnydd.",
+      "events": {
+        "needsAttention": "Angen cymeradwyo",
+        "errored": "Gwallodd",
+        "driftDetected": "Canfuwyd drifft",
+        "completed": "Gweithredwyd"
+      },
+      "effective": {
+        "title": "Yr hyn sy'n berthnasol nawr",
+        "channel": "Y sianel berthnasol",
+        "triggers": "Y digwyddiadau perthnasol",
+        "source": "Pam",
+        "allEvents": "Pob un o'r pedwar digwyddiad",
+        "nothing": "Dim",
+        "noChannel": "Dim sianel, felly nid oes dim yn postio"
+      },
+      "source": {
+        "workspace": "Wedi'i gosod ar y weithfan hon",
+        "default": "Wedi'i hetifeddu o ragosodiad y defnydd",
+        "disabled": "Wedi'i diffodd ar gyfer y weithfan hon",
+        "unset": "Dim sianel yma, a dim rhagosodiad y defnydd"
+      }
     },
     "delete": {
       "title": "Dileu'r Weithfan",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Methwyd cloi'r weithfan",
       "unlockWorkspace": "Methwyd datgloi'r weithfan",
       "updateAiSummary": "Methwyd diweddaru gosodiadau'r crynodeb AI",
-      "updateSlackChannel": "Methwyd diweddaru'r sianel Slack",
+      "updateSlackChannel": "Methwyd diweddaru hysbysiadau Slack",
       "updateDriftSettings": "Methwyd diweddaru'r gosodiadau drifft",
       "updateDriftInterval": "Methwyd diweddaru'r cyfwng drifft",
       "updatePlanExpiry": "Methwyd diweddaru terfyn amser y cynllun",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "cynllun + gweithredu",
         "vcsWorkflowWarningRbac": "Gall unrhyw un a all gyfuno'r PR weithredu. Daw rheolau diogelu cangen (adolygiadau gofynnol, gwiriadau statws, cymeradwyaeth perchennog cod) yn gât. <em>Nid</em> yw RBAC rôl/label Terrapod yn berthnasol i weithredoedd a yrrir gan sylwadau yn y modd hwn.",
         "vcsWorkflowWarningRecommended": "<strong>Argymhellir:</strong> mynnu hanes llinol (rebase/squash cyn cyfuno) fel mai'r ymrwymiad a weithredwch yw'r ymrwymiad sy'n glanio.",
-        "slackDescription": "Optiwch y weithfan hon i mewn i hysbysiadau rhediad Slack — ceisiadau cymeradwyo, gweithrediadau, gwallau a drifft. Gadewch y sianel yn wag ac mae'r weithfan hon yn aros yn dawel (nid oes lledaenu ledled y defnydd). Angen i'r ap Slack gael ei alluogi gan weinyddwr.",
+        "slackDescription": "Optiwch y weithfan hon i mewn i hysbysiadau rhediad Slack — ceisiadau cymeradwyo, gweithrediadau, gwallau a drifft. Mae gadael y sianel yn wag yn defnyddio sianel ragosodedig y defnydd, lle gosodwyd un; mae diffodd Postio i Slack yn tawelu'r weithfan hon beth bynnag a ddywed y rhagosodiad. Angen i'r ap Slack gael ei alluogi gan weinyddwr.",
         "phaseLabelPlan": "Cynllun",
         "phaseLabelApply": "Gweithredu",
         "policyOverrideConfirm": "Diystyru''r set polisi orfodol a chaniatáu i''r rhediad hwn gael ei gymhwyso er gwaethaf y methiannau?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "rhagolwg + diweddaru",
         "vcsWorkflowWarningRbac": "Gall unrhyw un a all gyfuno''r PR ddiweddaru. Daw rheolau diogelu cangen (adolygiadau gofynnol, gwiriadau statws, cymeradwyaeth perchennog cod) yn gât. <em>Nid</em> yw RBAC rôl/label Terrapod yn berthnasol i weithredoedd a yrrir gan sylwadau yn y modd hwn.",
         "vcsWorkflowWarningRecommended": "<strong>Argymhellir:</strong> mynnu hanes llinol (rebase/squash cyn cyfuno) fel mai''r ymrwymiad y diweddarwch ohono yw''r ymrwymiad sy''n glanio.",
-        "slackDescription": "Optiwch y weithfan hon i mewn i hysbysiadau rhediad Slack — ceisiadau cymeradwyo, diweddariadau, gwallau a drifft. Gadewch y sianel yn wag ac mae''r weithfan hon yn aros yn dawel (nid oes lledaenu ledled y defnydd). Angen i''r ap Slack gael ei alluogi gan weinyddwr.",
+        "slackDescription": "Optiwch y weithfan hon i mewn i hysbysiadau rhediad Slack — ceisiadau cymeradwyo, diweddariadau, gwallau a drifft. Mae gadael y sianel yn wag yn defnyddio sianel ragosodedig y defnydd, lle gosodwyd un; mae diffodd Postio i Slack yn tawelu'r weithfan hon beth bynnag a ddywed y rhagosodiad. Angen i'r ap Slack gael ei alluogi gan weinyddwr.",
         "phaseLabelPlan": "Rhagolwg",
         "phaseLabelApply": "Diweddaru",
         "policyOverrideConfirm": "Diystyru''r set polisi orfodol a chaniatáu i''r rhediad hwn ddiweddaru er gwaethaf y methiannau?"

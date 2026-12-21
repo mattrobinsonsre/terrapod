@@ -1455,7 +1455,8 @@
       "setHardLimit": "Aseta ehdoton rajaus (tyhjä arvo poistaa ylärajan)",
       "setPlaybooks": "Aseta sallitut playbookit (korvaa luettelon jokaisessa osuvassa työtilassa; tyhjä luettelo poistaa rajoituksen)",
       "playbooksPairWarning": "Ei-tyhjän luettelon on sisällettävä jokaisen osuvan työtilan oma oletusplaybook, joten aseta se samassa päivityksessä, jos se ei jo ole yksi näistä merkinnöistä.",
-      "setScheduledConfigureCron": "Aseta määrityksen aikataulu (tyhjä arvo poistaa sen)"
+      "setScheduledConfigureCron": "Aseta määrityksen aikataulu (tyhjä arvo poistaa sen)",
+      "setSlackTriggers": "Aseta Slack-tapahtumat (korvaa luettelon jokaisessa vastaavassa työtilassa)"
     },
     "diff": {
       "colWorkspace": "Työtila",
@@ -3164,8 +3165,39 @@
       "title": "Slack-ilmoitukset",
       "channel": "Kanava",
       "channelPlaceholder": "#deploys tai kanavan ID (esim. C0123ABCD)",
-      "notSet": "Ei asetettu — hiljainen.",
-      "hint": "Slack-sovelluksen on jo oltava kanavan jäsen."
+      "notSet": "Ei asetettu tälle työtilalle.",
+      "hint": "Slack-sovelluksen on jo oltava kanavan jäsen. Jos jätät tämän tyhjäksi, käytetään käyttöönoton oletuskanavaa, jos sellainen on asetettu.",
+      "enabled": "Julkaise Slackiin",
+      "enabledHint": "Tämän poistaminen käytöstä hiljentää työtilan riippumatta siitä, mitä käyttöönoton oletus sanoo. Kytkin tarkistetaan ensin, joten oletus ei voi ottaa sitä uudelleen käyttöön.",
+      "triggers": "Tapahtumat",
+      "triggersHint": "Kanava saa kaikki neljä tapahtumaa, kunnes rajaat niitä. Rajaaminen on tapa pitää kanavalla vain se, mikä vaatii ihmistä: automaattisesti käyttöön ottavassa työtilassa jokainen yhdistäminen otetaan käyttöön, joten ”Otettu käyttöön” on kohinaa.",
+      "triggersInherit": "Käytä käyttöönoton oletusta",
+      "triggersChoose": "Valitse tapahtumat",
+      "triggersNone": "Yhtään tapahtumaa ei ole valittu, joten tämä työtila ei julkaise mitään. Valitse vähintään yksi tai palaa käyttöönoton oletukseen.",
+      "triggersApprovalNote": "Tapahtuman ”Otettu käyttöön” jättäminen pois ei jätä hyväksyjää ilman vastausta: siellä missä hyväksyntäpyyntö julkaistiin, tulos tulee yhä sen alle ketjuun.",
+      "triggersNoneConfirm": "Eikö tästä työtilasta julkaista yhtään tapahtumaa? Sen ajot lakkaavat näkymästä kanavalla.",
+      "disableConfirm": "Poistetaanko Slack-ilmoitukset käytöstä tältä työtilalta? Sen ajoja ei enää julkaista, oli käyttöönoton oletus mikä tahansa.",
+      "events": {
+        "needsAttention": "Vaatii hyväksynnän",
+        "errored": "Virhe",
+        "driftDetected": "Ajautuma havaittu",
+        "completed": "Otettu käyttöön"
+      },
+      "effective": {
+        "title": "Mikä on nyt voimassa",
+        "channel": "Voimassa oleva kanava",
+        "triggers": "Voimassa olevat tapahtumat",
+        "source": "Miksi",
+        "allEvents": "Kaikki neljä tapahtumaa",
+        "nothing": "Ei mitään",
+        "noChannel": "Ei kanavaa, joten mitään ei julkaista"
+      },
+      "source": {
+        "workspace": "Asetettu tälle työtilalle",
+        "default": "Peritty käyttöönoton oletuksesta",
+        "disabled": "Poistettu käytöstä tältä työtilalta",
+        "unset": "Täällä ei ole kanavaa eikä käyttöönoton oletusta"
+      }
     },
     "delete": {
       "title": "Poista työtila",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Työtilan lukitseminen epäonnistui",
       "unlockWorkspace": "Työtilan lukituksen poistaminen epäonnistui",
       "updateAiSummary": "Tekoälyn yhteenvetoasetusten päivittäminen epäonnistui",
-      "updateSlackChannel": "Slack-kanavan päivittäminen epäonnistui",
+      "updateSlackChannel": "Slack-ilmoitusten päivittäminen epäonnistui",
       "updateDriftSettings": "Ajautuma-asetusten päivittäminen epäonnistui",
       "updateDriftInterval": "Ajautumavälin päivittäminen epäonnistui",
       "updatePlanExpiry": "Suunnitelman vanhenemisen päivittäminen epäonnistui",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "suunnittelu + käyttöönotto",
         "vcsWorkflowWarningRbac": "Kuka tahansa, joka voi yhdistää PR:n, voi ottaa käyttöön. Haaran suojaussäännöistä (vaaditut tarkastelut, tilatarkistukset, koodinomistajan hyväksyntä) tulee portti. Terrapod-roolien/-tunnisteiden RBAC<em>ei</em> koske kommenttivetoisia toimintoja tässä tilassa.",
         "vcsWorkflowWarningRecommended": "<strong>Suositeltu:</strong> vaadi lineaarinen historia (rebase/squash ennen yhdistämistä), jotta käyttöönotettava commit on se commit, joka päätyy kohteeseen.",
-        "slackDescription": "Ota tämä työtila mukaan Slack-ajoilmoituksiin — hyväksyntäpyynnöt, käyttöönotot, virheet ja ajautuma. Jätä kanava tyhjäksi, niin tämä työtila pysyy hiljaa (ei ole käyttöönottolaajuista jakelua). Vaatii, että järjestelmänvalvoja on ottanut Slack-sovelluksen käyttöön.",
+        "slackDescription": "Ota tämä työtila mukaan Slack-ajoilmoituksiin — hyväksyntäpyynnöt, käyttöönotot, virheet ja ajautuma. Jos jätät kanavan tyhjäksi, käytetään käyttöönoton oletuskanavaa, jos sellainen on asetettu; jos poistat ”Julkaise Slackiin” käytöstä, tämä työtila hiljenee riippumatta siitä, mitä oletus sanoo. Vaatii, että järjestelmänvalvoja on ottanut Slack-sovelluksen käyttöön.",
         "phaseLabelPlan": "Suunnitelma",
         "phaseLabelApply": "Käyttöönotto",
         "policyOverrideConfirm": "Ohitetaanko pakollinen käytäntöjoukko ja sallitaanko tämän ajon soveltaminen virheistä huolimatta?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "esikatselu + päivitys",
         "vcsWorkflowWarningRbac": "Kuka tahansa, joka voi yhdistää PR:n, voi päivittää. Haaran suojaussäännöistä (vaaditut tarkastelut, tilatarkistukset, koodinomistajan hyväksyntä) tulee portti. Terrapod-roolien/-tunnisteiden RBAC<em>ei</em> koske kommenttivetoisia toimintoja tässä tilassa.",
         "vcsWorkflowWarningRecommended": "<strong>Suositeltu:</strong> vaadi lineaarinen historia (rebase/squash ennen yhdistämistä), jotta commit, josta päivität, on se commit, joka päätyy kohteeseen.",
-        "slackDescription": "Ota tämä työtila mukaan Slack-ajoilmoituksiin — hyväksyntäpyynnöt, päivitykset, virheet ja ajautuma. Jätä kanava tyhjäksi, niin tämä työtila pysyy hiljaa (ei ole käyttöönottolaajuista jakelua). Vaatii, että järjestelmänvalvoja on ottanut Slack-sovelluksen käyttöön.",
+        "slackDescription": "Ota tämä työtila mukaan Slack-ajoilmoituksiin — hyväksyntäpyynnöt, päivitykset, virheet ja ajautuma. Jos jätät kanavan tyhjäksi, käytetään käyttöönoton oletuskanavaa, jos sellainen on asetettu; jos poistat ”Julkaise Slackiin” käytöstä, tämä työtila hiljenee riippumatta siitä, mitä oletus sanoo. Vaatii, että järjestelmänvalvoja on ottanut Slack-sovelluksen käyttöön.",
         "phaseLabelPlan": "Esikatselu",
         "phaseLabelApply": "Päivitys",
         "policyOverrideConfirm": "Ohitetaanko pakollinen käytäntöjoukko ja sallitaanko tämän ajon päivitys virheistä huolimatta?"

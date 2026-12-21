@@ -1455,7 +1455,8 @@
       "setHardLimit": "hard limit, Set (the ceiling, an empty value removes)",
       "setPlaybooks": "allowed playbooks, Set (on every matched workspace, the list replaces; the restriction, an empty list removes)",
       "playbooksPairWarning": "Each matched workspace's own default playbook, a non-empty list has to contain, so in the same update set that, if already one of these it is not.",
-      "setScheduledConfigureCron": "The configure schedule, set (removes it, an empty value does)"
+      "setScheduledConfigureCron": "The configure schedule, set (removes it, an empty value does)",
+      "setSlackTriggers": "Slack events, Set (on every matched workspace, the list replaces)"
     },
     "diff": {
       "colWorkspace": "Workspace",
@@ -3164,8 +3165,39 @@
       "title": "notifications, Slack",
       "channel": "Channel",
       "channelPlaceholder": "#deploys or a channel ID (e.g. C0123ABCD)",
-      "notSet": "Set, not — silent.",
-      "hint": "Already a member of the channel, the Slack app must be."
+      "notSet": "On this workspace, set it is not.",
+      "hint": "Already a member of the channel, the Slack app must be. Empty leave this, and the deployment default channel it uses, where one is set.",
+      "enabled": "To Slack, post",
+      "enabledHint": "Silences the workspace, turning this off does, whatever the deployment default says. Checked first, the switch is, so re-enable it, a default cannot.",
+      "triggers": "Events",
+      "triggersHint": "All four events a channel gets, unless narrow them you do. How a channel carries only what needs a person, narrowing is: on an auto-applying workspace, every merge applies, so noise Applied is.",
+      "triggersInherit": "The deployment default, use",
+      "triggersChoose": "Events, choose",
+      "triggersNone": "No events chosen, so nothing this workspace posts. At least one pick, or back to the deployment default switch.",
+      "triggersNoneConfirm": "From this workspace, no events at all post? Appearing in the channel, its runs will stop.",
+      "triggersApprovalNote": "Orphan an approver, excluding Applied does not: where posted an approval was, under it the result still threads.",
+      "disableConfirm": "Turn off Slack notifications for this workspace? Stop posting, its runs will, whatever the deployment default is set to.",
+      "events": {
+        "needsAttention": "Approval, it needs",
+        "errored": "Errored",
+        "driftDetected": "Detected, drift",
+        "completed": "Applied"
+      },
+      "source": {
+        "workspace": "On this workspace, set",
+        "default": "From the deployment default, inherited",
+        "disabled": "For this workspace, turned off",
+        "unset": "No channel here, and no deployment default, there is"
+      },
+      "effective": {
+        "title": "What applies now, this is",
+        "channel": "Channel, effective",
+        "triggers": "Events, effective",
+        "source": "Why, hmm?",
+        "allEvents": "All four events, there are",
+        "nothing": "Nothing, there is",
+        "noChannel": "No channel, so post nothing it does"
+      }
     },
     "delete": {
       "title": "Delete Workspace",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Lock the workspace, it did not",
       "unlockWorkspace": "Unlock the workspace, it did not",
       "updateAiSummary": "Update the AI summary settings, it did not",
-      "updateSlackChannel": "Update the Slack channel, it did not",
+      "updateSlackChannel": "Update Slack notifications, it did not",
       "updateDriftSettings": "Update the drift settings, it did not",
       "updateDriftInterval": "Update the drift interval, it did not",
       "updatePlanExpiry": "Update the plan expiry, it did not",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "Anyone who can merge the PR, apply they can. The gate, branch protection rules (required reviews, status checks, code owner approval) become. To comment-driven actions in this mode, Terrapod role/label RBAC apply it does<em>not</em>.",
         "vcsWorkflowWarningRecommended": "<strong>Recommended:</strong> linear history require (before merge, rebase/squash) so the commit you apply, the commit that lands it is.",
-        "slackDescription": "Into Slack run notifications, this workspace opt — approval requests, applies, errors, and drift. The channel empty leave, and silent this workspace stays (no deployment-wide fan-out, there is). By an administrator, the Slack app to be enabled, requires it.",
+        "slackDescription": "Into Slack run notifications, this workspace opt — approval requests, applies, errors, and drift. Empty leave the channel, and the deployment default channel it uses, where one is set; off turn Post to Slack, and silent this workspace stays, whatever the default says. By an administrator, the Slack app to be enabled, requires it.",
         "phaseLabelPlan": "Plan",
         "phaseLabelApply": "Apply",
         "policyOverrideConfirm": "Override the mandatory policy set, and despite the failures let this run apply, you would?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "preview + update",
         "vcsWorkflowWarningRbac": "Anyone who can merge the PR, update they can. The gate, branch protection rules (required reviews, status checks, code owner approval) become. To comment-driven actions in this mode, Terrapod role/label RBAC apply it does<em>not</em>.",
         "vcsWorkflowWarningRecommended": "<strong>Recommended:</strong> linear history require (before merge, rebase/squash) so the commit you update, the commit that lands it is.",
-        "slackDescription": "Into Slack run notifications, this workspace opt — approval requests, updates, errors, and drift. The channel empty leave, and silent this workspace stays (no deployment-wide fan-out, there is). By an administrator, the Slack app to be enabled, requires it.",
+        "slackDescription": "Into Slack run notifications, this workspace opt — approval requests, updates, errors, and drift. Empty leave the channel, and the deployment default channel it uses, where one is set; off turn Post to Slack, and silent this workspace stays, whatever the default says. By an administrator, the Slack app to be enabled, requires it.",
         "phaseLabelPlan": "Preview",
         "phaseLabelApply": "Update",
         "policyOverrideConfirm": "Override the mandatory policy set, and despite the failures let this run update, you would?"

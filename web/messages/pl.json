@@ -1455,7 +1455,8 @@
       "setHardLimit": "Ustaw sztywny limit (pusta wartość usuwa pułap)",
       "setPlaybooks": "Ustaw dozwolone playbooki (zastępuje listę w każdym dopasowanym obszarze roboczym; pusta lista usuwa ograniczenie)",
       "playbooksPairWarning": "Niepusta lista musi zawierać własny domyślny playbook każdego dopasowanego obszaru roboczego, więc ustaw go w tej samej aktualizacji, jeśli nie jest już jednym z tych wpisów.",
-      "setScheduledConfigureCron": "Ustaw harmonogram konfiguracji (pusta wartość go usuwa)"
+      "setScheduledConfigureCron": "Ustaw harmonogram konfiguracji (pusta wartość go usuwa)",
+      "setSlackTriggers": "Ustaw zdarzenia Slack (zastępuje listę w każdym dopasowanym obszarze roboczym)"
     },
     "diff": {
       "colWorkspace": "Obszar roboczy",
@@ -3164,8 +3165,39 @@
       "title": "Powiadomienia Slack",
       "channel": "Kanał",
       "channelPlaceholder": "#deploys lub identyfikator kanału (np. C0123ABCD)",
-      "notSet": "Nie ustawiono — cichy.",
-      "hint": "Aplikacja Slack musi już być członkiem kanału."
+      "notSet": "Nie ustawiono w tym obszarze roboczym.",
+      "hint": "Aplikacja Slack musi już być członkiem kanału. Pozostawienie tego pola pustego powoduje użycie domyślnego kanału wdrożenia, jeśli jest ustawiony.",
+      "enabled": "Publikuj na Slacku",
+      "enabledHint": "Wyłączenie tej opcji wycisza obszar roboczy niezależnie od domyślnego ustawienia wdrożenia. Przełącznik jest sprawdzany jako pierwszy, więc ustawienie domyślne nie może go ponownie włączyć.",
+      "triggers": "Zdarzenia",
+      "triggersHint": "Kanał otrzymuje wszystkie cztery zdarzenia, dopóki ich nie zawęzisz. Zawężenie sprawia, że kanał niesie tylko to, co wymaga człowieka: w obszarze roboczym z automatycznym zastosowaniem każde scalenie kończy się zastosowaniem, więc „Zastosowane” to szum.",
+      "triggersInherit": "Użyj domyślnego ustawienia wdrożenia",
+      "triggersChoose": "Wybierz zdarzenia",
+      "triggersNone": "Nie wybrano żadnych zdarzeń, więc ten obszar roboczy niczego nie publikuje. Wybierz co najmniej jedno albo wróć do domyślnego ustawienia wdrożenia.",
+      "triggersApprovalNote": "Wykluczenie „Zastosowane” nie pozostawia zatwierdzającego bez odpowiedzi: tam, gdzie wysłano prośbę o zatwierdzenie, wynik nadal pojawia się w wątku pod nią.",
+      "triggersNoneConfirm": "Nie publikować z tego obszaru roboczego żadnych zdarzeń? Jego przebiegi przestaną pojawiać się na kanale.",
+      "disableConfirm": "Wyłączyć powiadomienia Slack dla tego obszaru roboczego? Jego przebiegi przestaną być publikowane, niezależnie od domyślnego ustawienia wdrożenia.",
+      "events": {
+        "needsAttention": "Wymaga zatwierdzenia",
+        "errored": "Błąd",
+        "driftDetected": "Wykryto dryf",
+        "completed": "Zastosowane"
+      },
+      "effective": {
+        "title": "Co obowiązuje teraz",
+        "channel": "Obowiązujący kanał",
+        "triggers": "Obowiązujące zdarzenia",
+        "source": "Dlaczego",
+        "allEvents": "Wszystkie cztery zdarzenia",
+        "nothing": "Nic",
+        "noChannel": "Brak kanału, więc nic nie jest publikowane"
+      },
+      "source": {
+        "workspace": "Ustawione w tym obszarze roboczym",
+        "default": "Odziedziczone z domyślnego ustawienia wdrożenia",
+        "disabled": "Wyłączone dla tego obszaru roboczego",
+        "unset": "Brak kanału tutaj i brak domyślnego ustawienia wdrożenia"
+      }
     },
     "delete": {
       "title": "Usuń obszar roboczy",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Nie udało się zablokować obszaru roboczego",
       "unlockWorkspace": "Nie udało się odblokować obszaru roboczego",
       "updateAiSummary": "Nie udało się zaktualizować ustawień podsumowania AI",
-      "updateSlackChannel": "Nie udało się zaktualizować kanału Slack",
+      "updateSlackChannel": "Nie udało się zaktualizować powiadomień Slack",
       "updateDriftSettings": "Nie udało się zaktualizować ustawień dryfu",
       "updateDriftInterval": "Nie udało się zaktualizować interwału dryfu",
       "updatePlanExpiry": "Nie udało się zaktualizować wygaśnięcia planu",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "Każdy, kto może scalić PR, może zastosować. Bramką stają się reguły ochrony gałęzi (wymagane przeglądy, sprawdzenia statusu, zatwierdzenie właściciela kodu). RBAC ról/etykiet Terrapod<em>nie</em> stosuje się do akcji sterowanych komentarzami w tym trybie.",
         "vcsWorkflowWarningRecommended": "<strong>Zalecane:</strong> wymagaj liniowej historii (rebase/squash przed scaleniem), aby commit, który stosujesz, był commitem, który trafia do gałęzi.",
-        "slackDescription": "Włącz dla tego obszaru roboczego powiadomienia Slack o przebiegach — prośby o zatwierdzenie, zastosowania, błędy i dryf. Pozostaw kanał pusty, a ten obszar roboczy pozostanie cichy (nie ma rozgłaszania obejmującego całe wdrożenie). Wymaga włączenia aplikacji Slack przez administratora.",
+        "slackDescription": "Włącz dla tego obszaru roboczego powiadomienia Slack o przebiegach — prośby o zatwierdzenie, zastosowania, błędy i dryf. Pozostawienie kanału pustego powoduje użycie domyślnego kanału wdrożenia, jeśli jest ustawiony; wyłączenie opcji „Publikuj na Slacku” wycisza ten obszar roboczy niezależnie od ustawienia domyślnego. Wymaga włączenia aplikacji Slack przez administratora.",
         "phaseLabelPlan": "Plan",
         "phaseLabelApply": "Zastosuj",
         "policyOverrideConfirm": "Nadpisać obowiązkowy zestaw zasad i pozwolić na zastosowanie w tym przebiegu, mimo niepowodzeń?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "preview + update",
         "vcsWorkflowWarningRbac": "Każdy, kto może scalić PR, może zaktualizować. Bramką stają się reguły ochrony gałęzi (wymagane przeglądy, sprawdzenia statusu, zatwierdzenie właściciela kodu). RBAC ról/etykiet Terrapod<em>nie</em> stosuje się do akcji sterowanych komentarzami w tym trybie.",
         "vcsWorkflowWarningRecommended": "<strong>Zalecane:</strong> wymagaj liniowej historii (rebase/squash przed scaleniem), aby commit, z którego aktualizujesz, był commitem, który trafia do gałęzi.",
-        "slackDescription": "Włącz dla tego obszaru roboczego powiadomienia Slack o przebiegach — prośby o zatwierdzenie, aktualizacje, błędy i dryf. Pozostaw kanał pusty, a ten obszar roboczy pozostanie cichy (nie ma rozgłaszania obejmującego całe wdrożenie). Wymaga włączenia aplikacji Slack przez administratora.",
+        "slackDescription": "Włącz dla tego obszaru roboczego powiadomienia Slack o przebiegach — prośby o zatwierdzenie, aktualizacje, błędy i dryf. Pozostawienie kanału pustego powoduje użycie domyślnego kanału wdrożenia, jeśli jest ustawiony; wyłączenie opcji „Publikuj na Slacku” wycisza ten obszar roboczy niezależnie od ustawienia domyślnego. Wymaga włączenia aplikacji Slack przez administratora.",
         "phaseLabelPlan": "Preview",
         "phaseLabelApply": "Zaktualizuj",
         "policyOverrideConfirm": "Nadpisać obowiązkowy zestaw zasad i pozwolić na aktualizację w tym przebiegu, mimo niepowodzeń?"

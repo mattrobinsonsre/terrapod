@@ -1455,7 +1455,8 @@
       "setHardLimit": "veH let choq (valur chIm veH teq)",
       "setPlaybooks": "chaw''lu''bogh Qu'' paqmey choq (Hoch rurbogh Qumwo''Daq tetlh qa''; tetlh chIm vaj Hoch chaw''lu'')",
       "playbooksPairWarning": "tetlh chImbe'' Hoch rurbogh Qumwo'' Qu'' paq motlh ngaSnIS; vaj tetlhvamDaq tu''be''lu''chugh, rapbogh choHDaq ''oH choq.",
-      "setScheduledConfigureCron": "Qum poH tetlh yIcher (chImchugh, teqlu'')"
+      "setScheduledConfigureCron": "Qum poH tetlh yIcher (chImchugh, teqlu'')",
+      "setSlackTriggers": "Slack wanI'mey choq (Hoch rurbogh Qumwo'Daq tetlh qa')"
     },
     "diff": {
       "colWorkspace": "Qumwo'",
@@ -3164,8 +3165,39 @@
       "title": "Slack QInmey",
       "channel": "HIvjeH",
       "channelPlaceholder": "#deploys joq HIvjeH ID (Da C0123ABCD)",
-      "notSet": "choqbe'lu' — tam.",
-      "hint": "HIvjeH tlhejwI' moj Slack app fltH."
+      "notSet": "Qumwo'vamDaq choqbe'lu'.",
+      "hint": "HIvjeH tlhejwI' moj Slack app net poQ. vam DachImmoHchugh, nISwI' motlh HIvjeH lo'lu' — choqlu'chugh.",
+      "enabled": "SlackDaq QIn lI'",
+      "enabledHint": "vam Dachu'Ha'chugh, nISwI' motlh wIv vuvbe'lu' 'ej Qumwo' tammoH. wa'DIch chu'wI' nuDlu', vaj motlh chu'qa'laHbe'.",
+      "triggers": "wanI'mey",
+      "triggersHint": "DamachmoHbe'chugh, loS wanI'mey Hoch Hev HIvjeH. ghot poQbogh Doch neH qemmeH HIvjeH, machmoHlu': tlhoS lo'bogh Qumwo'Daq Hoch boq lo'lu', vaj wab neH 'oH lo'pu'.",
+      "triggersInherit": "nISwI' motlh lo'",
+      "triggersChoose": "wanI'mey wIv",
+      "triggersNone": "pagh wanI' wIvlu', vaj pagh lI' Qumwo'vam. wa' yIwIv, pagh nISwI' motlhDaq yIchegh.",
+      "triggersNoneConfirm": "Qumwo'vamvo' pagh wanI' lI'lu' 'e' DaneH'a'? HIvjeHDaq SarmeyDaj 'ang mev.",
+      "triggersApprovalNote": "lo'pu' DawoDchugh, chaw'wI' Dalonbe': chaw' lI'lu'pu'DI', bIngDaq De' lI'lu'taH.",
+      "disableConfirm": "Qumwo'vamvaD Slack QInmey Dachu'Ha' 'e' DaneH'a'? nISwI' motlh choqlu'bogh vuvbe'lu'; SarmeyDaj lI' mev.",
+      "events": {
+        "needsAttention": "chaw' poQ",
+        "errored": "Qaghpu'",
+        "driftDetected": "tlhotlh tu'lu'",
+        "completed": "lo'pu'"
+      },
+      "source": {
+        "workspace": "Qumwo'vamDaq choqlu'",
+        "default": "nISwI' motlhvo' Suqlu'",
+        "disabled": "Qumwo'vamvaD chu'Ha'lu'pu'",
+        "unset": "naDev pagh HIvjeH, 'ej pagh nISwI' motlh"
+      },
+      "effective": {
+        "title": "DaH lo'lu'bogh",
+        "channel": "lo'lu'bogh HIvjeH",
+        "triggers": "lo'lu'bogh wanI'mey",
+        "source": "qatlh",
+        "allEvents": "Hoch loS wanI'mey",
+        "nothing": "pagh",
+        "noChannel": "pagh HIvjeH, vaj pagh lI'lu'"
+      }
     },
     "delete": {
       "title": "Qumwo' Qaw'",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Qumwo' ngaQmoHmeH lujpu'",
       "unlockWorkspace": "Qumwo' poSmoHmeH lujpu'",
       "updateAiSummary": "AI tlhoS numtaHmey choHmeH lujpu'",
-      "updateSlackChannel": "Slack HIvjeH choHmeH lujpu'",
+      "updateSlackChannel": "Slack QInmey choHmeH lujpu'",
       "updateDriftSettings": "tlhotlh numtaHmey choHmeH lujpu'",
       "updateDriftInterval": "tlhotlh poH choHmeH lujpu'",
       "updatePlanExpiry": "nab mevbej choHmeH lujpu'",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "nab + lo'",
         "vcsWorkflowWarningRbac": "PR merge laHbogh Hoch lo''laH. paQ ''avmeH chutmey (poQlu''bogh laDmey, Dotlh toblu''mey, code ghajwI'' chaw'') moj lojmIt. mIwvamDaq QIn-ra''lu''bogh vangmeyDaq Terrapod patlh/per RBAC <em>lo''be''</em>.",
         "vcsWorkflowWarningRecommended": "<strong>qeSlu':</strong> tlhegh nIH poQ (merge pa' rebase/squash) vaj lo'lu'bogh chum 'oH pumbogh chum'e'.",
-        "slackDescription": "Slack Sar QInmeyDaq Qumwo'vam 'el — chaw' tlhobmey, lo'mey, Qaghmey, je tlhotlh. HIvjeH chImmoH 'ej Qumwo'vam tammoHqa' (nISwI'-naQ ghommey Hutlh). che'wI' Slack app chu' poQ.",
+        "slackDescription": "Slack Sar QInmeyDaq Qumwo'vam 'el — chaw' tlhobmey, lo'mey, Qaghmey, je tlhotlh. HIvjeH DachImmoHchugh, nISwI' motlh HIvjeH lo'lu' — choqlu'chugh; «SlackDaq QIn lI'» Dachu'Ha'chugh, motlh wIv vuvbe'lu' 'ej Qumwo'vam tammoH. che'wI' Slack app chu' poQ.",
         "phaseLabelPlan": "nab",
         "phaseLabelApply": "lo''",
         "policyOverrideConfirm": "poQlu''bogh chut Segh DIvI''moH ''ej lujmey pIH wanI''vam lo''lu''nIS''a''?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "tI'ang + choH",
         "vcsWorkflowWarningRbac": "PR merge laHbogh Hoch choHlaH. paQ ''avmeH chutmey (poQlu''bogh laDmey, Dotlh toblu''mey, code ghajwI'' chaw'') moj lojmIt. mIwvamDaq QIn-ra''lu''bogh vangmeyDaq Terrapod patlh/per RBAC <em>lo''be''</em>.",
         "vcsWorkflowWarningRecommended": "<strong>qeSlu':</strong> tlhegh nIH poQ (merge pa' rebase/squash) vaj choHlu'bogh chum 'oH pumbogh chum'e'.",
-        "slackDescription": "Slack Sar QInmeyDaq Qumwo'vam 'el — chaw' tlhobmey, choHmey, Qaghmey, je tlhotlh. HIvjeH chImmoH 'ej Qumwo'vam tammoHqa' (nISwI'-naQ ghommey Hutlh). che'wI' Slack app chu' poQ.",
+        "slackDescription": "Slack Sar QInmeyDaq Qumwo'vam 'el — chaw' tlhobmey, choHmey, Qaghmey, je tlhotlh. HIvjeH DachImmoHchugh, nISwI' motlh HIvjeH lo'lu' — choqlu'chugh; «SlackDaq QIn lI'» Dachu'Ha'chugh, motlh wIv vuvbe'lu' 'ej Qumwo'vam tammoH. che'wI' Slack app chu' poQ.",
         "phaseLabelPlan": "tI''ang",
         "phaseLabelApply": "choH",
         "policyOverrideConfirm": "poQlu''bogh chut Segh DIvI''moH ''ej lujmey pIH wanI''vam choHlu''nIS''a''?"

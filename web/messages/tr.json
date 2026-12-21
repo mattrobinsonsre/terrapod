@@ -1455,7 +1455,8 @@
       "setHardLimit": "Katı limiti ayarla (boş değer üst sınırı kaldırır)",
       "setPlaybooks": "İzin verilen playbook''ları ayarla (eşleşen her çalışma alanındaki listeyi değiştirir; boş liste kısıtlamayı kaldırır)",
       "playbooksPairWarning": "Boş olmayan bir liste, eşleşen her çalışma alanının kendi varsayılan playbook''unu içermek zorundadır; bu nedenle bu girdilerden biri değilse onu da aynı güncellemede ayarlayın.",
-      "setScheduledConfigureCron": "Yapılandırma zamanlamasını ayarla (boş değer kaldırır)"
+      "setScheduledConfigureCron": "Yapılandırma zamanlamasını ayarla (boş değer kaldırır)",
+      "setSlackTriggers": "Slack olaylarını ayarla (eşleşen her çalışma alanındaki listeyi değiştirir)"
     },
     "diff": {
       "colWorkspace": "Çalışma Alanı",
@@ -3164,8 +3165,39 @@
       "title": "Slack bildirimleri",
       "channel": "Kanal",
       "channelPlaceholder": "#deploys veya bir kanal ID''si (örn. C0123ABCD)",
-      "notSet": "Ayarlanmadı — sessiz.",
-      "hint": "Slack uygulaması zaten kanalın bir üyesi olmalıdır."
+      "notSet": "Bu çalışma alanında ayarlanmadı.",
+      "hint": "Slack uygulaması zaten kanalın bir üyesi olmalıdır. Burayı boş bırakmak, ayarlanmışsa dağıtım varsayılanı olan kanalı kullanır.",
+      "enabled": "Slack''e gönder",
+      "enabledHint": "Bunu kapatmak, dağıtım varsayılanı ne derse desin çalışma alanını susturur. Anahtar önce denetlenir, bu yüzden bir varsayılan onu yeniden etkinleştiremez.",
+      "triggers": "Olaylar",
+      "triggersHint": "Siz daraltana kadar bir kanal dört olayın tamamını alır. Daraltma, bir kanalın yalnızca bir insanı gerektireni taşımasının yoludur: otomatik uygulayan bir çalışma alanında her birleştirme uygulandığından “Uygulandı” gürültüdür.",
+      "triggersInherit": "Dağıtım varsayılanını kullan",
+      "triggersChoose": "Olayları seç",
+      "triggersNone": "Hiçbir olay seçilmedi, bu yüzden bu çalışma alanı hiçbir şey göndermiyor. En az birini seçin ya da dağıtım varsayılanına geri dönün.",
+      "triggersApprovalNote": "“Uygulandı” olayını dışlamak onaylayanı yanıtsız bırakmaz: bir onay isteğinin gönderildiği yerde sonuç yine onun altındaki başlıkta görünür.",
+      "triggersNoneConfirm": "Bu çalışma alanından hiçbir olay gönderilmesin mi? Çalıştırmaları kanalda görünmeyi bırakacak.",
+      "disableConfirm": "Bu çalışma alanı için Slack bildirimleri kapatılsın mı? Dağıtım varsayılanı ne olursa olsun çalıştırmaları gönderilmeyi bırakacak.",
+      "events": {
+        "needsAttention": "Onay gerekiyor",
+        "errored": "Hata Verdi",
+        "driftDetected": "Sürüklenme tespit edildi",
+        "completed": "Uygulandı"
+      },
+      "effective": {
+        "title": "Şu anda ne geçerli",
+        "channel": "Geçerli kanal",
+        "triggers": "Geçerli olaylar",
+        "source": "Neden",
+        "allEvents": "Dört olayın tamamı",
+        "nothing": "Hiçbir şey",
+        "noChannel": "Kanal yok, bu yüzden hiçbir şey gönderilmiyor"
+      },
+      "source": {
+        "workspace": "Bu çalışma alanında ayarlandı",
+        "default": "Dağıtım varsayılanından devralındı",
+        "disabled": "Bu çalışma alanı için kapatıldı",
+        "unset": "Burada kanal yok ve dağıtım varsayılanı da yok"
+      }
     },
     "delete": {
       "title": "Çalışma Alanını Sil",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Çalışma alanı kilitlenemedi",
       "unlockWorkspace": "Çalışma alanının kilidi açılamadı",
       "updateAiSummary": "AI özeti ayarları güncellenemedi",
-      "updateSlackChannel": "Slack kanalı güncellenemedi",
+      "updateSlackChannel": "Slack bildirimleri güncellenemedi",
       "updateDriftSettings": "Sürüklenme ayarları güncellenemedi",
       "updateDriftInterval": "Sürüklenme aralığı güncellenemedi",
       "updatePlanExpiry": "Plan sona ermesi güncellenemedi",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "PR''ı birleştirebilen herkes uygulayabilir. Dal koruma kuralları (gerekli incelemeler, durum denetimleri, kod sahibi onayı) kapı haline gelir. Terrapod rol/etiket RBAC''si bu modda yorum güdümlü eylemlere<em>uygulanmaz</em>.",
         "vcsWorkflowWarningRecommended": "<strong>Önerilir:</strong> uyguladığınız commit''in yerleşen commit olması için doğrusal geçmiş gerektirin (birleştirmeden önce rebase/squash yapın).",
-        "slackDescription": "Bu çalışma alanını Slack çalıştırma bildirimlerine dahil edin — onay istekleri, uygulamalar, hatalar ve sürüklenme. Kanalı boş bırakın ve bu çalışma alanı sessiz kalır (dağıtım genelinde bir dağıtım yoktur). Slack uygulamasının bir yönetici tarafından etkinleştirilmesini gerektirir.",
+        "slackDescription": "Bu çalışma alanını Slack çalıştırma bildirimlerine dahil edin — onay istekleri, uygulamalar, hatalar ve sürüklenme. Kanalı boş bırakmak, ayarlanmışsa dağıtım varsayılanı olan kanalı kullanır; “Slack''e gönder” seçeneğini kapatmak, varsayılan ne derse desin bu çalışma alanını susturur. Slack uygulamasının bir yönetici tarafından etkinleştirilmesini gerektirir.",
         "phaseLabelPlan": "Plan",
         "phaseLabelApply": "Uygulama",
         "policyOverrideConfirm": "Zorunlu politika seti geçersiz kılınsın ve başarısızlıklara rağmen bu çalıştırmada uygulama yapılmasına izin verilsin mi?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "preview + update",
         "vcsWorkflowWarningRbac": "PR''ı birleştirebilen herkes güncelleyebilir. Dal koruma kuralları (gerekli incelemeler, durum denetimleri, kod sahibi onayı) kapı haline gelir. Terrapod rol/etiket RBAC''si bu modda yorum güdümlü eylemlere<em>uygulanmaz</em>.",
         "vcsWorkflowWarningRecommended": "<strong>Önerilir:</strong> güncellemeyi yaptığınız commit''in yerleşen commit olması için doğrusal geçmiş gerektirin (birleştirmeden önce rebase/squash yapın).",
-        "slackDescription": "Bu çalışma alanını Slack çalıştırma bildirimlerine dahil edin — onay istekleri, güncellemeler, hatalar ve sürüklenme. Kanalı boş bırakın ve bu çalışma alanı sessiz kalır (dağıtım genelinde bir dağıtım yoktur). Slack uygulamasının bir yönetici tarafından etkinleştirilmesini gerektirir.",
+        "slackDescription": "Bu çalışma alanını Slack çalıştırma bildirimlerine dahil edin — onay istekleri, güncellemeler, hatalar ve sürüklenme. Kanalı boş bırakmak, ayarlanmışsa dağıtım varsayılanı olan kanalı kullanır; “Slack''e gönder” seçeneğini kapatmak, varsayılan ne derse desin bu çalışma alanını susturur. Slack uygulamasının bir yönetici tarafından etkinleştirilmesini gerektirir.",
         "phaseLabelPlan": "Preview",
         "phaseLabelApply": "Güncelleme",
         "policyOverrideConfirm": "Zorunlu politika seti geçersiz kılınsın ve başarısızlıklara rağmen bu çalıştırmada güncelleme yapılmasına izin verilsin mi?"

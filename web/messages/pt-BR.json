@@ -1455,7 +1455,8 @@
       "setHardLimit": "Definir o limite rígido (um valor vazio remove o teto)",
       "setPlaybooks": "Definir os playbooks permitidos (substitui a lista em cada workspace correspondente; uma lista vazia remove a restrição)",
       "playbooksPairWarning": "Uma lista não vazia tem de conter o playbook padrão de cada workspace correspondente, então defina-o na mesma atualização se ele ainda não for um destes.",
-      "setScheduledConfigureCron": "Definir a agenda da configuração (um valor vazio a remove)"
+      "setScheduledConfigureCron": "Definir a agenda da configuração (um valor vazio a remove)",
+      "setSlackTriggers": "Definir eventos do Slack (substitui a lista em cada workspace correspondente)"
     },
     "diff": {
       "colWorkspace": "Workspace",
@@ -3164,8 +3165,39 @@
       "title": "Notificações do Slack",
       "channel": "Canal",
       "channelPlaceholder": "#deploys ou um ID de canal (ex.: C0123ABCD)",
-      "notSet": "Não definido — silencioso.",
-      "hint": "O app do Slack já deve ser membro do canal."
+      "notSet": "Não definido neste workspace.",
+      "hint": "O app do Slack já deve ser membro do canal. Deixar vazio usa o canal padrão da implantação, quando houver um definido.",
+      "enabled": "Publicar no Slack",
+      "enabledHint": "Desativar isto silencia o workspace, seja qual for o padrão da implantação. Esta opção é verificada primeiro, então um padrão não pode reativá-la.",
+      "triggers": "Eventos",
+      "triggersHint": "Um canal recebe os quatro eventos, a menos que você os restrinja. Restringi-los é como um canal carrega apenas o que precisa de uma pessoa: em um workspace com aplicação automática todo merge aplica, então Aplicado é ruído.",
+      "triggersInherit": "Usar o padrão da implantação",
+      "triggersChoose": "Escolher eventos",
+      "triggersNone": "Nenhum evento escolhido, então este workspace não publica nada. Escolha pelo menos um ou volte ao padrão da implantação.",
+      "triggersNoneConfirm": "Não publicar nenhum evento deste workspace? As execuções dele deixarão de aparecer no canal.",
+      "triggersApprovalNote": "Excluir Aplicado não deixa quem aprova sem resposta: onde uma aprovação foi publicada, o resultado continua no thread dela.",
+      "disableConfirm": "Desativar as notificações do Slack para este workspace? As execuções dele deixarão de ser publicadas, seja qual for o padrão da implantação.",
+      "events": {
+        "needsAttention": "Requer aprovação",
+        "errored": "Com Erro",
+        "driftDetected": "Drift detectado",
+        "completed": "Aplicado"
+      },
+      "source": {
+        "workspace": "Definido neste workspace",
+        "default": "Herdado do padrão da implantação",
+        "disabled": "Desativado para este workspace",
+        "unset": "Sem canal aqui e sem padrão da implantação"
+      },
+      "effective": {
+        "title": "O que vale agora",
+        "channel": "Canal efetivo",
+        "triggers": "Eventos efetivos",
+        "source": "Motivo",
+        "allEvents": "Os quatro eventos",
+        "nothing": "Nada",
+        "noChannel": "Sem canal, então nada é publicado"
+      }
     },
     "delete": {
       "title": "Excluir Workspace",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Falha ao bloquear o workspace",
       "unlockWorkspace": "Falha ao desbloquear o workspace",
       "updateAiSummary": "Falha ao atualizar as configurações de resumo de IA",
-      "updateSlackChannel": "Falha ao atualizar o canal do Slack",
+      "updateSlackChannel": "Falha ao atualizar as notificações do Slack",
       "updateDriftSettings": "Falha ao atualizar as configurações de drift",
       "updateDriftInterval": "Falha ao atualizar o intervalo de drift",
       "updatePlanExpiry": "Falha ao atualizar a expiração do plano",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "Qualquer pessoa que possa fazer merge do PR pode aplicar. As regras de proteção de branch (revisões obrigatórias, verificações de status, aprovação do code owner) tornam-se a barreira. O RBAC de função/rótulo do Terrapod<em>não</em> se aplica a ações orientadas por comentários neste modo.",
         "vcsWorkflowWarningRecommended": "<strong>Recomendado:</strong> exija histórico linear (rebase/squash antes do merge) para que o commit que você aplica seja o commit que efetivamente entra.",
-        "slackDescription": "Habilite este workspace para notificações de execução no Slack — solicitações de aprovação, applies, erros e drift. Deixe o canal vazio e este workspace permanece em silêncio (não há distribuição para toda a implantação). Requer que o app do Slack seja ativado por um administrador.",
+        "slackDescription": "Habilite este workspace para notificações de execução no Slack — solicitações de aprovação, applies, erros e drift. Deixar o canal vazio usa o canal padrão da implantação, quando houver um definido; desativar Publicar no Slack silencia este workspace, seja qual for o padrão. Requer que o app do Slack seja ativado por um administrador.",
         "phaseLabelPlan": "Plan",
         "phaseLabelApply": "Apply",
         "policyOverrideConfirm": "Substituir o conjunto de políticas obrigatório e permitir que esta execução seja aplicada apesar das falhas?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "preview + update",
         "vcsWorkflowWarningRbac": "Qualquer pessoa que possa fazer merge do PR pode atualizar. As regras de proteção de branch (revisões obrigatórias, verificações de status, aprovação do code owner) tornam-se a barreira. O RBAC de função/rótulo do Terrapod<em>não</em> se aplica a ações orientadas por comentários neste modo.",
         "vcsWorkflowWarningRecommended": "<strong>Recomendado:</strong> exija histórico linear (rebase/squash antes do merge) para que o commit a partir do qual você atualiza seja o commit que efetivamente entra.",
-        "slackDescription": "Habilite este workspace para notificações de execução no Slack — solicitações de aprovação, updates, erros e drift. Deixe o canal vazio e este workspace permanece em silêncio (não há distribuição para toda a implantação). Requer que o app do Slack seja ativado por um administrador.",
+        "slackDescription": "Habilite este workspace para notificações de execução no Slack — solicitações de aprovação, updates, erros e drift. Deixar o canal vazio usa o canal padrão da implantação, quando houver um definido; desativar Publicar no Slack silencia este workspace, seja qual for o padrão. Requer que o app do Slack seja ativado por um administrador.",
         "phaseLabelPlan": "Preview",
         "phaseLabelApply": "Update",
         "policyOverrideConfirm": "Substituir o conjunto de políticas obrigatório e permitir que esta execução atualize apesar das falhas?"

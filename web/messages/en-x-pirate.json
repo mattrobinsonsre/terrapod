@@ -1455,7 +1455,8 @@
       "setHardLimit": "Set th'' iron-bound limit (an empty value lifts th'' ceilin'')",
       "setPlaybooks": "Set th'' permitted playbooks (replaces th'' list on every matched work-deck; an empty list lifts th'' ban)",
       "playbooksPairWarning": "A list that bain''t empty must carry each matched work-deck''s own standin'' playbook, so set that in th'' same order if it bain''t already one o'' these, arr.",
-      "setScheduledConfigureCron": "Set th'' riggin'' schedule (an empty value casts it overboard)"
+      "setScheduledConfigureCron": "Set th'' riggin'' schedule (an empty value casts it overboard)",
+      "setSlackTriggers": "Set Slack tidings (replaces th'' list on every matched work-deck)"
     },
     "diff": {
       "colWorkspace": "Work-deck",
@@ -3164,8 +3165,39 @@
       "title": "Slack notifications",
       "channel": "Channel",
       "channelPlaceholder": "#deploys or a channel ID (e.g. C0123ABCD)",
-      "notSet": "Not set — silent.",
-      "hint": "Th'' Slack app must already be a member o'' th'' channel."
+      "notSet": "Not set on this work-deck.",
+      "hint": "Th'' Slack app must already be a member o'' th'' channel. Leavin'' this empty uses th'' deployment default channel, where one be set.",
+      "enabled": "Post t'' Slack",
+      "enabledHint": "Turnin'' this off gags th'' work-deck whatever th'' deployment default says. Th'' switch be checked first, so a default cannot hoist it again.",
+      "triggers": "Tidings",
+      "triggersHint": "A channel gets all four tidings unless ye narrow ''em. Narrowin'' be how a channel carries only what needs a hand: on an auto-applyin'' work-deck every merge applies, so Applied be naught but noise.",
+      "triggersInherit": "Use th'' deployment default",
+      "triggersChoose": "Choose yer tidings",
+      "triggersNone": "No tidings chosen, so this work-deck posts naught. Pick at least one, or swing back t'' th'' deployment default.",
+      "triggersNoneConfirm": "Post no tidings at all from this work-deck? Her voyages will stop showin'' in th'' channel.",
+      "triggersApprovalNote": "Leavin'' Applied out does nay maroon an approver: where an approval were posted, th'' result still threads beneath it.",
+      "disableConfirm": "Turn off Slack notifications for this work-deck? Her voyages will stop postin'', whatever th'' deployment default be set to.",
+      "events": {
+        "needsAttention": "Awaitin'' approval",
+        "errored": "Squalled",
+        "driftDetected": "Drift spied",
+        "completed": "Applied"
+      },
+      "source": {
+        "workspace": "Set on this work-deck",
+        "default": "Inherited from th'' deployment default",
+        "disabled": "Turned off for this work-deck",
+        "unset": "No channel here, an'' no deployment default"
+      },
+      "effective": {
+        "title": "What holds now",
+        "channel": "Channel in force",
+        "triggers": "Tidings in force",
+        "source": "Why, ye ask",
+        "allEvents": "All four tidings",
+        "nothing": "Naught",
+        "noChannel": "No channel, so naught posts"
+      }
     },
     "delete": {
       "title": "Send Work-deck t'' Davy Jones",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Failed t'' lock th'' work-deck",
       "unlockWorkspace": "Failed t'' unlock th'' work-deck",
       "updateAiSummary": "Failed t'' update AI summary settings",
-      "updateSlackChannel": "Failed t'' update th'' Slack channel",
+      "updateSlackChannel": "Failed t'' update Slack notifications",
       "updateDriftSettings": "Failed t'' update drift settings",
       "updateDriftInterval": "Failed t'' update drift interval",
       "updatePlanExpiry": "Failed t'' update plan expiry",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "Any scallywag who can merge th'' PR can apply. Branch protection rules (required reviews, status checks, code owner approval) become th'' gate. Terrapod role/label RBAC does<em>not</em> apply t'' comment-driven actions in this mode.",
         "vcsWorkflowWarningRecommended": "<strong>Recommended:</strong> require linear history (rebase/squash afore merge) so th'' commit ye apply be th'' commit that lands.",
-        "slackDescription": "Opt this work-deck into Slack voyage notifications — approval requests, applies, squalls, an'' drift. Leave th'' channel empty an'' this work-deck stays silent (there be no deployment-wide fan-out). Requires th'' Slack app t'' be enabled by an administrator.",
+        "slackDescription": "Opt this work-deck into Slack voyage notifications — approval requests, applies, squalls, an'' drift. Leavin'' th'' channel empty uses th'' deployment default channel, where one be set; turnin'' off Post t'' Slack gags this work-deck whatever th'' default says. Requires th'' Slack app t'' be enabled by an administrator.",
         "phaseLabelPlan": "Plan",
         "phaseLabelApply": "Apply",
         "policyOverrideConfirm": "Override the mandatory articles an'' let this run be applied despite them failures?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "preview + update",
         "vcsWorkflowWarningRbac": "Any scallywag who can merge th'' PR can update. Branch protection rules (required reviews, status checks, code owner approval) become th'' gate. Terrapod role/label RBAC does<em>not</em> apply t'' comment-driven actions in this mode.",
         "vcsWorkflowWarningRecommended": "<strong>Recommended:</strong> require linear history (rebase/squash afore merge) so th'' commit ye update be th'' commit that lands.",
-        "slackDescription": "Opt this work-deck into Slack voyage notifications — approval requests, refits, squalls, an'' drift. Leave th'' channel empty an'' this work-deck stays silent (there be no deployment-wide fan-out). Requires th'' Slack app t'' be enabled by an administrator.",
+        "slackDescription": "Opt this work-deck into Slack voyage notifications — approval requests, refits, squalls, an'' drift. Leavin'' th'' channel empty uses th'' deployment default channel, where one be set; turnin'' off Post t'' Slack gags this work-deck whatever th'' default says. Requires th'' Slack app t'' be enabled by an administrator.",
         "phaseLabelPlan": "Preview",
         "phaseLabelApply": "Update",
         "policyOverrideConfirm": "Override the mandatory articles an'' let this run be updated despite them failures?"

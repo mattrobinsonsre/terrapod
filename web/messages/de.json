@@ -1455,7 +1455,8 @@
       "setHardLimit": "Hartes Limit setzen (ein leerer Wert entfernt die Obergrenze)",
       "setPlaybooks": "Erlaubte Playbooks setzen (ersetzt die Liste in jedem passenden Workspace; eine leere Liste hebt die Einschränkung auf)",
       "playbooksPairWarning": "Eine nicht leere Liste muss das jeweilige Standard-Playbook jedes passenden Workspace enthalten; setzen Sie dieses also in derselben Aktualisierung, wenn es nicht schon eines davon ist.",
-      "setScheduledConfigureCron": "Zeitplan der Konfiguration setzen (ein leerer Wert entfernt ihn)"
+      "setScheduledConfigureCron": "Zeitplan der Konfiguration setzen (ein leerer Wert entfernt ihn)",
+      "setSlackTriggers": "Slack-Ereignisse setzen (ersetzt die Liste in jedem passenden Workspace)"
     },
     "diff": {
       "colWorkspace": "Arbeitsbereich",
@@ -3164,8 +3165,39 @@
       "title": "Slack-Benachrichtigungen",
       "channel": "Kanal",
       "channelPlaceholder": "#deploys oder eine Kanal-ID (z. B. C0123ABCD)",
-      "notSet": "Nicht festgelegt — stumm.",
-      "hint": "Die Slack-App muss bereits Mitglied des Kanals sein."
+      "notSet": "In diesem Arbeitsbereich nicht festgelegt.",
+      "hint": "Die Slack-App muss bereits Mitglied des Kanals sein. Bleibt dies leer, wird der Standardkanal der Bereitstellung verwendet, sofern einer festgelegt ist.",
+      "enabled": "In Slack posten",
+      "enabledHint": "Das Ausschalten schaltet den Arbeitsbereich stumm, ganz gleich was der Standard der Bereitstellung sagt. Der Schalter wird zuerst geprüft, daher kann ein Standard ihn nicht wieder aktivieren.",
+      "triggers": "Ereignisse",
+      "triggersHint": "Ein Kanal erhält alle vier Ereignisse, solange sie nicht eingegrenzt werden. Das Eingrenzen sorgt dafür, dass ein Kanal nur trägt, was einen Menschen braucht: In einem Arbeitsbereich mit Auto-Apply führt jede Zusammenführung zu einer Anwendung, daher ist Angewendet nur Rauschen.",
+      "triggersInherit": "Standard der Bereitstellung verwenden",
+      "triggersChoose": "Ereignisse auswählen",
+      "triggersNone": "Keine Ereignisse ausgewählt, daher postet dieser Arbeitsbereich nichts. Wählen Sie mindestens eines aus, oder wechseln Sie zurück zum Standard der Bereitstellung.",
+      "triggersNoneConfirm": "Überhaupt keine Ereignisse aus diesem Arbeitsbereich posten? Seine Läufe erscheinen dann nicht mehr im Kanal.",
+      "triggersApprovalNote": "Angewendet auszuschließen lässt niemanden im Stich, der genehmigt hat: Wo eine Genehmigung gepostet wurde, hängt das Ergebnis weiterhin als Thread darunter.",
+      "disableConfirm": "Slack-Benachrichtigungen für diesen Arbeitsbereich ausschalten? Seine Läufe posten dann nicht mehr, ganz gleich worauf der Standard der Bereitstellung gesetzt ist.",
+      "events": {
+        "needsAttention": "Genehmigung erforderlich",
+        "errored": "Fehler",
+        "driftDetected": "Drift erkannt",
+        "completed": "Angewendet"
+      },
+      "source": {
+        "workspace": "In diesem Arbeitsbereich festgelegt",
+        "default": "Vom Standard der Bereitstellung übernommen",
+        "disabled": "Für diesen Arbeitsbereich ausgeschaltet",
+        "unset": "Kein Kanal hier und kein Bereitstellungsstandard"
+      },
+      "effective": {
+        "title": "Was jetzt gilt",
+        "channel": "Effektiver Kanal",
+        "triggers": "Effektive Ereignisse",
+        "source": "Warum",
+        "allEvents": "Alle vier Ereignisse",
+        "nothing": "Nichts",
+        "noChannel": "Kein Kanal, daher wird nichts gepostet"
+      }
     },
     "delete": {
       "title": "Arbeitsbereich löschen",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Arbeitsbereich konnte nicht gesperrt werden",
       "unlockWorkspace": "Arbeitsbereich konnte nicht entsperrt werden",
       "updateAiSummary": "KI-Zusammenfassungseinstellungen konnten nicht aktualisiert werden",
-      "updateSlackChannel": "Slack-Kanal konnte nicht aktualisiert werden",
+      "updateSlackChannel": "Slack-Benachrichtigungen konnten nicht aktualisiert werden",
       "updateDriftSettings": "Drift-Einstellungen konnten nicht aktualisiert werden",
       "updateDriftInterval": "Drift-Intervall konnte nicht aktualisiert werden",
       "updatePlanExpiry": "Plan-Ablauf konnte nicht aktualisiert werden",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "Jeder, der den PR zusammenführen kann, kann anwenden. Branch-Schutzregeln (erforderliche Reviews, Statusprüfungen, Code-Owner-Freigabe) werden zur Kontrollinstanz. Die Rollen-/Label-RBAC von Terrapod gilt in diesem Modus <em>nicht</em> für kommentargesteuerte Aktionen.",
         "vcsWorkflowWarningRecommended": "<strong>Empfohlen:</strong> Erzwingen Sie eine lineare Historie (rebase/squash vor dem Zusammenführen), damit der Commit, den Sie anwenden, auch der Commit ist, der landet.",
-        "slackDescription": "Aktivieren Sie für diesen Arbeitsbereich Slack-Benachrichtigungen zu Ausführungen — Freigabeanfragen, Applies, Fehler und Drift. Lassen Sie den Kanal leer, bleibt dieser Arbeitsbereich stumm (es gibt keine bereitstellungsweite Verteilung). Erfordert, dass die Slack-App von einem Administrator aktiviert wurde.",
+        "slackDescription": "Aktivieren Sie für diesen Arbeitsbereich Slack-Benachrichtigungen zu Ausführungen — Freigabeanfragen, Applies, Fehler und Drift. Bleibt der Kanal leer, wird der Standardkanal der Bereitstellung verwendet, sofern einer festgelegt ist; das Ausschalten von In Slack posten schaltet diesen Arbeitsbereich stumm, ganz gleich was der Standard sagt. Erfordert, dass die Slack-App von einem Administrator aktiviert wurde.",
         "phaseLabelPlan": "Plan",
         "phaseLabelApply": "Anwenden",
         "policyOverrideConfirm": "Das verbindliche Policy-Set übergehen und diesen Lauf trotz der Fehlschläge anwenden lassen?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "preview + update",
         "vcsWorkflowWarningRbac": "Jeder, der den PR zusammenführen kann, kann aktualisieren. Branch-Schutzregeln (erforderliche Reviews, Statusprüfungen, Code-Owner-Freigabe) werden zur Kontrollinstanz. Die Rollen-/Label-RBAC von Terrapod gilt in diesem Modus <em>nicht</em> für kommentargesteuerte Aktionen.",
         "vcsWorkflowWarningRecommended": "<strong>Empfohlen:</strong> Erzwingen Sie eine lineare Historie (rebase/squash vor dem Zusammenführen), damit der Commit, von dem aus Sie aktualisieren, auch der Commit ist, der landet.",
-        "slackDescription": "Aktivieren Sie für diesen Arbeitsbereich Slack-Benachrichtigungen zu Ausführungen — Freigabeanfragen, Aktualisierungen, Fehler und Drift. Lassen Sie den Kanal leer, bleibt dieser Arbeitsbereich stumm (es gibt keine bereitstellungsweite Verteilung). Erfordert, dass die Slack-App von einem Administrator aktiviert wurde.",
+        "slackDescription": "Aktivieren Sie für diesen Arbeitsbereich Slack-Benachrichtigungen zu Ausführungen — Freigabeanfragen, Aktualisierungen, Fehler und Drift. Bleibt der Kanal leer, wird der Standardkanal der Bereitstellung verwendet, sofern einer festgelegt ist; das Ausschalten von In Slack posten schaltet diesen Arbeitsbereich stumm, ganz gleich was der Standard sagt. Erfordert, dass die Slack-App von einem Administrator aktiviert wurde.",
         "phaseLabelPlan": "Preview",
         "phaseLabelApply": "Aktualisierung",
         "policyOverrideConfirm": "Das verbindliche Policy-Set übergehen und diesen Lauf trotz der Fehlschläge aktualisieren lassen?"

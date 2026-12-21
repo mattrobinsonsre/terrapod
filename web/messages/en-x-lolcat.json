@@ -1455,7 +1455,8 @@
       "setHardLimit": "Set hard limit (a empteh valoo remooves teh ceilin)",
       "setPlaybooks": "Set allowd playbookz (replacez teh list on every matchd werkspace; a empteh list takez teh limitz off)",
       "playbooksPairWarning": "A list wot aint empteh gotta contain each matchd werkspace's own defawlt playbook, so set dat in teh same updayt if it aint alreddy wun ov deez. srsly",
-      "setScheduledConfigureCron": "Set teh konfigur skedyool (an empteh valyoo removez it)"
+      "setScheduledConfigureCron": "Set teh konfigur skedyool (an empteh valyoo removez it)",
+      "setSlackTriggers": "Set Slack eventz (replacez teh list on every matchd workspace)"
     },
     "diff": {
       "colWorkspace": "Werkspace",
@@ -3164,8 +3165,39 @@
       "title": "Slack notificashunz",
       "channel": "Channul",
       "channelPlaceholder": "#deploys or a channul ID (e.g. C0123ABCD)",
-      "notSet": "Not set — silent.",
-      "hint": "Teh Slack app muzt alredy be a membur ov teh channul."
+      "notSet": "Not set on dis workspace.",
+      "hint": "Teh Slack app muzt alredy be a membur ov teh channul. Leevin dis empty uzez teh deployment defawlt channul, wear wun iz set.",
+      "enabled": "Post ta Slack",
+      "enabledHint": "Turnin dis off shushez teh workspace whatevr teh deployment defawlt sez. Teh switch getz checkd furst, so a defawlt cant re-enabul it.",
+      "triggers": "Eventz",
+      "triggersHint": "A channul getz all fore eventz unless u narro em. Narroin iz how a channul carriez only wot needz a persun: on an auto-applyin workspace evry merj appliez, so Applyd iz just noize.",
+      "triggersInherit": "Uze teh deployment defawlt",
+      "triggersChoose": "Chooze eventz",
+      "triggersNone": "No eventz chozen, so dis workspace postz nuffin. Pik at leest wun, or switch bak ta teh deployment defawlt.",
+      "triggersNoneConfirm": "Post no eventz at all from dis workspace? Itz runz will stop showin up in teh channul.",
+      "triggersApprovalNote": "Excludin Applyd duznt orphan an approovr: wear an approovul woz postd, teh rezult still threadz undr it.",
+      "disableConfirm": "Turn off Slack notificashunz for dis workspace? Itz runz will stop postin, whatevr teh deployment defawlt sez.",
+      "events": {
+        "needsAttention": "Needz approovul",
+        "errored": "Errurd",
+        "driftDetected": "Drift detektd",
+        "completed": "Applyd"
+      },
+      "source": {
+        "workspace": "Set on dis workspace",
+        "default": "Inheritd from teh deployment defawlt",
+        "disabled": "Turnd off for dis workspace",
+        "unset": "No channul heer, an no deployment defawlt"
+      },
+      "effective": {
+        "title": "Wot appliez now",
+        "channel": "Effektiv channul",
+        "triggers": "Effektiv eventz",
+        "source": "Wy",
+        "allEvents": "All fore eventz",
+        "nothing": "Nuffin",
+        "noChannel": "No channul, so nuffin postz"
+      }
     },
     "delete": {
       "title": "Delete Workspace",
@@ -3637,7 +3669,7 @@
       "lockWorkspace": "Failz ta lock teh workspace",
       "unlockWorkspace": "Failz ta unlock teh workspace",
       "updateAiSummary": "Failz ta updat teh AI summry settingz",
-      "updateSlackChannel": "Failz ta updat teh Slack channul",
+      "updateSlackChannel": "Failz ta updat Slack notificashunz",
       "updateDriftSettings": "Failz ta updat teh drift settingz",
       "updateDriftInterval": "Failz ta updat teh drift intervul",
       "updatePlanExpiry": "Failz ta updat teh plan expiry",
@@ -4267,7 +4299,7 @@
         "typePlanApply": "plan + apply",
         "vcsWorkflowWarningRbac": "Anywun hoo can merge teh PR can apply. Branch protecshun rulez (requird reviewz, statuz checkz, code ownr approvul) becum teh gate. Terrapod role/labul RBAC do<em>not</em> apply ta comment-driven acshunz in dis mode.",
         "vcsWorkflowWarningRecommended": "<strong>Recommendd:</strong> requir linear histry (rebase/squash befor merge) so teh commit u apply iz teh commit dat landz.",
-        "slackDescription": "Opt dis workspace into Slack run notificashunz — approvul requestz, appliez, errorz, an drift. Leev teh channul empty an dis workspace stayz silent (dere iz noes deployment-wide fan-out). Requirez teh Slack app ta be enabuld by an administraytor.",
+        "slackDescription": "Opt dis workspace into Slack run notificashunz — approvul requestz, appliez, errorz, an drift. Leevin teh channul empty uzez teh deployment defawlt channul, wear wun iz set; turnin off Post ta Slack shushez dis workspace whatevr teh defawlt sez. Requirez teh Slack app ta be enabuld by an administraytor.",
         "phaseLabelPlan": "Plan",
         "phaseLabelApply": "Apply",
         "policyOverrideConfirm": "Overryd teh mandatry polisy set an let dis run apply anywayz despite da failyoorz?"
@@ -4356,7 +4388,7 @@
         "typePlanApply": "previu + updayt",
         "vcsWorkflowWarningRbac": "Anywun hoo can merge teh PR can updayt. Branch protecshun rulez (requird reviewz, statuz checkz, code ownr approvul) becum teh gate. Terrapod role/labul RBAC do<em>not</em> apply ta comment-driven acshunz in dis mode.",
         "vcsWorkflowWarningRecommended": "<strong>Recommendd:</strong> requir linear histry (rebase/squash befor merge) so teh commit u updayt iz teh commit dat landz.",
-        "slackDescription": "Opt dis workspace into Slack run notificashunz — approvul requestz, updaytz, errorz, an drift. Leev teh channul empty an dis workspace stayz silent (dere iz noes deployment-wide fan-out). Requirez teh Slack app ta be enabuld by an administraytor.",
+        "slackDescription": "Opt dis workspace into Slack run notificashunz — approvul requestz, updaytz, errorz, an drift. Leevin teh channul empty uzez teh deployment defawlt channul, wear wun iz set; turnin off Post ta Slack shushez dis workspace whatevr teh defawlt sez. Requirez teh Slack app ta be enabuld by an administraytor.",
         "phaseLabelPlan": "Previu",
         "phaseLabelApply": "Updayt",
         "policyOverrideConfirm": "Overryd teh mandatry polisy set an let dis run updayt anywayz despite da failyoorz?"
