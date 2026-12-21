@@ -241,6 +241,7 @@ async def create_link(
     user_id: str,
     email: str,
     identity_provider: str | None = None,
+    identity_subject: str | None = None,
     via: str = "slash_command",
 ) -> SlackIdentityLink:
     """Upsert the (team, user) → email binding. Idempotent (re-link updates email).
@@ -264,6 +265,9 @@ async def create_link(
     if existing is not None:
         existing.terrapod_email = email
         existing.identity_provider = identity_provider
+        # Re-linking replaces the subject too. Leaving a stale one would resolve
+        # derived roles for whoever held this address before.
+        existing.identity_subject = identity_subject
         existing.linked_via = via
         existing.linked_at = now_utc()
         link = existing
@@ -273,6 +277,7 @@ async def create_link(
             slack_user_id=user_id,
             terrapod_email=email,
             identity_provider=identity_provider,
+            identity_subject=identity_subject,
             linked_via=via,
         )
         db.add(link)
