@@ -260,7 +260,16 @@ When a user logs in via OIDC, roles are resolved from three sources (merged and 
 identity, and a token request carries no claims to re-derive them from, so what a login
 derives is recorded for the token path to read -- keyed to that `(provider, subject)` and
 expiring with the idle window (`auth.bound_token_idle_days`), the same window after which a
-user-bound token whose owner has stopped logging in is rejected anyway. A role removed at
+user-bound token whose owner has stopped logging in is rejected anyway. A platform
+role (`admin`, `audit`) is additionally re-checked against the live
+`claims_to_roles` configuration on every resolution, so deleting the rule that
+granted it takes effect within the resolution cache's own window rather than
+waiting for the next login.
+
+Because this is held in Redis, **flushing Redis drops it**: every role granted by
+a claims rule or an IdP group stops applying to tokens until each owner logs in
+again. Assignments in the database are unaffected. That is the fail-closed
+direction, and it is worth knowing before you flush. A role removed at
 the IdP therefore stops applying to tokens at the owner's next login, or when that window
 expires, whichever comes first. Before this, a grant made with a `claims_to_roles` rule gave
 an admin console and a token that was not admin.
@@ -497,7 +506,7 @@ Every token has a **kind** that determines how its permissions are resolved:
 
 | Kind | Who can create | Effective permissions | Bound to | Best for |
 |---|---|---|---|---|
-| **`interactive`** (default) | anyone | the owner's full live roles | the owner | a person's CLI / `terraform login` token |
+| **`interactive`** (default) | anyone | the owner's full live roles, as of their last login | the owner | a person's CLI / `terraform login` token |
 | **`service_bound`** | anyone | the **intersection** of the token's pinned roles and the owner's live roles, resolved per resource | the owner | scoped automation that should never outlive the person who made it |
 | **`service_detached`** | **admins only** | the token's pinned roles as an **absolute** scope | nobody (unbound) | critical machine-to-machine automation that must survive any one person leaving |
 

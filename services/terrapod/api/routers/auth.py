@@ -41,6 +41,7 @@ from terrapod.auth.auth_state import (
     store_auth_code,
     store_auth_state,
 )
+from terrapod.auth.claims_mapper import claims_rules_for_provider
 from terrapod.auth.connectors import get_connector, get_default_connector, list_connectors
 from terrapod.auth.pkce import s256_challenge
 from terrapod.auth.redirect_uri import InvalidRedirectURI
@@ -868,11 +869,12 @@ def _compute_max_session_ttl(id_token_expires_at: datetime | None) -> int | None
 
 
 def _get_claims_rules(provider_name: str) -> list:
-    """Get claims_to_roles rules for a provider from config."""
-    for oidc in settings.auth.sso.oidc:
-        if oidc.name == provider_name:
-            return oidc.claims_to_roles
-    for saml in settings.auth.sso.saml:
-        if saml.name == provider_name:
-            return saml.claims_to_roles
-    return []
+    """Get claims_to_roles rules for a provider from config.
+
+    A thin wrapper over the shared lookup, which distinguishes an unconfigured
+    provider (`None`) from a configured one with no rules (`[]`). The login path
+    does not need the distinction -- either way it maps no claims -- but the
+    token path's revocation check does, so the lookup itself lives in
+    `auth/claims_mapper.py` and this collapses the two for callers here.
+    """
+    return claims_rules_for_provider(provider_name) or []
