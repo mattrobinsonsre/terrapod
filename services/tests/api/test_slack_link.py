@@ -16,7 +16,7 @@ _AUTH = {"Authorization": "Bearer dummy"}
 _LINK = "/api/terrapod/v1/slack/link"
 
 
-def _user(email="alice@example.com", identity_provider=None):
+def _user(email="alice@example.com", identity_provider=None, identity_subject=None):
     return AuthenticatedUser(
         email=email,
         display_name="Alice",
@@ -24,6 +24,7 @@ def _user(email="alice@example.com", identity_provider=None):
         provider_name="local",
         auth_method="session",
         identity_provider=identity_provider,
+        identity_subject=identity_subject,
     )
 
 
@@ -115,6 +116,38 @@ class TestLinkAccount:
         assert r.status_code == 200
         _args, kwargs = create.call_args
         assert kwargs["identity_provider"] == "okta"
+
+    @patch("terrapod.services.slack_link_service.create_link", new_callable=AsyncMock)
+    @patch("terrapod.services.slack_link_service.verify_and_consume_state")
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    async def test_link_records_the_principals_identity_subject(
+        self, _idb, _ir, _is, verify, create
+    ):
+        """The same argument one step further on (#2919).
+
+        Roles DERIVED from the identity -- an IdP group, a `claims_to_roles` rule
+        -- are keyed (provider, subject) rather than (provider, email), because
+        two principals can share an address at one provider (#2913). A link that
+        records only the provider therefore resolves none of them, so a
+        claims-granted admin held an admin console and admin API tokens and was
+        still refused on the apply flow.
+
+        Asserted at the call site for the same reason as the provider above: that
+        is where the omission lives, and the stored row cannot distinguish "not
+        passed" from "passed as None".
+        """
+        verify.return_value = ("T123", "U456", "")
+        create.return_value = _fake_link("alice@example.com")
+        app, _db = _make_app(
+            _user("alice@example.com", identity_provider="okta", identity_subject="U-subject")
+        )
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            r = await c.post(_LINK, json={"state": "good"}, headers=_AUTH)
+        assert r.status_code == 200
+        _args, kwargs = create.call_args
+        assert kwargs["identity_subject"] == "U-subject"
 
     @patch("terrapod.services.slack_link_service.create_link", new_callable=AsyncMock)
     @patch("terrapod.services.slack_link_service.verify_and_consume_state")

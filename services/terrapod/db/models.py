@@ -3378,6 +3378,15 @@ class SlackIdentityLink(Base):
     # before the column) resolves to no roles and the action is refused, rather
     # than guessing a provider.
     identity_provider: Mapped[str | None] = mapped_column(String(63), nullable=True)
+    # The IdP SUBJECT, for the same reason one step further on. Roles derived from
+    # the identity -- an IdP group, a `claims_to_roles` rule -- are keyed
+    # (provider, subject) because two principals can share an address at one
+    # provider (#2913). Without it the Slack path resolved no derived roles at
+    # all, so a claims-granted admin was refused here while holding an admin
+    # console and admin API tokens (#2919). NULL (a link made before the column)
+    # resolves from the assignment tables alone, as it did before -- the same
+    # grant-nothing-rather-than-guess rule as the provider above.
+    identity_subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
     linked_via: Mapped[str] = mapped_column(String(32), nullable=False, default="slash_command")
     linked_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=now_utc
