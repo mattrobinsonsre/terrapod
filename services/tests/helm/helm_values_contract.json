@@ -274,6 +274,7 @@
   "api.config.scheduler.lane_consumers.ai",
   "api.config.scheduler.lane_consumers.default",
   "api.config.slack.command",
+  "api.config.slack.default_channel",
   "api.config.slack.enabled",
   "api.config.slack.existingSecret",
   "api.config.slack.existingSecretKeys.appToken",
