@@ -1,8 +1,14 @@
 """Slack app run notifications (#556) — threaded per run.
 
-**Opt-in per workspace** via ``slack_channel``; there is no deployment-wide
-fan-out, so a channel gets traffic only because someone pointed a workspace at
-it. Everything about one run lives in **one thread**, keeping the channel quiet:
+A workspace posts to its own ``slack_channel``, or inherits
+``slack.default_channel`` when it names none (#2885), or stays quiet when its
+``slack_enabled`` is off. **There is still no fan-out** -- each run posts to
+exactly one channel; the default only decides where that one channel comes from.
+``slack_triggers`` narrows which of the four events reach it (#2865). All of it
+resolves through ``workspace_settings.resolve_slack``, which is the one producer:
+read the columns directly and a workspace that inherits reads as one that posts
+nothing. Everything about one run lives in **one thread**, keeping the channel
+quiet:
 
 * A run that needs manual approval posts a **parent** message with Approve /
   Discard buttons. The plan output (a ``.txt``), the approval decision
