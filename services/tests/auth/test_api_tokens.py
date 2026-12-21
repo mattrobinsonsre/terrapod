@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from terrapod.auth import api_tokens as api_tokens_module
 from terrapod.auth.api_tokens import (
     _generate_raw_token,
     _generate_token_id,
@@ -39,6 +40,54 @@ def _tok(**kw):
     }
     base.update(kw)
     return SimpleNamespace(**base)
+
+
+class TestThePerTokenLifespanIsClampedToTheKindsCap:
+    """#2890. The cap is a MAXIMUM, not a default.
+
+    Every writer already clamps -- `create_api_token` has since per-token
+    lifespans existed -- so these cover the two cases a write-time check cannot
+    reach: a row stored before the operator LOWERED the cap, and a row written
+    around the API. The first is the one an operator actually meets.
+    """
+
+    def test_hours_above_a_lowered_cap_are_clamped(self):
+        with patch.object(api_tokens_module, "_max_ttl_hours_for_kind", lambda k: 24):
+            exp = token_expires_at(_tok(lifespan_hours=10000))
+        assert exp == datetime(2026, 1, 1, tzinfo=UTC) + timedelta(hours=24)
+
+    def test_seconds_above_a_lowered_cap_are_clamped(self):
+        """The seconds path needs its own clamp: the cap is in HOURS, so a
+        single `min` over the two would compare different units."""
+        with patch.object(api_tokens_module, "_max_ttl_hours_for_kind", lambda k: 24):
+            exp = token_expires_at(_tok(kind="service_detached", lifespan_seconds=360000))
+        assert exp == datetime(2026, 1, 1, tzinfo=UTC) + timedelta(hours=24)
+
+    def test_a_lifespan_below_the_cap_is_untouched(self):
+        """The clamp may only SHORTEN -- it must not pull a short lifespan up to
+        the cap, which is the mirror defect and would EXTEND every token."""
+        with patch.object(api_tokens_module, "_max_ttl_hours_for_kind", lambda k: 8760):
+            exp = token_expires_at(_tok(lifespan_hours=12))
+        assert exp == datetime(2026, 1, 1, tzinfo=UTC) + timedelta(hours=12)
+
+    def test_a_cap_of_zero_clamps_nothing(self):
+        """0 is the documented "no limit"; clamping to it would expire every
+        token immediately, which is the dangerous direction for this change."""
+        with patch.object(api_tokens_module, "_max_ttl_hours_for_kind", lambda k: 0):
+            exp = token_expires_at(_tok(lifespan_hours=10000))
+        assert exp == datetime(2026, 1, 1, tzinfo=UTC) + timedelta(hours=10000)
+
+    def test_the_non_positive_rescue_still_falls_back_to_the_cap(self):
+        """GHSA-4frx-7xrc-c96g. The clamp sits in FRONT of that rescue, so it
+        must not swallow it: min(0, cap) is still 0, which the rescue then
+        replaces with the cap rather than minting a token that never expires."""
+        with patch.object(api_tokens_module, "_max_ttl_hours_for_kind", lambda k: 24):
+            assert token_expires_at(_tok(lifespan_hours=0)) == datetime(
+                2026, 1, 1, tzinfo=UTC
+            ) + timedelta(hours=24)
+            assert token_expires_at(_tok(lifespan_hours=-5)) == datetime(
+                2026, 1, 1, tzinfo=UTC
+            ) + timedelta(hours=24)
 
 
 class TestTokenGeneration:

@@ -71,8 +71,15 @@ def build_run_payload(
     run_message: str = "",
     run_url: str = "",
     run_created_by: str = "",
+    run_updated_at: str = "",
 ) -> dict:
-    """Build a TFE V2-compatible notification payload."""
+    """Build a TFE V2-compatible notification payload.
+
+    `run_updated_at` defaults to `run_created_at` so a caller that does not
+    supply it behaves exactly as before. Supplying it is what makes a
+    `run:completed` notification carry the time the run FINISHED rather than the
+    time it was created, which on a run that sat queued are not the same (#2923).
+    """
     return {
         "payload_version": 1,
         "notification_configuration_id": nc_name,
@@ -89,7 +96,11 @@ def build_run_payload(
                 "message": f"Run {run_status} in workspace {workspace_name}",
                 "trigger": trigger,
                 "run_status": run_status,
-                "run_updated_at": run_created_at,
+                # Not `run_created_at` any more (#2923). It was set to the
+                # creation time, so `build_slack_payload`'s preference for this
+                # key resolved to the creation time and LOOKED like a dead
+                # lookup -- the field was populated, just with the wrong value.
+                "run_updated_at": run_updated_at or run_created_at,
                 # Who caused this status change isn't recorded -- a confirm or a
                 # cancel may come from someone other than the creator -- so it
                 # stays empty rather than naming the wrong person.
