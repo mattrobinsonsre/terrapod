@@ -2201,7 +2201,10 @@ async def _create_workspace_impl(
             workspace_settings.validate_ai_summary_context, attrs.get("ai-summary-context")
         ),
         # Slack opt-in channel (#556): empty = silent for this workspace.
-        slack_channel=(attrs.get("slack-channel") or "").strip()[:128],
+        # Through the validator rather than an inline transform (#2924): a
+        # transform here made every apply of a configured value fail, and
+        # truncation stored a DIFFERENT channel.
+        slack_channel=_422(workspace_settings.validate_slack_channel, attrs.get("slack-channel")),
     )
     # A workspace must have at least one operation (#1966). Checked on the
     # CONSTRUCTED row rather than on `attrs`, so the defaults are included and
@@ -2853,7 +2856,7 @@ async def update_workspace(
         ws.ansible_collections = _validate_ansible_collections(attrs["ansible-collections"])
     if "slack-channel" in attrs:
         # Slack opt-in channel (#556): empty clears it (workspace goes silent).
-        ws.slack_channel = (attrs["slack-channel"] or "").strip()[:128]
+        ws.slack_channel = _422(workspace_settings.validate_slack_channel, attrs["slack-channel"])
     if "terragrunt-enabled" in attrs:
         ws.terragrunt_enabled = _422(
             workspace_settings.validate_bool, attrs["terragrunt-enabled"], "terragrunt-enabled"
