@@ -214,6 +214,7 @@ See [Architecture](architecture.md) for the full breakdown.
 | [Rate limiting](rate-limiting.md) | Client attribution, trusted proxies, and the ingress `X-Forwarded-For` requirement |
 | [CVE Policy](cve-policy.md) | How Terrapod's own images are gated on HIGH/CRITICAL CVEs, what `ignore-unfixed` does and does not guarantee, and the reasoning behind every accepted-risk suppression |
 | [Versioning & Support](versioning-and-support.md) | What each version bump guarantees, the stable surfaces + their CI gates, component version-skew support, the deprecation window, and the support matrix |
+| [Support](../SUPPORT.md) | Community support and how to report a bug usefully; the commercial services available, and -- explicitly -- what paying does not change (no feature is paywalled, and the security-fix window is identical for everyone) |
 | [Upgrading to 2.0](upgrading-to-2.0.md) | Every 2.0 change that needs action on your side, with the exact edit for each, and what explicitly does not break |
 | [Deprecations](deprecations.md) | The authoritative list of deprecated surfaces and their sunset dates, plus how to read the API's `Deprecation`/`Sunset` headers |
 | [Known Limitations](known-limitations.md) | What Terrapod does not (yet) do — deployment, scope, and feature constraints, stated plainly |
