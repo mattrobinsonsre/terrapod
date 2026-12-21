@@ -229,6 +229,31 @@ type workspaceModel struct {
 	AISummaryContext              types.String             `tfsdk:"ai_summary_context"`
 	SlackChannel                  types.String             `tfsdk:"slack_channel"`
 
+	// Which run events reach the Slack channel (#2865), and the
+	// per-workspace off switch (#2885).
+	//
+	// SlackTriggers is Optional-only rather than Optional+Computed, unlike
+	// every other collection on this resource. The column is NULLABLE and
+	// null is a MEANING -- "inherit slack.default_triggers" -- where
+	// var_files and its siblings are NOT NULL with an empty default, so
+	// for them null-in-config and []-on-server are the same thing and
+	// "leave alone" costs nothing. Here it would cost the only way to say
+	// "go back to inheriting": Optional+Computed cannot distinguish an
+	// explicit `= null` from an absent attribute, so that state would be
+	// unreachable from HCL and the SDK's three-state pointer unusable.
+	SlackTriggers types.List `tfsdk:"slack_triggers"`
+	SlackEnabled  types.Bool `tfsdk:"slack_enabled"`
+
+	// Resolved Slack delivery, read-only (#2885). None of the three carries
+	// UseStateForUnknown: each is a function of this workspace's settings
+	// AND the deployment defaults, so all three change when the config
+	// changes and when an operator moves `slack.default_channel`. Pinning
+	// a planned value to prior state would plan a stale answer and then
+	// fail the apply with "Provider produced inconsistent result".
+	EffectiveSlackChannel  types.String `tfsdk:"effective_slack_channel"`
+	EffectiveSlackTriggers types.List   `tfsdk:"effective_slack_triggers"`
+	SlackChannelSource     types.String `tfsdk:"slack_channel_source"`
+
 	// Set of workspace IDs authorized to read this workspace's state
 	// via `terraform_remote_state` (#344). Producer-controlled
 	// allowlist; mutations require admin/write on this (producer)

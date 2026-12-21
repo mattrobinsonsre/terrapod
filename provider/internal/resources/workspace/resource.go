@@ -1381,12 +1381,58 @@ func (r *workspaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				},
 			},
 			"slack_channel": schema.StringAttribute{
-				Description: "Slack channel this workspace's run notifications post to (#556) — approval / applied / errored / drift. Opt-in: leave empty and the workspace stays silent (there is no deployment-wide fan-out). Requires the Slack app to be enabled server-side.",
+				Description: "Slack channel this workspace's run notifications post to (#556). **Empty means this workspace INHERITS the deployment-wide `slack.default_channel` (#2885) — it does not mean silence.** To silence one workspace whatever the deployment default says, set `slack_enabled = false`. Read `effective_slack_channel` for the channel that actually applies and `slack_channel_source` for why. Requires the Slack app to be enabled server-side.",
 				Optional:    true,
 				Computed:    true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
+			},
+			"slack_triggers": schema.ListAttribute{
+				Description: "Which run events reach this workspace's Slack channel (#2865). Valid entries: `run:needs_attention`, `run:completed`, `run:errored`, `run:drift_detected`. Three states, all reachable: OMIT the attribute (or set `= null`) and the workspace INHERITS the deployment-wide `slack.default_triggers`; set `slack_triggers = []` and it posts NOTHING; name events and it posts exactly those. Read `effective_slack_triggers` for the resolved set. Note the asymmetry with `slack_channel`, which carries its inherit marker in-band as the empty string: `[]` is a real thing to say about a list, so it cannot double as \"unset\" and the inherit marker has to be null.",
+				// Optional WITHOUT Computed, and deliberately unlike var_files,
+				// trigger_prefixes and the rest of unmanagedCollections -- see
+				// the model field's comment. In short: null is a MEANING here
+				// (inherit), not an absence, and Optional+Computed cannot tell
+				// `= null` from omitted, so that meaning would be unsayable.
+				//
+				// The cost, stated because it is the mirror of what those
+				// attributes buy: a value set out of band through the UI or the
+				// bulk-update endpoint IS clobbered on the next apply. That is
+				// the correct reading of a declarative config whose attribute
+				// means "inherit" rather than "I do not manage this".
+				//
+				// No client-side OneOf validator over the four events, against
+				// the instinct and following validators.SSHHostKeyPolicy's own
+				// stated test: the question is whether the set can move
+				// underneath us. OpenSSH has three host-key behaviours and
+				// three is all there are; Terrapod's run events are Terrapod's
+				// own and a fifth is entirely plausible, so a validator here
+				// would start refusing values the server had begun accepting.
+				// The server's 422 names the valid set and is the authority.
+				Optional:    true,
+				ElementType: types.StringType,
+			},
+			"slack_enabled": schema.BoolAttribute{
+				Description: "Per-workspace Slack off switch (#2885). Defaults to true. `false` silences this workspace whatever `slack.default_channel` says — the switch is checked FIRST, so a deployment default cannot override it: an operator who silences one workspace has said something more specific than the default. This is how a workspace goes quiet; clearing `slack_channel` only falls it back to the default.",
+				Optional:    true,
+				Computed:    true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"effective_slack_channel": schema.StringAttribute{
+				Description: "**Read-only.** The channel this workspace actually posts to: its own `slack_channel`, else the deployment's `slack.default_channel`, else empty. Empty means nothing is delivered — read `slack_channel_source` to find out which of the three reasons applies.",
+				Computed:    true,
+			},
+			"effective_slack_triggers": schema.ListAttribute{
+				Description: "**Read-only.** The resolved run events this workspace posts, after `slack_triggers` falls back to `slack.default_triggers`. **Always the concrete set**, so it can be used without re-deriving the two-level rule: an empty list means nothing posts and a four-element list means everything does, however it got there. Whether anything narrowed it is a different question, and `slack_triggers` being null is what answers it.",
+				Computed:    true,
+				ElementType: types.StringType,
+			},
+			"slack_channel_source": schema.StringAttribute{
+				Description: "**Read-only.** Why `effective_slack_channel` is what it is: `workspace` (this workspace names its own), `default` (it inherits `slack.default_channel`), `disabled` (`slack_enabled = false`, so nothing is delivered) or `unset` (neither names one). The attribute that makes \"why did my runs go quiet\" answerable — an empty effective channel is otherwise indistinguishable between a cleared workspace value, the switch being off, and a default nobody set.",
+				Computed:    true,
 			},
 			"remote_state_consumers": schema.SetAttribute{
 				Description: "Workspace IDs authorized to read this workspace's state via `terraform_remote_state` (#344). Optional + Computed: leave null to opt out of managing the set here (server side is left intact — useful when consumers are managed via standalone `terrapod_remote_state_consumer` resources elsewhere). Set to `[]` to explicitly remove all consumers. **Do not mix this attribute with standalone `terrapod_remote_state_consumer` resources targeting the same producer** — the two will drift on every plan and fight each other. Mutations require admin/write on this (producer) workspace; a consumer team cannot self-grant.",
@@ -1997,6 +2043,22 @@ func buildCreateWorkspaceRequest(ctx context.Context, m *workspaceModel) (terrap
 	if !m.SlackChannel.IsNull() && !m.SlackChannel.IsUnknown() {
 		req.SlackChannel = m.SlackChannel.ValueString()
 	}
+	// Slack triggers (#2865). A nil pointer omits the key, which on CREATE
+	// leaves the column NULL -- exactly what a null config means here
+	// (inherit slack.default_triggers), so there is nothing to send. A known
+	// value goes as a non-nil slice, so `[]` arrives as `[]` and the
+	// workspace is created posting nothing.
+	if !m.SlackTriggers.IsNull() && !m.SlackTriggers.IsUnknown() {
+		triggers := make([]string, 0, len(m.SlackTriggers.Elements()))
+		for _, v := range m.SlackTriggers.Elements() {
+			triggers = append(triggers, v.(types.String).ValueString())
+		}
+		req.SlackTriggers = &triggers
+	}
+	if !m.SlackEnabled.IsNull() && !m.SlackEnabled.IsUnknown() {
+		v := m.SlackEnabled.ValueBool()
+		req.SlackEnabled = &v
+	}
 	return req, diags
 }
 
@@ -2299,6 +2361,39 @@ func buildUpdateWorkspaceRequest(ctx context.Context, m *workspaceModel) (terrap
 		v := m.SlackChannel.ValueString()
 		req.SlackChannel = &v
 	}
+	// Slack triggers (#2865), and the one place all THREE of the SDK's states
+	// are used. Unknown is the only case that omits the key.
+	//
+	// A null config MUST send JSON null rather than omit, which is where this
+	// differs from every other collection in this builder. The attribute is
+	// Optional-only, so a null config is a null PLAN, and the framework then
+	// requires the post-apply state to equal it. Omitting the key leaves a
+	// server-held list in place, the read-back writes that list into state,
+	// and the apply fails with "Provider produced inconsistent result after
+	// apply" -- having already changed the workspace. Sending null clears the
+	// column, which is also what null means to a reader: inherit the default.
+	switch {
+	case m.SlackTriggers.IsUnknown():
+		// Leave req.SlackTriggers nil: the key is omitted and the stored value
+		// is left alone until the value resolves.
+	case m.SlackTriggers.IsNull():
+		// A non-nil POINTER to a NIL slice, which go-terrapod dereferences into
+		// JSON null -- the only spelling of "go back to inheriting
+		// slack.default_triggers". `&[]string{}` would send `[]`, which is the
+		// different and equally real "post nothing".
+		var inherit []string
+		req.SlackTriggers = &inherit
+	default:
+		triggers := make([]string, 0, len(m.SlackTriggers.Elements()))
+		for _, v := range m.SlackTriggers.Elements() {
+			triggers = append(triggers, v.(types.String).ValueString())
+		}
+		req.SlackTriggers = &triggers
+	}
+	if !m.SlackEnabled.IsNull() && !m.SlackEnabled.IsUnknown() {
+		v := m.SlackEnabled.ValueBool()
+		req.SlackEnabled = &v
+	}
 	return req, diags
 }
 
@@ -2590,6 +2685,35 @@ func readWorkspaceIntoModel(ctx context.Context, ws *terrapod.Workspace, m *work
 	}
 	m.AISummaryContext = types.StringValue(ws.AISummaryContext)
 	m.SlackChannel = types.StringValue(ws.SlackChannel)
+
+	// Slack triggers (#2865). Keyed on NIL, never on len(): go-terrapod's
+	// GetListAttr returns nil for JSON null and a non-nil empty slice for
+	// `[]`, and those are the two DIFFERENT states this attribute exists to
+	// carry -- inherit the deployment default, against post nothing. The
+	// len() > 0 test the sibling lists above use would collapse them and make
+	// "post nothing" unholdable in state, which is the shape that produces a
+	// perpetual diff on a workspace that had deliberately gone quiet.
+	if ws.SlackTriggers == nil {
+		m.SlackTriggers = types.ListNull(types.StringType)
+	} else {
+		stVal, stDiag := types.ListValueFrom(ctx, types.StringType, ws.SlackTriggers)
+		diags.Append(stDiag...)
+		m.SlackTriggers = stVal
+	}
+	m.SlackEnabled = types.BoolValue(ws.SlackEnabled)
+	m.EffectiveSlackChannel = types.StringValue(ws.EffectiveSlackChannel)
+	// Null here is "every event, because nothing narrowed the set" rather than
+	// an absence -- the server sends null only in that case and sends the
+	// explicit list whenever a workspace or a default named one, even when it
+	// names all four. Same nil test, for a different meaning.
+	if ws.EffectiveSlackTriggers == nil {
+		m.EffectiveSlackTriggers = types.ListNull(types.StringType)
+	} else {
+		etVal, etDiag := types.ListValueFrom(ctx, types.StringType, ws.EffectiveSlackTriggers)
+		diags.Append(etDiag...)
+		m.EffectiveSlackTriggers = etVal
+	}
+	m.SlackChannelSource = types.StringValue(ws.SlackChannelSource)
 
 	// Var files — same null-vs-empty rule as trigger_prefixes above.
 	if m.VarFiles.IsNull() && len(ws.VarFiles) == 0 {

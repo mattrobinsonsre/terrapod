@@ -943,11 +943,10 @@ def _effective_slack(ws) -> tuple[str, list[str] | None, str]:
     unanswerable from the API: an empty effective channel could be any of a
     cleared workspace value, a switch turned off, or a default nobody set.
 
-    `triggers` is `None` when every event applies, matching the stored column's
-    own spelling for "all of them" rather than listing four values a client would
-    then have to tell apart from a deliberate list of four.
+    `triggers` is ALWAYS the concrete resolved set, so a consumer can use it
+    without knowing the two-level rule. Whether anything narrowed it is a
+    different question, and `slack-triggers` being null already answers it.
     """
-    from terrapod.config import SLACK_TRIGGERS
     from terrapod.services import workspace_settings
 
     channel, triggers = workspace_settings.resolve_slack(ws)
@@ -959,12 +958,15 @@ def _effective_slack(ws) -> tuple[str, list[str] | None, str]:
         source = "default"
     else:
         source = "unset"
-    # `None` only when nothing anywhere narrowed the set -- a workspace or a
-    # default that happens to name all four still reads as the explicit list it
-    # is, so a client can tell "everything, by default" from "everything, on
-    # purpose".
-    inherited_all = ws.slack_triggers is None and triggers == SLACK_TRIGGERS
-    return channel, (None if inherited_all else sorted(triggers)), source
+    # ALWAYS concrete, never None. An earlier version returned None for
+    # "everything, because nothing narrowed it", to distinguish it from a
+    # workspace that names all four on purpose -- but that provenance is already
+    # what `slack-triggers` being null says, and encoding it HERE costs every
+    # consumer a branch that re-derives "null means all four". Four surfaces each
+    # re-implementing the resolver is the duplication this change exists to
+    # remove, and on an attribute called "effective" a null reads as "nothing",
+    # which is the wrong direction to be ambiguous in.
+    return channel, sorted(triggers), source
 
 
 def _workspace_json(

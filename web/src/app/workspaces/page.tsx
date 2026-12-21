@@ -66,6 +66,7 @@ import {
 import { Field, Group, type GroupCtx } from '@/components/workspace-field-groups'
 import { HintWithDetail, tieredHint } from '@/components/hint-with-detail'
 import { DynamicInventorySelect } from '@/components/dynamic-inventory-field'
+import { SlackTriggersEditor } from '@/components/slack-triggers-editor'
 import { SshHostKeyPolicySelect } from '@/components/ssh-host-key-policy-field'
 import { DEFAULT_SSH_HOST_KEY_POLICY } from '@/lib/ssh-host-keys'
 import { LabelsEditor } from '@/components/labels-editor'
@@ -456,6 +457,13 @@ function createDefaults(engine: string): Record<string, unknown> {
     'security-scan-engine': 'checkov',
     'security-scan-enforcement': 'advisory',
     'security-scan-severity-threshold': 'high',
+    // diagnostics — the per-workspace Slack switch defaults TRUE on the column
+    // (#2885), so it has to be seeded: an absent value renders the checkbox
+    // unchecked and the form would state the opposite of what it is about to
+    // create. `slack-triggers` is deliberately NOT seeded -- its column default
+    // is null, `toAttributes` drops `undefined`, and the editor reads absent as
+    // "inherit the deployment default", which is exactly what will be stored.
+    'slack-enabled': true,
     // metadata / cloud identity — the two map-valued attributes, whose editors
     // want a real object rather than undefined
     labels: {},
@@ -1481,8 +1489,12 @@ function WorkspacesPageInner() {
         return tieredHint(tDetail, 'fields.oidcAudiencesHint')
       case 'debug-mode':
         return hintText(tDetail('debugMode.hint'))
+      case 'slack-enabled':
+        return hintText(tDetail('slack.enabledHint'))
       case 'slack-channel':
         return hintText(tDetail('slack.hint'))
+      case 'slack-triggers':
+        return hintText(tDetail('slack.triggersHint'))
       default:
         return undefined
     }
@@ -2191,12 +2203,30 @@ function WorkspacesPageInner() {
     diagnostics: (
       <>
         <Field attr="debug-mode" ctx={createCtx} kind="checkbox" />
+        <Field attr="slack-enabled" ctx={createCtx} kind="checkbox" />
         <Field
           attr="slack-channel"
           ctx={createCtx}
           kind="text"
           placeholder={tDetail('slack.channelPlaceholder')}
         />
+        {/* The tri-state editor rather than a `list` primitive: the valid set
+            is a fixed four the API 422s outside of, and `null` (inherit) has to
+            stay tellable from `[]` (post nothing). Spans both columns because
+            the mode select plus four boxes does not fit half a row at `sm`. */}
+        <div className="sm:col-span-2 min-w-0">
+          <Field
+            attr="slack-triggers"
+            ctx={createCtx}
+            kind="list"
+            control={
+              <SlackTriggersEditor
+                value={values['slack-triggers']}
+                onChange={(next) => setValue('slack-triggers', next)}
+              />
+            }
+          />
+        </div>
       </>
     ),
   }

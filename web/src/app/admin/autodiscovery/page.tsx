@@ -34,6 +34,8 @@ import {
   type GroupId,
 } from '@/components/workspace-fields'
 import { Field, Group, type GroupCtx } from '@/components/workspace-field-groups'
+import { SlackTriggersEditor } from '@/components/slack-triggers-editor'
+import { normaliseTriggers, type SlackTrigger } from '@/lib/slack-triggers'
 import { HintWithDetail, tieredHint } from '@/components/hint-with-detail'
 import { engineWord } from '@/lib/phase-vocabulary'
 import { DynamicInventorySelect } from '@/components/dynamic-inventory-field'
@@ -145,6 +147,9 @@ interface AutodiscoveryRule {
     'drift-ignore-rules'?: string[]
     'plan-expiry-seconds'?: number | null
     'slack-channel'?: string
+    // `null`/absent inherits `slack.default_triggers`; `[]` posts nothing.
+    'slack-triggers'?: string[] | null
+    'slack-enabled'?: boolean
     'debug-mode'?: boolean
     'allow-fork-pr-plans'?: boolean
     'run-task-templates': RunTaskSpec[]
@@ -371,6 +376,13 @@ export default function AutodiscoveryPage() {
   const [driftIgnoreRules, setDriftIgnoreRules] = useState<string[]>([])
   const [planExpiry, setPlanExpiry] = useState('')
   const [ruleSlackChannel, setRuleSlackChannel] = useState('')
+  // The rule carries the same two settings a workspace does, so a
+  // materialised workspace starts with the notification posture the rule
+  // intends rather than the deployment default it would otherwise inherit.
+  // `null` is the seed because that IS the column default -- the rule
+  // templates "inherit" until an operator says otherwise.
+  const [ruleSlackTriggers, setRuleSlackTriggers] = useState<SlackTrigger[] | null>(null)
+  const [ruleSlackEnabled, setRuleSlackEnabled] = useState(true)
   // Runner debug mode (#1764). Off by default here as on a workspace: a rule
   // can materialise hundreds of workspaces, and a held pod keeps credentials.
   const [ruleDebugMode, setRuleDebugMode] = useState(false)
@@ -558,6 +570,8 @@ export default function AutodiscoveryPage() {
     setDriftIgnoreRules([])
     setPlanExpiry('')
     setRuleSlackChannel('')
+    setRuleSlackTriggers(null)
+    setRuleSlackEnabled(true)
     setRuleDebugMode(false)
     setRuleAllowForkPrPlans(false)
     setRunTaskTemplates([])
@@ -648,6 +662,8 @@ export default function AutodiscoveryPage() {
     setDriftIgnoreRules(a['drift-ignore-rules'] || [])
     setPlanExpiry(a['plan-expiry-seconds'] ? String(a['plan-expiry-seconds']) : '')
     setRuleSlackChannel(a['slack-channel'] || '')
+    setRuleSlackTriggers(normaliseTriggers(a['slack-triggers']))
+    setRuleSlackEnabled(a['slack-enabled'] ?? true)
     setRuleDebugMode(a['debug-mode'] ?? false)
     setRuleAllowForkPrPlans(a['allow-fork-pr-plans'] ?? false)
     setRunTaskTemplates(a['run-task-templates'] || [])
@@ -774,6 +790,8 @@ export default function AutodiscoveryPage() {
       'drift-ignore-rules': driftIgnoreRules.map(r => r.trim()).filter(Boolean),
       'plan-expiry-seconds': planExpiry.trim() ? Number(planExpiry) : null,
       'slack-channel': ruleSlackChannel.trim(),
+      'slack-triggers': ruleSlackTriggers,
+      'slack-enabled': ruleSlackEnabled,
       'debug-mode': ruleDebugMode,
       'allow-fork-pr-plans': ruleAllowForkPrPlans,
       'run-task-templates': runTaskTemplates,
@@ -1126,7 +1144,9 @@ export default function AutodiscoveryPage() {
     'var-files': varFiles,
     'oidc-audiences': oidcAudiences,
     'debug-mode': ruleDebugMode,
+    'slack-enabled': ruleSlackEnabled,
     'slack-channel': ruleSlackChannel,
+    'slack-triggers': ruleSlackTriggers,
   }
 
   /**
@@ -1214,6 +1234,8 @@ export default function AutodiscoveryPage() {
       case 'oidc-audiences': setOidcAudiences(v as OidcAudiences); break
       case 'debug-mode': setRuleDebugMode(b); break
       case 'slack-channel': setRuleSlackChannel(s); break
+      case 'slack-enabled': setRuleSlackEnabled(b); break
+      case 'slack-triggers': setRuleSlackTriggers(normaliseTriggers(v)); break
     }
   }
 
@@ -1344,6 +1366,15 @@ export default function AutodiscoveryPage() {
         return hintText(tWs('aiSummary.contextHint'))
       case 'debug-mode':
         return hintText(t('form.debugModeHint'))
+      // The workspace's own wording, not a rule-local copy: the rule templates
+      // this setting, so describing it differently here would be two
+      // descriptions of one behaviour with nothing holding them in step.
+      case 'slack-enabled':
+        return hintText(tWs('slack.enabledHint'))
+      case 'slack-channel':
+        return hintText(tWs('slack.hint'))
+      case 'slack-triggers':
+        return hintText(tWs('slack.triggersHint'))
       case 'allow-fork-pr-plans':
         return hintText(t('form.allowForkPrPlansHint'))
       case 'plan-expiry-seconds':
@@ -1969,12 +2000,29 @@ export default function AutodiscoveryPage() {
     diagnostics: (
       <>
         <Field attr="debug-mode" ctx={ruleCtx} kind="checkbox" />
+        <Field attr="slack-enabled" ctx={ruleCtx} kind="checkbox" />
         <Field
           attr="slack-channel"
           ctx={ruleCtx}
           kind="text"
           placeholder={tWs('slack.channelPlaceholder')}
         />
+        {/* Spans both columns: the mode select plus four checkboxes does not
+            fit half a row at `sm`. */}
+        <div className="sm:col-span-2 min-w-0">
+          <Field
+            attr="slack-triggers"
+            ctx={ruleCtx}
+            kind="list"
+            control={
+              <SlackTriggersEditor
+                value={ruleSlackTriggers}
+                onChange={(next) => setRuleValue('slack-triggers', next)}
+                idPrefix="rule-slack-triggers"
+              />
+            }
+          />
+        </div>
       </>
     ),
   }
