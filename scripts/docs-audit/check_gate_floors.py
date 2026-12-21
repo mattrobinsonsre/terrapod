@@ -177,6 +177,78 @@ _UNJUSTIFIED_COMMENTS = (
     "# sanity check",
 )
 
+#: The window itself, pinned in both directions. The first case is the whole of
+#: why this exists: the justifying words are five lines up, which is where they
+#: land whenever somebody actually explains themselves.
+_JUSTIFICATION_CASES = (
+    (
+        "a multi-line justification is read to the top of its block",
+        (
+            "# A lower bound is what is meant here, and the other direction",
+            "# needs no guarding: every assertion around it is an equality",
+            "# over whatever the walk finds, so a member being added is",
+            "# simply scanned, and the only thing a count can catch is the",
+            "# walk returning almost nothing.",
+            "assert len(files) >= 100",
+        ),
+        5,
+        True,
+    ),
+    (
+        "a long comment block saying nothing about the other direction",
+        (
+            "# This asserts the catalogue is populated, because an empty one",
+            "# would pass every per-entry check below without examining a",
+            "# single entry, which has happened before.",
+            "assert len(tools) >= 19",
+        ),
+        3,
+        False,
+    ),
+    (
+        "a justification detached by a blank line is not borrowed",
+        (
+            "# the other direction is an equality below",
+            "",
+            "assert len(x) >= 3",
+        ),
+        2,
+        False,
+    ),
+    (
+        "a justification detached by code is not borrowed",
+        (
+            "# the other direction is an equality below",
+            "rows = load()",
+            "assert len(rows) >= 3",
+        ),
+        2,
+        False,
+    ),
+    (
+        "one comment block justifies a run of adjacent floor constants",
+        (
+            "#: Floors, so a matcher that stops matching FAILS on nothing. Each is",
+            "#: comfortably below the measured count and above zero -- the point is",
+            "#: to catch a broken regex, not to pin a number that grows.",
+            "MIN_CATALOGUED = 40",
+            "MIN_SERVED = 300",
+        ),
+        4,
+        True,
+    ),
+    (
+        "a line containing a bare asterisk does not read as a comment",
+        (
+            "# the other direction is an equality below",
+            "total = width * height",
+            "assert len(total) >= 3",
+        ),
+        2,
+        False,
+    ),
+)
+
 
 def _matches(block: str) -> bool:
     """Would the scan flag this snippet? Mirrors `collect`'s own decision."""
@@ -209,6 +281,9 @@ def _self_test() -> list[str]:
         bad.append("an honest justification is no longer accepted")
     if not _justified(["# a key length, not a coverage floor", "assert len(raw) >= 32"], 1):
         bad.append("an out-of-scope length check is no longer excluded")
+    for name, lines, idx, want in _JUSTIFICATION_CASES:
+        if _justified(list(lines), idx) is not want:
+            bad.append(f"justification window: {name} -> expected {want}")
     return bad
 
 
@@ -235,12 +310,57 @@ def _files() -> list[pathlib.Path]:
 _COMMENT = re.compile(r"(?:#|//|/\*|\*)\s*(?P<text>.*)$")
 
 
+#: A line that IS a comment, as opposed to one that merely contains a comment
+#: marker somewhere. `_COMMENT` searches anywhere, which is right for a trailing
+#: comment on the floor itself and wrong for deciding where a comment block ends:
+#: `total = a * b` contains a `*` and would read as a comment line, so the walk
+#: below would stride straight past real code.
+_COMMENT_LINE = re.compile(r"^\s*(?:#|//|/\*|\*)")
+
+#: How far above a floor a justification may sit.
+#:
+#: This window used to be two fixed lines, which made the requirement
+#: unsatisfiable in practice. A real justification names what protects the other
+#: direction, and saying that takes more than two lines -- so the explaining
+#: words always sat above the window and were never read. Measured when it was
+#: fixed: ZERO of 250 inventoried floors satisfied `_justified`, and every one
+#: had been accepted by regenerating the baseline instead. The gate asked, in
+#: its own failure message, for something it then never checked -- and the author
+#: of the most recent floor (this one's) believed a six-line justification had
+#: answered it when the regeneration had.
+#:
+#: The scan now walks the CONTIGUOUS comment block attached to the floor. The
+#: attachment is what keeps it honest: a blank line or any code ends the block,
+#: so a justifying phrase elsewhere in the file cannot be borrowed by a floor
+#: that has none of its own.
+_MAX_JUSTIFICATION_LINES = 20
+
+
 def _justified(lines: list[str], idx: int) -> bool:
-    """Is there a justification in a COMMENT on, or just above, this line?"""
-    for j in (idx - 2, idx - 1, idx):
-        if j < 0 or j >= len(lines):
-            continue
-        c = _COMMENT.search(lines[j])
+    """Is there a justification on this line, or in the comment block above it?"""
+    if idx < 0 or idx >= len(lines):
+        return False
+
+    block = [lines[idx]]
+    j = idx - 1
+    while j >= 0 and len(block) <= _MAX_JUSTIFICATION_LINES:
+        if _COMMENT_LINE.match(lines[j]):
+            block.append(lines[j])
+        elif _MIN_CONST.match(lines[j]):
+            # One comment commonly justifies a RUN of adjacent floor constants --
+            # `MIN_CATALOGUED` then `MIN_SERVED`, under a block that says "each is
+            # comfortably below the measured count". Stopping at the first of them
+            # would report the second as unjustified while its reason sits two
+            # lines up, plainly covering it. Crossing a sibling constant keeps the
+            # attachment honest: a blank line or any other code still ends the
+            # block.
+            pass
+        else:
+            break
+        j -= 1
+
+    for line in block:
+        c = _COMMENT.search(line)
         if c and (_JUSTIFIED.search(c.group("text")) or _NOT_A_FLOOR.search(c.group("text"))):
             return True
     return False
