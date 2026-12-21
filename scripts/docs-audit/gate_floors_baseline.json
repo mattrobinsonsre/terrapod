@@ -43,9 +43,6 @@
   "scripts/docs-audit/check_action_pins.py": [
     "MIN_PINS = 10"
   ],
-  "scripts/docs-audit/check_artifact_deps.py": [
-    "MIN_DOWNLOAD_STEPS = 5"
-  ],
   "scripts/docs-audit/check_backup_prefix_prose.py": [
     "MIN_SWEPT = 1",
     "MIN_WORKSPACE = 6"
@@ -57,13 +54,6 @@
     "MIN_CATALOGUES = 5",
     "MIN_CONSUMED = 20",
     "MIN_NOT_CONSUMED = 8"
-  ],
-  "scripts/docs-audit/check_cli_surface_covered.py": [
-    "MIN_CHECKS = 6",
-    "MIN_SECTIONS = 8"
-  ],
-  "scripts/docs-audit/check_cli_surface_served.py": [
-    "MIN_OWN_ROUTES = 12"
   ],
   "scripts/docs-audit/check_credential_key_prose.py": [
     "MIN_SITES = 8"
@@ -99,7 +89,12 @@
   ],
   "scripts/docs-audit/check_gate_floors.py": [
     "\"assert len(_STORAGE_LOCATION_CONSUMERS) >= 6\",",
+    "\"assert len(files) >= 100\",",
     "\"assert len(pinned) >= 10\",",
+    "\"assert len(rows) >= 3\",",
+    "\"assert len(tools) >= 19\",",
+    "\"assert len(total) >= 3\",",
+    "\"assert len(x) >= 3\",",
     "#: so `assert len(x) >= 7 # sanity floor` was treated as justified AND dropped",
     "'assert len(calls) >= 2, f\"found only {len(calls)}\"',",
     "if _justified([c, \"assert len(mods) >= 7\"], 1):"
@@ -140,13 +135,6 @@
     "MIN_EMITTED = 20",
     "MIN_SPEC_FIELDS = 20",
     "MIN_TABLE_CHARS = 400"
-  ],
-  "scripts/docs-audit/check_screenshot_dimensions.py": [
-    "MIN_DESKTOP = 20",
-    "MIN_PHONE = 2"
-  ],
-  "scripts/docs-audit/check_snapshot_registry.py": [
-    "_MIN_COMMAND_GATES = 3"
   ],
   "scripts/docs-audit/check_token_mints.py": [
     "MIN_SITES = 5"
@@ -206,9 +194,6 @@
   "services/tests/api/test_oidc_issuer_is_mounted.py": [
     "assert len(key[\"n\"]) > 300"
   ],
-  "services/tests/api/test_one_token_role_producer.py": [
-    "assert len(files) >= 100, ("
-  ],
   "services/tests/api/test_operations_pair_enforcement.py": [
     "MIN_CONSTRUCTIONS = 3"
   ],
@@ -232,7 +217,6 @@
     "assert len(snapshot) > 100"
   ],
   "services/tests/api/test_run_column_writes_notify.py": [
-    "MIN_DEFERRED_CALLS = 5",
     "MIN_HANDLERS = 5",
     "assert len(values) >= 3, f\"found {len(values)} call sites, expected at least 3\""
   ],
@@ -417,9 +401,6 @@
   ],
   "services/tests/runner/test_vault_files_introspection.py": [
     "assert len(calls) > 20, \"bite-check: the extractor must see the listener's log calls\""
-  ],
-  "services/tests/runner/test_workspace_secret_redaction.py": [
-    "assert len(_REGISTRARS) >= 3"
   ],
   "services/tests/services/test_agent_pool_service.py": [
     "assert _fingerprint_ttl(cert) >= 60",
