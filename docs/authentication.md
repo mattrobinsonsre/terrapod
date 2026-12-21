@@ -256,6 +256,15 @@ When a user logs in via OIDC, roles are resolved from three sources (merged and 
 
 3. **Internal role assignments** -- roles assigned via the `role_assignments` table (managed through the admin API or UI).
 
+**All three reach API tokens, not just the session.** Sources 1 and 2 are derived from the
+identity, and a token request carries no claims to re-derive them from, so what a login
+derives is recorded for the token path to read -- keyed to that `(provider, subject)` and
+expiring with the idle window (`auth.bound_token_idle_days`), the same window after which a
+user-bound token whose owner has stopped logging in is rejected anyway. A role removed at
+the IdP therefore stops applying to tokens at the owner's next login, or when that window
+expires, whichever comes first. Before this, a grant made with a `claims_to_roles` rule gave
+an admin console and a token that was not admin.
+
 ### Multiple OIDC Providers
 
 You can configure multiple OIDC providers simultaneously:
