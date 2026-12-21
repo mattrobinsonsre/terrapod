@@ -543,6 +543,8 @@ field CreateWorkspaceRequest.SecurityScanEngine string `json:"security-scan-engi
 field CreateWorkspaceRequest.SecurityScanSeverityThreshold string `json:"security-scan-severity-threshold,omitempty"`
 field CreateWorkspaceRequest.SecurityScanSkipRules []string `json:"security-scan-skip-rules,omitempty"`
 field CreateWorkspaceRequest.SlackChannel string `json:"slack-channel,omitempty"`
+field CreateWorkspaceRequest.SlackEnabled *bool `json:"slack-enabled,omitempty"`
+field CreateWorkspaceRequest.SlackTriggers *[]string `json:"slack-triggers,omitempty"`
 field CreateWorkspaceRequest.StorageLocation string `json:"storage-location,omitempty"`
 field CreateWorkspaceRequest.TerraformVersion string `json:"terraform-version,omitempty"`
 field CreateWorkspaceRequest.TerragruntEnabled *bool `json:"terragrunt-enabled,omitempty"`
@@ -1547,6 +1549,8 @@ field UpdateWorkspaceRequest.SecurityScanEngine string `json:"security-scan-engi
 field UpdateWorkspaceRequest.SecurityScanSeverityThreshold string `json:"security-scan-severity-threshold,omitempty"`
 field UpdateWorkspaceRequest.SecurityScanSkipRules []string `json:"security-scan-skip-rules,omitempty"`
 field UpdateWorkspaceRequest.SlackChannel *string `json:"slack-channel,omitempty"`
+field UpdateWorkspaceRequest.SlackEnabled *bool `json:"slack-enabled,omitempty"`
+field UpdateWorkspaceRequest.SlackTriggers *[]string `json:"slack-triggers,omitempty"`
 field UpdateWorkspaceRequest.TerraformVersion string `json:"terraform-version,omitempty"`
 field UpdateWorkspaceRequest.TerragruntEnabled *bool `json:"terragrunt-enabled,omitempty"`
 field UpdateWorkspaceRequest.TerragruntVersion string `json:"terragrunt-version,omitempty"`
@@ -1801,6 +1805,8 @@ field Workspace.DriftStatus string `json:"drift-status,omitempty"`
 field Workspace.DynamicInventoryEnabled bool `json:"dynamic-inventory-enabled"`
 field Workspace.EEResourceCPU string `json:"ee-resource-cpu,omitempty"`
 field Workspace.EEResourceMemory string `json:"ee-resource-memory,omitempty"`
+field Workspace.EffectiveSlackChannel string `json:"effective-slack-channel,omitempty"`
+field Workspace.EffectiveSlackTriggers []string `json:"effective-slack-triggers,omitempty"`
 field Workspace.Engine string `json:"engine,omitempty"`
 field Workspace.EngineVersion string `json:"engine-version,omitempty"`
 field Workspace.ExecutionBackend string `json:"execution-backend,omitempty"`
@@ -1836,6 +1842,9 @@ field Workspace.SecurityScanEngine string `json:"security-scan-engine,omitempty"
 field Workspace.SecurityScanSeverityThreshold string `json:"security-scan-severity-threshold,omitempty"`
 field Workspace.SecurityScanSkipRules []string `json:"security-scan-skip-rules,omitempty"`
 field Workspace.SlackChannel string `json:"slack-channel,omitempty"`
+field Workspace.SlackChannelSource string `json:"slack-channel-source,omitempty"`
+field Workspace.SlackEnabled bool `json:"slack-enabled"`
+field Workspace.SlackTriggers []string `json:"slack-triggers,omitempty"`
 field Workspace.StateDiverged bool `json:"state-diverged"`
 field Workspace.StorageLocation string `json:"storage-location,omitempty"`
 field Workspace.TerraformVersion string `json:"terraform-version,omitempty"`

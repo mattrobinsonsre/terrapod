@@ -174,6 +174,8 @@ def _rule_json(rule: AutodiscoveryRule) -> dict:
             "scheduled-configure-timezone": rule.scheduled_configure_timezone,
             "plan-expiry-seconds": rule.plan_expiry_seconds,
             "slack-channel": rule.slack_channel or "",
+            "slack-triggers": rule.slack_triggers,
+            "slack-enabled": rule.slack_enabled,
             "debug-mode": rule.debug_mode,
             "allow-fork-pr-plans": rule.allow_fork_pr_plans,
             "created-at": _rfc3339(rule.created_at),
@@ -653,6 +655,12 @@ def _coerce_attrs(attrs: dict, *, on_create: bool, existing: Any = None) -> dict
             workspace_settings.validate_plan_expiry_seconds,
         ),
         ("slack-channel", "slack_channel", workspace_settings.validate_slack_channel),
+        ("slack-triggers", "slack_triggers", workspace_settings.validate_slack_triggers),
+        (
+            "slack-enabled",
+            "slack_enabled",
+            lambda v: workspace_settings.validate_bool(v, "slack-enabled"),
+        ),
         ("oidc-audiences", "oidc_audiences", workspace_settings.validate_oidc_audiences),
         # Scheduled configure (#2538). The zone is listed FIRST so it is
         # validated before the cron rule, whose minimum-interval probe is

@@ -712,6 +712,8 @@ class TestEveryTemplatedSettingReachesTheWorkspace:
         "drift_ignore_rules",
         "plan_expiry_seconds",
         "slack_channel",
+        "slack_triggers",
+        "slack_enabled",
         "debug_mode",
         "allow_fork_pr_plans",
         "oidc_audiences",

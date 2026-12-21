@@ -127,6 +127,8 @@ def _mock_rule(
     r.scheduled_configure_timezone = "UTC"
     r.plan_expiry_seconds = None
     r.slack_channel = ""
+    r.slack_triggers = None
+    r.slack_enabled = True
     r.created_at = datetime(2026, 5, 9, tzinfo=UTC)
     r.updated_at = datetime(2026, 5, 9, tzinfo=UTC)
     r.first_scan_at = None

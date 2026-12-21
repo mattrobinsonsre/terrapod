@@ -80,6 +80,8 @@ PROPAGATED_FIELDS: dict[str, str] = {
     "scheduled-configure-timezone": "scheduled-configure-timezone",
     "plan-expiry-seconds": "plan-expiry-seconds",
     "slack-channel": "slack-channel",
+    "slack-triggers": "slack-triggers",
+    "slack-enabled": "slack-enabled",
     "debug-mode": "debug-mode",
     "allow-fork-pr-plans": "allow-fork-pr-plans",
     "pulumi-bind-plan": "pulumi-bind-plan",
@@ -141,6 +143,7 @@ _LIST_FIELDS = frozenset(
     {
         "ansible-collections",
         "inventory-paths",
+        "slack-triggers",
         "playbooks",
         "var-files",
         "security-scan-skip-rules",

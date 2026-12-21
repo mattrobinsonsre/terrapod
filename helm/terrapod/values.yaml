@@ -1664,6 +1664,19 @@ api:
       command: "/terrapod"           # slash command this deployment answers (must match the app manifest)
       label: ""                      # short per-deployment label shown in messages (e.g. "prod"), rendered as Slack
                                      # mrkdwn; disambiguates multiple Terrapods sharing one Slack workspace — see #691
+      # Deployment-wide defaults (#2885). A workspace that names no channel of
+      # its own inherits `default_channel`; naming one overrides it; and
+      # `slack-enabled: false` on the workspace opts out of both. Absent by
+      # default, so setting nothing leaves every workspace exactly as it is.
+      #
+      # Setting `default_channel` makes every workspace WITHOUT a channel of its
+      # own start posting — that is the point of it, and worth knowing before the
+      # first upgrade that sets it.
+      default_channel: ""            # e.g. "#terraform"; empty → no default
+      # Unset → all four events. An empty list → inheriting workspaces post
+      # nothing. Each entry must be one of run:needs_attention, run:completed,
+      # run:errored, run:drift_detected (enforced by values.schema.json).
+      # default_triggers: ["run:needs_attention", "run:errored", "run:drift_detected"]
       existingSecret: ""             # K8s Secret holding the three tokens
       existingSecretKeys:            # keys within that Secret
         botToken: bot-token

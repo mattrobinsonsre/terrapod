@@ -180,6 +180,12 @@ def _mock_workspace(
     ws.ai_summary_mode = "default"
     ws.ai_summary_context = ""
     ws.slack_channel = ""
+    # Set explicitly, like every other serialized attribute here: an unset
+    # MagicMock attribute reaches `json.dumps` as a MagicMock and fails every
+    # test that reads the workspace document, naming neither the attribute
+    # nor this fixture. Not noise -- delete these and 98 tests break.
+    ws.slack_triggers = None
+    ws.slack_enabled = True
     ws.created_at = datetime(2026, 1, 1, tzinfo=UTC)
     ws.updated_at = datetime(2026, 1, 1, tzinfo=UTC)
     return ws

@@ -109,6 +109,8 @@ def _mock_ws(
     w.drift_detection_interval_seconds = 86400
     w.drift_ignore_rules = []
     w.slack_channel = ""
+    w.slack_triggers = None
+    w.slack_enabled = True
     w.pulumi_bind_plan = False
     # Which operations the workspace has (#1966). Set explicitly, not left to
     # auto-MagicMock, because `_reject_leaving_a_workspace_with_no_operations`

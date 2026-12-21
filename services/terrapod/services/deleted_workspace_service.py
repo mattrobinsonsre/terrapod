@@ -176,6 +176,8 @@ def _settings_snapshot(ws: Workspace) -> dict[str, Any]:
         "ai_policy_mode": ws.ai_policy_mode,
         "ai_summary_context": ws.ai_summary_context,
         "slack_channel": ws.slack_channel,
+        "slack_triggers": list(ws.slack_triggers) if ws.slack_triggers is not None else None,
+        "slack_enabled": ws.slack_enabled,
         "trigger_prefixes": list(ws.trigger_prefixes or []),
         "vcs_connection_id": str(ws.vcs_connection_id) if ws.vcs_connection_id else None,
         "vcs_repo_url": ws.vcs_repo_url,
@@ -821,6 +823,13 @@ async def restore_workspace(
         ai_policy_mode=settings.get("ai_policy_mode") or "default",
         ai_summary_context=settings.get("ai_summary_context") or "",
         slack_channel=settings.get("slack_channel") or "",
+        # `.get(...)` with no `or`: NULL means inherit and a stored `[]` means
+        # "post nothing", so collapsing falsy to one value would turn an
+        # explicit silence into an inherit on the way back (#2885).
+        slack_triggers=settings.get("slack_triggers"),
+        # A snapshot predating the column has no key; default TRUE, matching the
+        # column, so a restored workspace behaves as it did before it was deleted.
+        slack_enabled=bool(settings.get("slack_enabled", True)),
         trigger_prefixes=list(settings.get("trigger_prefixes") or []),
         auto_merge_strategy=settings.get("auto_merge_strategy") or "merge",
         # Constraint 2 — inert on return. Anything that can act on its own is

@@ -3085,6 +3085,23 @@
             "label": {
               "type": "string"
             },
+            "default_channel": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "default_triggers": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "run:needs_attention",
+                  "run:completed",
+                  "run:errored",
+                  "run:drift_detected"
+                ]
+              },
+              "uniqueItems": true
+            },
             "existingSecret": {
               "type": "string"
             },
