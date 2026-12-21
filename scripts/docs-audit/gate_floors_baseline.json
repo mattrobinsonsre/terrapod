@@ -206,6 +206,9 @@
   "services/tests/api/test_oidc_issuer_is_mounted.py": [
     "assert len(key[\"n\"]) > 300"
   ],
+  "services/tests/api/test_one_token_role_producer.py": [
+    "assert len(files) >= 100, ("
+  ],
   "services/tests/api/test_operations_pair_enforcement.py": [
     "MIN_CONSTRUCTIONS = 3"
   ],

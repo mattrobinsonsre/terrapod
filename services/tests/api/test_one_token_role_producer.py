@@ -35,6 +35,12 @@ EXPECTED_CALLERS = 4
 
 def _modules() -> list[pathlib.Path]:
     files = [p for p in SRC.rglob("*.py") if "__pycache__" not in p.parts]
+    # A lower bound is what is meant here, and the other direction needs no
+    # guarding: this is a backstop against the WALK breaking, not a statement
+    # about the tree. The gate's own assertions are equalities over whatever the
+    # walk finds -- every offending call site, and exactly four callers -- so a
+    # module being added is simply scanned, and the only failure a count can
+    # catch is the walk returning almost nothing.
     assert len(files) >= 100, (
         f"only {len(files)} modules under {SRC} -- this walk has stopped matching, "
         "so the gate is scanning almost nothing"
