@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Registro de auditoría",
-    "description": "Registro inmutable de todas las solicitudes de la API",
+    "description": "Todas las solicitudes de la API. Ninguna ruta de la API modifica estas filas — transmita el registro a su indexador de logs para obtener evidencia de manipulación y una retención independiente.",
     "empty": "No se encontraron entradas en el registro de auditoría.",
     "errors": {
       "load": "No se pudo cargar el registro de auditoría"

@@ -664,6 +664,13 @@ jobs:
       # snapshot, so there is no second source of truth to maintain.
       - name: (docs-audit) the docs only read attributes the API serves
         run: python3 scripts/docs-audit/check_doc_api_attributes.py
+      # The "What's encrypted" list drifted EIGHT entries behind `crypto/columns.py`
+      # before this existed -- it named 6 of 14 -- and the direction is the one nobody
+      # catches, because a security doc that understates its own coverage reads as
+      # conservative. Derived from the module by AST, so a new column is in scope the day
+      # it lands.
+      - name: (docs-audit) every encrypted column is named in the docs
+        run: python3 scripts/docs-audit/check_encrypted_columns_doc.py
       - name: (docs-audit) A cited identifier of ours resolves to something
         run: python3 scripts/docs-audit/check_cited_symbols.py
       - name: (docs-audit) No three modules share one identical deciding body

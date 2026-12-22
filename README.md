@@ -12,9 +12,10 @@
 and it works where your network doesn't.**
 
 A self-hosted TACOS: versioned remote state, the run lifecycle, a GPG-signed private
-registry, label-based RBAC, OPA policy sets, cost estimation and an immutable audit
-log. It implements the slice of the TFE V2 API that `terraform` and `tofu` actually
-consume, so moving a workspace across is two lines of the `cloud` block: the
+registry, label-based RBAC, OPA policy sets, cost estimation and an audit log of every
+API request, read-only through the API and streamed to your own log indexer for tamper
+evidence. It implements the slice of the TFE V2 API that `terraform` and `tofu`
+actually consume, so moving a workspace across is two lines of the `cloud` block: the
 hostname, and `organization = "default"`.
 
 Execution is the part worth looking at. Runners dial out over SSE and create their own

@@ -759,7 +759,23 @@ web container reads it as `API_URL`, and the storage-rewrite init container
 bakes it into the routes manifest. If they disagreed, the pod would proxy
 storage reads to one host while serving everything else from another -- which is
 #47 with the two halves of the deployment arguing.
+
+`web.apiUrl` overrides the computed default, and overriding it does NOT weaken
+that: both callers still resolve through this one helper, so they cannot
+disagree whatever it returns. What it removes is an asymmetry -- `listener.apiUrl`
+has always been an operator value and may be `https://`, while this was a
+hardcoded `http://` with nothing explaining the difference (#2840).
+
+Leave it empty in an ordinary cluster, and under a service mesh too: a mesh
+intercepts at the network layer, so `http://` is already upgraded transparently
+and needs no change here. It earns its keep where TLS is terminated by something
+the mesh does not model -- an explicitly-configured TLS sidecar or proxy that
+expects `https://`.
 */}}
 {{- define "terrapod.web.apiUrl" -}}
+{{- if .Values.web.apiUrl -}}
+{{- .Values.web.apiUrl -}}
+{{- else -}}
 http://{{ include "terrapod.fullname" . }}-api:8000
+{{- end -}}
 {{- end }}

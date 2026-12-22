@@ -33,7 +33,9 @@ Each audit entry captures:
 | `duration-ms` | Request execution time in milliseconds |
 | `detail` | Additional context (e.g. resource name, action detail) |
 
-Logging is asynchronous — it does not block the API response.
+The audit write is **awaited before the response returns**, and it commits, so every
+audited request pays a database round-trip on the response path. A failure to write is
+logged and the response is returned anyway, so the log can legitimately be short.
 
 ### Dual-actor model
 
@@ -132,7 +134,22 @@ Results are ordered by timestamp descending (newest first).
 
 ## Retention
 
-Audit log entries are automatically purged after a configurable retention period. A background task runs daily to delete entries older than the threshold.
+Audit log entries are automatically purged after a configurable retention period. A
+background task runs daily to delete entries older than the threshold.
+
+**What the horizon bounds is the local copy, not your record.** Where you ship the trail to
+your own log indexer — see
+[Shipping the audit trail](security-hardening.md#shipping-the-audit-trail-to-your-log-indexer)
+— that sink holds the evidence, with your retention and your immutability, and this setting
+only governs how far back the Terrapod API and UI can be queried. Where you do not, this
+setting *is* your horizon, and the default is 90 days.
+
+**The purge cannot be disabled.** Unlike artifact retention, where every day-field documents
+`0` as "disabled", `audit.retention_days` has a chart-schema minimum of `1` and the daily
+task is registered unconditionally. Do not try to disable it by setting `0` outside Helm:
+the setting carries no code-level floor, so `cutoff = now - 0 days` would delete the entire
+log on the next run. The chart schema is what stops that, and it is the only thing that
+does.
 
 | Setting | Default | Description |
 |---|---|---|

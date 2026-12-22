@@ -226,6 +226,7 @@
   "encryption.aws_kms_region",
   "encryption.enabled",
   "encryption.provider",
+  "encryption.state_enabled",
   "encryption.vault_address",
   "encryption.vault_key_name",
   "encryption.vault_mount",

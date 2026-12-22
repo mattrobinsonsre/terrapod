@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Audit Log",
-    "description": "Immutable ship''s log o'' all API requests",
+    "description": "Every API request. No API route be changin'' these rows — ship th'' log off to yer log indexer fer proof o'' tamperin'' an'' yer own keepin''.",
     "empty": "Nay audit log entries found.",
     "errors": {
       "load": "Failed t'' load audit log"

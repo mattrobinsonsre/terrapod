@@ -178,6 +178,17 @@ deliberately does not attempt:
   (proprietary orchestration runtime with no local-execution path).
 - **Terraform Cloud Business-tier**. SaaS features.
 - **Non-Kubernetes** deployment of any kind.
+- **An in-product maker-checker approval workflow** that enforces the approver is a
+  different person from the planner (#643). Terrapod is not the VCS; it is the
+  orchestrator. Review, approval and the provenance of a change belong to the VCS, which
+  an organisation already has, with its own reviewers, branch protection and audit.
+  Terrapod's contribution is to **enforce that the VCS was used**: on a VCS-connected
+  agent-mode workspace, applying an uploaded configuration version is refused, so the
+  second principal is the pull-request reviewer and the code cannot route around them.
+  A second approval system here would mean a second place to configure reviewers, a
+  second audit trail to reconcile, and a weaker control, because it cannot see the diff
+  that was reviewed. For a second decision without a VCS, see
+  [Separation of duties](security-hardening.md#separation-of-duties-who-may-apply).
 
 ---
 

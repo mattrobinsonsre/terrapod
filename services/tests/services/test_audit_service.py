@@ -149,9 +149,11 @@ class TestQueryAuditLog:
         entry.id = "abc"
 
         mock_db = AsyncMock()
-        # First execute: count query
+        # First execute: the count query. The database answers it with one
+        # integer, so the mock yields a scalar rather than a row per match
+        # (#2834 -- see TestTheTotalIsCountedInTheDatabase below).
         count_result = MagicMock()
-        count_result.all.return_value = [("id1",), ("id2",), ("id3",)]
+        count_result.scalar.return_value = 3
         # Second execute: data query
         data_result = MagicMock()
         data_result.scalars.return_value.all.return_value = [entry]
@@ -168,7 +170,7 @@ class TestQueryAuditLog:
         """Page 3 with size 5 applies correct offset."""
         mock_db = AsyncMock()
         count_result = MagicMock()
-        count_result.all.return_value = []
+        count_result.scalar.return_value = 0
         data_result = MagicMock()
         data_result.scalars.return_value.all.return_value = []
         mock_db.execute.side_effect = [count_result, data_result]
@@ -177,6 +179,86 @@ class TestQueryAuditLog:
 
         assert total == 0
         assert entries == []
+
+
+class TestTheTotalIsCountedInTheDatabase:
+    """The pagination total used to be `len(select(AuditLog.id).all())` (#2834).
+
+    That loaded every matching id into Python, on the event loop, to produce one
+    integer -- so the cost of asking "how many?" grew with the retention window
+    rather than staying flat, which is the same O(N) shape already fixed for the
+    workspace list. These assert the SHAPE of the statement and that its result
+    is never materialised, because a test that only checks the returned number
+    passes either way: both forms return the right total.
+    """
+
+    @staticmethod
+    async def _statements(**kwargs):
+        """Return (count_stmt, page_stmt, count_result) for one call."""
+        count_result = MagicMock()
+        count_result.scalar.return_value = 0
+        page_result = MagicMock()
+        page_result.scalars.return_value.all.return_value = []
+        mock_db = AsyncMock()
+        mock_db.execute.side_effect = [count_result, page_result]
+        await query_audit_log(mock_db, **kwargs)
+        calls = mock_db.execute.await_args_list
+        return calls[0].args[0], calls[1].args[0], count_result
+
+    async def test_the_count_statement_is_an_aggregate(self):
+        count_stmt, _page, _res = await self._statements()
+        rendered = str(count_stmt)
+        assert "count(" in rendered.lower()
+        # And it is not a row-per-match select wearing a count's job.
+        assert "audit_logs.id" not in rendered
+
+    async def test_the_count_result_is_never_materialised(self):
+        """`.all()` on the count result IS the defect -- that is the call that
+        brings the whole matching set across."""
+        _count, _page, count_result = await self._statements()
+        assert count_result.all.call_count == 0
+        assert count_result.scalars.call_count == 0
+        assert count_result.scalar.call_count == 1
+
+    async def test_the_count_carries_exactly_the_page_s_filters(self):
+        """Or the total stops describing the page it is attached to.
+
+        Compares the two WHERE clauses against each other rather than against a
+        list of expected column names: a filter added to one and not the other is
+        the drift that matters, and a hand-kept list would be a second place to
+        remember it.
+        """
+        from datetime import UTC, datetime
+
+        for kwargs in (
+            {},
+            {"actor": "alice@example.com"},
+            {"actor_login": "octocat"},
+            {"resource_type": "workspaces"},
+            {"action": "DELETE"},
+            {"since": datetime(2026, 1, 1, tzinfo=UTC)},
+            {"until": datetime(2026, 2, 1, tzinfo=UTC)},
+            {
+                "actor": "alice@example.com",
+                "actor_login": "octocat",
+                "resource_type": "workspaces",
+                "action": "DELETE",
+                "since": datetime(2026, 1, 1, tzinfo=UTC),
+                "until": datetime(2026, 2, 1, tzinfo=UTC),
+            },
+        ):
+            count_stmt, page_stmt, _res = await self._statements(**kwargs)
+            # `is not None`, never truthiness: a BinaryExpression built from
+            # `>=` or `<=` raises from __bool__, so `whereclause or ""` blows up
+            # on exactly the since/until cases this is here to cover.
+            count_where = str(count_stmt.whereclause) if count_stmt.whereclause is not None else ""
+            page_where = str(page_stmt.whereclause) if page_stmt.whereclause is not None else ""
+            assert count_where == page_where, kwargs
+            # The all-filters case must actually constrain something, or the
+            # equality above is satisfied by two empty strings.
+            if len(kwargs) == 6:
+                assert "audit_logs.actor_email" in count_where
+                assert "audit_logs.timestamp" in count_where
 
 
 class TestACapabilityIsNeverRecordedVerbatim:

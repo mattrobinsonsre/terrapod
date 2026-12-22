@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "审计日志",
-    "description": "所有 API 请求的不可变日志",
+    "description": "所有 API 请求。没有任何 API 路由会更改这些记录 — 将日志推送到你的日志索引器，以获得防篡改证据和独立的保留期。",
     "empty": "未找到审计日志条目。",
     "errors": {
       "load": "加载审计日志失败"

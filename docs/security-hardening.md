@@ -30,7 +30,7 @@ redis:
   url: "rediss://default:password@redis.example.com:6380"
 ```
 
-For ElastiCache, MemoryDB, or Azure Cache for Redis, enable in-transit **and at-rest** encryption at the provider level. Redis holds live session tokens and short-lived decrypted cache values, so treat it as credential-bearing storage rather than a disposable cache — see [Deployment: Encryption at Rest](deployment.md#encryption-at-rest).
+For ElastiCache, MemoryDB, or Azure Cache for Redis, enable in-transit **and at-rest** encryption at the provider level. Redis holds live session tokens and short-lived decrypted cache values, so treat it as credential-bearing storage rather than a disposable cache — see [Encryption at Rest](encryption-at-rest.md).
 
 ### Ingress
 
@@ -44,6 +44,68 @@ ingress:
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
 ```
+
+### In-cluster transport, and running under a service mesh
+
+Terrapod is Kubernetes-only by design, so **in-cluster confidentiality is the service
+mesh's job**. That is not a preference: the API serves plain HTTP and has no TLS listener,
+so there is nothing here to terminate mTLS on. Adding one would mean either self-signed
+certificates, which enterprises reject, or asking you to supply and rotate certificates for
+a hop inside one pod network. A mesh issues workload certificates from a CA you have already
+accepted, and rotates them.
+
+Where each hop stands today:
+
+| hop | transport |
+|---|---|
+| client → ingress | TLS, terminated by your ingress |
+| ingress → web | plaintext in-cluster |
+| web (BFF) → API | plaintext by default; set `web.apiUrl` to point it elsewhere |
+| listener / runner → API | whatever `listener.apiUrl` names; may be `https://` |
+| API → PostgreSQL | TLS available — `sslmode=verify-full`, see above |
+| API → Redis | TLS available — `rediss://`, see above |
+
+**No hop uses mTLS.** Listeners authenticate with a certificate, but it travels in an HTTP
+header with an application-layer proof-of-possession — that authenticates the caller without
+conferring confidentiality, so it is not transport mTLS and the listener is not an exception
+to the row above.
+
+#### Running under a sidecar mesh
+
+A sidecar keeps running after a pod's main container exits, which stops a Kubernetes **Job**
+from ever completing. Terrapod creates Jobs for migrations, for bootstrap, and for every
+run, so this matters:
+
+- **The migrations Job is a Helm `pre-install` hook.** If it never completes, Helm blocks on
+  the hook until it times out and **the install fails**. Exclude it from injection with
+  `migrations.podAnnotations`.
+- **The bootstrap Job** is the same shape, less fatally — exclude it with
+  `bootstrap.podAnnotations`.
+- **Runner Jobs** are created by the listener at run time, not by Helm. Annotate them with
+  `runners.podAnnotations`, which reaches the Job's pod template.
+
+```yaml
+migrations:
+  podAnnotations:
+    sidecar.istio.io/inject: "false"
+bootstrap:
+  podAnnotations:
+    sidecar.istio.io/inject: "false"
+runners:
+  podAnnotations:
+    sidecar.istio.io/inject: "false"
+```
+
+The three Deployments — api, web and listener — take `podAnnotations` and `podLabels` too,
+so you can opt them in or out individually. Service ports are named (`http`, `metrics`), so a
+mesh gets its protocol detection without extra configuration.
+
+Istio in **ambient** mode has no sidecar and needs none of the above. Recent Istio with
+`holdApplicationUntilProxyStarts`, and Kubernetes 1.29+ native sidecars, also resolve the Job
+case — but the exclusions above are the portable answer and cost nothing.
+
+If you enable NetworkPolicies as well, remember they must permit your mesh's control-plane
+traffic; see [Network Policies](#network-policies) below.
 
 ## Authentication Hardening
 
@@ -517,6 +579,59 @@ silently ignored, which is why they are not on by default: a policy that is pres
 but unenforced reads as a control where there is none. Confirm enforcement before
 relying on them.
 
+## Separation of duties: who may apply
+
+Also searched for as four-eyes, maker-checker, or change control.
+
+**Terrapod does not enforce that the person who approves a run differs from the one who
+planned it.** Creating an apply-capable run and confirming it require the same capability,
+and the run records no approver identity. HCP Terraform does not enforce this either --
+"Plan runs" and "Apply runs" are separate grants there, the Write role carries both, and
+nothing prevents a user approving a run they queued -- so this is the market position
+rather than a gap peculiar to Terrapod.
+
+**The second principal is the pull-request reviewer, and the apply boundary enforces it.**
+On a VCS-connected workspace in `agent` mode, confirming a run whose configuration version
+was *uploaded* rather than ingested from the repository is refused, naming the reason and
+telling the caller to push instead. It checks the **configuration version's** provenance,
+not the run's, and that distinction is the useful part: *who triggers* a run and *what code
+it applies* are separate questions. Orchestrating an apply from the CLI, the API or a
+pipeline is permitted; uploading arbitrary HCL to the same workspace is not. You decide
+when, the repository decides what.
+
+Two cases the guard does not reach, stated plainly:
+
+- **`execution_mode: local`** -- the engine runs on the operator's machine and pushes
+  state, so there is no server-side apply to gate. Inherent to local execution.
+- **A workspace with no VCS connection** -- no repository, so no upstream review to
+  require.
+
+### Getting a second decision without a VCS
+
+Two controls already provide one, and both are VCS-agnostic:
+
+- **A `mandatory` `pre_apply` run task.** It fires before a run can enter `confirmed`, on
+  both the manual and the auto-apply paths, and it is **unoverridable** -- no capability
+  releases it. That makes it a genuine external decider: point it at your change-advisory
+  system or ticket workflow and an apply cannot proceed until that system says so. See
+  [Run tasks](run-tasks.md).
+- **A `mandatory` policy set released only by `run:override`.** `run:override` is an
+  **admin**-tier capability while `run:apply` is **write**-tier, and the two are
+  independently grantable -- so whoever applies and whoever releases a held run are
+  necessarily different people. This is the arrangement [RBAC](rbac.md) already
+  contemplates when it notes that a security reviewer often has no push access at all.
+
+An override writes an audit row describing an override. If you use the second pattern as an
+approval control rather than a bypass, record that in your own change process, or an auditor
+reading the trail sees a control being circumvented rather than satisfied.
+
+### What is on by default
+
+`auto_apply_mode` defaults to `never`, so every plan waits for a human before it applies.
+The four post-plan gates -- run tasks, policy sets, security scanning and the AI policy
+check -- all hold a run *before* it reaches `planned`, and therefore before auto-apply is
+considered, so a mandatory gate holds a run even where auto-apply is on.
+
 ## Pod Security Standards
 
 Use Kubernetes Pod Security Standards to enforce security contexts at the namespace level:
@@ -567,16 +682,50 @@ api:
       retention_days: 365  # 1 year for SOC2/ISO27001
 ```
 
-### SIEM Export
+### Shipping the audit trail to your log indexer
 
-Query the audit log API and forward events to your SIEM:
+**Terrapod's own audit layer is valid for the case where the database is well protected. It
+is not a replacement for a full-fledged log indexer configured to handle audit logs.** What
+it gives you is that nothing reaches those rows through Terrapod: the API has no write
+surface, only reads. What it does not give you is tamper evidence, independent retention,
+WORM, or correlation with the rest of your estate. Those live in the indexer, where you have
+already assured them.
 
-```bash
-curl -H "Authorization: Bearer $TOKEN" \
-  "https://terrapod.example.com/api/v1/admin/audit-log?page[size]=100"
-```
+So for anything beyond a well-controlled database, **ship the trail out**. Every audited
+request is emitted as a structured log line on a dedicated logger, so it is separable from
+application logs without pattern-matching message text:
 
-Integrate with your log aggregator (Elasticsearch, Splunk, Datadog) by polling this endpoint periodically.
+| | |
+|---|---|
+| logger | `terrapod.audit` |
+| event | `audit_event` |
+| fields | actor email, actor IP, action (HTTP method), resource type, resource id, status code, request id, duration |
+
+Route on the logger name. In Grafana Alloy, Fluent Bit, Datadog's agent or Vector that is a
+filter on the logger field followed by a separate sink — your own index, your own retention,
+your own immutability. It is emitted **even when the database write fails**, which is
+precisely when the independent copy matters.
+
+**Best practice for an environment that has to satisfy a reviewer:**
+
+- send it to a **WORM or Object-Lock** destination, so the retention is enforced by storage
+  rather than by policy;
+- retain to **your** compliance horizon, not Terrapod's — see
+  [Retention](audit-logging.md#retention), and note that the local copy is purged;
+- treat **the sink** as the system of record. Terrapod's table is the queryable convenience
+  copy behind the API and the UI.
+
+Two things to know before you route it. The fields carry **actor email and actor IP**, which
+are personal data, and a log index is a wider blast radius than an admin-only API — if you
+have a GDPR obligation, decide that before you enable the route, not after. And a log line
+is **not guaranteed delivery**: a pod killed mid-write or an agent that is down loses the
+event from the pipeline while it survives in Postgres. The two are complementary, not
+alternatives.
+
+The read API remains available for ad-hoc queries and for the UI
+(`GET /api/v1/admin/audit-log`), but it is a paginated read capped at 100 rows a page — it
+is not an export mechanism, and a poller that misses a window loses those events permanently
+once the purge has run.
 
 ## Database Hardening
 

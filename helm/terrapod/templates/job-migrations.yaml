@@ -22,9 +22,25 @@ spec:
   ttlSecondsAfterFinished: 600
   template:
     metadata:
+      {{- /* A sidecar mesh injecting into this Job is FATAL, not untidy. This is
+             a pre-install/pre-upgrade HOOK: under namespace-wide injection
+             (Istio sidecar mode, Linkerd) the Job gets a sidecar, the main
+             container finishes, the sidecar keeps running, the Job never
+             reaches Completed, and Helm blocks on the hook until it times out
+             -- so `helm install` FAILS rather than merely running slowly.
+             Excluding it needs an annotation (`sidecar.istio.io/inject:
+             "false"`), and until this existed there was no path to set one
+             (#2840). */}}
+      {{- with .Values.migrations.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       labels:
         {{- include "terrapod.labels" . | nindent 8 }}
         app.kubernetes.io/component: migrations
+        {{- with .Values.migrations.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:

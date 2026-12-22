@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Log de Auditoria",
-    "description": "Log imutável de todas as requisições da API",
+    "description": "Todas as requisições da API. Nenhuma rota da API altera estas linhas — transmita o log para o seu indexador de logs para ter evidência de adulteração e retenção independente.",
     "empty": "Nenhuma entrada de log de auditoria encontrada.",
     "errors": {
       "load": "Falha ao carregar o log de auditoria"

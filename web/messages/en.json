@@ -1923,7 +1923,7 @@
   },
   "adminAuditLog": {
     "title": "Audit Log",
-    "description": "Immutable log of all API requests",
+    "description": "Every API request. No API route changes these rows — stream it to your log indexer for tamper evidence and independent retention.",
     "empty": "No audit log entries found.",
     "errors": {
       "load": "Failed to load audit log"

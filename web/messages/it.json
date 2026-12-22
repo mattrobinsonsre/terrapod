@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Log di audit",
-    "description": "Log immutabile di tutte le richieste API",
+    "description": "Tutte le richieste API. Nessuna rotta API modifica queste righe — trasmetti il log al tuo indicizzatore di log per avere prove di manomissione e una conservazione indipendente.",
     "empty": "Nessuna voce del log di audit trovata.",
     "errors": {
       "load": "Impossibile caricare il log di audit"

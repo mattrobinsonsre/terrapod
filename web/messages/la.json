@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Diarium Recognitionis",
-    "description": "Diarium immutabile omnium petitionum API",
+    "description": "Omnes petitiones API. Nulla via API has lineas mutat — diarium ad indicem diariorum tuum transmitte ut testimonium temerationis et retentionem separatam habeas.",
     "empty": "Nullae inscriptiones diarii recognitionis inventae.",
     "errors": {
       "load": "Diarium recognitionis onerari non potuit"

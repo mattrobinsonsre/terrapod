@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Audit Log",
-    "description": "Immutabul log ov all API requestz",
+    "description": "Evry API requestz. No API rowt changez theez rowz — streem teh log 2 ur log indexr 4 tamper proof an separate keepin tiem.",
     "empty": "No audit log entriez fownd.",
     "errors": {
       "load": "Faild ta load audit log"

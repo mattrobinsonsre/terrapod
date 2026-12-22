@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Auditlogboek",
-    "description": "Onveranderlijk logboek van alle API-verzoeken",
+    "description": "Alle API-verzoeken. Geen enkele API-route wijzigt deze rijen — stream het logboek naar uw logindexeerder voor manipulatiebewijs en een onafhankelijke bewaartermijn.",
     "empty": "Geen auditlogboekvermeldingen gevonden.",
     "errors": {
       "load": "Kan auditlogboek niet laden"

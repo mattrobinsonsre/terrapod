@@ -218,6 +218,9 @@
         "image": {
           "$ref": "#/$defs/imageSpec"
         },
+        "apiUrl": {
+          "type": "string"
+        },
         "hsts": {
           "type": "object",
           "additionalProperties": false,
@@ -836,6 +839,12 @@
         "backoffLimit": {
           "type": "integer",
           "minimum": 0
+        },
+        "podAnnotations": {
+          "type": "object"
+        },
+        "podLabels": {
+          "type": "object"
         }
       }
     },
@@ -872,6 +881,12 @@
         },
         "poolTokenKey": {
           "type": "string"
+        },
+        "podAnnotations": {
+          "type": "object"
+        },
+        "podLabels": {
+          "type": "object"
         },
         "poolTokenMaxUses": {
           "type": "integer",
@@ -1021,6 +1036,12 @@
           "minimum": 0
         },
         "resources": {
+          "type": "object"
+        },
+        "podAnnotations": {
+          "type": "object"
+        },
+        "podLabels": {
           "type": "object"
         }
       }
@@ -3203,6 +3224,12 @@
           "properties": {
             "enabled": {
               "type": "boolean"
+            },
+            "state_enabled": {
+              "type": [
+                "boolean",
+                "null"
+              ]
             },
             "provider": {
               "type": "string",

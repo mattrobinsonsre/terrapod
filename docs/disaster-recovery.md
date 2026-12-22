@@ -6,7 +6,36 @@ When Terrapod is unavailable (database down, API unreachable, cluster failure), 
 
 - Access to the object storage backend (S3, Azure Blob, or GCS)
 - The Terraform/OpenTofu code for the workspace (from your VCS provider)
-- Cloud credentials for the target infrastructure
+- Cloud credentials for the target infrastructure **that work from outside the cluster** —
+  workload identity is bound to the runner's ServiceAccount, so break-glass needs another
+  route in
+- **The key-encryption key, if application-layer state encryption is enabled** — see below
+
+### If application-layer encryption is on, the backup is not enough
+
+With `encryption.enabled` (and `encryption.state_enabled` not set to `false`), state
+objects in your bucket are **ciphertext**, and the key that reads them is a separate
+artifact: a Kubernetes Secret, or your KMS/transit key — not anything inside the database
+dump or the bucket. Downloading the object below will get you an envelope you cannot open.
+
+This is the scenario in which that key is most likely to be gone, because you are rebuilding
+a cluster. **Back it up out of band and restore it alongside the data.** A database backup
+and a bucket are jointly useless without it.
+
+Check before you need it:
+
+```bash
+kubectl exec deploy/terrapod-api -- python -m terrapod.cli.encryption_doctor
+```
+
+If the key is already lost, stop and read
+[Encryption at Rest](encryption-at-rest.md#recovery) before
+rotating or deleting anything — the recovery depends on the *exact* prior key material, and
+some of the obvious next steps make it unrecoverable. The per-provider diagnosis and
+remedies are in [the runbooks](runbooks.md).
+
+If encryption is off — the default — the objects below are plaintext and none of this
+applies.
 
 ## State Index
 

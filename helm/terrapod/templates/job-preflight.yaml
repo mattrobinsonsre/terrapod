@@ -26,9 +26,21 @@ spec:
   ttlSecondsAfterFinished: 300
   template:
     metadata:
+      {{- /* A sidecar mesh injecting into this Job breaks it the same way it breaks
+             the migrations hook: the sidecar outlives the main container, the Job
+             never reaches Completed, and Helm waits out the hook. Smaller blast
+             radius only because the default hook is post-install and the whole Job
+             is behind `preflight.enabled` -- the mechanism is identical. */}}
+      {{- with .Values.preflight.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       labels:
         {{- include "terrapod.labels" . | nindent 8 }}
         app.kubernetes.io/component: preflight
+        {{- with .Values.preflight.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:
@@ -138,9 +150,21 @@ spec:
   ttlSecondsAfterFinished: 300
   template:
     metadata:
+      {{- /* A sidecar mesh injecting into this Job breaks it the same way it breaks
+             the migrations hook: the sidecar outlives the main container, the Job
+             never reaches Completed, and Helm waits out the hook. Smaller blast
+             radius only because the default hook is post-install and the whole Job
+             is behind `preflight.enabled` -- the mechanism is identical. */}}
+      {{- with .Values.preflight.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       labels:
         {{- include "terrapod.labels" . | nindent 8 }}
         app.kubernetes.io/component: preflight
+        {{- with .Values.preflight.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- if .Values.runners.azureWorkloadIdentity }}
         azure.workload.identity/use: "true"
       {{- end }}

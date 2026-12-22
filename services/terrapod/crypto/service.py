@@ -84,8 +84,30 @@ class EncryptionService:
 
     @property
     def state_encryption_active(self) -> bool:
-        """True when new state writes should be encrypted (enabled + active DEK)."""
-        return self.enabled and self._active_version is not None
+        """True when new state writes should be encrypted (enabled + active DEK).
+
+        `encryption.state_enabled` splits the state blobs off from the database
+        columns (#2832): `None` follows `encryption.enabled` -- today's
+        behaviour, so an install that never sets it is unaffected -- and `False`
+        leaves state objects to the object store's own at-rest encryption while
+        every encrypted column stays encrypted.
+
+        `True` cannot raise the floor on its own, and that is not a shortcut:
+        with `encryption.enabled` off there is no DEK to encrypt under, so there
+        is nothing for it to turn on. It is accepted as the explicit spelling of
+        the default rather than refused, because refusing a combination that
+        merely has no effect would be a refusal at startup.
+
+        DECRYPTION DOES NOT CONSULT THIS, deliberately. `decrypt_state` and
+        `crypto.state.decrypt_state_bytes` branch on the blob's own TPENC1 magic
+        instead, so a blob already written as ciphertext stays readable after the
+        flag is turned off; gating the read here would orphan exactly the state
+        an operator was trying to stop re-encrypting.
+        """
+        if not self.enabled or self._active_version is None:
+            return False
+        state_enabled = settings.encryption.state_enabled
+        return True if state_enabled is None else state_enabled
 
     def encrypt_state(self, data: bytes) -> bytes:
         """Encrypt a state blob when enabled; otherwise return it unchanged."""
@@ -363,6 +385,53 @@ async def verify_live(db: AsyncSession) -> dict:
         "checked_versions": sorted(checked),
         "failures": failures,
     }
+
+
+def warn_about_encryption_posture() -> None:
+    """Name what is unprotected when app-layer encryption is off (#2832).
+
+    `init_encryption` logs "Encryption at rest disabled" at INFO and stops
+    there, which states the setting and not its consequence -- an operator
+    reading it learns that a feature is off, not which of their secrets it was
+    the only thing protecting. Everything below is still written to Postgres and
+    to the object store; what is absent is Terrapod's own envelope over it, so
+    the protection that remains is whatever the database, the volume and the
+    bucket provide themselves.
+
+    A WARNING and not a refusal: off is the shipped default and a perfectly
+    reasonable posture where the provider encrypts at rest (RDS/S3/Azure/GCS).
+    The point is that the posture should be chosen rather than inherited.
+
+    Called from the lifespan, next to the other startup notices, rather than
+    from `config.py` -- which imports nothing from Terrapod and runs before
+    logging is configured, and where a raise would be a CrashLoopBackOff rather
+    than a refused feature.
+    """
+    svc = get_encryption()
+    if svc.enabled:
+        # Columns are enveloped. Say so when the state blobs are not, because
+        # that asymmetry is the thing an operator chose and should see
+        # confirmed; silence here would look identical to never having set it.
+        if not svc.state_encryption_active:
+            logger.warning(
+                "State-file encryption is off while column encryption is on "
+                "(encryption.state_enabled=false): Terraform/OpenTofu/Pulumi state "
+                "objects are stored as Terrapod receives them, so any secret a "
+                "provider wrote into state is protected only by the object store's "
+                "own at-rest encryption. Existing ciphertext state stays readable.",
+            )
+        return
+
+    logger.warning(
+        "Encryption at rest is DISABLED (encryption.enabled=false): Terrapod stores "
+        "workspace and variable-set variable values, VCS tokens and webhook secrets, "
+        "notification tokens, Ansible inventory variables, run variables, the provider "
+        "signing keys, the run-task HMAC keys, the API token signing key, the listener "
+        "CA private key, the OIDC issuer signing key and state-file contents without an "
+        "application-layer envelope. They are protected only by whatever the database, "
+        "its volume and the object store encrypt themselves. Intended where the provider "
+        "encrypts at rest; see docs/encryption-at-rest.md to turn it on.",
+    )
 
 
 def reset_encryption_for_tests() -> None:

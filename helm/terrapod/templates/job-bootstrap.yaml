@@ -49,9 +49,22 @@ spec:
   ttlSecondsAfterFinished: 300
   template:
     metadata:
+      {{- /* The same sidecar-injection exclusion the migrations Job needs
+             (#2840): an injected sidecar outlives the main container, so the
+             Job never completes. Less fatal here only because the default hook
+             is post-install, which nothing waits on -- it is equally fatal once
+             `bootstrap.hook` is set to pre-install,pre-upgrade, which the eval
+             profile does. */}}
+      {{- with .Values.bootstrap.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       labels:
         {{- include "terrapod.labels" . | nindent 8 }}
         app.kubernetes.io/component: bootstrap
+        {{- with .Values.bootstrap.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
     spec:
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:

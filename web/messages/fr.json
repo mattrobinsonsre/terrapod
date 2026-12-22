@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Journal d'audit",
-    "description": "Journal immuable de toutes les requêtes de l'API",
+    "description": "Toutes les requêtes de l'API. Aucune route de l'API ne modifie ces lignes — diffusez le journal vers votre indexeur de logs pour disposer de preuves d'altération et d'une rétention indépendante.",
     "empty": "Aucune entrée de journal d'audit trouvée.",
     "errors": {
       "load": "Échec du chargement du journal d'audit"
