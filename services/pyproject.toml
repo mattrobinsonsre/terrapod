@@ -174,19 +174,13 @@ standard-imghdr = "^3.13"
 # today's call sites while a floor is a fact about the artifact. 1.103.1 is the
 # fix point on the cap-free line; the others are 1.100.4, 1.101.3 and 1.102.2.
 #
-# EXIT: litellm relaxes `filelock<4.0`, after which this returns to <2.0.
+# The `<1.104` cap this replaced existed because litellm capped `filelock<4.0`
+# while we resolve 4.3.0. 1.114.2 declares `filelock<5,>=3.16.1`, so that exit
+# condition is met and the cap returns to the major boundary as it said it would.
 #
 #   curl -s https://pypi.org/pypi/litellm/json \
 #     | jq -r '.info.requires_dist[]' | grep '^filelock'
-litellm = ">=1.103.1,<1.104"
-# Required at RUNTIME by litellm's completion() path: litellm 1.9x lazily imports
-# litellm.responses.mcp -> litellm.proxy.common_utils.http_parsing_utils, which
-# does an unconditional `import orjson`. orjson is one of litellm's own optional
-# deps (we install it without the proxy extra), so without declaring it here
-# every real acompletion() call — AI plan summaries AND AI onboarding polish —
-# fails with ModuleNotFoundError. Caught by the #824 live Bedrock smoke.
-orjson = "^3.10"
-
+litellm = ">=1.114.2,<2.0"
 # `ansible-inventory`, for resolving a workspace's inventory in the API (#2021).
 #
 # BAKED IN, deliberately, and this is the whole of the API's relationship with
