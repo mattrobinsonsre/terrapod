@@ -2796,12 +2796,25 @@ jobs:
 
           # GHCR occasionally returns 5xx on manifest reads/writes during
           # a retag — wrap with the shared 5/10/20/40s backoff helper.
+          # `:latest` is deliberately NOT written from this branch (#2930). It
+          # used to be, unconditionally, so the last release to publish owned
+          # the tag whatever its version -- and v1.11.10, cut three days after
+          # v2.0.1, took it back to this line on all five images. `make eval`
+          # resolves `${TERRAPOD_VERSION:-latest}`, so an evaluator was handed
+          # 1.11 images against a 2.x chart.
+          #
+          # 2.x has shipped and this line is under extended support, so a
+          # release cut here can never be the newest version. `main` and
+          # `release/v2.0` decide it by comparing versions through
+          # `scripts/release-versions.sh`; that script does not exist on this
+          # branch, and importing it to compute an answer already known would be
+          # machinery for nothing. If this line ever needs the tag again, set it
+          # by hand: `crane tag <image>:<version> latest`.
           for image in terrapod-api terrapod-web terrapod-runner terrapod-listener terrapod-migrations; do
-            echo "Retagging $image:sha-$sha_short -> $version + latest"
+            echo "Retagging $image:sha-$sha_short -> $version (not :latest -- see above)"
             .github/scripts/with-retry.sh "imagetools create $image" -- \
               docker buildx imagetools create \
                 -t "$REGISTRY/$image:$version" \
-                -t "$REGISTRY/$image:latest" \
                 "$REGISTRY/$image:sha-$sha_short"
           done
 
