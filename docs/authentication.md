@@ -40,6 +40,24 @@ Or via environment variable:
 TERRAPOD_AUTH__LOCAL_ENABLED=true
 ```
 
+### Turning it off entirely
+
+Set `auth.local_enabled: false` and the local password path closes: the local connector is not
+registered at startup, so `POST /api/v1/auth/local/authorize` and
+`POST /api/v1/auth/local/login` each answer
+`400 Local authentication is not enabled`. That is the supported way to run
+SSO-only, and it is what makes whatever your identity provider enforces — MFA,
+hardware keys, conditional access — the only way in. Terrapod has no MFA of its
+own by design, so this setting is how a single-factor path stops existing rather
+than merely being discouraged.
+
+Local accounts also exist for the day SSO does not work, so closing the path
+without a way back trades one outage for another. **Read
+[deprovisioning, SSO-only mode and the break-glass](security-hardening.md#break-glass-getting-back-in-when-sso-is-broken)
+before setting it**, not after: re-opening the path needs `helm upgrade` and a
+pod restart, and it needs a local account that still exists with a password you
+hold.
+
 ### Bootstrap Admin User
 
 The initial admin user is created by the bootstrap Helm hook:
