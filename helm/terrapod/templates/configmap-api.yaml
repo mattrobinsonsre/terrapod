@@ -886,6 +886,29 @@ data:
     # master key + Vault token arrive via secretKeyRef env, never here.
     encryption:
       enabled: {{ .Values.api.config.encryption.enabled | default false }}
+      {{- /* Whether STATE FILES are encrypted, independently of `enabled`
+             (#2832). A TRISTATE: absent follows `enabled`; true forces state
+             encryption on; false leaves state to the object store's own
+             encryption while keeping the database columns encrypted.
+
+             It exists because docs/encryption-at-rest.md:45 already advises
+             preferring the bucket's own encryption for very large state on a
+             CSP that encrypts at rest, while :22 says one switch covers both --
+             so that advice could not be followed. Encrypting state also forces
+             an API-proxied download and whole-file buffering instead of a
+             streamed one, which is the cost being opted out of.
+
+             `hasKey`, never `| default`: Go templates treat false as empty, so
+             any default renders `true` for an operator who deliberately set
+             `false` -- the exact trap
+             tests/helm/test_no_boolean_default_swallow.py bans, whose docstring
+             names this as the house pattern. `dig` is no good either: its
+             default substitutes on absence, so unset and false both render
+             false and the third state is lost. The key must be ABSENT when
+             unset so the model sees None and follows `enabled`. */}}
+      {{- if hasKey .Values.api.config.encryption "state_enabled" }}
+      state_enabled: {{ .Values.api.config.encryption.state_enabled }}
+      {{- end }}
       provider: {{ .Values.api.config.encryption.provider | default "static" | quote }}
       vault_address: {{ .Values.api.config.encryption.vault_address | default "" | quote }}
       vault_mount: {{ .Values.api.config.encryption.vault_mount | default "transit" | quote }}

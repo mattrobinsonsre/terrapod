@@ -1901,6 +1901,19 @@ api:
 
     encryption:
       enabled: false
+      # Whether STATE FILES are encrypted, independently of `enabled` (#2832).
+      # A TRISTATE:
+      #   null / unset -- follow `enabled` (the historical behaviour)
+      #   true         -- force state-file encryption on
+      #   false        -- leave state to the object store's own encryption,
+      #                   keeping the database columns encrypted
+      #
+      # docs/encryption-at-rest.md already advises preferring the bucket's own
+      # encryption for very large state on a CSP that encrypts at rest -- advice
+      # that could not be followed while one switch covered both. Encrypting
+      # state also forces an API-proxied download and whole-file buffering
+      # instead of a streamed one, which is the cost this opts out of.
+      state_enabled: null
       # static (operator-held key, works anywhere) | vault_transit (CSP-agnostic,
       # on-prem/air-gapped) | awskms (cloud belt-and-braces)
       provider: static
@@ -2091,6 +2104,13 @@ backup:
 # (cloud identity only). A failing hook fails `helm install/upgrade` — that's the
 # point. Also runnable on demand via `make preflight-identity`.
 preflight:
+  # Pod annotations/labels for the preflight Job's pod template. Set an injection
+  # exclusion here when running a sidecar service mesh: the sidecar outlives the
+  # main container, so the Job never completes and Helm waits out the hook.
+  #   podAnnotations:
+  #     sidecar.istio.io/inject: "false"
+  podAnnotations: {}
+  podLabels: {}
   enabled: false
   checkRunner: true              # also probe the runner SA's cloud identity
   hook: "post-install,post-upgrade"
@@ -2111,6 +2131,19 @@ web:
     repository: ghcr.io/mattrobinsonsre/terrapod-web
     tag: ""  # Defaults to appVersion
     pullPolicy: IfNotPresent
+
+  # URL the BFF uses to reach the API in-cluster. Empty uses the computed
+  # default, http://<release>-api:8000.
+  #
+  # A consistency fix (#2840): `listener.apiUrl` has always been an operator
+  # value and may be https://, while this was hardcoded http:// with nothing
+  # explaining the difference. Leave it empty in an ordinary cluster -- and
+  # under a service mesh too, which intercepts at the network layer, so http://
+  # is already upgraded transparently and nothing here needs to change. Set it
+  # where TLS is terminated by something the mesh does not model: an
+  # explicitly-configured TLS sidecar or proxy that expects https://.
+  #   apiUrl: "https://terrapod-api.internal:8443"
+  apiUrl: ""
 
   # HSTS (Strict-Transport-Security) header sent on every BFF response.
   # On by default — Terrapod's deployed model is HTTPS-only and many
@@ -2882,6 +2915,17 @@ migrations:
   # for an already-up managed database in production.
   backoffLimit: 10
 
+  # Pod annotations/labels for the migrations Job (#2840). This Job is a
+  # pre-install/pre-upgrade HOOK, which is what makes them load-bearing rather
+  # than cosmetic: under namespace-wide sidecar injection (Istio sidecar mode,
+  # Linkerd) it gets a sidecar, the main container finishes, the sidecar keeps
+  # running, the Job never reaches Completed, and Helm blocks on the hook until
+  # it times out -- so the install FAILS. Exclude the Job from injection:
+  #   podAnnotations:
+  #     sidecar.istio.io/inject: "false"     # Linkerd: linkerd.io/inject: disabled
+  podAnnotations: {}
+  podLabels: {}
+
 # ── Bootstrap (initial admin user + optional pool) ─────────────────────────
 # The bootstrap Job is a post-install hook that idempotently seeds the admin
 # user (+ an optional agent pool). NOTE: ArgoCD runs post-install hooks on
@@ -2907,6 +2951,15 @@ migrations:
 #   poolTokenExistingSecret: ""  # Preferred: read poolName's join token from a
 #                                # Secret instead of from values.
 #   poolTokenKey: "join_token"   # Key within that Secret.
+#
+#   # Pod annotations/labels for the bootstrap Job (#2840) -- the same
+#   # sidecar-injection exclusion the migrations Job needs. An injected sidecar
+#   # outlives the main container, so a hook Job never completes. Harmless while
+#   # the default post-install hook is used (nothing waits on it); fatal once
+#   # `hook` below is set to pre-install,pre-upgrade, which the eval profile does.
+#   podAnnotations:
+#     sidecar.istio.io/inject: "false"
+#   podLabels: {}
 #
 #   # Bootstrap join-token limits (GHSA-93m3-v3h4-4qvw). A bootstrap token used
 #   # to be created with no expiry and no use limit — a permanent, unlimited
