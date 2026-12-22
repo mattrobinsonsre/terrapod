@@ -253,6 +253,33 @@ someone can see a workspace and its runs without downloading raw state; and
 `var:write` is distinct from `workspace:write`, so configuration and credentials
 can be separated.
 
+## Does Terrapod support SCIM?
+
+No, and it does not need to. SCIM exists to keep two directories in step, and
+Terrapod keeps no directory: no upstream identity-provider state, no user record
+for an SSO identity, and no group membership of its own. Roles are resolved from
+the claims your IdP asserts at sign-in. There is nothing for SCIM to reconcile
+against, and adding it would mean storing exactly the copy of your directory that
+this design avoids.
+
+Deprovisioning works through the idle-login guard instead, and needs no cleanup
+action:
+
+- **Disable the account at your IdP**, so the user can no longer complete SSO.
+- **Their bound tokens lapse within `auth.bound_token_idle_days`** (default 7).
+  Every `interactive` and `service_bound` token is refused once its owner has not
+  logged in within that window, and an absent login marker fails closed.
+- **For an immediate cut-off**, use the revoke-all step in the
+  [offboarding runbook](runbooks.md#offboarding-a-user--revoking-their-tokens).
+
+Two things that window does not cover, both bounded and both deliberate. A live
+web session survives until it idles out (12-hour sliding, clamped by
+`auth.session_absolute_ttl_hours`). And a `service_detached` token is exempt,
+because it is unbound and belongs to no individual — which is the point of it, and
+why only an admin can create one. Offboarding an admin therefore includes one
+manual step; the numbers and the command are in
+[deprovisioning and offboarding](security-hardening.md#deprovisioning-and-offboarding-why-there-is-no-scim).
+
 ## Can teams using different tools and workflows (Terraform, OpenTofu, Terragrunt, CLI, VCS) share one Terrapod?
 
 Yes — being **unopinionated about how each team works** is a deliberate strength.
