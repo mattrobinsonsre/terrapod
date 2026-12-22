@@ -134,8 +134,11 @@ For an immediate cut-off rather than a lapse, the offboarding runbook carries a
 **Offboarding an admin needs one manual step.** A `service_detached` token is
 admin-only to create and is unbound, so no owner going idle can retire it. That
 is deliberate: outliving any individual is what a detached automation credential
-is for. When an admin leaves, list the tokens they minted and dispose of each.
-Every token records `created_by`, and the admin listing returns it:
+is for. When an admin leaves, list the tokens they minted and **rotate** each —
+rotating keeps the automation working where revoking would break it, which is why
+the [offboarding runbook](runbooks.md#offboarding-a-user--revoking-their-tokens)
+says rotate rather than revoke. Every token records `created_by`, and the admin
+listing returns it:
 
 ```sh
 curl -sH "Authorization: Bearer $TOKEN" \
