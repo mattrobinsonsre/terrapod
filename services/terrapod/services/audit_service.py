@@ -8,7 +8,7 @@ import re
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from terrapod.auth import capability_urls
@@ -203,7 +203,7 @@ async def query_audit_log(
 ) -> tuple[list[AuditLog], int]:
     """Query audit logs with optional filters. Returns (entries, total_count)."""
     stmt = select(AuditLog)
-    count_stmt = select(AuditLog.id)
+    count_stmt = select(func.count()).select_from(AuditLog)
 
     if actor:
         stmt = stmt.where(AuditLog.actor_email == actor)
@@ -226,9 +226,13 @@ async def query_audit_log(
         stmt = stmt.where(AuditLog.timestamp <= until)
         count_stmt = count_stmt.where(AuditLog.timestamp <= until)
 
-    # Count
-    count_result = await db.execute(count_stmt)
-    total = len(count_result.all())
+    # Count in the database, never in Python. The earlier form selected
+    # every matching id and took len() of the result, so a long retention
+    # window loaded the whole matching set into the event loop to produce
+    # one integer (#2834) -- the same O(N) shape already fixed for the
+    # workspace list. The filters above are applied to both statements, so
+    # the count still describes exactly the page's own result set.
+    total = (await db.execute(count_stmt)).scalar() or 0
 
     # Page
     offset = (page_number - 1) * page_size
