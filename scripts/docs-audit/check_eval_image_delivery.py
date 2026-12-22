@@ -91,14 +91,39 @@ PR_ONLY = "is_pr == 'true'"
 NOT_PR = "is_pr != 'true'"
 
 
+def shell_code(run: str) -> str:
+    """`run` with whole-line shell comments removed.
+
+    Matching raw `run` text cannot tell a command from a comment ABOUT a command,
+    and that is wrong in BOTH directions. A step whose comment merely mentions
+    `make eval` was classified as booting the eval stack -- which is how the
+    release retag step, whose comment explains the `make eval` symptom, came to
+    be held to this rule (#2930). And a step whose comment mentioned `docker
+    pull` would have counted as DELIVERING an image, which is the direction that
+    makes this gate report OK over a job that delivers nothing.
+
+    Whole-line only, deliberately. Stripping from any `#` would mangle the
+    parameter expansions this very workflow uses (`"${version#v}"`), and quoting
+    makes a general strip unsafe. So a trailing comment on a line that also
+    carries a command keeps that line, and a mention AFTER a real command can
+    still match. That residual is documented rather than guessed at: a gap stated
+    in the gate beats a matcher nobody can trust.
+    """
+    return "\n".join(line for line in run.splitlines() if not line.lstrip().startswith("#"))
+
+
 def step_text(step: dict) -> str:
-    parts = [str(step.get("name") or ""), str(step.get("uses") or ""), str(step.get("run") or "")]
+    parts = [
+        str(step.get("name") or ""),
+        str(step.get("uses") or ""),
+        shell_code(str(step.get("run") or "")),
+    ]
     return "\n".join(parts)
 
 
 def boots_eval(steps: list[dict]) -> bool:
     """Does this job stand up the eval stack?"""
-    return any(BOOTS.search(str(s.get("run") or "")) for s in steps)
+    return any(BOOTS.search(shell_code(str(s.get("run") or ""))) for s in steps)
 
 
 def classify(steps: list[dict]) -> tuple[list[str], list[str], list[str]]:
@@ -194,6 +219,16 @@ SELF_TEST_CLASSIFY: list[tuple[list[dict], list[str], list[str], list[str]]] = [
     ([{"name": "Load", "run": "docker load -i img.tar"}], [], [], []),
     # MUST NOT be assigned to a half: a step that moves nothing.
     ([{"name": "Boot", "run": "scripts/eval.sh up", "if": NOT_PR}], [], [], []),
+    # A comment that MENTIONS a delivery is not a delivery. This is the dangerous
+    # direction of the raw-text bug `shell_code` fixes: prose about `docker pull`
+    # counted as pulling, so the gate could report OK over a job delivering
+    # nothing -- exactly what it exists to catch.
+    (
+        [{"name": "Retag", "run": "# docker pull is the PR path\ncrane tag a b", "if": NOT_PR}],
+        [],
+        [],
+        [],
+    ),
     ([], [], [], []),
 ]
 
@@ -212,6 +247,12 @@ SELF_TEST_BOOTS: list[tuple[str, bool]] = [
     ("make  eval", True),
     # Must NOT match: a longer target that merely starts with the same word.
     ("make evaluate-something", False),
+    # Must NOT match: a comment that merely MENTIONS the command. Prose about
+    # `make eval` is not `make eval`, and before `shell_code` this classified the
+    # release retag step as booting the eval stack (#2930).
+    ("# `make eval` resolves ${TERRAPOD_VERSION:-latest}\ncrane tag a b", False),
+    # MUST still match when the command is real and a comment sits above it.
+    ("# boot the stack\nscripts/eval.sh up", True),
     ("", False),
 ]
 
