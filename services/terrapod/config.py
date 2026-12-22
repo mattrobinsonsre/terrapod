@@ -3336,6 +3336,23 @@ class EncryptionConfig(BaseModel):
     """
 
     enabled: bool = Field(default=False, description="Enable app-layer encryption at rest")
+    #: State blobs are the one encrypted class that is NOT a database column, and
+    #: they are the expensive one: encrypting them means the API buffers a
+    #: multi-MB blob and runs AES-GCM over it instead of streaming it to the
+    #: object store, on both the write and the read. A deployment whose object
+    #: store already encrypts at rest may reasonably want the columns encrypted
+    #: and the blobs left to the store, which is what splitting the switch buys
+    #: (#2832). `None` follows `enabled`, so an install that never sets this
+    #: behaves exactly as it did before the field existed.
+    state_enabled: bool | None = Field(
+        default=None,
+        description=(
+            "State-file encryption at rest: null follows `enabled`; false leaves state "
+            "objects to the object store's own at-rest encryption while database columns "
+            "stay encrypted. Decryption is never gated on this, so state already written "
+            "as ciphertext stays readable after it is turned off"
+        ),
+    )
     provider: str = Field(
         default="static",
         description="KEK provider: static | vault_transit | awskms",
