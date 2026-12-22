@@ -6091,8 +6091,53 @@ jobs:
           echo "All five manifests verified as built by a gated run."
 
       - name: Retag images with version
+        env:
+          # Only to enumerate releases for the `:latest` election below.
+          # `contents: read` on this job is sufficient for that.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version="${{ needs.prepare.outputs.version }}"
+
+          # Whether this release owns `:latest`. It used to be written
+          # UNCONDITIONALLY, so the last release to publish owned it whatever
+          # its version -- and v1.11.10, cut three days after v2.0.1, took it
+          # back to the 1.11 line on all five images (#2930). `make eval`
+          # resolves `${TERRAPOD_VERSION:-latest}`, so an evaluator was
+          # installing the older line against a 2.x chart.
+          #
+          # The GitHub badge has an election in `release-finalize`; this tag had
+          # none at all. Two sources of truth for "what is current", one elected
+          # and one last-writer-wins, disagree exactly when a patch ships for an
+          # older supported line -- which is routine, because two lines are
+          # supported at a time.
+          #
+          # Same producer as that election: `scripts/release-versions.sh` holds
+          # the anchored pattern that keeps the Checkov builder's non-`v`
+          # releases out of the comparison, and the first-dash transform that
+          # makes `sort -V` agree with semver. A second copy of that selection
+          # is how the badge and the tag come to disagree, which is this bug.
+          #
+          # Enumerated with `--paginate` over EVERY release rather than a
+          # window: once no `v` tag survives a `--limit N` window, `highest`
+          # equals `version` and an older line's patch silently takes the tag
+          # back. That is the same trap the badge election documents.
+          releases=$(gh api "/repos/${GITHUB_REPOSITORY}/releases" --paginate --jq '.[].tag_name') || releases=""
+          if [ -z "$releases" ]; then
+            # Fail CLOSED, and say so. Declining wrongly leaves `:latest` on the
+            # previous release, which is stale; taking it wrongly moves it to an
+            # older line, which is the bug. Stale is the survivable direction.
+            take_latest=no
+            echo "::warning::could not enumerate releases — NOT taking :latest. If $version is the newest, repoint by hand: crane tag <image>:$version latest"
+          else
+            highest=$({ printf '%s\n' "$releases"; echo "$version"; } | scripts/release-versions.sh | tail -1)
+            if [ "$highest" = "$version" ]; then
+              take_latest=yes
+              echo "::notice::$version is the newest released version — it takes :latest"
+            else
+              take_latest=no
+              echo "::notice::$version is not the newest ($highest is) — NOT taking :latest"
+            fi
+          fi
 
           # By DIGEST, from the list the step above verified — NOT by re-reading
           # `sha-<short>`. Re-reading the tag here would reopen the exact window
@@ -6101,12 +6146,13 @@ jobs:
           # GHCR occasionally returns 5xx on manifest reads/writes during
           # a retag — wrap with the shared 5/10/20/40s backoff helper.
           while read -r image digest; do
-            echo "Retagging $image@$digest -> $version + latest"
+            tags=(-t "$REGISTRY/$image:$version")
+            if [ "$take_latest" = yes ]; then
+              tags+=(-t "$REGISTRY/$image:latest")
+            fi
+            echo "Retagging $image@$digest -> $version (takes :latest: $take_latest)"
             .github/scripts/with-retry.sh "imagetools create $image" -- \
-              docker buildx imagetools create \
-                -t "$REGISTRY/$image:$version" \
-                -t "$REGISTRY/$image:latest" \
-                "$REGISTRY/$image@$digest"
+              docker buildx imagetools create "${tags[@]}" "$REGISTRY/$image@$digest"
           done < "$RUNNER_TEMP/digests.txt"
 
       - name: Publish Helm chart
