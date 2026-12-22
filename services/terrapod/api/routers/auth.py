@@ -360,9 +360,17 @@ async def local_login_submit(
 
     connector = get_connector("local")
     if connector is None:
+        # 400, not 500. `auth.local_enabled=false` is a deliberate operator
+        # choice, and reporting it as a server error pages somebody about their
+        # own configuration -- the one direction a status code must not be wrong
+        # in. The sibling `/local/authorize` has always answered 400 for exactly
+        # this condition; the two disagreeing is how an operator learns to
+        # distrust both. Reachable only if the form was rendered before local
+        # auth was turned off, which is precisely the window a 5xx would
+        # misattribute.
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Local provider not configured",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Local authentication is not enabled",
         )
 
     try:

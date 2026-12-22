@@ -60,6 +60,54 @@ api:
         default_provider: "your-idp"
 ```
 
+Terrapod has no MFA of its own, deliberately: SSO delegates the second factor to
+your identity provider, which is where it belongs and where it is already
+enforced. The local password path is the hole in that. PBKDF2-SHA256 with
+strength validation is a good implementation of the weaker thing, and an attacker
+does not attack the hardware key — they attack the account that does not need
+one. Closing this path is what makes the IdP's enforcement the only way in.
+
+Both login routes refuse once it is off, because the local connector is not
+registered at startup: `POST /api/v1/auth/local/authorize` and
+`POST /api/v1/auth/local/login` each answer
+`400 Local authentication is not enabled`. Terrapod also logs a **warning at
+startup** whenever local authentication is enabled alongside a configured SSO
+provider, so an open single-factor path is visible in the log rather than only in
+a values file nobody re-reads.
+
+#### Break-glass: getting back in when SSO is broken
+
+Local accounts exist for the day SSO does not work, so closing that path trades
+one outage for another unless you know the way back. **Read this before setting
+`local_enabled: false`, not after.**
+
+What has to be in place first:
+
+- **A local account that still exists, with a password you hold.** The
+  [production checklist](production-checklist.md) says to change the bootstrap
+  admin's password or disable the bootstrap Job. Do the first, or keep a separate
+  local account for this purpose — *deleting* the admin removes your way back in.
+- **The ability to run `helm upgrade`** against the release. That is the whole
+  mechanism, and there is no in-product override by design: a bypass reachable
+  over HTTP would be the single-factor path under another name.
+
+To re-open it:
+
+```sh
+helm upgrade terrapod <chart> -n <namespace> -f <your-values.yaml> \
+  --set api.config.auth.local_enabled=true
+```
+
+The API Deployment carries a `checksum/config` annotation over its ConfigMap, so
+changing this value rolls the API pods for you. That restart is required rather
+than incidental — connectors are registered once at startup, so a running pod
+does not pick the change up on its own.
+
+Then sign in locally, repair the identity provider, and close the path again by
+setting the value back to `false`. The window in between is a single-factor path
+open again, so keep it short; the startup warning above will appear in the log
+for as long as it lasts, which is a useful reminder that it is still open.
+
 ### API Token Lifetime
 
 Reduce the maximum API token lifetime. The default is 8760 hours (1 year); `0` means no limit. For stricter environments:

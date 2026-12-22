@@ -60,6 +60,32 @@ def init_connectors() -> None:
 
     logger.info("Auth connectors initialized", count=len(_connectors))
 
+    # A single-factor path surviving alongside an MFA-enforcing IdP (#2836).
+    # Local accounts are PBKDF2-SHA256 with strength validation, which is a good
+    # implementation of the weaker thing: an attacker does not attack the
+    # hardware key, they attack the account that does not need one.
+    #
+    # A WARNING rather than a refusal, deliberately. The configuration works --
+    # it is only weaker than the IdP the operator went to the trouble of wiring
+    # up -- and a startup refusal is for what cannot work at all, not for what
+    # someone may have chosen. Refusing here would take down every deployment
+    # running both on purpose, including during an SSO migration where having
+    # both is the whole point.
+    #
+    # Emitted here rather than in the lifespan because this is the one place
+    # that knows both facts at once, and never from `config.py`, which imports
+    # nothing from Terrapod and runs before logging is configured.
+    sso_providers = len(settings.auth.sso.oidc) + len(settings.auth.sso.saml)
+    if settings.auth.local_enabled and sso_providers:
+        logger.warning(
+            "Local password authentication is enabled alongside SSO, so the "
+            "local path bypasses whatever the identity provider enforces. Set "
+            "auth.local_enabled=false to close it -- read the break-glass "
+            "procedure in docs/security-hardening.md first, because closing it "
+            "with SSO broken leaves no way in",
+            sso_providers=sso_providers,
+        )
+
 
 def get_connector(name: str) -> SSOConnector | None:
     """Get a connector by provider name."""
