@@ -1690,6 +1690,24 @@ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
   "https://<terrapod>/api/v1/authentication-tokens/<token-id>/actions/rotate"
 ```
 
+**Finding which detached tokens were theirs.** `<token-id>` above presumes you
+already know which ones the leaver minted. Every token records who created it,
+and the admin listing returns it:
+
+```bash
+curl -s -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "https://<terrapod>/api/v1/admin/authentication-tokens?kind=service_detached" \
+| jq -r '.data[]
+         | select(.attributes["created-by"] == "leaver@example.com")
+         | [.id, .attributes.description] | @tsv'
+```
+
+`created_by` on the row is the durable record, not the audit log: a detached
+token may live up to `auth.service_token_max_ttl_hours` (default a year) while
+`audit.retention_days` defaults to 90, so the creation event is purged well
+before the token expires. The numbers, and why there is no SCIM, are in
+[deprovisioning and offboarding](security-hardening.md#deprovisioning-and-offboarding-why-there-is-no-scim).
+
 ### Verification
 
 - `revoke-all` returned a `revoked` count matching the diagnosis list.
