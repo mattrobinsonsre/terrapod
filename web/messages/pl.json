@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Dziennik audytu",
-    "description": "Niezmienny dziennik wszystkich żądań API",
+    "description": "Wszystkie żądania API. Żadna ścieżka API nie zmienia tych wierszy — przesyłaj dziennik do swojego indeksera logów, aby mieć dowody manipulacji i niezależną retencję.",
     "empty": "Nie znaleziono wpisów dziennika audytu.",
     "errors": {
       "load": "Nie udało się wczytać dziennika audytu"

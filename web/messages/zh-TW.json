@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "審計日誌",
-    "description": "所有 API 請求的不可變日誌",
+    "description": "所有 API 請求。沒有任何 API 路由會變更這些記錄 — 請將日誌串流至你的日誌索引器，以取得防竄改證據與獨立的保留期。",
     "empty": "未找到審計日誌條目。",
     "errors": {
       "load": "載入審計日誌失敗"

@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Revisionslog",
-    "description": "Uforanderlig log over alle API-anmodninger",
+    "description": "Alle API-anmodninger. Ingen API-rute ændrer disse rækker — stream loggen til din logindekserer for manipulationsbevis og uafhængig opbevaring.",
     "empty": "Ingen revisionslogposter fundet.",
     "errors": {
       "load": "Kunne ikke indlæse revisionslog"

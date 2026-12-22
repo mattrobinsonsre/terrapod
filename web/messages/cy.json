@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Cofnod Archwilio",
-    "description": "Cofnod digyfnewid o bob cais API",
+    "description": "Pob cais API. Nid oes llwybr API sy'n newid y rhesi hyn — ffrydiwch y cofnod i'ch mynegeiydd logiau am dystiolaeth ymyrryd a chadw annibynnol.",
     "empty": "Ni chanfuwyd cofnodion yn y cofnod archwilio.",
     "errors": {
       "load": "Methwyd llwytho'r cofnod archwilio"

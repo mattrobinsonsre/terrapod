@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Granskningslogg",
-    "description": "Oföränderlig logg över alla API-förfrågningar",
+    "description": "Alla API-förfrågningar. Ingen API-rutt ändrar dessa rader — strömma loggen till din loggindexerare för manipulationsbevis och oberoende bevarande.",
     "empty": "Inga poster i granskningsloggen hittades.",
     "errors": {
       "load": "Det gick inte att läsa in granskningsloggen"

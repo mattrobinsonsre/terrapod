@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Tarkastusloki",
-    "description": "Muuttumaton loki kaikista API-pyynnöistä",
+    "description": "Kaikki API-pyynnöt. Mikään API-reitti ei muuta näitä rivejä — suoratoista loki omaan lokien indeksoijaasi, josta saat peukalointinäytön ja riippumattoman säilytyksen.",
     "empty": "Tarkastuslokimerkintöjä ei löytynyt.",
     "errors": {
       "load": "Tarkastuslokin lataaminen epäonnistui"

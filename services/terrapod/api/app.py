@@ -37,6 +37,12 @@ from .health import router as health_router
 
 logger = get_logger(__name__)
 
+#: The audit trail's own logger, kept separate from everything else this module
+#: logs. The name is a contract with whatever ships the logs: an operator routes
+#: `terrapod.audit` to its own index, with its own retention, by matching the
+#: logger name -- not by pattern-matching the text of a message (#2833).
+audit_logger = get_logger("terrapod.audit")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
@@ -150,6 +156,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     from terrapod.auth.runner_tokens import warn_about_phase_token_budget
 
     warn_about_phase_token_budget()
+
+    # What is NOT enveloped, named rather than implied (#2832). Here with the
+    # other startup notices, and after init_encryption above so it reports the
+    # posture the service actually came up in rather than the one configured.
+    # A warning and not a refusal -- see the helper's docstring.
+    from terrapod.crypto.service import warn_about_encryption_posture
+
+    warn_about_encryption_posture()
 
     # Resolve the OIDC issuer signing key (#1901), only when an issuer is
     # published. Tolerant like the CA above rather than fatal: a deployment that
@@ -1115,22 +1129,49 @@ def create_application() -> FastAPI:
         request_id = response.headers.get("X-Request-ID", "")
         resource_type, resource_id = parse_resource(request.url.path)
 
-        # Fire-and-forget: log asynchronously to avoid slowing down the response
+        # One producer for both copies of the event, so the log line and the row
+        # cannot come to describe different things. `actor_type` and `origin` are
+        # stated here rather than left to log_audit_event's defaults for the same
+        # reason. `actor_login` and `actor_id` are the VCS actor's (#282) and are
+        # empty on every row this middleware writes, so they are left out instead
+        # of emitted blank on every request.
+        event = {
+            "actor_email": actor_email,
+            "actor_ip": actor_ip,
+            "action": request.method,
+            "resource_type": resource_type,
+            "resource_id": resource_id,
+            "status_code": response.status_code,
+            "request_id": request_id,
+            "duration_ms": duration_ms,
+            "actor_type": "terrapod_user",
+            "origin": "api",
+        }
+
+        # The trail has to be able to leave the box (#2833): a log shipper sees
+        # this line, where it can see nothing of the database row.
+        #
+        # FIRST, and deliberately outside the database attempt below.
+        # get_db_session() raises when the database is unreachable or not yet
+        # initialised, so an emit placed inside that try would be skipped in
+        # precisely the case an independent copy exists for. Its own try/except
+        # keeps a broken log pipeline from failing the request, and keeps an emit
+        # failure from being reported as a failure to write the row.
+        try:
+            audit_logger.info("audit_event", **event)
+        except Exception:
+            logger.warning("Failed to emit the audit event log line", exc_info=True)
+
+        # Written on the response path, not in the background: log_audit_event is
+        # awaited and commits before this middleware returns, so every audited
+        # request pays a database round-trip and a commit before the client sees
+        # its response. A failure here is swallowed so the request still
+        # completes -- which is what the emit above is for.
         try:
             from terrapod.services.audit_service import log_audit_event
 
             async with get_db_session() as db:
-                await log_audit_event(
-                    db,
-                    actor_email=actor_email,
-                    actor_ip=actor_ip,
-                    action=request.method,
-                    resource_type=resource_type,
-                    resource_id=resource_id,
-                    status_code=response.status_code,
-                    request_id=request_id,
-                    duration_ms=duration_ms,
-                )
+                await log_audit_event(db, **event)
         except Exception:
             logger.warning("Failed to write audit log entry", exc_info=True)
 

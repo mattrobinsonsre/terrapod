@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Prüfprotokoll",
-    "description": "Unveränderliches Protokoll aller API-Anfragen",
+    "description": "Alle API-Anfragen. Keine API-Route ändert diese Zeilen — streamen Sie das Protokoll an Ihren Log-Indexer, um Manipulationsnachweise und eine unabhängige Aufbewahrung zu erhalten.",
     "empty": "Keine Prüfprotokolleinträge gefunden.",
     "errors": {
       "load": "Prüfprotokoll konnte nicht geladen werden"

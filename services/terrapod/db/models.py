@@ -4011,11 +4011,28 @@ class Run(Base):
 
 
 class AuditLog(Base):
-    """Immutable audit log entry for API requests.
+    """Audit log entry for API requests.
 
-    Captures who did what, when, and the result. Sensitive data is
-    redacted before persistence. Retained for a configurable number
-    of days (default 90).
+    Captures who did what, when, and the result. Sensitive data is redacted
+    before persistence. Retained for a configurable number of days (default 90).
+
+    IMMUTABLE THROUGH THE API, AND ONLY THROUGH THE API. There is no update or
+    delete surface for these rows -- the audit router reads, and the retention
+    sweep is the one writer that removes anything -- so nothing a caller can
+    reach edits history. The database is a different matter: a row changed or
+    removed directly in Postgres leaves no trace here, because nothing chains,
+    signs or checksums these rows.
+
+    So this table is a sound record for the case where the database itself is
+    well protected, and it is NOT a replacement for a full-fledged log indexer
+    configured to handle audit logs. Where the threat model includes someone
+    with database access, the copy that answers it is the `terrapod.audit`
+    structured log line (#2833), shipped off the box to an index with its own
+    retention and its own access control. That line is emitted for every audited
+    REQUEST, by the middleware, alongside the row -- the detail rows staged by
+    `add_audit_events` and the PR-comment rows from `log_vcs_action` are in this
+    table only, so an indexer sees that an action was requested and its result,
+    and reads this table for the domain detail behind it.
     """
 
     __tablename__ = "audit_logs"

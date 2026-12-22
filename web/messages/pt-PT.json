@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Registo de Auditoria",
-    "description": "Registo imutável de todos os pedidos da API",
+    "description": "Todos os pedidos da API. Nenhuma rota da API altera estas linhas — transmita o registo para o seu indexador de registos para ter evidência de adulteração e retenção independente.",
     "empty": "Nenhuma entrada de registo de auditoria encontrada.",
     "errors": {
       "load": "Falha ao carregar o registo de auditoria"

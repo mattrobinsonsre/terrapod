@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Denetim Günlüğü",
-    "description": "Tüm API isteklerinin değiştirilemez günlüğü",
+    "description": "Tüm API istekleri. Hiçbir API yolu bu satırları değiştirmez — kurcalama kanıtı ve bağımsız saklama için günlüğü kendi günlük dizinleyicinize akıtın.",
     "empty": "Denetim günlüğü girdisi bulunamadı.",
     "errors": {
       "load": "Denetim günlüğü yüklenemedi"

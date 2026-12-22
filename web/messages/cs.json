@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "Auditní log",
-    "description": "Neměnný log všech API požadavků",
+    "description": "Všechny API požadavky. Žádná API cesta tyto záznamy nemění — streamujte log do svého indexeru logů kvůli průkaznosti neoprávněné manipulace a nezávislému uchování.",
     "empty": "Nebyly nalezeny žádné záznamy auditního logu.",
     "errors": {
       "load": "Nepodařilo se načíst auditní log"

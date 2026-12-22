@@ -1849,7 +1849,7 @@
   },
   "adminAuditLog": {
     "title": "nItebHa' teywI'",
-    "description": "Hoch API tlhobmey choHlaHbe' teywI'",
+    "description": "Hoch API tlhobmey. teywI' choHlaHbe' API He — teywI' ngaswI'lIjDaq yIngeH: choHlu'bogh 'anglu'meH 'ej pIm polmeH poH.",
     "empty": "nItebHa' teywI' 'el tu'be'lu'.",
     "errors": {
       "load": "nItebHa' teywI' ghelmeH lujpu'"
