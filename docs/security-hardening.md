@@ -112,6 +112,43 @@ obtain one for a host they control can replay it at Terrapod and log in as that
 user. See [Authentication](authentication.md#assertion-validation) for what each
 check refuses and how to read a failure.
 
+### Deprovisioning and offboarding (why there is no SCIM)
+
+Terrapod implements no SCIM and holds no copy of your directory — no user record
+for an SSO identity, no stored group membership, no upstream IdP state to
+reconcile. Roles are resolved from the claims asserted at sign-in, so
+deprovisioning is a property of the idle-login guard rather than of a
+provisioning protocol.
+
+The numbers, so a compensating control can be written against them:
+
+| what | how long after the IdP account is disabled | the dial |
+|---|---|---|
+| `interactive` and `service_bound` tokens | `auth.bound_token_idle_days`, default **7 days** | set it to 1 for a one-day window; `0` disables the guard entirely |
+| a live web session | up to the **12-hour** sliding TTL, clamped by `auth.session_absolute_ttl_hours` (default 24) | shorten either |
+| `service_detached` tokens | **not covered** — exempt by design | bounded only by `auth.service_token_max_ttl_hours`, default **8760 hours (1 year)** |
+
+For an immediate cut-off rather than a lapse, the offboarding runbook carries a
+`revoke-all` step.
+
+**Offboarding an admin needs one manual step.** A `service_detached` token is
+admin-only to create and is unbound, so no owner going idle can retire it. That
+is deliberate: outliving any individual is what a detached automation credential
+is for. When an admin leaves, list the tokens they minted and dispose of each.
+Every token records `created_by`, and the admin listing returns it:
+
+```sh
+curl -sH "Authorization: Bearer $TOKEN" \
+  "https://<terrapod>/api/v1/admin/authentication-tokens?kind=service_detached" \
+| jq -r '.data[]
+         | select(.attributes["created-by"] == "leaver@example.com")
+         | [.id, .attributes.description] | @tsv'
+```
+
+`created_by` on the row is the durable record of who minted a token, not the
+audit log: a detached token may live a year while `audit.retention_days` defaults
+to 90, so the creation event is purged well before the token expires.
+
 ## Secrets Management
 
 ### Use Kubernetes Secrets
