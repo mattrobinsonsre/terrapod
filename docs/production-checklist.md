@@ -134,8 +134,16 @@ machines outside the cluster — so it deserves its own pass.
 ## Audit & Compliance
 
 - [ ] **Audit log retention is set** -- Default: 90 days. Set `audit.retention_days` to meet your compliance requirements (SOC2/ISO27001 typically require 365 days). See [Audit Logging](audit-logging.md).
+- [ ] **The audit trail is shipped off the box** -- Terrapod's table is trustworthy where the database is well protected, and is not a replacement for a log indexer configured to handle audit logs. Route the `terrapod.audit` logger to your own index, with your own retention and a WORM or Object-Lock destination. See [Shipping the audit trail](security-hardening.md#shipping-the-audit-trail-to-your-log-indexer).
 - [ ] **Audit log is queryable** -- Verify the `/admin/audit-log` page shows recent API activity and that filters work correctly.
 - [ ] **State-diverged workspaces are monitored** -- A workspace flagged as `state_diverged` means a runner applied changes but failed to upload the resulting state. This requires immediate operator intervention. Monitor via the health dashboard or the `terrapod_runs_terminal_total{status="errored"}` metric.
+
+---
+
+## Change Control
+
+- [ ] **Encryption-at-rest posture is decided** -- the provider's own encryption is the baseline and covers most threat models. If a logical `pg_dump` is in yours, enable the application-layer envelope as well; note it has a key you must not lose, and back it up out of band. See [Encryption at Rest](encryption-at-rest.md).
+- [ ] **Every production workspace has a second decision upstream of an apply** -- on a VCS-connected workspace that is the pull-request reviewer, and the apply boundary refuses uploaded code. **A workspace with no VCS connection has no upstream review at all**: decide what supplies the second decision there -- a `mandatory` `pre_apply` run task, or a `mandatory` policy set released only by an admin-tier `run:override` holder. See [Separation of duties](security-hardening.md#separation-of-duties-who-may-apply).
 
 ---
 

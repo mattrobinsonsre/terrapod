@@ -1,12 +1,13 @@
 # Post-plan decisions
 
-Three gates can stop a run after its plan has finished and before it applies:
+Four gates can stop a run after its plan has finished and before it applies:
 
 | Gate | Holds the run when | Released by |
 |---|---|---|
 | [Run tasks](run-tasks.md) | a `mandatory` post-plan task fails | overriding the task stage |
 | [Policy sets](policies.md) | a `mandatory` policy set fails or errors | overriding the policy checks |
 | [Security scanning](security-scanning.md) | an `enforced` scan fails or errors | overriding the scan |
+| [AI policy](ai-plan-summary.md) | a `mandatory` AI policy evaluation fails | overriding the AI policy check |
 
 While a gate holds a run, the run is waiting for someone to decide: override
 the gate, discard the run, or queue a newer run, which supersedes it. It is not

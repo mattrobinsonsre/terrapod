@@ -2096,7 +2096,7 @@ The log line gives you both numbers. Decide which explanation fits:
 2. **The database is right and a genuinely large deletion happened.** Confirm
    from the audit log that the deletions were deliberate:
    ```
-   GET /api/v1/audit?action=delete&resource_type=workspace
+   GET /api/v1/admin/audit-log?filter[action]=DELETE&filter[resource_type]=workspaces
    ```
 3. **The bucket is shared.** Two deployments pointed at one object store makes
    each other's workspaces look orphaned to both. They must not share a prefix.

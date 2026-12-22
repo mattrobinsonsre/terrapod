@@ -464,9 +464,11 @@ api:
           release: kube-prometheus-stack
 ```
 
-### Encryption at Rest
+### Encryption at rest: what to enable
 
-Terrapod delegates encryption at rest to the underlying infrastructure services. No application-level encryption key is required.
+Terrapod delegates encryption at rest to the underlying infrastructure services, and that is the recommended posture: the provider's own encryption is free, automatic, key-managed, rotates itself, carries the attestations, and has no key for you to lose.
+
+No application-level encryption key is **required**. One is available — see [Encryption at Rest](encryption-at-rest.md) — and it protects a different thing: the provider's encryption guards a stolen disk, not a logical `pg_dump`, so the credential columns in a database backup are plaintext without it.
 
 | Data | Storage | Encryption |
 |---|---|---|
@@ -1085,7 +1087,9 @@ that has no safe default.
 
 ## Encryption at Rest
 
-Terrapod delegates encryption at rest to the underlying infrastructure services. No application-level encryption key is needed.
+Terrapod delegates encryption at rest to the underlying infrastructure services, and that is the recommended posture. No application-level encryption key is **needed** for it.
+
+An optional application-layer envelope exists for the case the provider's encryption does not cover — a logical `pg_dump`, which a backup file, a migration job or anyone holding the database URL can read. See [Encryption at Rest](encryption-at-rest.md).
 
 ### What to encrypt
 
@@ -1117,6 +1121,31 @@ aws s3api put-bucket-encryption --bucket terrapod-storage \
 - **GCS**: All objects are encrypted at rest by default with Google-managed keys (optionally use CMEK)
 
 ---
+
+## Audit Log Retention
+
+Every audited API request writes a row, and a daily task purges rows older than
+`audit.retention_days` (default **90**). The purge cannot be disabled.
+
+```yaml
+api:
+  config:
+    audit:
+      retention_days: 365   # SOC 2 / ISO 27001 typically expect a year
+```
+
+Two things to decide before go-live, both covered in
+[Audit logging](audit-logging.md) and
+[Security hardening](security-hardening.md#shipping-the-audit-trail-to-your-log-indexer):
+
+- **Where the record of evidence lives.** Terrapod's table is trustworthy where the
+  database is well protected, and is not a replacement for a log indexer configured for
+  audit logs. Route the `terrapod.audit` logger to your own index and treat that as the
+  system of record; the horizon above then bounds only how far back the API and UI can be
+  queried.
+- **Volume.** A row per audited request adds up on a busy deployment, and the row count is
+  what a longer horizon multiplies. Size the database accordingly, and prefer a longer
+  retention in your indexer over a longer one here.
 
 ## Scaling Considerations
 

@@ -19,14 +19,50 @@ just the platform."
 
 ## What's encrypted
 
-The same master switch (`encryption.enabled`) covers two kinds of secret at rest.
+`encryption.enabled` covers two kinds of secret at rest, and
+`encryption.state_enabled` lets you take only the half you need.
+
+**Prefer the provider's own encryption as the baseline.** Bucket SSE and managed-database
+encryption are free, automatic, key-managed, rotate themselves and carry the attestations —
+and there is no key for you to lose. This feature protects the one thing they do not: a
+**logical `pg_dump`**. Provider encryption guards a stolen disk; it does nothing about a
+backup file, a migration job, a DBA, or anyone holding the database URL, all of whom read
+the columns below in plaintext without it.
+
+That asymmetry is why the two halves differ in value:
+
+- **the database columns are secrets by construction** — the CA key, the signing keys, VCS
+  tokens. There is no arrangement in which they are not sensitive;
+- **state files should not contain long-lived secrets in the first place.** They sometimes
+  do, and the fix for that is upstream of encryption — see *Keeping secrets out of state*
+  below. Where your bucket is already encrypted, state encryption here is close to
+  redundant, and it is not free: it switches the runner's download from a presigned
+  redirect to an API-proxied decrypt and buffers the whole file instead of streaming.
+
+So `encryption.state_enabled: false` with `encryption.enabled: true` is a supported and
+often sensible combination: the credential columns are enveloped, state is left to the
+object store. Unset, it follows `encryption.enabled`, which is the behaviour every existing
+deployment already has.
 
 **DB-stored secrets** (envelope-encrypted *before* they reach Postgres):
 
 - the **CA private key** (`certificate_authority.ca_key_pem`) — the single most sensitive blob;
+- the **OIDC issuer signing key** (`oidc_signing_keys.private_key_pem`) — mints the tokens a cloud federates to;
+- the **token signing key** (`token_signing_keys.key`) — signs runner tokens, run-task callbacks, download tickets and Slack link tokens, so it is forgery of all four;
 - **workspace + variable-set variable values** (`variables.value`, `variable_set_variables.value`) — this also covers catalog inputs, which are stored as workspace variables;
+- **a run's resolved variables** (`runs.run_variables`) — the snapshot a runner is handed;
 - **VCS connection credentials** (`vcs_connections.token` — GitHub App PEM / GitLab PAT) and the per-connection **webhook secret** (`vcs_connections.webhook_secret`);
-- **notification tokens** (`notification_configurations.token`).
+- **notification tokens** (`notification_configurations.token`);
+- **provider signing keys** (`gpg_keys.private_key`);
+- **run-task HMAC keys** (`run_tasks.hmac_key`) — what a receiver verifies a callback against;
+- **Ansible inventory variables**, at all three scopes (`inventory_host_vars.value`,
+  `inventory_group_vars.value`, `inventory_global_vars.value`).
+
+That is the complete set — fourteen columns across thirteen tables, and
+`scripts/docs-audit/check_encrypted_columns_doc.py` fails the build if this list and
+`services/terrapod/crypto/columns.py` disagree. It had drifted eight behind before that
+gate existed, which is the direction nobody catches: a security document that understates
+its own coverage reads as conservative.
 
 **State files** (envelope-encrypted *before* they reach object storage) — state
 routinely contains secrets (any attribute a provider persisted in plaintext), so
@@ -47,6 +83,29 @@ protocol are unaffected.
 > store. The plaintext-streaming path is unchanged when encryption is off (the
 > default). (The plan binary + plan-JSON artifacts are not yet app-encrypted —
 > keep object-store SSE for those.)
+
+## Keeping secrets out of state
+
+State encryption is a mitigation, not the fix. A credential in state is a credential in
+every copy of that state — your bucket, your backups, anyone who can read a state version
+through the API — and encrypting it at rest does not change how many places it exists.
+
+The engine-level fix is to keep it out:
+
+- **`ephemeral` resources** (OpenTofu 1.10+, Terraform 1.10+) produce values that are never
+  written to state at all. Reach for these for anything fetched at apply time — a short-lived
+  token, a generated password handed straight to a consumer.
+- **Write-only attributes** (`*_wo`, OpenTofu 1.11+, Terraform 1.11+) accept a value, send it
+  to the provider, and persist nothing. Pair them with a `_wo_version` attribute when you
+  need to trigger an update.
+- **Reference a secrets manager rather than storing the secret.** Terrapod's own variables
+  can hold a Vault or OpenBao reference instead of a value, so the credential never reaches
+  Terrapod's database either.
+
+Terrapod does nothing special for any of these: they are engine features and they work on a
+Terrapod-orchestrated run exactly as they do locally. They are listed here because the
+advice above — leave state encryption to your object store — is only sound advice if state
+is not where your secrets live.
 
 Encrypted columns are `TEXT` (the one length-bounded column, `webhook_secret`,
 was widened `VARCHAR(255)→TEXT` so an envelope can never overflow it). Values

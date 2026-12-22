@@ -55,8 +55,21 @@ If you are unable to use GitHub's reporting, email the maintainer directly.
 - **Encryption at rest via CSP services**: Sensitive variables and VCS tokens
   are stored in PostgreSQL and protected by database encryption-at-rest (e.g.
   RDS encryption, Cloud SQL encryption, Azure Database encryption). State files
-  are stored as-is in object storage and protected by object store
-  encryption-at-rest (S3 SSE, Azure Storage encryption, GCS default encryption).
+  are stored in object storage and protected by object store encryption-at-rest
+  (S3 SSE, Azure Storage encryption, GCS default encryption). This is the
+  recommended baseline.
+- **Optional application-layer encryption**: fourteen credential columns, and
+  optionally state objects, can additionally be envelope-encrypted before they
+  reach Postgres or the bucket (`encryption.enabled`, off by default). It covers
+  the one thing provider encryption does not — a logical `pg_dump`, which a
+  backup file, a migration job, or anyone holding the database URL can read. See
+  [Encryption at Rest](docs/encryption-at-rest.md).
+- **Audit log**: every API request is recorded, and no API route can change the
+  rows. That makes it trustworthy where the database is well protected; it is
+  **not** a replacement for a log indexer configured to handle audit logs, which
+  is where tamper evidence, independent retention and estate-wide correlation
+  live. The trail is emitted on a dedicated `terrapod.audit` logger so it can be
+  routed to one.
   For filesystem-backed storage, enable volume encryption at the infrastructure
   level.
 - **Session-based auth**: Web sessions are server-side (Redis) with 12-hour
