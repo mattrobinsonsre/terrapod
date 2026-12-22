@@ -5,9 +5,9 @@ this repository: ephemeral Kubernetes runners, label-based RBAC, OPA policy sets
 the Terraform and Pulumi providers, `terrapod-mcp`, the registry, drift
 detection. There is no paid tier, no licence key, and no feature held back.
 
-The paid services below are for teams who would rather not carry the whole thing
+The paid work below is for teams who would rather not carry the whole thing
 in-house and are not looking for a six-figure platform contract. Most of the
-difficulty is at the start, so they are weighted there.
+difficulty is at the start, so that is where it is weighted.
 
 ## Community support
 
@@ -30,14 +30,55 @@ weeks.
 
 ## Who does the work
 
-A team of senior DevOps and platform engineers who know the codebase. Work is
-assigned per engagement and you are told who is on yours before it starts.
+**I do.** I started Terrapod in February 2026, I have written the large majority
+of it, and I release it weekly — the commit history is public, so check it before
+you spend anything. What you are buying is somebody who can tell you in an
+afternoon what would take a stranger a week of reading the code.
 
-**This is not an incident response service.** There is no on-call rota and no
-hour-scale response. If your platform is down and you need somebody inside the
-hour, buy that from a supplier who sells it.
+That is also the limit of it, and it is better said than discovered. This is not
+a support desk, there is no on-call rota, and work here is scheduled rather than
+paged. Where an engagement needs more hands than mine I bring in a senior
+platform engineer I have worked with, and you are told who before it starts. When
+I cannot take something on, you are told that too — a booked session moves rather
+than quietly slipping.
 
-## One-off engagements
+## If Terrapod is down, you can still ship
+
+Terrapod orchestrates changes; it does not sit in the path of the infrastructure
+it changes. Your code is in your VCS. Your state is in your own object storage as
+ordinary `.tfstate`. The engine is the stock `tofu` or `terraform` binary,
+unforked.
+
+So when Terrapod is unavailable you lose the run queue, the UI, the policy gate,
+drift detection and the audit trail. You do not lose the ability to apply. An
+engineer with the repository, the bucket and cloud credentials can make the
+change by hand, and [break-glass state recovery](docs/disaster-recovery.md) is
+the documented procedure. Read it before you need it, because it has real
+prerequisites:
+
+- **The variables**, which live in the database rather than the bucket. If the
+  database is what failed, that means restoring a backup of it or re-supplying
+  them by hand.
+- **Cloud credentials that work from outside the cluster.** Workload identity is
+  tied to the runner's ServiceAccount, so break-glass needs another route in.
+- **The key-encryption key, if you have turned on application-layer state
+  encryption.** With it on, the objects in your bucket are ciphertext and the
+  bucket alone is not enough.
+- **An agreement about who is applying**, because there is no state locking while
+  you are outside the platform.
+
+`state/index.yaml` maps each workspace to its current state file, so the right
+one can be found without the database. It is best-effort by design — a failed
+update is logged rather than failing the write — so treat it as a shortcut and
+fall back to listing the workspace's own directory.
+
+An outage still costs you. A blocked platform team blocks every team queued
+behind it, and that is real money in salary-hours even though no customer
+notices. What it does not need is standby: this failure mode bites during the
+working day, because that is when people are trying to ship, so a rota would
+mostly bill for hours in which nothing is being lost.
+
+## One-off work
 
 Prices are in US dollars and exclude VAT where applicable.
 
@@ -62,56 +103,21 @@ migration sprint booked within 90 days.
 
 ### Migration sprint — $15,000
 
-Two weeks: runner deployment on your Kubernetes, state migration for an agreed
-set of workspaces, RBAC and policy configuration, and validation of the migrated
-workspaces against real plans.
+Four weeks elapsed, worked **alongside one of your engineers** rather than
+instead of them: runner deployment on your Kubernetes, state migration for an
+agreed set of workspaces, RBAC and policy configuration, and validation of the
+migrated workspaces against real plans.
+
+Paired deliberately. At the end your own engineer has done it once with me beside
+them, which is worth more than having watched me do it — it is the difference
+between a platform your team runs and one they inherited.
 
 The fixed fee covers up to **25 workspaces**, **2 GB of total state**, one VCS
 provider and one cloud identity integration. Beyond that is time and materials at
-the review rate, agreed before work starts.
+the hourly rate below, agreed before work starts.
 
 An assessment is a prerequisite unless your estate is already documented to that
 standard.
-
-## Ongoing support
-
-| | **Subscription** | **Supported** |
-|---|---|---|
-| | $350 / month | $1,500 / month |
-| Private channel | yes | yes |
-| Reports triaged ahead of the community queue | yes | yes |
-| Reply to a written question | no commitment | **within two business days** |
-| Standing call | no | **monthly, 60 minutes** |
-| Advisory included | none | up to 4 hours per month |
-| Architecture, upgrade and security review | annual | quarterly |
-| Minimum term | **none** | **none** |
-| Availability | open | **four at a time** |
-
-### Subscription — $350 per month
-
-A private channel, so an escalation need not start as a public issue, and your
-reports read before the community queue. No response-time commitment.
-
-No bundled advisory hours. Advisory and review work is available at the rates
-above, billed as used.
-
-Annual prepay $3,750.
-
-### Supported — $1,500 per month
-
-- A reply to any written question **within two business days**. A reply means
-  somebody engaging with the question, not a resolution, and two business days is
-  a ceiling rather than a target
-- A **standing 60-minute call each month**, at a time agreed with you, whether or
-  not anything is urgent
-- Quarterly architecture, upgrade and security reviews
-- Up to four hours a month of advisory beyond the call. Unused hours do not roll
-  over
-
-Four at a time, so that the reply commitment is one that can be kept. Ask about
-availability before planning around it.
-
-Annual prepay $16,500, refundable pro rata.
 
 ## Sponsored features and provider bridges — from $4,500
 
@@ -122,19 +128,52 @@ around.
 priority and a delivery date, not exclusivity. There is no arrangement under
 which sponsored code stays private. Scope and price are agreed per piece of work.
 
+## Scheduled time
+
+Neither of these is standby. You book them; I am not sitting waiting for a call.
+That is what makes them commitments I can keep.
+
+### A standing hour — $350 per month
+
+- **A 60-minute session each month**, at a time agreed with you, whether or not
+  anything is urgent. It is in the diary and it happens.
+- **A private channel**, so a question need not start as a public issue.
+- **Your deployment on file** — engines, storage backend, cloud, scale, agent
+  pool topology, what you have changed from the defaults — kept current, so a
+  question starts from a known deployment rather than twenty of mine.
+- **A written note on each minor release**: what in it touches your deployment,
+  what to do about it, and what to ignore. Release notes tell everyone what
+  changed; this tells you which of it is yours.
+- Advance warning of a deprecation or breaking change that affects you
+  specifically.
+
+No response-time commitment between sessions. If you are blocked and the next
+session is three weeks away, buy hours.
+
+No minimum term. Cancel at the end of any month.
+
+### Hours, booked ahead — $1,750 for ten
+
+Ten hours of my time, used within six months, booked at least three business days
+in advance. Diagnosis, pairing, a review, a second opinion on a migration, or
+somebody on the call while you cut over.
+
+Unused hours are refunded at the end of the six months.
+
 ## Leaving
 
-No minimum term on any plan, no notice period, no exit fee, and nothing renews
-unless you choose it. Cancel at the end of any month.
+No minimum term on anything above, no notice period, no exit fee, and nothing
+renews unless you choose it.
 
 Terrapod is MPL-2.0 and every feature is in the public repository, so nothing
-stops working when an agreement ends. Nothing phones home, no licence expires,
-and any competent platform engineer can pick it up.
+stops working when an agreement ends. Nothing phones home and no licence expires,
+so the decision to stop buying support is separate from the decision to keep
+running it.
 
 ## Contact
 
 - Email: mattrobinsonsre@gmail.com
 - LinkedIn: [matthew-robinson-15b535b9](https://www.linkedin.com/in/matthew-robinson-15b535b9)
 
-For a Statement of Work, slot availability or a scoping call, either is fine.
-Include your estate size, your current platform and your target timeline.
+Either is fine for a scoping call. Include your estate size, your current
+platform and your target timeline.
