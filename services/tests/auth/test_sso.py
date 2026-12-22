@@ -1,6 +1,6 @@
 """Tests for SSO connector registry and base abstractions."""
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from terrapod.auth.connectors import (
     _connectors,
@@ -161,3 +161,54 @@ class TestConnectorRegistry:
         init_connectors()
 
         assert get_default_connector() is None
+
+
+class TestSingleFactorWarningBesideSSO:
+    """A local password path left open alongside SSO is warned about (#2836).
+
+    The issue's complaint is not that local auth cannot be disabled -- it can,
+    and both login routes enforce it -- but that nothing told an operator they
+    had left a single-factor path open beside an IdP enforcing more. A warning
+    rather than a refusal: the configuration works, and both-on is the correct
+    state during an SSO migration.
+
+    Asserted in BOTH directions. A warning that fires unconditionally is as
+    useless as one that never fires, and only the negative cases catch that.
+    """
+
+    @patch("terrapod.auth.connectors.logger")
+    @patch("terrapod.auth.connectors.settings")
+    def test_warns_when_local_is_on_beside_sso(self, mock_settings, mock_logger):
+        mock_settings.auth.local_enabled = True
+        mock_settings.auth.sso.oidc = []
+        mock_settings.auth.sso.saml = [MagicMock(name="idp")]
+
+        init_connectors()
+
+        assert mock_logger.warning.called, "a single-factor path beside SSO must be warned about"
+        said = " ".join(str(a) for a in mock_logger.warning.call_args[0])
+        assert "local_enabled" in said, "the warning must name the setting that closes it"
+
+    @patch("terrapod.auth.connectors.logger")
+    @patch("terrapod.auth.connectors.settings")
+    def test_silent_when_local_is_off(self, mock_settings, mock_logger):
+        mock_settings.auth.local_enabled = False
+        mock_settings.auth.sso.oidc = []
+        mock_settings.auth.sso.saml = [MagicMock(name="idp")]
+
+        init_connectors()
+
+        assert not mock_logger.warning.called
+
+    @patch("terrapod.auth.connectors.logger")
+    @patch("terrapod.auth.connectors.settings")
+    def test_silent_when_there_is_no_sso_to_bypass(self, mock_settings, mock_logger):
+        # Local-only is the default and is not a finding: there is no stronger
+        # path being undercut.
+        mock_settings.auth.local_enabled = True
+        mock_settings.auth.sso.oidc = []
+        mock_settings.auth.sso.saml = []
+
+        init_connectors()
+
+        assert not mock_logger.warning.called
