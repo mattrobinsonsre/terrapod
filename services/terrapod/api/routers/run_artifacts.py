@@ -312,11 +312,25 @@ async def download_state(
 
     # When app-layer state encryption is on (#635) the object is ciphertext, so a
     # presigned redirect would hand the runner an unreadable blob — proxy it
-    # through the API and decrypt instead. When off (the default) keep the
-    # zero-copy presigned redirect: no behaviour change for the common case.
-    from terrapod.crypto.state import decrypt_state_bytes, state_encryption_active
+    # through the API and decrypt instead. When off keep the zero-copy presigned
+    # redirect: no behaviour change for the common case.
+    #
+    # The branch is on `enabled`, NOT on `state_encryption_active()`, and that
+    # difference is load-bearing. `state_enabled: false` (#2832) turns state
+    # writes off while leaving the columns encrypted, and it is a supported
+    # STEADY STATE rather than a migration — so a deployment that once wrote
+    # state with encryption on still holds TPENC1 ciphertext for every earlier
+    # state version. Gating on the write predicate would redirect the runner
+    # straight at one of those, and `tofu` cannot parse it. Every other state
+    # read in the tree calls `decrypt_state_bytes` unconditionally for the same
+    # reason; this was the one exception. Proxying costs the zero-copy redirect
+    # whenever encryption is configured at all, which is the trade the comment
+    # above already makes — and `decrypt_state_bytes` branches on the blob's own
+    # TPENC1 magic, so newly written plaintext passes through unchanged.
+    from terrapod.crypto.service import get_encryption
+    from terrapod.crypto.state import decrypt_state_bytes
 
-    if state_encryption_active():
+    if get_encryption().enabled:
         data = await decrypt_state_bytes(await storage.get(key))
         return Response(content=data, media_type="application/octet-stream")
 
