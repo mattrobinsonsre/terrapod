@@ -59,9 +59,7 @@ def encrypted_columns(source: str) -> list[tuple[str, str]]:
         else:
             continue
         if node.value is None or not isinstance(node.value, (ast.List, ast.Tuple)):
-            raise SystemExit(
-                f"{COLUMNS.name}: ENCRYPTED_COLUMNS is not a list or tuple literal"
-            )
+            raise SystemExit(f"{COLUMNS.name}: ENCRYPTED_COLUMNS is not a list or tuple literal")
         pairs: list[tuple[str, str]] = []
         for element in node.value.elts:
             if not isinstance(element, ast.Tuple) or len(element.elts) != 2:
@@ -106,9 +104,7 @@ def _self_test() -> None:
     # The form the real file uses. A reader handling only `ast.Assign` finds nothing here,
     # which is how this gate first failed -- the fixture above passed while the module
     # it scans did not parse.
-    annotated = (
-        'ENCRYPTED_COLUMNS: list[tuple[str, str]] = [\n    ("a_table", "a_col"),\n]\n'
-    )
+    annotated = 'ENCRYPTED_COLUMNS: list[tuple[str, str]] = [\n    ("a_table", "a_col"),\n]\n'
     assert encrypted_columns(annotated) == [("a_table", "a_col")], (
         "the reader does not handle an ANNOTATED assignment, which is the real shape"
     )
@@ -128,8 +124,8 @@ def _self_test() -> None:
     )
 
     for bad, why in [
-        ("ENCRYPTED_COLUMNS = [\n    (\"only_one\",),\n]\n", "a 1-tuple"),
-        ("ENCRYPTED_COLUMNS = [\n    (TABLE, \"c\"),\n]\n", "a computed table"),
+        ('ENCRYPTED_COLUMNS = [\n    ("only_one",),\n]\n', "a 1-tuple"),
+        ('ENCRYPTED_COLUMNS = [\n    (TABLE, "c"),\n]\n', "a computed table"),
     ]:
         try:
             encrypted_columns(bad)
@@ -157,7 +153,7 @@ def main() -> int:
         for table, column in missing:
             print(f"  {table}.{column}")
         print(
-            "\nAdd each to the \"What's encrypted\" list. A column protected by the "
+            '\nAdd each to the "What\'s encrypted" list. A column protected by the '
             "envelope and absent from that list understates the control, which is the "
             "direction a reviewer never questions."
         )
