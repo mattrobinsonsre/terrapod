@@ -3074,6 +3074,7 @@ function WorkspaceDetailContent() {
     'terragrunt-version': (v) => setEditTerragruntVersion(String(v)),
     'plan-apply-enabled': (v) => setEditPlanApplyEnabled(Boolean(v)),
     'configure-enabled': (v) => setEditConfigureEnabled(Boolean(v)),
+    'helm-enabled': (v) => setEditHelmEnabled(Boolean(v)),
     'auto-configure-enabled': (v) => setEditAutoConfigureEnabled(Boolean(v)),
     'configure-after-apply': (v) => setEditConfigureAfterApply(Boolean(v)),
     'configure-all-hosts': (v) => setEditConfigureAllHosts(Boolean(v)),

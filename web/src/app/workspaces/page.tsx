@@ -1340,6 +1340,14 @@ function WorkspacesPageInner() {
   // decision, which is the whole reason a group takes it: this form collects
   // everything for one POST, where the Configuration tab batches behind an
   // Edit/Save toggle and the AI and security cards PATCH on change.
+  // The server refuses a workspace with no operation at all (#1966, widened to
+  // three by #2939), and the create form was the one surface that did not say
+  // so -- it let the whole form be filled in and answered with a 422. The other
+  // three (the Configuration tab, autodiscovery rules, bulk update) have always
+  // guarded it; this closes the gap rather than adding a new rule.
+  const createHasNoOperations =
+    !values['plan-apply-enabled'] && !values['configure-enabled'] && !values['helm-enabled']
+
   const createCtx: GroupCtx = {
     mode: 'create',
     values,
@@ -2332,9 +2340,17 @@ function WorkspacesPageInner() {
                 {groupBody[g]}
               </Group>
             ))}
+            {createHasNoOperations && (
+              <p
+                className="rounded-lg border border-red-500/50 bg-red-500/10 p-2 text-xs text-red-300"
+                data-testid="ws-create-operations-none"
+              >
+                {tDetail('fields.operationsNone')}
+              </p>
+            )}
             <button
               type="submit"
-              disabled={creating}
+              disabled={creating || createHasNoOperations}
               className="px-4 py-2 rounded-lg text-sm font-medium bg-brand-600 hover:bg-brand-600/80 disabled:bg-brand-800 disabled:text-brand-400 text-white transition-colors"
             >
               {creating ? t('creating') : t('create')}
