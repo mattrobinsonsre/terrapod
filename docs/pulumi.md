@@ -175,9 +175,17 @@ Three things it does **not** buy:
   That file is meant to be committed, and the value is also in the
   configuration archive any `config:read` holder can download, so on a default
   install anyone who can see either has the secret. **Turn encryption on before
-  using Pulumi secrets**, or keep the secret out of Pulumi config entirely and
-  use a passphrase or cloud KMS provider instead. Encryption on by default is
-  tracked for 2.1; until then this is the operator's to set.
+  using Pulumi secrets.** On an agent that is the only remedy: moving the stack
+  to a passphrase or cloud KMS provider seals the value under a key the Job has
+  no more access to than Terrapod does, so such a stack cannot run on an agent
+  at all — see the paragraph below. The alternative is to keep the value out of
+  Pulumi config entirely and deliver it as a Terrapod workspace variable, which
+  is encrypted at rest and never returned by the API. Encryption on by default
+  is tracked for 2.1; until then this is the operator's to set.
+
+  The value is base64 of `terrapod-stack:v1:<org>/<project>/<stack>` followed by
+  a newline and the base64 of the secret, so it decodes in two steps rather than
+  one — do not conclude from a single `base64 -d` that the secret is not there.
 
 A stack whose secrets provider has been moved to a passphrase or cloud KMS
 cannot run on an agent at all, secrets or not; see
