@@ -31,6 +31,10 @@ from __future__ import annotations
 import base64
 from typing import Any
 
+from cryptography.exceptions import InvalidTag
+
+from terrapod.crypto import envelope
+
 #: How Pulumi marks a secret inside a deployment: a map carrying this key with
 #: this value, plus either `ciphertext` or `plaintext`. Both are fixed constants
 #: of Pulumi's deployment format (`apitype.SecretV1`), not something we choose.
@@ -176,100 +180,159 @@ def with_canonical_service_url(
 #: without it was sealed before #1573 and is read the old way: as text, either
 #: envelope-sealed or, with encryption at rest off, stored as it was.
 BYTES_PREFIX = "terrapod-bytes:v1:"
-#: A value sealed FOR ONE STACK. The stack id lives INSIDE the envelope, so
-#: AES-GCM authenticates it exactly as associated data would, without changing
-#: the envelope's own format or its rotation story.
-STACK_PREFIX = "terrapod-stack:v1:"
 
 
-def seal_bytes(encrypt: Any, raw: bytes) -> str:
-    """Seal any value, binary included. `encrypt` is the encryption service's."""
-    return BYTES_PREFIX + encrypt(base64.b64encode(raw).decode("ascii"))
+def pulumi_purpose(workspace_id: Any) -> str:
+    """The envelope purpose a Pulumi secret for this workspace is bound under.
+
+    Keyed on the workspace's UUID rather than on the `org/project/stack` string
+    the CLI addresses it by, for three reasons, each of which would otherwise be
+    a defect:
+
+    - **`org` is not validated on these routes.** `_find_stack` resolves
+      `project::stack` against the workspace name and DISCARDS the org segment,
+      and only `create_stack` and `get_organization` check it. Binding to the
+      addressed triple would therefore let a caller choose part of their own
+      binding, and a value sealed through one spelling could not be opened
+      through another.
+    - **A workspace can be renamed.** The id survives it; the triple does not,
+      so a rename would orphan every secret sealed under the old name.
+    - **A UUID cannot be ambiguous.** There is no separator to reason about and
+      no question of two different workspaces producing one purpose.
+
+    One producer, because the seal side and the open side must agree exactly --
+    a mismatch fails the GCM tag, which reads as corruption rather than as a
+    spelling difference.
+    """
+    return f"pulumi:{workspace_id}"
 
 
-def open_sealed(decrypt: Any, sealed: str) -> bytes:
+def seal_bytes(encrypt: Any, raw: bytes, workspace_id: Any) -> str:
+    """Seal any value, binary included, bound to its workspace.
+
+    `encrypt` is the encryption service's. The binding is carried in the
+    envelope's AES-GCM tag as associated data (format 2), not beside the payload
+    and not in the plaintext: there is nothing in the sealed string for a holder
+    to rewrite, so the stack cannot be changed without destroying the tag.
+
+    This closes GHSA-579q-r46q-9v65. Before it, one deployment-wide key opened
+    everything: the `decrypt` endpoint authorized `state:read` on the stack in
+    the URL and then opened whatever ciphertext was in the BODY, and the stack
+    from that check was never used again. So any signed-in user who could create
+    a Pulumi workspace of their own could have any other stack's `secure:` value
+    opened for them. Those values are not secret in themselves -- the CLI writes
+    them into `Pulumi.<stack>.yaml`, which is meant to be committed, and they are
+    in the configuration archive any `config:read` holder can download. What was
+    supposed to protect them is that only someone granted on the stack can have
+    them opened.
+    """
+    return BYTES_PREFIX + encrypt(
+        base64.b64encode(raw).decode("ascii"), purpose=pulumi_purpose(workspace_id)
+    )
+
+
+def open_sealed(decrypt: Any, sealed: str, workspace_id: Any) -> bytes:
     """The bytes behind a sealed value, whichever way it was sealed.
 
-    Before #1573 only text could be sealed — a binary value failed on the way
-    in — so a value without the marker comes back as its UTF-8 bytes, which is
+    Deliberately tolerant: this reads the secrets of a deployment the caller is
+    already authorized on, rather than ciphertext a caller supplied, so a value
+    that fails its binding is a value this deployment sealed for somewhere else
+    and the honest thing is to surface it rather than to refuse the whole
+    document. `open_sealed_for_stack` is the strict one, and it is what the
+    endpoints taking caller-supplied ciphertext use.
+
+    Before #1573 only text could be sealed -- a binary value failed on the way
+    in -- so a value without the marker comes back as its UTF-8 bytes, which is
     exactly what the CLI sent.
     """
-    if sealed.startswith(STACK_PREFIX):
-        # Deliberately tolerant: this path reads the secrets of a deployment the
-        # caller is already authorized on, rather than ciphertext a caller
-        # supplied, so there is no stack to check against and nothing to check.
-        # `open_sealed_for_stack` is the one that verifies, and it is what the
-        # caller-supplied-ciphertext endpoints use.
-        inner = decrypt(sealed[len(STACK_PREFIX) :])
-        _, _, payload = inner.partition("\n")
-        return base64.b64decode(payload)
     if sealed.startswith(BYTES_PREFIX):
-        return base64.b64decode(decrypt(sealed[len(BYTES_PREFIX) :]))
-    return decrypt(sealed).encode("utf-8", errors="surrogateescape")
+        return base64.b64decode(
+            decrypt(sealed[len(BYTES_PREFIX) :], purpose=pulumi_purpose(workspace_id))
+        )
+    return decrypt(sealed, purpose=pulumi_purpose(workspace_id)).encode(
+        "utf-8", errors="surrogateescape"
+    )
 
 
 class SecretNotForThisStack(ValueError):
     """A sealed value that this stack has no claim to."""
 
 
-def seal_bytes_for_stack(encrypt: Any, raw: bytes, stack_id: str) -> str:
-    """Seal a value so that only `stack_id` can open it (GHSA-579q-r46q-9v65).
+def _is_canonical_base64(text: str) -> bool:
+    """Whether `text` is exactly what `base64.b64encode` would have produced.
 
-    `seal_bytes` produces a value the deployment-wide key opens, and the
-    `decrypt` endpoint authorized `state:read` on the stack in the URL and then
-    opened whatever ciphertext was in the BODY -- the stack from that check was
-    never used again. One key, no per-value binding, so any signed-in user able
-    to create a Pulumi workspace of their own could open any other stack's
-    `secure:` value. Those values are not secret in themselves: the CLI writes
-    them into `Pulumi.<stack>.yaml`, which is meant to be committed, and they
-    are in the configuration archive any `config:read` holder can download.
-    What was supposed to protect them is that only someone granted on the stack
-    can have them opened.
+    Used only to narrow the LEGACY (format 1) residual below. A genuine legacy
+    Pulumi secret always satisfies this, because `seal_bytes` built its payload
+    with `b64encode`. An arbitrary encrypted-column plaintext usually does not --
+    notably a `token_urlsafe` value, which uses `-` and `_` and carries no
+    padding, so it is rejected here while Python's default `b64decode` would
+    have silently DISCARDED those characters and decoded the rest.
 
-    The stack id is sealed WITH the payload rather than carried beside it, so
-    altering it breaks the GCM tag. `\n` separates them because a Pulumi stack
-    id is `org/project/stack` and none of those parts can contain a newline.
+    A filter, not a proof, and it is not load-bearing: what actually closes the
+    residual is re-encrypting the columns to format 2, after which they are
+    refused on the version before any key touches them.
     """
-    inner = stack_id + "\n" + base64.b64encode(raw).decode("ascii")
-    return STACK_PREFIX + encrypt(inner)
+    try:
+        raw = base64.b64decode(text, validate=True)
+    except Exception:
+        return False
+    return base64.b64encode(raw).decode("ascii") == text
 
 
-def open_sealed_for_stack(decrypt: Any, sealed: str, stack_id: str) -> bytes:
+def open_sealed_for_stack(decrypt: Any, sealed: str, workspace_id: Any) -> bytes:
     """Open a value only if THIS stack may, refusing anything else.
 
-    Three populations reach this, and they are distinguishable by prefix:
+    This is the strict reader, for the endpoints that open ciphertext a CALLER
+    supplied. Three populations reach it:
 
-    - **bound** (`STACK_PREFIX`): opened only for the stack it was sealed for.
-    - **a legacy Pulumi secret** (`BYTES_PREFIX`): opened unbound, because it
-      carries no binding and refusing it would stop every `secure:` value
-      already committed to a `Pulumi.<stack>.yaml` from being read. That
-      residual is stated in the advisory rather than hidden; it closes as stacks
-      re-seal.
-    - **anything else**: REFUSED. This is the half that matters most and is not
-      about Pulumi at all. A bare `tpenc:` envelope is what the ENCRYPTED
-      DATABASE COLUMNS hold -- VCS tokens, variable values, the CA key -- and
-      they share this deployment's envelope, so the endpoint would open one as
-      happily as a stack secret. Encryption at rest exists for a leaked
-      `pg_dump`; without this clause anyone holding such a dump and any account
-      at all could have every column opened for them by the API.
+    - **bound** (envelope format 2): opened only under this stack's purpose. A
+      value sealed elsewhere fails the GCM tag, so the refusal is the cipher's
+      rather than a check of ours that could be shaped around.
+    - **a legacy Pulumi secret** (format 1, or no envelope at all when
+      encryption at rest is off): opened unbound, because it carries no binding
+      and refusing it would stop every `secure:` value already committed to an
+      operator's own `Pulumi.<stack>.yaml` from ever being read again. We cannot
+      rewrite a value in somebody else's git repository, so this path is
+      permanent rather than transitional.
+    - **anything else**: REFUSED, and this is the half that is not about Pulumi
+      at all. A bare `tpenc:` envelope is what the ENCRYPTED DATABASE COLUMNS
+      hold -- VCS tokens, variable values, the CA key, the token signing key --
+      and before format 2 they authenticated under the same key with no domain
+      separation, so this endpoint would open one as happily as a stack secret.
+      Encryption at rest exists for a leaked `pg_dump`; without this the API
+      would decrypt that dump for anyone holding it.
+
+    The residual, stated rather than hidden: a format-1 COLUMN value wrapped in
+    `BYTES_PREFIX` by an attacker is indistinguishable from a format-1 Pulumi
+    secret, because neither authenticates anything -- that is what format 1
+    means. `_is_canonical_base64` narrows it and does not close it. It closes
+    when the columns are re-encrypted to format 2, which is a migration over
+    `ENCRYPTED_COLUMNS` and the only part of this that touches stored data.
     """
-    if sealed.startswith(STACK_PREFIX):
-        inner = decrypt(sealed[len(STACK_PREFIX) :])
-        bound, sep, payload = inner.partition("\n")
-        if not sep or bound != stack_id:
+    if sealed.startswith(BYTES_PREFIX):
+        inner = sealed[len(BYTES_PREFIX) :]
+        legacy = envelope.is_encrypted(inner) and (
+            envelope.parse_format_version(inner) == envelope.LEGACY_FORMAT_VERSION
+        )
+        try:
+            payload = decrypt(inner, purpose=pulumi_purpose(workspace_id))
+        except InvalidTag as exc:
             raise SecretNotForThisStack(
                 "This value was sealed for a different stack, so it cannot be opened here."
+            ) from exc
+        if legacy and not _is_canonical_base64(payload):
+            raise SecretNotForThisStack(
+                "This value was not sealed as a Pulumi secret by this deployment, so it "
+                "cannot be opened here."
             )
         return base64.b64decode(payload)
-    if sealed.startswith(BYTES_PREFIX):
-        return base64.b64decode(decrypt(sealed[len(BYTES_PREFIX) :]))
     raise SecretNotForThisStack(
         "This value was not sealed as a Pulumi secret by this deployment, so it "
         "cannot be opened here."
     )
 
 
-def reveal_secrets(deployment: dict[str, Any], decrypt: Any) -> dict[str, Any]:
+def reveal_secrets(deployment: dict[str, Any], decrypt: Any, workspace_id: Any) -> dict[str, Any]:
     """The deployment with its secrets opened and its provider block removed.
 
     `decrypt` is the encryption service's `decrypt`. A secret's ciphertext is the
@@ -288,7 +351,10 @@ def reveal_secrets(deployment: dict[str, Any], decrypt: Any) -> dict[str, Any]:
             raise UnreadableSecretsError(provider or "unknown")
         sealed = base64.b64decode(secret["ciphertext"]).decode()
         # A deployment secret is JSON text, so its bytes decode cleanly.
-        return {SECRET_SIG_KEY: SECRET_SIG, "plaintext": open_sealed(decrypt, sealed).decode()}
+        return {
+            SECRET_SIG_KEY: SECRET_SIG,
+            "plaintext": open_sealed(decrypt, sealed, workspace_id).decode(),
+        }
 
     body = {k: v for k, v in deployment.items() if k != "secrets_providers"}
     result: dict[str, Any] = _map_secrets(body, _open)
@@ -296,7 +362,7 @@ def reveal_secrets(deployment: dict[str, Any], decrypt: Any) -> dict[str, Any]:
 
 
 def seal_secrets(
-    deployment: dict[str, Any], encrypt: Any, provider: dict[str, Any]
+    deployment: dict[str, Any], encrypt: Any, provider: dict[str, Any], workspace_id: Any
 ) -> dict[str, Any]:
     """The deployment with every plaintext secret sealed and `provider` set.
 
@@ -310,7 +376,7 @@ def seal_secrets(
             raise SealedSecretInUploadError(
                 "the deployment carries a sealed secret; export it with --show-secrets"
             )
-        sealed = seal_bytes(encrypt, secret["plaintext"].encode())
+        sealed = seal_bytes(encrypt, secret["plaintext"].encode(), workspace_id)
         return {
             SECRET_SIG_KEY: SECRET_SIG,
             "ciphertext": base64.b64encode(sealed.encode()).decode(),

@@ -43,11 +43,11 @@ class _Crypto:
     """A stand-in for the encryption service that makes sealing visible."""
 
     @staticmethod
-    def encrypt(value: str) -> str:
+    def encrypt(value: str, *, purpose: str = "test") -> str:
         return f"sealed({value})"
 
     @staticmethod
-    def decrypt(value: str) -> str:
+    def decrypt(value: str, *, purpose: str = "test") -> str:
         return value[len("sealed(") : -1]
 
 
@@ -227,7 +227,9 @@ class TestUpload:
         # Sealed byte-safely (#1573), so the local CLI's decrypt can open it.
         from terrapod.services.pulumi_state_service import seal_bytes
 
-        sealed_pw = base64.b64encode(seal_bytes(_Crypto.encrypt, b'"hunter3"').encode()).decode()
+        sealed_pw = base64.b64encode(
+            seal_bytes(_Crypto.encrypt, b'"hunter3"', uuid.uuid4()).encode()
+        ).decode()
         assert stored["resources"][0]["outputs"]["pw"] == {**SIG, "ciphertext": sealed_pw}
         assert "hunter3" not in h.storage.put.call_args[0][1].decode().replace("sealed(", "")
         # The provider the stack already had is kept, not the runner's passphrase.
