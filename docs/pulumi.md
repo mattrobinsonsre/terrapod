@@ -153,20 +153,31 @@ keeps a PEM key intact.
 #### A sensitive value becomes a real Pulumi secret
 
 A variable marked `sensitive` is set with `--secret`. The value
-is then encrypted by the stack's own secrets provider — in agent mode, the one
+is then sealed by the stack's own secrets provider — in agent mode, the one
 Terrapod's service backend holds — and Pulumi's *engine* renders it as
 `[secret]` in the preview a reviewer reads, in the event log, and in any state it
 reaches. Delivered as ordinary config it would sit in plaintext in the stack
 config file and in the preview output, which is the wrong thing to arrive at by
 omission.
 
-Two things it does **not** buy:
+Three things it does **not** buy:
 
 - **The masking is Pulumi's, not Terrapod redacting the log.** It covers what
   the engine prints about the value. A program that reads the value and prints
   it itself has printed it.
 - **It does not change how Terrapod holds the variable.** That is the ordinary
   sensitive-variable path — encrypted at rest, never returned by the API.
+- **It is only encrypted if `api.config.encryption.enabled` is on, and that
+  defaults to OFF.** Terrapod's secrets provider seals through the same
+  envelope the rest of the platform uses, and with encryption at rest disabled
+  that envelope returns its input unchanged — so the `secure:` value the CLI
+  writes into `Pulumi.<stack>.yaml` is base64 of the secret and nothing more.
+  That file is meant to be committed, and the value is also in the
+  configuration archive any `config:read` holder can download, so on a default
+  install anyone who can see either has the secret. **Turn encryption on before
+  using Pulumi secrets**, or keep the secret out of Pulumi config entirely and
+  use a passphrase or cloud KMS provider instead. Encryption on by default is
+  tracked for 2.1; until then this is the operator's to set.
 
 A stack whose secrets provider has been moved to a passphrase or cloud KMS
 cannot run on an agent at all, secrets or not; see
