@@ -257,6 +257,51 @@ _RUNNER_OWN_BASE = frozenset({cap.WORKSPACE_READ, cap.RUN_READ, cap.STATE_READ, 
 _RUNNER_CONSUMER = frozenset({cap.WORKSPACE_READ, cap.STATE_READ})
 
 
+def _own_preview_caps(user: AuthenticatedUser, run: Run) -> frozenset[str]:
+    """What a PLAN-phase token needs to preview THIS run's OWN operation.
+
+    **Each Pulumi operation previews itself**, which is the fact that makes this
+    necessary: `runner/phases/pulumi_exec.py` runs `destroy --preview-only` for
+    a destroy run and `refresh --preview-only` for a refresh-only one, and those
+    post to `/destroy` and `/refresh` -- the same endpoints the apply uses.
+    `_KIND_CAPABILITY` prices them at `RUN_APPLY_DESTROY` and `RUN_APPLY`, so a
+    plan-phase token holding neither cannot preview at all and the run 403s
+    before any plan exists. `_may_mutate_own_stack` alone therefore broke every
+    destroy and every refresh-only run, including the teardown of every
+    Pulumi-backed catalog instance.
+
+    Granted only while the run is actually PLANNING, and only the one capability
+    that run's own operation needs:
+
+    - a destroy run gets `RUN_APPLY_DESTROY` and **not** `RUN_APPLY`, so its
+      preview Job can reach `/destroy` and cannot reach `/update`;
+    - a refresh-only run gets `RUN_APPLY`, which `/refresh` is priced at.
+
+    `STATE_WRITE` is granted to neither, because a preview does not need it: a
+    preview lease is refused at `write_checkpoint` and skips `promote_checkpoint`
+    at `complete_update`, so there is nothing for it to write.
+
+    The accepted cost, stated rather than hidden: a destroy run's preview Job
+    runs the repository's own program and could call `/destroy` for real,
+    reaching the effect ahead of the approval. That is narrower than what
+    `plan_only` alone permitted -- an ordinary run's preview could reach
+    `/update`, `/refresh`, `/destroy` and `/import` -- and it is bounded to the
+    operation the operator already chose when they queued a destroy. An
+    ordinary run's preview Job still gets nothing.
+    """
+    if user.run_phase not in (None, "plan"):
+        return frozenset()
+    from terrapod.services import run_service
+
+    if run.status not in run_service.LIVE_STATES_FOR_PHASE["plan"]:
+        return frozenset()
+    if run.is_destroy:
+        return frozenset({cap.RUN_APPLY_DESTROY})
+    if getattr(run, "refresh_only", False):
+        return frozenset({cap.RUN_APPLY})
+    return frozenset()
+
+
 def _may_mutate_own_stack(user: AuthenticatedUser, run: Run) -> bool:
     """Whether a runner token may mutate its own run's stack.
 
@@ -343,10 +388,17 @@ async def _runner_caps_on(
 
     if run.workspace_id == ws.id:
         caps = set(_RUNNER_OWN_BASE)
-        if not run.plan_only and _may_mutate_own_stack(user, run):
-            caps |= {cap.RUN_APPLY, cap.STATE_WRITE}
-            if run.is_destroy:
-                caps.add(cap.RUN_APPLY_DESTROY)
+        if not run.plan_only:
+            if _may_mutate_own_stack(user, run):
+                caps |= {cap.RUN_APPLY, cap.STATE_WRITE}
+                if run.is_destroy:
+                    caps.add(cap.RUN_APPLY_DESTROY)
+            else:
+                # A destroy or refresh-only run previews itself through the
+                # SAME endpoint its apply uses, so the plan phase needs that
+                # endpoint's capability. `_own_preview_caps` carries the
+                # reasoning and the bound.
+                caps |= _own_preview_caps(user, run)
         return frozenset(caps)
 
     grant_id = await consumer_grant_id(

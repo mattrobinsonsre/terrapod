@@ -790,7 +790,7 @@ func registerCatalogInstances(s *mcp.Server, c *terrapod.Client) {
 			"THIS CHANGES REAL INFRASTRUCTURE. A changed input can force a resource to be replaced or removed, so treat it as an apply rather than an edit: with `auto_apply` false (the default) the run plans and waits — read it with terrapod_run_plan_json and show it before confirming with terrapod_catalog_instance_confirm. " +
 			"`input_values` REPLACES the stored set rather than merging into it, so read terrapod_catalog_instance_get first and send the whole thing. Omitting it keeps the stored values, which is how a version-pin-only reconfigure is expressed. " +
 			"It also re-renders everything the ITEM now says, not only what you pass here: a version bump, changed provider templates, changed form overrides and the Ansible half are all picked up at this point. That includes the OFF case — an item whose `configure-enabled` was turned off leaves this workspace with the configure operation GONE, rather than with a stale directory and a playbook it no longer has. " +
-			"Confirm with the user before calling it. Needs catalog `use` on the originating item; refused 409 on an archived (already destroyed) instance.",
+			"Confirm with the user before calling it. Needs catalog `use` on the originating item AND a claim to the instance — you provisioned it, you hold catalog `admin` on the item, you own the item, or you are a platform admin; a `use` holder is refused 403 on somebody else's instance; refused 409 on an archived (already destroyed) instance.",
 		Annotations: destructive,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in reconfigureIn) (*mcp.CallToolResult, *terrapod.CatalogRunRef, error) {
 		if in.WorkspaceID == "" {
@@ -826,7 +826,7 @@ func registerCatalogInstances(s *mcp.Server, c *terrapod.Client) {
 		Description: "Queue a DESTROY run for a catalog instance: tear down the infrastructure it provisioned and, on a successful apply, archive its workspace. Returns the queued run's id and status. " +
 			"IRREVERSIBLE once applied. With `auto_apply` false (the default) it plans and waits — read the destroy plan with terrapod_run_plan_json, show what it would remove, and only then confirm with terrapod_catalog_instance_confirm. Always get the user's explicit approval first. " +
 			"This is the RECOMMENDED teardown, because it reclaims the infrastructure; terrapod_catalog_instance_orphan is the other one and abandons it still running. " +
-			"Needs catalog `use` on the originating item; refused 409 on an instance already archived.",
+			"Needs catalog `use` on the originating item AND a claim to the instance — you provisioned it, you hold catalog `admin` on the item, you own the item, or you are a platform admin; a `use` holder is refused 403 on somebody else's instance; refused 409 on an instance already archived.",
 		Annotations: destructive,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in destroyIn) (*mcp.CallToolResult, *terrapod.CatalogRunRef, error) {
 		if in.WorkspaceID == "" {
@@ -845,7 +845,7 @@ func registerCatalogInstances(s *mcp.Server, c *terrapod.Client) {
 		Description: "Confirm a catalog instance's pending PLANNED run so it applies — this changes real infrastructure, and for a destroy it is irreversible. Only call after the user has reviewed the plan and explicitly approved it. " +
 			"This is the catalog surface's own apply, and it exists because terrapod_run_apply cannot do the job: an instance's workspace is clamped so every non-platform-admin grant on it is capped at read, so the person who provisioned it cannot confirm through the workspace run API. " +
 			"It acts on the instance's LATEST run, and only when that run is a catalog one awaiting confirmation — a speculative module-impact plan on the same workspace is deliberately not confirmable here, or write access to a module would become apply access to every instance consuming it. A 409 means there is no such run. " +
-			"Needs catalog `use` on the originating item. Returns the run's id and status.",
+			"Needs catalog `use` on the originating item AND a claim to the instance — you provisioned it, you hold catalog `admin` on the item, you own the item, or you are a platform admin; a `use` holder is refused 403 on somebody else's instance. Returns the run's id and status.",
 		Annotations: destructive,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in instanceIDIn) (*mcp.CallToolResult, *terrapod.CatalogRunRef, error) {
 		if in.WorkspaceID == "" {
@@ -863,7 +863,7 @@ func registerCatalogInstances(s *mcp.Server, c *terrapod.Client) {
 		Name: "terrapod_catalog_instance_discard",
 		Description: "Discard a catalog instance's pending PLANNED run without applying it, so nothing changes. The catalog-surface counterpart of terrapod_catalog_instance_confirm, and it exists for the same reason: the workspace clamp blocks the provisioner from the workspace run API. " +
 			"Use it when a provision, reconfigure or destroy plan should not proceed. Discarding a PROVISION's first run leaves the workspace in place with nothing applied — the instance exists and tracks no infrastructure, so either reconfigure it to try again or remove it. " +
-			"Acts on the instance's latest run, and only when it is a catalog run awaiting confirmation; a 409 means there is no such run. Needs catalog `use` on the originating item.",
+			"Acts on the instance's latest run, and only when it is a catalog run awaiting confirmation; a 409 means there is no such run. Needs catalog `use` on the originating item AND a claim to the instance — you provisioned it, you hold catalog `admin` on the item, you own the item, or you are a platform admin; a `use` holder is refused 403 on somebody else's instance.",
 		Annotations: mutating,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in instanceIDIn) (*mcp.CallToolResult, *terrapod.CatalogRunRef, error) {
 		if in.WorkspaceID == "" {
@@ -891,7 +891,7 @@ func registerCatalogInstances(s *mcp.Server, c *terrapod.Client) {
 		Description: "ABANDON a catalog instance: delete its workspace record while LEAVING ITS INFRASTRUCTURE RUNNING, untracked by Terrapod. " +
 			"This is the discouraged escape hatch, not a teardown. Nothing is destroyed and nothing is reclaimed — the resources keep running and keep costing money, with no state, no plan and no record of what created them, so bringing them back under management means importing each one by hand. " +
 			"The recommended teardown is terrapod_catalog_instance_destroy, which reclaims the infrastructure. Reach for this one only when the resources must deliberately outlive Terrapod's management of them, and only with the user's explicit, informed approval — say plainly that the infrastructure will still exist afterwards. " +
-			"Needs catalog `admin` on the originating item, a higher bar than the `use` that destroys it.",
+			"Needs catalog `admin` on the originating item. Destroying somebody else's instance needs the same grant, so this is not a higher bar than destroy — it is the same one, which is the point: detaching and destroying are both cross-user acts.",
 		Annotations: destructive,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in instanceIDIn) (*mcp.CallToolResult, orphanOut, error) {
 		if in.WorkspaceID == "" {
