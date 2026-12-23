@@ -60,13 +60,70 @@ for (const f of readdirSync(MESSAGES).filter((f) => f.endsWith('.json'))) {
 // under the wrong namespace is missing from the `en` base too, so it fails in
 // all thirty-two of the remaining catalogs.
 catalogs.delete('en-GB')
+// A translator is `t` or any `tXxx` binding. The gate used to recognise only
+// the literal name `t`, which left 310 call sites unchecked -- a module here
+// commonly binds several namespaces and gives each its own alias (`tWs`,
+// `tDetail`, `tCommon`). That is the extend-a-set class: the matcher was
+// correct about everything it still looked at, and the set of translator names
+// grew without it. `t[A-Z]` is what keeps an ordinary identifier out; `tab(`
+// and `total(` are lowercase after the `t` and cannot match. The fixtures below
+// assert both directions before the scan runs, so narrowing this fails loudly
+// rather than quietly checking less.
+const TRANSLATOR_CALL = /\bt(?:[A-Z][A-Za-z0-9]*)?(?:\.rich)?\(\s*['"]([^'"${}]+)['"]/g
+const SCOPED_NS = /useTranslations\(\s*['"]([^'"]+)['"]\s*\)/g
+const UNSCOPED_NS = /useTranslations\(\s*\)/
+
+// Literal fixtures, asserted BEFORE the scan. A count over the tree cannot do
+// this job: a module dropping its last aliased call is benign, a matcher losing
+// the alias arm is not, and a per-form count cannot tell those apart.
+function selfTest() {
+  const matches = (s) => [...s.matchAll(new RegExp(TRANSLATOR_CALL.source, 'g'))].map((m) => m[1])
+  const cases = [
+    ["t('a.b')", ['a.b']],
+    ['t.rich("a.b")', ['a.b']],
+    ["tWs('a.b')", ['a.b']],
+    ["tDetail('a.b')", ['a.b']],
+    ["tWs.rich('a.b')", ['a.b']],
+    // Must NOT match: an ordinary identifier that merely starts with `t`.
+    ["tab('a.b')", []],
+    ["total('a.b')", []],
+    ["format('a.b')", []],
+    // Must NOT match: a key built at run time stays out, as it always has.
+    ['t(`status.${x}`)', []],
+  ]
+  for (const [input, want] of cases) {
+    const got = matches(input)
+    if (JSON.stringify(got) !== JSON.stringify(want)) {
+      console.error(
+        `\nFAIL — the translator matcher is wrong before it has scanned anything.` +
+          `\n  input:    ${input}\n  expected: ${JSON.stringify(want)}\n  got:      ${JSON.stringify(got)}\n`
+      )
+      process.exit(1)
+    }
+  }
+  // The root arm: a bare `useTranslations()` is scoped to the root, so its keys
+  // are whole paths. Without this the widened matcher reports every such key as
+  // unresolvable -- four of them on this tree, all correct.
+  if (!UNSCOPED_NS.test('const tRoot = useTranslations()')) {
+    console.error('\nFAIL — an unscoped useTranslations() is not recognised.\n')
+    process.exit(1)
+  }
+  if (UNSCOPED_NS.test("useTranslations('workspaceDetail')")) {
+    console.error('\nFAIL — a scoped useTranslations() is being read as unscoped.\n')
+    process.exit(1)
+  }
+}
+selfTest()
+
 const requested = []
 for (const file of walk(SRC)) {
   const src = readFileSync(file, 'utf8')
-  // One namespace per module in this codebase; take them all and try each.
-  const namespaces = [...src.matchAll(/useTranslations\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1])
+  // A module commonly binds several namespaces; take them all and try each.
+  const namespaces = [...src.matchAll(new RegExp(SCOPED_NS.source, 'g'))].map((m) => m[1])
+  // '' is the ROOT namespace, which is what a bare useTranslations() binds.
+  if (UNSCOPED_NS.test(src)) namespaces.push('')
   if (namespaces.length === 0) continue
-  for (const m of src.matchAll(/\bt(?:\.rich)?\(\s*['"]([^'"${}]+)['"]/g)) {
+  for (const m of src.matchAll(new RegExp(TRANSLATOR_CALL.source, 'g'))) {
     requested.push({ file, key: m[1], namespaces })
   }
 }
@@ -75,8 +132,10 @@ const failures = []
 for (const { file, key, namespaces } of requested) {
   for (const [locale, catalog] of catalogs) {
     // A key is satisfied if it resolves under ANY namespace the module uses.
-    const ok = namespaces.some((ns) => resolve(catalog, `${ns}.${key}`))
-    if (!ok) failures.push(`${locale}: ${namespaces.join('|')}.${key}  (${file})`)
+    // A root-scoped key joins with no dot: `${''}.${key}` is `.key`, which
+    // resolves under nothing and would report every one of them as missing.
+    const ok = namespaces.some((ns) => resolve(catalog, ns ? `${ns}.${key}` : key))
+    if (!ok) failures.push(`${locale}: ${namespaces.map((n) => n || '<root>').join('|')}.${key}  (${file})`)
   }
 }
 
