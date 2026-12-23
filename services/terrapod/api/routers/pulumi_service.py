@@ -257,6 +257,46 @@ _RUNNER_OWN_BASE = frozenset({cap.WORKSPACE_READ, cap.RUN_READ, cap.STATE_READ, 
 _RUNNER_CONSUMER = frozenset({cap.WORKSPACE_READ, cap.STATE_READ})
 
 
+def _may_mutate_own_stack(user: AuthenticatedUser, run: Run) -> bool:
+    """Whether a runner token may mutate its own run's stack.
+
+    **`plan_only` is not sufficient, and believing it was is what this closes.**
+    A run that is not plan-only still executes a *preview* Job first, that Job
+    holds a `phase="plan"` token, and the program it previews is the
+    repository's own code. Keying on `plan_only` alone therefore handed
+    `RUN_APPLY` and `STATE_WRITE` to arbitrary code running *before* the
+    approval, the policy checks and the run tasks the run is waiting on.
+
+    GHSA-85hr-vqx4-2pqc fixed this class on the Terraform surface and cited
+    this very function as the path that "rejects plan_only". Rejecting
+    plan-ONLY is not rejecting the plan PHASE, and the remediation recorded
+    there -- require the run to be executing an apply, and phase-bind the
+    token -- is exactly what was missing here.
+
+    Both halves are required and neither suffices alone:
+
+    - **the claim**, matching `require_runner_for_run(phase="apply")`. An
+      absent claim passes, for a listener predating it, exactly as every other
+      phase test in the tree treats it.
+    - **the state**, matching `LIVE_STATES_FOR_PHASE["apply"]`. A runner token
+      is a stateless HMAC good for its TTL, so it outlives the status it was
+      minted in; `create_runner_token` refuses to *issue* a plan-phase token
+      outside `planning`, which bounds the mint and says nothing about what an
+      already-issued token may do. That is this decision.
+
+    The state half is also what bounds an unphased legacy token, which the
+    claim half deliberately lets through. Note that asking only "is the run
+    executing the token's own phase" -- `cloud_identity`'s question -- does
+    *not* close this: a plan-phase token on a `planning` run is executing its
+    own phase, so that test passes it.
+    """
+    from terrapod.services import run_service
+
+    in_apply_phase = user.run_phase in (None, "apply")
+    in_apply_state = run.status in run_service.LIVE_STATES_FOR_PHASE["apply"]
+    return in_apply_phase and in_apply_state
+
+
 async def _runner_caps_on(
     db: AsyncSession, user: AuthenticatedUser, ws: Workspace
 ) -> frozenset[str]:
@@ -271,11 +311,13 @@ async def _runner_caps_on(
 
     Two cases, and the difference between them is the whole rule:
 
-    - **The run's own workspace.** It may read, preview, and — only if the run is
-      apply-capable — update. The narrowing matters: a plan-only run must not be
-      able to begin an update, or a speculative PR plan could apply from inside a
-      Job that runs the author's own code. `RUN_APPLY_DESTROY` is granted only to
-      a run that is actually a destroy, for the same reason.
+    - **The run's own workspace.** It may read, preview, and — only while it is
+      actually executing an apply — update. `_may_mutate_own_stack` is that
+      decision and carries its reasoning. The narrowing matters because a Job
+      runs the author's own code: a token held during a *preview* must not be
+      able to begin an update, whether or not the run it belongs to is one that
+      will eventually apply. `RUN_APPLY_DESTROY` is granted only to a run that is
+      actually a destroy, for the same reason.
     - **Any other workspace.** Read only, and only where that workspace's #344
       consumer allowlist names this run's workspace. That is what makes a Pulumi
       `StackReference` authorized exactly as `terraform_remote_state` is, which
@@ -301,7 +343,7 @@ async def _runner_caps_on(
 
     if run.workspace_id == ws.id:
         caps = set(_RUNNER_OWN_BASE)
-        if not run.plan_only:
+        if not run.plan_only and _may_mutate_own_stack(user, run):
             caps |= {cap.RUN_APPLY, cap.STATE_WRITE}
             if run.is_destroy:
                 caps.add(cap.RUN_APPLY_DESTROY)
