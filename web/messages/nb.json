@@ -214,7 +214,11 @@
     "discarded": "Forkastet",
     "pendingDeletion": "Venter på sletting",
     "archived": "Arkivert",
-    "configuring": "Konfigurerer"
+    "configuring": "Konfigurerer",
+    "comparing": "Sammenligner",
+    "compared": "Sammenlignet",
+    "deploy_confirmed": "Utrulling godkjent",
+    "deploying": "Ruller ut"
   },
   "auth": {
     "loading": "Laster …",
@@ -2439,7 +2443,11 @@
       "canceled": "Avbrutt",
       "discarded": "Forkastet",
       "awaitingDecision": "Venter på beslutning",
-      "configuring": "Konfigurerer"
+      "configuring": "Konfigurerer",
+      "comparing": "Sammenligner",
+      "compared": "Sammenlignet",
+      "deploy_confirmed": "Utrulling godkjent",
+      "deploying": "Ruller ut"
     },
     "activity": {
       "pending": "Forbereder kjøringen",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "Sikkerhetsskanningen fant blokkerende funn — overstyr den eller forkast kjøringen",
       "heldByAiPolicy": "AI-policyporten avviste denne kjøringen — overstyr den eller forkast kjøringen",
       "awaitingAiPolicy": "Venter på AI-policyens kjennelse",
-      "configuring": "Kjører playbookene mot inventaret"
+      "configuring": "Kjører playbookene mot inventaret",
+      "comparing": "Sammenligner de gjengitte chartene med klyngen",
+      "compared": "Venter på at du går gjennom sammenligningen og ruller ut",
+      "deploy_confirmed": "Starter utrulling",
+      "deploying": "Anvender de gjengitte chartene på klyngen"
     },
     "badge": {
       "destroy": "riv ned",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Ikke kontrollér",
       "sshHostKeyPolicyLead": "Hvilket av OpenSSHs tre svar en konfigurasjonskjøring ber om. Å stole på ved første kontakt avviser fortsatt en endret nøkkel; å ikke kontrollere godtar enhver nøkkel en vert viser fram, slik at forbindelsen kan avlyttes.",
       "sshHostKeyPolicyHint": "Terrapod bygger hver verts godkjente nøkler til den known_hosts-filen OpenSSH kontrollerer mot, og denne innstillingen er den StrictHostKeyChecking-verdien kjøringen ber om. Filen er en tillatelsesliste, og innstillingen gjelder hele prosessen: kontrolleres hver vert, er en adresse ingen har godkjent en nøkkel for ikke bare ukontrollert, men uoppnåelig. Å stole på ved første kontakt er svaret for en blandet flåte: godkjente nøkler kontrolleres fortsatt strengt, mens en vert ingen har festet kobler seg til én gang og avvises hvis nøkkelen senere endres. Ingenting i inventaret kan overstyre det.",
-      "storageLocation": "Lagringssted"
+      "storageLocation": "Lagringssted",
+      "helmEnabled": "Sammenlign og rull ut med Helm",
+      "helmEnabledHint": "Gjengir de deklarerte Helm-chartene, sammenligner dem med klyngen og ruller deretter bare ut det du har godkjent. Sammenligningen har sin egen gjennomgangsport, så ingenting når klyngen uten gjennomgang."
     },
     "vcsWorkflowWarning": {
       "title": "Autorisasjon delegert til ditt VCS-repositorium.",

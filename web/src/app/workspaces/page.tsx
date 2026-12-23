@@ -138,6 +138,7 @@ interface Workspace {
     locked: boolean
     'plan-apply-enabled'?: boolean
     'configure-enabled'?: boolean
+    'helm-enabled'?: boolean
     // Whether this USER may act, as opposed to `latest-run.actions`, which says
     // whether the RUN is in a state where acting is possible. The bulk menu
     // needs both and read only the second until #2579. Optional, and absent
@@ -1421,6 +1422,8 @@ function WorkspacesPageInner() {
         return hintText(tDetail('fields.planApplyEnabledHint'))
       case 'configure-enabled':
         return hintText(tDetail('fields.configureEnabledHint'))
+      case 'helm-enabled':
+        return hintText(tDetail('fields.helmEnabledHint'))
       case 'auto-configure-enabled':
         return hintText(tDetail('fields.autoConfigureEnabledHint'))
       case 'configure-after-apply':
@@ -1774,6 +1777,7 @@ function WorkspacesPageInner() {
       <>
         <Field attr="plan-apply-enabled" ctx={createCtx} kind="checkbox" />
         <Field attr="configure-enabled" ctx={createCtx} kind="checkbox" />
+        <Field attr="helm-enabled" ctx={createCtx} kind="checkbox" />
         <Field attr="auto-configure-enabled" ctx={createCtx} kind="checkbox" />
         <Field attr="configure-after-apply" ctx={createCtx} kind="checkbox" />
         <Field attr="configure-all-hosts" ctx={createCtx} kind="checkbox" />

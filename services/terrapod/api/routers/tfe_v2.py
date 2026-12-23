@@ -1097,6 +1097,7 @@ def _workspace_json(
                 # whether the workspace uses remote operations.
                 "plan-apply-enabled": ws.plan_apply_enabled,
                 "configure-enabled": ws.configure_enabled,
+                "helm-enabled": ws.helm_enabled,
                 # `""` is "use the ordering", which is the default and almost
                 # always right (#2479).
                 "default-run-kind": ws.default_run_kind or "",
@@ -1355,6 +1356,7 @@ def _workspace_json(
         for _native_only in (
             "plan-apply-enabled",
             "configure-enabled",
+            "helm-enabled",
             "auto-configure-enabled",
             "configure-all-hosts",
             # Renamed with the column it serves (#2592). The pop is
@@ -2045,6 +2047,14 @@ async def _create_workspace_impl(
             if "configure-enabled" in attrs
             else False
         ),
+        # The Helm compare/deploy pair (#2939), membership-tested and defaulting
+        # off for the reason the configure above is: a new workspace deploys a
+        # chart only when somebody asks it to.
+        helm_enabled=(
+            _422(workspace_settings.validate_bool, attrs["helm-enabled"], "helm-enabled")
+            if "helm-enabled" in attrs
+            else False
+        ),
         # How a configure starts (#1974), membership-tested for the same reason
         # and defaulting off: a new workspace runs a playbook only when
         # somebody asks it to.
@@ -2258,6 +2268,7 @@ async def _create_workspace_impl(
         workspace_settings.validate_operations,
         plan_apply=ws.plan_apply_enabled,
         configure=ws.configure_enabled,
+        helm=ws.helm_enabled,
     )
     # Which run kind is the primary button (#2479). Cross-field, so it is
     # checked against the CONSTRUCTED row for the same reason as the line above:
@@ -2935,6 +2946,10 @@ async def update_workspace(
         ws.configure_enabled = _422(
             workspace_settings.validate_bool, attrs["configure-enabled"], "configure-enabled"
         )
+    if "helm-enabled" in attrs:
+        ws.helm_enabled = _422(
+            workspace_settings.validate_bool, attrs["helm-enabled"], "helm-enabled"
+        )
     # How a configure starts (#1974). No cross-field invariant of their own: a
     # trigger set on a workspace with no configure operation is inert rather
     # than incoherent, and `create_run` refuses the run it would imply -- so
@@ -2994,6 +3009,7 @@ async def update_workspace(
         workspace_settings.validate_operations,
         plan_apply=ws.plan_apply_enabled,
         configure=ws.configure_enabled,
+        helm=ws.helm_enabled,
     )
     # And on the merged row too (#2479), which is the half a per-field check
     # cannot do: turning an operation OFF can invalidate a preference set

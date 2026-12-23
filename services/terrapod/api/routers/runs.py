@@ -157,6 +157,23 @@ _LISTENER_REPORTABLE: frozenset[tuple[str, str]] = frozenset(
         ("applying", "applied"),
         ("applying", "errored"),
         ("applying", "confirmed"),  # the apply-phase unclaim, NOT the bypass
+        # The configure- and Helm-phase unclaims (#2939). Each pair is a
+        # claim being UNDONE because the API could not serve it, which is why
+        # they belong in a set whose rule is "a listener reporting an outcome it
+        # observed" -- the listener asked for work and the API handed it back.
+        # The configure pairs are a fix: its unclaim previously targeted
+        # `confirmed`, which is not a valid edge from `configuring`.
+        ("configuring", "applying"),
+        ("configuring", "queued"),
+        ("comparing", "queued"),
+        ("comparing", "applying"),
+        ("comparing", "configuring"),
+        ("deploying", "deploy_confirmed"),
+        # The ordinary Helm outcomes a listener reports.
+        ("comparing", "compared"),
+        ("comparing", "errored"),
+        ("deploying", "applied"),
+        ("deploying", "errored"),
         # The `canceling` outcomes. A user asked for the cancel; the listener
         # reports which terminal the Job actually reached.
         ("canceling", "canceled"),
@@ -253,8 +270,29 @@ async def _engine_of(run: Run, db: AsyncSession) -> str:
 #: `apply_queued` for the second, because a configure mutates hosts and is
 #: queued for something apply-shaped, which is the same reading that already
 #: folds `configuring` to `applying`.
+#: The Helm pair folds the same way the configure does (#2939): the frozen TFE
+#: surface has no vocabulary for a second gate or for a compare, so a run in one
+#: of those states is reported as the nearest thing `go-tfe` can represent.
+#:
+#: `comparing` and `deploying` fold to `applying`, as `configuring` does -- work
+#: is in flight and the CLI should keep waiting.
+#:
+#: **`compared` folds to `planned`, and that is the load-bearing one.**
+#: `waitForRun` returns early for anything that is not `pending` or `confirmed`,
+#: so `planned` is what tells an attached CLI to stop waiting -- which is
+#: exactly right at a review gate, and is what `planned` already means at the
+#: first one. Folding it to `applying` instead would leave `tofu apply` blocked
+#: on a decision it cannot be shown and cannot make.
+#:
+#: `deploy_confirmed` folds to `confirmed` for the symmetric reason: it means
+#: approved and awaiting a claim, which is what `confirmed` means, and
+#: `waitForRun` keeps waiting through it.
 _TFE_STATUS_FOLD: dict[str, str] = {
     "configuring": "applying",
+    "comparing": "applying",
+    "deploying": "applying",
+    "compared": "planned",
+    "deploy_confirmed": "confirmed",
     "canceling": "applying",
     "queued": "plan_queued",
 }
@@ -553,7 +591,20 @@ def _run_json(
                         # terraform-only run the two are the same instant --
                         # `transition_run` sets `apply_finished_at` on the
                         # transition INTO `applied` -- so nothing changes there.
-                        "applied-at": _rfc3339(run.configure_finished_at or run.apply_finished_at),
+                        #
+                        # Extended one and two phases along for exactly the
+                        # same reason (#2939). A Helm run's last phase is its
+                        # DEPLOY, so reporting `configure_finished_at` would be
+                        # the same lie: the configure hands over to the compare,
+                        # which hands over to a review gate that may be open for
+                        # hours. The fallback chain is the run's phase order
+                        # reversed, so the newest finish that exists wins.
+                        "applied-at": _rfc3339(
+                            run.deploy_finished_at
+                            or run.compare_finished_at
+                            or run.configure_finished_at
+                            or run.apply_finished_at
+                        ),
                         # Native only. The frozen surface has no third phase to
                         # describe and `go-tfe` would ignore these, so they
                         # follow the `configuring`->`applying` fold: the honest
@@ -564,6 +615,14 @@ def _run_json(
                             else {
                                 "configuring-at": _rfc3339(run.configure_started_at),
                                 "configured-at": _rfc3339(run.configure_finished_at),
+                                # The Helm pair's own four (#2939), native-only
+                                # on the same reasoning: the frozen surface has
+                                # no fourth or fifth phase to describe, and
+                                # `go-tfe` would ignore them.
+                                "comparing-at": _rfc3339(run.compare_started_at),
+                                "compared-at": _rfc3339(run.compare_finished_at),
+                                "deploying-at": _rfc3339(run.deploy_started_at),
+                                "deployed-at": _rfc3339(run.deploy_finished_at),
                             }
                         ),
                     }.items()
@@ -1924,7 +1983,22 @@ def _plan_status(run: Run) -> str:
         # it `running` kept go-tfe's plan log reader polling, so `tofu apply`
         # hung on a held run until something else ended it.
         return "finished" if run_service.is_held_at_gate(run) else "running"
-    if s in ("planned", "confirmed", "applying", "canceling", "configuring", "applied"):
+    if s in (
+        "planned",
+        "confirmed",
+        "applying",
+        "canceling",
+        "configuring",
+        # The Helm pair and its gate (#2939). All four are post-apply, so the
+        # plan is as finished for them as it is for `configuring` -- and the
+        # reason they must be listed is the one two comments down: an unlisted
+        # status is handed to `go-tfe` verbatim.
+        "comparing",
+        "compared",
+        "deploy_confirmed",
+        "deploying",
+        "applied",
+    ):
         # `canceling` only arises from `applying`, by which point the
         # plan phase is finished — report it accordingly.
         #
@@ -1951,7 +2025,21 @@ def _apply_status(run: Run) -> str:
         return "unreachable"
     if s == "confirmed":
         return "pending"
-    if s in ("applying", "canceling", "configuring"):
+    if s in (
+        "applying",
+        "canceling",
+        "configuring",
+        # The Helm pair and its gate (#2939), on the same reasoning
+        # `configuring` is here: from the CLI's side every phase of the run it
+        # is attached to IS part of the apply, so the apply sub-resource stays
+        # `running` until the whole run is terminal. And it MUST be listed --
+        # this function ends `return s`, so an unlisted status is handed to
+        # `go-tfe` verbatim, and none of these is a value it can switch on.
+        "comparing",
+        "compared",
+        "deploy_confirmed",
+        "deploying",
+    ):
         # `canceling` is "apply is in flight and being killed". From the
         # phase-status view it's still running until the reconciler
         # resolves it to a terminal.
@@ -2022,7 +2110,19 @@ def _apply_status(run: Run) -> str:
         # finished successfully: the state machine has no edge from a failed
         # apply to a configure (#1407 point 1a), so its presence means the
         # apply succeeded.
-        if run.configure_started_at:
+        # The same discrimination one and two phases along (#2939). A run
+        # whose apply succeeded and whose COMPARE or DEPLOY then failed is
+        # `errored` with both apply timestamps set and a state version
+        # committed -- indistinguishable, from the apply's own columns, from a
+        # run whose apply failed. Each later phase's `*_started_at` is the
+        # signal, and each is set only on entering a status the state machine
+        # cannot reach from a failed apply, so its presence means the apply
+        # landed.
+        #
+        # Checked before `apply_started_at`, in sequence order, because the
+        # question is "did any LATER phase begin" and the first match answers
+        # it.
+        if run.configure_started_at or run.compare_started_at or run.deploy_started_at:
             return "finished"
         if run.apply_started_at:
             return "errored"
@@ -3830,10 +3930,15 @@ async def next_run(
     except VaultTransient:
         # Vault is down, not misconfigured. Put the run back so the next claim
         # picks it up, rather than erroring every queued run in the estate over
-        # a restart and leaving an operator to re-queue each by hand. Undo the
-        # claim this phase made: a plan claim came from `queued`, an apply
-        # claim from `confirmed` (#1646).
-        unclaimed = "queued" if phase == "plan" else "confirmed"
+        # a restart and leaving an operator to re-queue each by hand (#1646).
+        #
+        # Undo the claim THIS phase made, derived from the run's own sequence
+        # (#2939). The two-way form this replaces -- `"queued" if phase ==
+        # "plan" else "confirmed"` -- was already wrong for a configure, which
+        # has no `configuring -> confirmed` edge, so the recovery path itself
+        # raised. Deriving it also means a new phase cannot silently inherit the
+        # apply's answer.
+        unclaimed = run_service.claim_predecessor_for(run, phase)
         await run_service.transition_run(db, run, unclaimed)
         _stage_vault_audit()
         await db.commit()

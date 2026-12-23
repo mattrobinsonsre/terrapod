@@ -53,6 +53,7 @@ def _ws(**kw):
     ws.agent_pool_links = []
     ws.plan_apply_enabled = kw.get("plan_apply_enabled", True)
     ws.configure_enabled = kw.get("configure_enabled", True)
+    ws.helm_enabled = False
     ws.configure_after_apply = kw.get("configure_after_apply", False)
     ws.auto_configure_enabled = False
     # The two the resolver reads. Explicit for the reason the sibling fixture
@@ -169,7 +170,7 @@ class TestAPlanOrApplyCarriesNone:
         "terraform users pay nothing" property #1972 is required to keep.
         """
         with patch.object(ansible_ee_service.settings.ansible, "ee_repository", _REPO):
-            kwargs = await _make(_ws(configure_enabled=False))
+            kwargs = await _make(_ws(configure_enabled=False, helm_enabled=False))
         assert kwargs["is_configure"] is False
         assert kwargs["ee_image"] == ""
 

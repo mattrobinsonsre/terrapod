@@ -124,6 +124,10 @@ type workspaceModel struct {
 	// permit and nobody wants: both false, which can never produce a run.
 	PlanApplyEnabled types.Bool `tfsdk:"plan_apply_enabled"`
 	ConfigureEnabled types.Bool `tfsdk:"configure_enabled"`
+	// HelmEnabled is the third operation (#2939): the Helm compare/deploy phase
+	// PAIR. One attribute for two phases, because they are not independently
+	// meaningful -- a compare with no deploy is a diff nobody can act on.
+	HelmEnabled types.Bool `tfsdk:"helm_enabled"`
 	// Which of the two gets the prominent button (#2479). The server stores
 	// what it is given byte for byte -- it validates and never normalises --
 	// so Optional+Computed with UseStateForUnknown is safe here: a configured

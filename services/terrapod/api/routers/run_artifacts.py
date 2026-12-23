@@ -1462,6 +1462,12 @@ _REASON_STATUS_BY_PHASE = {
     # `RUNNER_PHASES`, so a fourth phase cannot arrive and be refused the way
     # this one was.
     "configure": ("configuring",),
+    # The Helm pair (#2939), by the same rule: the status that phase's Job runs
+    # in, and only that one. The comment above says a fourth phase "cannot
+    # arrive and be refused the way this one was" -- these are the fifth and
+    # sixth, and the derived gate is what made that true rather than hopeful.
+    "compare": ("comparing",),
+    "deploy": ("deploying",),
 }
 _ANSI_ESCAPES = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")

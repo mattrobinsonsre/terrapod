@@ -2473,11 +2473,13 @@ class TestTheAnsibleHalfOnACatalogItem:
         """A PATCH turning the switch on, against a stored directory it does not
         restate, must be ACCEPTED -- and the same PATCH against a stored empty
         directory refused. Submitted-values-only would accept both."""
-        stored = SimpleNamespace(configure_enabled=False, ansible_directory="ansible")
+        stored = SimpleNamespace(
+            configure_enabled=False, helm_enabled=False, ansible_directory="ansible"
+        )
         out = await self._coerce({"configure-enabled": True}, on_create=False, current=stored)
         assert out["configure_enabled"] is True
 
-        empty = SimpleNamespace(configure_enabled=False, ansible_directory="")
+        empty = SimpleNamespace(configure_enabled=False, helm_enabled=False, ansible_directory="")
         with pytest.raises(HTTPException) as e:
             await self._coerce({"configure-enabled": True}, on_create=False, current=empty)
         assert e.value.status_code == 422
@@ -2485,7 +2487,9 @@ class TestTheAnsibleHalfOnACatalogItem:
     async def test_an_untouched_patch_revalidates_nothing(self) -> None:
         """A row written by a migration must stay editable (#316): a PATCH that
         does not mention these must not be refused over a stored value."""
-        stored = SimpleNamespace(configure_enabled=True, ansible_directory="ansible")
+        stored = SimpleNamespace(
+            configure_enabled=True, helm_enabled=False, ansible_directory="ansible"
+        )
         out = await self._coerce({"labels": {}}, on_create=False, current=stored)
         assert "ansible_directory" not in out
         assert "configure_enabled" not in out

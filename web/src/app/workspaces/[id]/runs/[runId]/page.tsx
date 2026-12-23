@@ -355,6 +355,21 @@ function RunActivityHeader({
     // entry this status fell through to the raw string and a grey dot, so a
     // running configure read as inert and finished.
     configuring: { label: t('status.configuring'), activity: t('activity.configuring'), dot: 'bg-yellow-400', card: 'border-yellow-800/40 bg-yellow-900/10', sinceKey: 'configuring-at' },
+    // The Helm pair and its gate (#2939). Plain `t()` for the same reason the
+    // configure above uses it: planning and applying take the ENGINE's word
+    // because Terraform and Pulumi name them differently, and Helm is not an
+    // engine -- a compare reads the same whichever engine the workspace runs.
+    //
+    // Entries at all, in the spine piece, because without one a status falls
+    // through to the raw string and a grey dot -- which is how a running
+    // configure once read as inert and finished.
+    comparing: { label: t('status.comparing'), activity: t('activity.comparing'), dot: 'bg-yellow-400', card: 'border-yellow-800/40 bg-yellow-900/10', sinceKey: 'comparing-at' },
+    // `compared` is the SECOND review gate, so it takes `planned`'s indigo
+    // rather than the active yellow: the run is waiting for a person, not
+    // working.
+    compared: { label: t('status.compared'), activity: t('activity.compared'), dot: 'bg-indigo-400', card: 'border-indigo-800/40 bg-indigo-900/10', sinceKey: 'compared-at' },
+    deploy_confirmed: { label: t('status.deploy_confirmed'), activity: t('activity.deploy_confirmed'), dot: 'bg-indigo-400', card: 'border-indigo-800/40 bg-indigo-900/10' },
+    deploying: { label: t('status.deploying'), activity: t('activity.deploying'), dot: 'bg-yellow-400', card: 'border-yellow-800/40 bg-yellow-900/10', sinceKey: 'deploying-at' },
     applied:
       isNoChangesRun({ status, 'has-changes': hasChanges, 'plan-only': planOnly })
         ? {

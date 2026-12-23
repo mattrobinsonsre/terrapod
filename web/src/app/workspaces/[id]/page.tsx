@@ -133,6 +133,7 @@ interface WorkspaceAttrs {
   'plan-apply-enabled'?: boolean
   'default-run-kind'?: string
   'configure-enabled'?: boolean
+  'helm-enabled'?: boolean
   // How a configure starts (#1974). Both opt-in, both default false, and
   // neither does anything without `configure-enabled`.
   'auto-configure-enabled'?: boolean
@@ -622,6 +623,7 @@ function WorkspaceDetailContent() {
   // workspace that predates these attributes reads back as.
   const [editPlanApplyEnabled, setEditPlanApplyEnabled] = useState(true)
   const [editConfigureEnabled, setEditConfigureEnabled] = useState(false)
+  const [editHelmEnabled, setEditHelmEnabled] = useState(false)
   // `''` is "use the ordering" (#2479), matching the column default.
   const [editDefaultRunKind, setEditDefaultRunKind] = useState('')
   const [editAutoConfigureEnabled, setEditAutoConfigureEnabled] = useState(false)
@@ -643,7 +645,10 @@ function WorkspaceDetailContent() {
   // reads it beside the checkboxes rather than as a 422 after a save. Derived,
   // never stored: a second copy of the rule is a second thing to keep in step,
   // and the server's check against the merged row is still the authority.
-  const editHasNoOperations = !editPlanApplyEnabled && !editConfigureEnabled
+  // Three operations since #2939, and all three must be off for the workspace
+  // to have nothing it can run -- so a Helm-only workspace is NOT operationless.
+  const editHasNoOperations =
+    !editPlanApplyEnabled && !editConfigureEnabled && !editHelmEnabled
   const [editInventoryPaths, setEditInventoryPaths] = useState<string[]>([])
   const [editDynamicInventoryEnabled, setEditDynamicInventoryEnabled] = useState(false)
   const [editInventoryScriptsEnabled, setEditInventoryScriptsEnabled] = useState(false)
@@ -1558,6 +1563,7 @@ function WorkspaceDetailContent() {
     setEditPlanApplyEnabled(workspace.attributes['plan-apply-enabled'] ?? true)
     setEditDefaultRunKind(workspace.attributes['default-run-kind'] ?? '')
     setEditConfigureEnabled(workspace.attributes['configure-enabled'] ?? false)
+    setEditHelmEnabled(workspace.attributes['helm-enabled'] ?? false)
     setEditAutoConfigureEnabled(workspace.attributes['auto-configure-enabled'] ?? false)
     setEditConfigureAfterApply(workspace.attributes['configure-after-apply'] ?? false)
     setEditConfigureAllHosts(workspace.attributes['configure-all-hosts'] ?? false)
@@ -1663,6 +1669,7 @@ function WorkspaceDetailContent() {
               // express, and the server checks the pair it ends up with.
               'plan-apply-enabled': editPlanApplyEnabled,
               'configure-enabled': editConfigureEnabled,
+              'helm-enabled': editHelmEnabled,
               'default-run-kind': editDefaultRunKind,
               'auto-configure-enabled': editAutoConfigureEnabled,
               'configure-after-apply': editConfigureAfterApply,
@@ -2948,6 +2955,7 @@ function WorkspaceDetailContent() {
         'terragrunt-version': editTerragruntVersion,
         'plan-apply-enabled': editPlanApplyEnabled,
         'configure-enabled': editConfigureEnabled,
+        'helm-enabled': editHelmEnabled,
         'default-run-kind': editDefaultRunKind,
         'auto-configure-enabled': editAutoConfigureEnabled,
         'configure-after-apply': editConfigureAfterApply,
@@ -2985,6 +2993,7 @@ function WorkspaceDetailContent() {
     'configure-parallelism': 'fields.configureParallelismTitle',
     'plan-apply-enabled': 'fields.planApplyEnabledHint',
     'configure-enabled': 'fields.configureEnabledHint',
+    'helm-enabled': 'fields.helmEnabledHint',
     'configure-after-apply': 'fields.configureAfterApplyHint',
     'configure-all-hosts': 'fields.configureAllHostsHint',
     'scheduled-configure-enabled': 'fields.scheduledConfigureEnabledHint',
@@ -3997,6 +4006,16 @@ function WorkspaceDetailContent() {
                     kind="checkbox"
                     display={toggleDisplay('configure-enabled', false)}
                     control={settingsToggle('configure-enabled')}
+                  />
+                  {/* The Helm compare/deploy pair (#2939). A third independent
+                      operation rather than a trigger, so it sits beside the
+                      other two and is not gated on either. */}
+                  <Field
+                    attr="helm-enabled"
+                    ctx={settingsCtx}
+                    kind="checkbox"
+                    display={toggleDisplay('helm-enabled', false)}
+                    control={settingsToggle('helm-enabled')}
                   />
                   <Field
                     attr="auto-configure-enabled"

@@ -31,6 +31,7 @@ def _ws(**over):
     ws.name = "push-trigger-ws"
     ws.plan_apply_enabled = over.get("plan_apply_enabled", True)
     ws.configure_enabled = over.get("configure_enabled", False)
+    ws.helm_enabled = False
     ws.auto_configure_enabled = over.get("auto_configure_enabled", False)
     ws.configure_after_apply = over.get("configure_after_apply", False)
     ws.working_directory = over.get("working_directory", "terraform")
@@ -63,7 +64,7 @@ class TestWhichOperationsAPushImplies:
         ],
     )
     def test_the_scopes_are_independent(self, changed, expected):
-        ws = _ws(configure_enabled=True, auto_configure_enabled=True)
+        ws = _ws(configure_enabled=True, helm_enabled=False, auto_configure_enabled=True)
         assert operations_implied_by_push(ws, changed) == expected
 
     def test_a_configure_only_workspace_ignores_a_terraform_change(self):
@@ -73,6 +74,7 @@ class TestWhichOperationsAPushImplies:
         ws = _ws(
             plan_apply_enabled=False,
             configure_enabled=True,
+            helm_enabled=False,
             auto_configure_enabled=True,
             working_directory="",
         )
@@ -83,7 +85,7 @@ class TestWhichOperationsAPushImplies:
         """Declaring the operation is not asking for the trigger. A workspace
         with a configure and no `auto_configure_enabled` is driven manually,
         which is the default."""
-        ws = _ws(configure_enabled=True, auto_configure_enabled=False)
+        ws = _ws(configure_enabled=True, helm_enabled=False, auto_configure_enabled=False)
         assert operations_implied_by_push(ws, _ANSIBLE) == (False, False)
 
     def test_the_operation_must_be_declared(self):
@@ -91,7 +93,7 @@ class TestWhichOperationsAPushImplies:
         rather than refused at the write boundary, so the poller is where that
         has to be read -- otherwise the push would queue a run `create_run`
         then refuses."""
-        ws = _ws(configure_enabled=False, auto_configure_enabled=True)
+        ws = _ws(configure_enabled=False, helm_enabled=False, auto_configure_enabled=True)
         assert operations_implied_by_push(ws, _ANSIBLE) == (False, False)
 
     def test_a_composite_workspace_gets_one_run_not_two(self):
@@ -100,6 +102,7 @@ class TestWhichOperationsAPushImplies:
         once before the apply had written the inventory it reads."""
         ws = _ws(
             configure_enabled=True,
+            helm_enabled=False,
             auto_configure_enabled=True,
             configure_after_apply=True,
         )
@@ -112,6 +115,7 @@ class TestWhichOperationsAPushImplies:
         change, which is the opposite of what both settings ask for."""
         ws = _ws(
             configure_enabled=True,
+            helm_enabled=False,
             auto_configure_enabled=True,
             configure_after_apply=True,
         )
@@ -120,7 +124,9 @@ class TestWhichOperationsAPushImplies:
 
 class TestAnEmptyScopeIsTheWholeRepository:
     def test_no_terraform_narrowing(self):
-        ws = _ws(working_directory="", trigger_prefixes=[], configure_enabled=False)
+        ws = _ws(
+            working_directory="", trigger_prefixes=[], configure_enabled=False, helm_enabled=False
+        )
         assert plan_apply_trigger_scope(ws) == []
         assert operations_implied_by_push(ws, _NEITHER) == (True, False)
 
@@ -138,6 +144,7 @@ class TestAnEmptyScopeIsTheWholeRepository:
         ws = _ws(
             config_directory="",
             configure_enabled=True,
+            helm_enabled=False,
             auto_configure_enabled=True,
             working_directory="terraform",
         )
@@ -151,7 +158,9 @@ class TestTheChangedFileListIsOnlyFetchedWhenItCanNarrow:
     whole repository cannot be narrowed by the answer."""
 
     def test_no_narrowing_at_all(self):
-        ws = _ws(working_directory="", trigger_prefixes=[], configure_enabled=False)
+        ws = _ws(
+            working_directory="", trigger_prefixes=[], configure_enabled=False, helm_enabled=False
+        )
         assert needs_change_list(ws) is False
 
     def test_a_terraform_narrowing_needs_it(self):
@@ -166,6 +175,7 @@ class TestTheChangedFileListIsOnlyFetchedWhenItCanNarrow:
             working_directory="",
             trigger_prefixes=[],
             configure_enabled=True,
+            helm_enabled=False,
             auto_configure_enabled=True,
             config_directory="ansible",
         )
@@ -176,6 +186,7 @@ class TestTheChangedFileListIsOnlyFetchedWhenItCanNarrow:
             working_directory="",
             trigger_prefixes=[],
             configure_enabled=True,
+            helm_enabled=False,
             auto_configure_enabled=True,
             config_directory="",
         )
@@ -193,6 +204,7 @@ class TestThePollerCreatesWhatThePushImplies:
 
         ws = _ws(
             configure_enabled=True,
+            helm_enabled=False,
             auto_configure_enabled=True,
             vcs_last_commit_sha="aaa111",
         )
@@ -224,7 +236,7 @@ class TestThePollerCreatesWhatThePushImplies:
     ):
         from terrapod.services.vcs_poller import _poll_workspace_branch
 
-        ws = _ws(configure_enabled=True, auto_configure_enabled=True)
+        ws = _ws(configure_enabled=True, helm_enabled=False, auto_configure_enabled=True)
         ws.vcs_last_commit_sha = "aaa111"
         ws.autodiscovery_rule_id = None
         mock_sha.return_value = "bbb222"
@@ -252,6 +264,7 @@ class TestThePollerCreatesWhatThePushImplies:
         ws = _ws(
             plan_apply_enabled=False,
             configure_enabled=True,
+            helm_enabled=False,
             auto_configure_enabled=False,
             working_directory="",
         )

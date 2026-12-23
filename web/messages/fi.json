@@ -214,7 +214,11 @@
     "discarded": "Hylätty",
     "pendingDeletion": "Odottaa poistoa",
     "archived": "Arkistoitu",
-    "configuring": "Määritetään"
+    "configuring": "Määritetään",
+    "comparing": "Vertaillaan",
+    "compared": "Vertailtu",
+    "deploy_confirmed": "Asennus hyväksytty",
+    "deploying": "Asennetaan"
   },
   "auth": {
     "loading": "Ladataan...",
@@ -2439,7 +2443,11 @@
       "canceled": "Peruttu",
       "discarded": "Hylätty",
       "awaitingDecision": "Odottaa päätöstä",
-      "configuring": "Määritetään"
+      "configuring": "Määritetään",
+      "comparing": "Vertaillaan",
+      "compared": "Vertailtu",
+      "deploy_confirmed": "Asennus hyväksytty",
+      "deploying": "Asennetaan"
     },
     "activity": {
       "pending": "Valmistellaan ajoa",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "Turvatarkistus löysi estäviä havaintoja – ohita se tai hylkää ajo",
       "heldByAiPolicy": "Tekoälykäytäntöportti hylkäsi tämän ajon – ohita se tai hylkää ajo",
       "awaitingAiPolicy": "Odotetaan tekoälykäytännön päätöstä",
-      "configuring": "Suoritetaan playbookeja inventaariota vastaan"
+      "configuring": "Suoritetaan playbookeja inventaariota vastaan",
+      "comparing": "Verrataan koostettuja chartteja klusteriin",
+      "compared": "Odotetaan, että tarkistat vertailun ja asennat",
+      "deploy_confirmed": "Aloitetaan asennusta",
+      "deploying": "Asennetaan koostetut chartit klusteriin"
     },
     "badge": {
       "destroy": "tuhoa",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Älä tarkista",
       "sshHostKeyPolicyLead": "Minkä OpenSSH:n kolmesta vastauksesta määritys pyytää. Ensimmäisellä yhteydellä luottaminen hylkää silti muuttuneen avaimen; tarkistamatta jättäminen hyväksyy minkä tahansa isännän esittämän avaimen, jolloin yhteyttä voidaan salakuunnella.",
       "sshHostKeyPolicyHint": "Terrapod kokoaa jokaisen isännän hyväksytyt avaimet known_hosts-tiedostoksi, jota vasten OpenSSH tarkistaa, ja tämä asetus on se StrictHostKeyChecking-arvo, jota ajo pyytää. Tiedosto on sallittujen luettelo ja asetus koskee koko prosessia: jos jokainen isäntä tarkistetaan, osoite, jolle kukaan ei ole hyväksynyt avainta, ei ole pelkästään tarkistamaton vaan tavoittamaton. Ensimmäisellä yhteydellä luottaminen on vastaus sekalaiselle laitekannalle: hyväksytyt avaimet tarkistetaan edelleen tiukasti, kun taas isäntä, jota kukaan ei ole kiinnittänyt, yhdistää kerran ja hylätään, jos sen avain myöhemmin muuttuu. Mikään luettelossa ei voi ohittaa tätä.",
-      "storageLocation": "Tallennussijainti"
+      "storageLocation": "Tallennussijainti",
+      "helmEnabled": "Helm-vertailu ja asennus",
+      "helmEnabledHint": "Koostaa määritellyt Helm-chartit ja vertaa niitä klusteriin, minkä jälkeen asentaa vain hyväksymäsi. Vertailulla on oma tarkistusporttinsa, joten mikään ei pääse klusteriin ilman tarkistusta."
     },
     "vcsWorkflowWarning": {
       "title": "Valtuutus delegoitu VCS-repositoriollesi.",

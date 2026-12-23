@@ -214,7 +214,11 @@
     "discarded": "Reiectum",
     "pendingDeletion": "Deletio pendens",
     "archived": "In Tabulario Repositum",
-    "configuring": "Configuratur"
+    "configuring": "Configuratur",
+    "comparing": "Comparatur",
+    "compared": "Comparatum",
+    "deploy_confirmed": "Instructio Probata",
+    "deploying": "Instruitur"
   },
   "auth": {
     "loading": "Oneratur...",
@@ -2439,7 +2443,11 @@
       "canceled": "Abrogatum",
       "discarded": "Reiectum",
       "awaitingDecision": "Decretum exspectat",
-      "configuring": "Configuratur"
+      "configuring": "Configuratur",
+      "comparing": "Comparatur",
+      "compared": "Comparatum",
+      "deploy_confirmed": "Instructio Probata",
+      "deploying": "Instruitur"
     },
     "activity": {
       "pending": "Exsecutio praeparatur",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "Perscrutatio securitatis inventa impedientia repperit — supersede aut exsecutionem reice",
       "heldByAiPolicy": "Porta regulae AI hanc executionem negavit — supersede aut exsecutionem reice",
       "awaitingAiPolicy": "Sententia regulae AI exspectatur",
-      "configuring": "libelli contra inventarium curruntur"
+      "configuring": "libelli contra inventarium curruntur",
+      "comparing": "Chartae compositae cum glomere comparantur",
+      "compared": "Exspectatur ut comparationem recenseas et instruas",
+      "deploy_confirmed": "Instructio incipitur",
+      "deploying": "Chartae compositae ad glomus applicantur"
     },
     "badge": {
       "destroy": "destructio",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Non inspicere",
       "sshHostKeyPolicyLead": "Quam ex tribus responsis OpenSSH configuratio poscat. Primo congressu confidere clavem mutatam adhuc respuit; non inspicere quamlibet clavem quam hospes praebet accipit, itaque conexio intercipi potest.",
       "sshHostKeyPolicyHint": "Terrapod claves cuiusque hospitis probatas in tabellam known_hosts componit, ad quam OpenSSH inspicit, et haec optio est valor StrictHostKeyChecking quem cursus poscit. Illa tabella index permissorum est et optio per totum processum valet: si omnis hospes inspicitur, locus cui nemo clavem probavit non modo non inspectus sed inaccessus est. Primo congressu confidere responsum est gregi mixto: claves probatae adhuc severe inspiciuntur, hospes autem quem nemo fixit semel conectitur et respuitur si clavis eius postea mutatur. Nihil in inventario hoc vincere potest.",
-      "storageLocation": "Locus conservationis"
+      "storageLocation": "Locus conservationis",
+      "helmEnabled": "Comparare et instruere per Helm",
+      "helmEnabledHint": "Chartas Helm declaratas componit et cum glomere comparat, deinde solum quod probavisti instruit. Comparatio propriam portam recensionis habet, itaque nihil ad glomus sine recensione pervenit."
     },
     "vcsWorkflowWarning": {
       "title": "Auctoritas repositorio VCS tuo delegata.",

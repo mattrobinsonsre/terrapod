@@ -449,6 +449,7 @@ def _full_ws(**kw):
     ws.agent_pool_links = []
     ws.plan_apply_enabled = kw.get("plan_apply_enabled", True)
     ws.configure_enabled = True
+    ws.helm_enabled = False
     ws.configure_after_apply = kw.get("configure_after_apply", False)
     ws.auto_configure_enabled = False
     ws.ansible_version = ""
@@ -574,6 +575,17 @@ class TestTheCompositeNarrowsAtTheHandOver:
         # though the hand-over had already happened, and every assertion below
         # would be about a function that did nothing.
         run.apply_finished_at = None
+        run.compare_started_at = None
+        run.compare_finished_at = None
+        run.deploy_started_at = None
+        run.deploy_finished_at = None
+        # The shape the run was created under (#2939), and it must match the
+        # two flags above: this is a COMPOSITE, so the configure is in the
+        # sequence. A MagicMock attribute is truthy and iterates EMPTY, so an
+        # unset one makes every phase read as "not in its recorded sequence" --
+        # and a literal that omits the configure makes the hand-over this test
+        # is about read as having nothing to hand over to.
+        run.phase_sequence = ["plan", "apply", "configure"]
 
         async def _transition(_db, r, status, **_kw):
             r.status = status
@@ -626,6 +638,11 @@ class TestTheBaselineIsRecordedOnSuccessOnly:
         run.workspace_id = "ws-1"
         run.status = "configuring"
         run.configuration_version_id = "cv-7"
+        # `complete_configure` asks what follows the configure, and a MagicMock
+        # `phase_sequence` is truthy and iterates EMPTY -- so an unset one makes
+        # the configure read as absent from the run's own shape (#2939). This is
+        # a composite, which is what puts it in `configuring` at all.
+        run.phase_sequence = ["plan", "apply", "configure"]
 
         async def _transition(_db, r, status, **_kw):
             r.status = status

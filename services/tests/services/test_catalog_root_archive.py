@@ -249,6 +249,7 @@ async def test_root_config_version_contains_the_exact_registry_archive(
         module=module,
         self_contained=True,
         configure_enabled=configure,
+        helm_enabled=False,
         ansible_directory="ansible" if configure else "",
         default_playbook="site.yml" if configure else "",
         default_limit="",
@@ -335,6 +336,7 @@ async def test_bad_root_leaves_no_config_version_or_tempfile(tmp_path, monkeypat
         module=module,
         self_contained=True,
         configure_enabled=False,
+        helm_enabled=False,
         default_version_pin=None,
         provider_template_ids=[],
         variable_options=[],
@@ -384,6 +386,7 @@ async def test_root_archive_must_declare_a_sensitive_catalog_option(tmp_path, mo
         module=module,
         self_contained=True,
         configure_enabled=False,
+        helm_enabled=False,
         provider_template_ids=[],
         variable_options=[{"name": "token", "sensitive": True}],
     )
@@ -428,6 +431,7 @@ async def test_generated_wrapper_provenance_follows_loaded_templates(template_lo
         module=module,
         self_contained=False,
         configure_enabled=False,
+        helm_enabled=False,
         provider_template_ids=[str(template_id)],
         variable_options=[],
     )

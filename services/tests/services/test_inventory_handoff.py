@@ -102,9 +102,10 @@ class _Store:
 
 
 class _Workspace:
-    def __init__(self, *, configure_enabled=True, config_directory="ansible"):
+    def __init__(self, *, configure_enabled=True, helm_enabled=False, config_directory="ansible"):
         self.id = uuid.uuid4()
         self.configure_enabled = configure_enabled
+        self.helm_enabled = False
         self.config_directory = config_directory
         self.inventory_paths: list[str] = ["hosts.yml"]
         self.ansible_version = ""
@@ -337,7 +338,7 @@ class TestTheRunPathNeverFetches:
         `configure_enabled` (#1966), so extracting one from a workspace that has
         not declared a configure would find the Terraform tree and report an
         empty inventory rather than a misconfiguration."""
-        ws = _Workspace(configure_enabled=False)
+        ws = _Workspace(configure_enabled=False, helm_enabled=False)
         run = _Run(ws, cv_id=uuid.uuid4())
         store = _Store()
 

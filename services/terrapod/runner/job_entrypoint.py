@@ -131,6 +131,8 @@ _INIT_LOG = Path("/tmp/init.log")
 _PLAN_LOG = Path("/tmp/plan.log")
 _APPLY_LOG = Path("/tmp/apply.log")
 _CONFIGURE_LOG = Path("/tmp/configure.log")
+_COMPARE_LOG = Path("/tmp/compare.log")
+_DEPLOY_LOG = Path("/tmp/deploy.log")
 #: The resolved inventory as OPA sees it (#2435). The ORCHESTRATOR's own space,
 #: not the shared volume: `opa eval` runs here and the EE has no business
 #: reading the policy input.
@@ -1153,6 +1155,19 @@ def _run_body(cfg: RunnerConfig, work_dir: Path) -> int:
     if cfg.phase == "configure":
         return _run_configure_phase(cfg, binary=binary, work_dir=work_dir)
 
+    # 7d. The Helm compare and deploy branch at exactly the same point and for
+    # exactly the same reason (#2939). Neither reads Terraform state, runs
+    # `init`, or needs a var-file argv, and step 10's backend backstop raises
+    # when `.terraform/terraform.tfstate` is missing -- which is what a chart
+    # directory leaves behind, so branching later would die with advice about a
+    # committed `override.tf`.
+    #
+    # Each is its own Job for the reason a configure is: a run carrying plan,
+    # apply, configure, compare and deploy is FIVE runner Jobs driven by one
+    # Run, not one Job doing all of it.
+    if cfg.phase in ("compare", "deploy"):
+        return _run_helm_phase(cfg, work_dir=work_dir)
+
     # 8. Build var-file / target / replace argv pieces.
     var_file_argv = tf_args.var_file_args(cfg.var_files)
     # The same var-files, resolved against the process directory, for a
@@ -1261,6 +1276,35 @@ def _run_body(cfg: RunnerConfig, work_dir: Path) -> int:
         )
     log.error("unknown phase", phase=cfg.phase)
     return 1
+
+
+def _run_helm_phase(cfg: RunnerConfig, *, work_dir: Path) -> int:
+    """The compare and deploy phases -- A DELIBERATE STUB in #2939.
+
+    **This runs and succeeds, and it does not compare or deploy anything.** The
+    spine piece exists to prove that a run walks plan -> apply -> configure ->
+    compare -> deploy: five Jobs claimed for the right phase, five log keys,
+    the reconciler deriving each phase, the gate holding between the compare
+    and the deploy. What each Job DOES arrives later -- #2945 renders the
+    charts, #2947 is the server-side dry run and the seven classes, #2949 is
+    server-side apply with waves and the rollout wait.
+
+    It is a stub rather than a refusal because a refusal cannot demonstrate the
+    spine: a compare that errored would never reach `compared`, so the second
+    gate, the deploy claim and the terminal would all be unreachable and
+    untested. The log line says plainly what it is, so an operator who somehow
+    reaches it on a real deployment is not misled -- and `helm_enabled` is off
+    by default, so nobody reaches it by accident.
+    """
+    log = structlog.get_logger("runner.job_entrypoint")
+    log.warning(
+        "Helm phase stub: this Job does nothing (#2939 is the run spine; the compare "
+        "and deploy implementations are #2947 and #2949)",
+        phase=cfg.phase,
+        run_id=cfg.run_id,
+        work_dir=str(work_dir),
+    )
+    return 0
 
 
 def _run_configure_phase(cfg: RunnerConfig, *, binary: str, work_dir: Path) -> int:
@@ -1908,7 +1952,14 @@ def main(argv: list[str] | None = None) -> int:
             # configure that failed looked like a configure that did nothing.
             # Found by running one; `test_every_phase_log_is_rolled_in` derives
             # this tuple from the constants so the next phase cannot repeat it.
-            for f in (_INIT_LOG, _PLAN_LOG, _APPLY_LOG, _CONFIGURE_LOG):
+            for f in (
+                _INIT_LOG,
+                _PLAN_LOG,
+                _APPLY_LOG,
+                _CONFIGURE_LOG,
+                _COMPARE_LOG,
+                _DEPLOY_LOG,
+            ):
                 combined.append_file(f)
             # Flush stdout/stderr so anything buffered before the
             # LogCapture handle closes is visible in `kubectl logs`.
@@ -1930,7 +1981,8 @@ def main(argv: list[str] | None = None) -> int:
     # was scraped from the apply, plan and init logs and never from its own.
     # The same fix applied to one of two sibling lists and not the other.
     reason = failure_reason.failure_reason(
-        exit_code, [_CONFIGURE_LOG, _APPLY_LOG, _PLAN_LOG, _INIT_LOG]
+        exit_code,
+        [_DEPLOY_LOG, _COMPARE_LOG, _CONFIGURE_LOG, _APPLY_LOG, _PLAN_LOG, _INIT_LOG],
     )
     # An ansible exit code says more than a log scrape can (#1977), and only on
     # a configure -- a tofu run exiting 99 means nothing in particular.

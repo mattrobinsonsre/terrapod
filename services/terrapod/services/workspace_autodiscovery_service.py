@@ -424,6 +424,10 @@ async def find_or_autocreate_workspace(
         # plan/apply workspaces.
         plan_apply_enabled=rule.plan_apply_enabled,
         configure_enabled=rule.configure_enabled,
+        # And the Helm pair (#2939). `getattr` with a FALSE default, so a rule
+        # row that predates the column materialises exactly what it did before
+        # rather than raising -- the same reading its two siblings take.
+        helm_enabled=getattr(rule, "helm_enabled", False),
         # Templated like every other run setting (#2479). Validated on the RULE,
         # so a materialised workspace cannot carry a preference its own
         # operations do not support.

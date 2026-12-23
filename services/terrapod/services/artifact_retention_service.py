@@ -40,9 +40,11 @@ from terrapod.services.cache_object_keys import binary_storage_key, provider_sto
 from terrapod.services.run_service import TERMINAL_STATES
 from terrapod.storage.keys import (
     apply_log_key,
+    compare_log_key,
     config_version_key,
     configure_log_key,
     cost_estimate_key,
+    deploy_log_key,
     host_events_host_key,
     host_events_key,
     host_events_large_key,
@@ -262,6 +264,8 @@ RUN_ARTIFACT_KEYS = (
     plan_log_key,
     apply_log_key,
     configure_log_key,
+    compare_log_key,
+    deploy_log_key,
     host_events_key,
     host_events_large_key,
     plan_output_key,

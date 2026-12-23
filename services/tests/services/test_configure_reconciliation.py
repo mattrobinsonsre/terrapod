@@ -26,6 +26,8 @@ def _run(
     apply=APPLY_AT,
     configure=CONFIGURE_AT,
     apply_finished=None,
+    configure_finished=None,
+    sequence=("plan", "apply", "configure"),
 ):
     run = MagicMock()
     run.status = status
@@ -40,6 +42,15 @@ def _run(
     # is a composite that has handed over (#1974). Left as a MagicMock
     # attribute it would be truthy and every `applying` run would read as one.
     run.apply_finished_at = apply_finished
+    # Same reasoning one phase along (#2939): a run still IN `configuring` has
+    # this NULL unless it is a Helm workspace that has handed over to its
+    # compare, and a MagicMock attribute would make every configure read as one.
+    run.configure_finished_at = configure_finished
+    run.phase_sequence = list(sequence)
+    run.compare_started_at = None
+    run.compare_finished_at = None
+    run.deploy_started_at = None
+    run.deploy_finished_at = None
     return run
 
 
@@ -47,11 +58,11 @@ class TestThePhaseIsDerivedNotGuessed:
     def test_configuring_is_the_configure_phase(self):
         """Already true via `LIVE_STATES_FOR_PHASE` (#2131); pinned because the
         reconciler's phase derivation is what names the runner token's phase."""
-        assert _phase_of("configuring") == "configure"
+        assert _phase_of(_run("configuring")) == "configure"
 
     def test_the_other_two_are_unchanged(self):
-        assert _phase_of("planning") == "plan"
-        assert _phase_of("applying") == "apply"
+        assert _phase_of(_run("planning")) == "plan"
+        assert _phase_of(_run("applying")) == "apply"
 
 
 class TestTheStaleClockReadsTheInFlightPhase:
@@ -100,11 +111,41 @@ class TestTheStaleClockReadsTheInFlightPhase:
         assume otherwise."""
         assert _phase_start_of(_run("applying", apply_finished=None)) == APPLY_AT
 
-    def test_a_status_with_no_live_phase_keeps_the_previous_behaviour(self):
-        """`canceling` and the terminals belong to whichever phase was in
-        flight, which a status alone cannot say -- so the fallback is the apply's
-        start, as it was before, rather than a new answer invented here."""
-        assert _phase_start_of(_run("canceling")) == APPLY_AT
+    def test_a_cancelled_run_is_measured_from_the_phase_THAT_WAS_IN_FLIGHT(self):
+        """SUPERSEDES `..._keeps_the_previous_behaviour` (#2939).
+
+        That test asserted the apply's start for every non-live status, and its
+        reason was that "a status alone cannot say" which phase was in flight.
+        True of a status; false of a RUN, which is what this now takes -- the
+        phase clocks say exactly. The old answer was right about the shape of
+        the problem and wrong about the only phase that could be running, which
+        is why a fourth and fifth phase makes it a defect rather than a
+        looseness: a cancelled compare measured from the apply's start reads as
+        hours stale the moment it begins.
+        """
+        # The phase in flight is the LAST one to have started, so the fixture
+        # has to stop where the cancel caught it -- the default starts all three.
+        cancelled_apply = _run("canceling", configure=None)
+        assert _phase_start_of(cancelled_apply) == APPLY_AT
+
+        cancelled_configure = _run("canceling")
+        assert _phase_start_of(cancelled_configure) == CONFIGURE_AT, (
+            "a cancelled configure was measured from the apply it followed"
+        )
+
+    def test_a_run_whose_phase_cannot_be_told_RAISES(self):
+        """The third of #2939's silent `apply` defaults, and the one with the
+        quietest failure: answering `apply` for a run no phase has started means
+        the reconciler judges a phase that never ran, so a genuinely stuck run
+        is either timed out early or never at all."""
+        import pytest
+
+        unknowable = _run("canceling")
+        unknowable.plan_started_at = None
+        unknowable.apply_started_at = None
+        unknowable.configure_started_at = None
+        with pytest.raises(ValueError, match="no phase clock|cannot tell"):
+            _phase_start_of(unknowable)
 
 
 class TestCancellingAConfigureInFlight:

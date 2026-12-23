@@ -41,16 +41,47 @@ DEFAULT_STALE_TIMEOUT_SECONDS = 3600
 #: and its Vault leases revoked under the wrong record. It is DERIVED from the
 #: state machine's own table rather than restated, so a fourth phase cannot be
 #: added without this following.
-def _phase_of(status: str) -> str:
-    from terrapod.services.run_service import LIVE_STATES_FOR_PHASE
+def _phase_of(run: Run) -> str:
+    """Which phase's Job this run's reconciler pass is about.
+
+    **Takes the RUN rather than the status, and that is the fix rather than a
+    convenience** (#2939). It used to take a status and end `return "apply"`,
+    with a comment conceding that `canceling` and the terminals "belong to
+    whichever phase was in flight, which this function cannot see from a status
+    alone". That was true, and defaulting was survivable only while `apply` was
+    the last mutating phase: a cancelled configure already read the apply's
+    Redis key, and with a deploy in the sequence the default would fetch the
+    wrong log and revoke Vault leases under the wrong record.
+
+    A status alone genuinely cannot answer, so the status is no longer all it
+    gets. For a status that maps to a live phase the mapping is authoritative;
+    for `canceling` and the terminals the phase clocks say which phase was last
+    STARTED, which is exactly what "was in flight" means. Nothing is guessed and
+    an unanswerable case raises.
+    """
+    from terrapod.services.run_service import LIVE_STATES_FOR_PHASE, run_phase_sequence
 
     for phase, states in LIVE_STATES_FOR_PHASE.items():
-        if status in states:
+        if run.status in states:
             return phase
-    # `canceling` and the terminals belong to whichever phase was in flight,
-    # which this function cannot see from a status alone. `apply` keeps the
-    # previous behaviour for them rather than inventing a new one here.
-    return "apply"
+
+    # `canceling` and the terminals: read the clocks, newest start wins. Walked
+    # in sequence order rather than sorted by timestamp, so a phase that
+    # stamped its start in the same transaction as its predecessor's finish
+    # still resolves to the later one.
+    started = [
+        phase
+        for phase in run_phase_sequence(run)
+        if getattr(run, f"{phase}_started_at", None) is not None
+    ]
+    if started:
+        return started[-1]
+
+    raise ValueError(
+        f"cannot tell which phase run {run.id} is in: status {run.status!r} maps to no "
+        "live phase and no phase has stamped a start. Reconciling it would act on "
+        "whichever phase this function guessed."
+    )
 
 
 def _phase_start_of(run: Run) -> datetime | None:
@@ -82,11 +113,44 @@ def _phase_start_of(run: Run) -> datetime | None:
     # in `applying` always has it NULL.
     if run.status == "applying" and run.apply_finished_at is not None:
         return run.apply_finished_at
-    return {
+    # A Helm workspace hands over the same way one step along: a run in
+    # `configuring` with its configure finished is waiting for a listener to
+    # claim the COMPARE, and measuring that wait from the configure's own start
+    # would judge it against a phase that has already ended (#2939).
+    if run.status == "configuring" and run.configure_finished_at is not None:
+        return run.configure_finished_at
+    # No `.get(..., run.apply_started_at)`. The default was survivable while
+    # every unlisted status was an apply; with five phases it would measure a
+    # deploy's stale clock from its apply's start -- which is long past, so the
+    # launch-timeout cohort would error a healthy deploy almost at once and
+    # report a stalled apply for an apply that succeeded.
+    # `canceling` is in the supervising query, and a cancelled run whose Job was
+    # never created reaches `_check_stale` -- so this must answer for it rather
+    # than raise. It is the one status whose phase is not in its name, which is
+    # exactly what `_phase_of` reads the clocks to work out; measuring a
+    # cancelled compare from the apply's start, as the old `else` branch did,
+    # reads as hours stale the moment the compare begins.
+    if run.status == "canceling":
+        return getattr(run, f"{_phase_of(run)}_started_at", None)
+
+    starts: dict[str, datetime | None] = {
         "planning": run.plan_started_at,
+        "confirmed": run.apply_started_at,
         "applying": run.apply_started_at,
         "configuring": run.configure_started_at,
-    }.get(run.status, run.apply_started_at)
+        "comparing": run.compare_started_at,
+        "deploy_confirmed": run.deploy_started_at,
+        "deploying": run.deploy_started_at,
+    }
+    if run.status not in starts:
+        # The caller treats None as "not yet stale", so returning it for an
+        # unknown status would make a new phase silently un-timeout-able --
+        # the quiet direction, and the one a default chose before.
+        raise ValueError(
+            f"no phase clock for status {run.status!r}: a run in it can never be "
+            "judged stale, so a stuck phase would sit for ever"
+        )
+    return starts[run.status]
 
 
 #: Where a configure's progress marker lives (#1977). Redis rather than a
@@ -148,6 +212,14 @@ async def _check_configure_progress(db: AsyncSession, run: Run, phase: str) -> N
     **An absent snapshot is NOT no-progress.** It means the listener has stopped
     answering, which is `_check_stale`'s business, and reporting it here would
     name the wrong cause to whoever reads the error.
+
+    **A DEPLOY has exactly this shape and deliberately has no equivalent yet**
+    (#2939). A deploy waiting on a rollout keeps reporting `running`, so
+    `_check_stale` cannot see it either -- but #2939's deploy phase is a stub
+    that exits immediately, so there is nothing to protect and a detector would
+    be a guard over code that cannot wedge. #2949, which adds the bounded
+    rollout wait, is where the second instance of this belongs. Named here so
+    the absence reads as a boundary rather than an oversight.
     """
     cfg = load_runner_config()
     window = cfg.configure_no_progress_seconds
@@ -238,7 +310,13 @@ async def _persist_live_log_if_missing(db: AsyncSession, run: Run, phase: str) -
     """
     from terrapod.redis.client import LOG_STREAM_PREFIX, get_redis_client
     from terrapod.storage import get_storage
-    from terrapod.storage.keys import apply_log_key, configure_log_key, plan_log_key
+    from terrapod.storage.keys import (
+        apply_log_key,
+        compare_log_key,
+        configure_log_key,
+        deploy_log_key,
+        plan_log_key,
+    )
     from terrapod.storage.protocol import ObjectNotFoundError
 
     storage = get_storage()
@@ -248,10 +326,24 @@ async def _persist_live_log_if_missing(db: AsyncSession, run: Run, phase: str) -
     # -- which is also what the runner writes its Redis live-log key under. A
     # two-way choice sent a configure's promoted log to the APPLY key, and on a
     # composite that would have overwritten the apply's own log with it.
-    log_key = {
+    # EXHAUSTIVE, with no `apply` fallback (#2939). The two-way version of this
+    # sent a configure's promoted log to the apply key, which on a composite
+    # overwrote the apply's own log with it; a five-phase default would do the
+    # same to a compare and a deploy. A phase with no key raises rather than
+    # borrowing a sibling's.
+    log_key_for = {
         "plan": plan_log_key,
+        "apply": apply_log_key,
         "configure": configure_log_key,
-    }.get(phase, apply_log_key)(ws_id, run_id)
+        "compare": compare_log_key,
+        "deploy": deploy_log_key,
+    }
+    if phase not in log_key_for:
+        raise ValueError(
+            f"no log key for phase {phase!r}: promoting its live log would overwrite "
+            "another phase's stored log"
+        )
+    log_key = log_key_for[phase](ws_id, run_id)
 
     # Check if runner already uploaded the final log
     try:
@@ -440,14 +532,24 @@ async def reconcile_runs() -> None:
         # state-version was actually uploaded.
         # The engine comes from the workspace (#1536) — runs store no copy.
         # One join per cycle, not a lookup per in-flight run.
+        # Function-local, like every other `run_service` use in this module:
+        # `run_service` imports the engines and this module is imported by them,
+        # so a module-level import is a cycle.
+        from terrapod.services import run_service
+
         result = await db.execute(
             select(Run, Workspace.engine)
             .join(Workspace, Workspace.id == Run.workspace_id)
-            # `configuring` is here or nothing supervises a configure: the
+            # DERIVED from `EXECUTING_STATES`, not a literal list (#2939). This
+            # was `["planning", "applying", "configuring", "canceling"]`, and
+            # its own comment already carried the argument for deriving it: a
+            # configure is here "or nothing supervises a configure", because the
             # reconciler is what drives a run to terminal and times out a Job
-            # that never reports, so a configure absent from this set would sit
-            # live for ever however its Job ended (#1972).
-            .where(Run.status.in_(["planning", "applying", "configuring", "canceling"]))
+            # that never reports. That is equally true of a compare and a
+            # deploy, so a hardcoded list means the next phase is added to the
+            # state machine and supervised by nothing -- a stuck Job sitting
+            # live for ever, which is the silent direction.
+            .where(Run.status.in_(sorted(run_service.EXECUTING_STATES)))
         )
         runs = list(result.all())
 
@@ -495,9 +597,10 @@ async def _reconcile_one(db: AsyncSession, run: Run, engine: str) -> None:
     """Reconcile a single run."""
     from terrapod.redis.client import get_job_status_from_redis, publish_listener_event
 
-    # `canceling` was entered from `applying`, so the Job that may need
-    # resolution is the apply Job — `phase` follows the same mapping.
-    phase = _phase_of(run.status)
+    # `canceling` was entered from whichever phase was in flight, and
+    # `_phase_of` reads the run's phase clocks to say which (#2939) rather than
+    # assuming the apply.
+    phase = _phase_of(run)
 
     # A run HELD at a post-plan gate (#1725) has a finished plan; only its
     # decision is outstanding, so its Job is irrelevant. That Job is cleaned up
@@ -754,14 +857,14 @@ async def _handle_succeeded(db: AsyncSession, run: Run, outcome: TerminalOutcome
     """
     from terrapod.services import run_service
 
-    # `_phase_of(run.status)`, not `outcome.phase`, and `_handle_failed` has
+    # `_phase_of(run)`, not `outcome.phase`, and `_handle_failed` has
     # always done it this way. `outcome.phase` is the ENGINE'S display
     # vocabulary -- Pulumi answers `preview`/`update` -- while both the Redis
     # live-log key and the storage key are written in the run-state vocabulary.
     # So for every Pulumi run this read a Redis key that is never written, found
     # nothing, and silently did nothing: the promote-if-the-runner-did-not-upload
     # safety net has never worked for Pulumi.
-    await _persist_live_log_if_missing(db, run, _phase_of(run.status))
+    await _persist_live_log_if_missing(db, run, _phase_of(run))
 
     # Onboarding discovery (#824 P2): the discovery Job uploaded its artifacts
     # directly to the session; there is no plan to complete. Settle the run
@@ -788,7 +891,7 @@ async def _handle_failed(db: AsyncSession, run: Run, error_message: str) -> None
     from terrapod.db.models import ONBOARDING_DISCOVERY_SOURCE
     from terrapod.services import run_service
 
-    phase = _phase_of(run.status)
+    phase = _phase_of(run)
     await _persist_live_log_if_missing(db, run, phase)
 
     run = await run_service.transition_run(db, run, "errored", error_message=error_message)

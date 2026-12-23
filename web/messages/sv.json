@@ -214,7 +214,11 @@
     "discarded": "Kasserad",
     "pendingDeletion": "Väntar på borttagning",
     "archived": "Arkiverad",
-    "configuring": "Konfigurerar"
+    "configuring": "Konfigurerar",
+    "comparing": "Jämför",
+    "compared": "Jämförd",
+    "deploy_confirmed": "Deploy godkänd",
+    "deploying": "Deployar"
   },
   "auth": {
     "loading": "Laddar...",
@@ -2439,7 +2443,11 @@
       "canceled": "Avbruten",
       "discarded": "Kasserad",
       "awaitingDecision": "Väntar på beslut",
-      "configuring": "Konfigurerar"
+      "configuring": "Konfigurerar",
+      "comparing": "Jämför",
+      "compared": "Jämförd",
+      "deploy_confirmed": "Deploy godkänd",
+      "deploying": "Deployar"
     },
     "activity": {
       "pending": "Förbereder körningen",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "Säkerhetsskanningen hittade blockerande fynd — åsidosätt den eller kassera körningen",
       "heldByAiPolicy": "AI-policygrinden nekade den här körningen — åsidosätt den eller kassera körningen",
       "awaitingAiPolicy": "Väntar på AI-policyns utlåtande",
-      "configuring": "Kör playbooks mot inventariet"
+      "configuring": "Kör playbooks mot inventariet",
+      "comparing": "Jämför de renderade charten mot klustret",
+      "compared": "Väntar på att du granskar jämförelsen och deployar",
+      "deploy_confirmed": "Startar deployen",
+      "deploying": "Applicerar de renderade charten på klustret"
     },
     "badge": {
       "destroy": "förstör",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Kontrollera inte",
       "sshHostKeyPolicyLead": "Vilket av OpenSSH:s tre svar en konfigurationskörning begär. Att lita på vid första kontakt avvisar fortfarande en ändrad nyckel; att inte kontrollera accepterar vilken nyckel en värd än visar upp, så anslutningen kan avlyssnas.",
       "sshHostKeyPolicyHint": "Terrapod bygger varje värds godkända nycklar till den known_hosts-fil OpenSSH kontrollerar mot, och den här inställningen är det StrictHostKeyChecking-värde körningen begär. Filen är en tillåtlista och inställningen gäller hela processen: kontrolleras varje värd blir en adress som ingen har godkänt en nyckel för inte bara okontrollerad utan oåtkomlig. Att lita på vid första kontakt är svaret för en blandad flotta: godkända nycklar kontrolleras fortfarande strikt, medan en värd ingen har fäst ansluter en gång och avvisas om dess nyckel senare ändras. Inget i inventariet kan åsidosätta det.",
-      "storageLocation": "Lagringsplats"
+      "storageLocation": "Lagringsplats",
+      "helmEnabled": "Jämföra och deploya med Helm",
+      "helmEnabledHint": "Renderar de deklarerade Helm-charten, jämför dem mot klustret och deployar sedan bara det du har godkänt. Jämförelsen har en egen granskningsgrind, så inget når klustret utan granskning."
     },
     "vcsWorkflowWarning": {
       "title": "Auktorisering delegerad till ditt VCS-repositorie.",

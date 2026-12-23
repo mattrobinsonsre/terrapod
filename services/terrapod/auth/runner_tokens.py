@@ -49,7 +49,7 @@ logger = get_logger(__name__)
 # knowing what the closed pair used to mean: a token claiming anything else was
 # treated as INVALID rather than refused, so a `configure` token did not fail
 # with a clear reason -- it failed as though it were forged.
-RUNNER_PHASES: frozenset[str] = frozenset({"plan", "apply", "configure"})
+RUNNER_PHASES: frozenset[str] = frozenset({"plan", "apply", "configure", "compare", "deploy"})
 
 
 @dataclass(frozen=True)

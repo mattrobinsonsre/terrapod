@@ -1502,6 +1502,10 @@
                     "type": "string",
                     "description": "Default execution mode for created workspaces (\"agent\" or \"local\"). Defaults to \"agent\"."
                 },
+                "helmEnabled": {
+                    "type": "boolean",
+                    "description": "Whether workspaces this rule creates have the Helm compare and deploy operations. **Defaults to false** — the pair is opt-in, so an existing rule gains no operations by upgrading, and **the phases are stubs in this release**. The compare has its own review gate, so a deploy runs only what was approved. **A materialised workspace with this, \u003cspan pulumi-lang-nodejs=\"`planApplyEnabled`\" pulumi-lang-dotnet=\"`PlanApplyEnabled`\" pulumi-lang-go=\"`planApplyEnabled`\" pulumi-lang-python=\"`plan_apply_enabled`\" pulumi-lang-yaml=\"`planApplyEnabled`\" pulumi-lang-java=\"`planApplyEnabled`\" pulumi-lang-hcl=\"`plan_apply_enabled`\"\u003e`planApplyEnabled`\u003c/span\u003e and \u003cspan pulumi-lang-nodejs=\"`configureEnabled`\" pulumi-lang-dotnet=\"`ConfigureEnabled`\" pulumi-lang-go=\"`configureEnabled`\" pulumi-lang-python=\"`configure_enabled`\" pulumi-lang-yaml=\"`configureEnabled`\" pulumi-lang-java=\"`configureEnabled`\" pulumi-lang-hcl=\"`configure_enabled`\"\u003e`configureEnabled`\u003c/span\u003e all false is refused (422).**"
+                },
                 "ignorePatterns": {
                     "type": "array",
                     "items": {
@@ -1717,6 +1721,7 @@
                 "engineVersion",
                 "executionBackend",
                 "executionMode",
+                "helmEnabled",
                 "ignorePatterns",
                 "inventoryPaths",
                 "labels",
@@ -1880,6 +1885,10 @@
                 "executionMode": {
                     "type": "string",
                     "description": "Default execution mode for created workspaces (\"agent\" or \"local\"). Defaults to \"agent\"."
+                },
+                "helmEnabled": {
+                    "type": "boolean",
+                    "description": "Whether workspaces this rule creates have the Helm compare and deploy operations. **Defaults to false** — the pair is opt-in, so an existing rule gains no operations by upgrading, and **the phases are stubs in this release**. The compare has its own review gate, so a deploy runs only what was approved. **A materialised workspace with this, \u003cspan pulumi-lang-nodejs=\"`planApplyEnabled`\" pulumi-lang-dotnet=\"`PlanApplyEnabled`\" pulumi-lang-go=\"`planApplyEnabled`\" pulumi-lang-python=\"`plan_apply_enabled`\" pulumi-lang-yaml=\"`planApplyEnabled`\" pulumi-lang-java=\"`planApplyEnabled`\" pulumi-lang-hcl=\"`plan_apply_enabled`\"\u003e`planApplyEnabled`\u003c/span\u003e and \u003cspan pulumi-lang-nodejs=\"`configureEnabled`\" pulumi-lang-dotnet=\"`ConfigureEnabled`\" pulumi-lang-go=\"`configureEnabled`\" pulumi-lang-python=\"`configure_enabled`\" pulumi-lang-yaml=\"`configureEnabled`\" pulumi-lang-java=\"`configureEnabled`\" pulumi-lang-hcl=\"`configure_enabled`\"\u003e`configureEnabled`\u003c/span\u003e all false is refused (422).**"
                 },
                 "ignorePatterns": {
                     "type": "array",
@@ -2208,6 +2217,10 @@
                     "executionMode": {
                         "type": "string",
                         "description": "Default execution mode for created workspaces (\"agent\" or \"local\"). Defaults to \"agent\"."
+                    },
+                    "helmEnabled": {
+                        "type": "boolean",
+                        "description": "Whether workspaces this rule creates have the Helm compare and deploy operations. **Defaults to false** — the pair is opt-in, so an existing rule gains no operations by upgrading, and **the phases are stubs in this release**. The compare has its own review gate, so a deploy runs only what was approved. **A materialised workspace with this, \u003cspan pulumi-lang-nodejs=\"`planApplyEnabled`\" pulumi-lang-dotnet=\"`PlanApplyEnabled`\" pulumi-lang-go=\"`planApplyEnabled`\" pulumi-lang-python=\"`plan_apply_enabled`\" pulumi-lang-yaml=\"`planApplyEnabled`\" pulumi-lang-java=\"`planApplyEnabled`\" pulumi-lang-hcl=\"`plan_apply_enabled`\"\u003e`planApplyEnabled`\u003c/span\u003e and \u003cspan pulumi-lang-nodejs=\"`configureEnabled`\" pulumi-lang-dotnet=\"`ConfigureEnabled`\" pulumi-lang-go=\"`configureEnabled`\" pulumi-lang-python=\"`configure_enabled`\" pulumi-lang-yaml=\"`configureEnabled`\" pulumi-lang-java=\"`configureEnabled`\" pulumi-lang-hcl=\"`configure_enabled`\"\u003e`configureEnabled`\u003c/span\u003e all false is refused (422).**"
                     },
                     "ignorePatterns": {
                         "type": "array",
@@ -6894,6 +6907,10 @@
                     "type": "string",
                     "description": "A `--limit` no run may escape; empty means no ceiling. Distinct from \u003cspan pulumi-lang-nodejs=\"`defaultLimit`\" pulumi-lang-dotnet=\"`DefaultLimit`\" pulumi-lang-go=\"`defaultLimit`\" pulumi-lang-python=\"`default_limit`\" pulumi-lang-yaml=\"`defaultLimit`\" pulumi-lang-java=\"`defaultLimit`\" pulumi-lang-hcl=\"`default_limit`\"\u003e`defaultLimit`\u003c/span\u003e, which a run REPLACES when it supplies its own: this one is intersected with whatever limit the run ends up with, so a run may narrow within it and none may widen past it. It also bounds what a resolved-inventory read returns for the workspace."
                 },
+                "helmEnabled": {
+                    "type": "boolean",
+                    "description": "Whether this workspace has the Helm compare/deploy phase pair. **Defaults to false**, so it is opt-in and no existing workspace gains an operation by upgrading. One attribute for two phases: \u003cspan pulumi-lang-nodejs=\"`compare`\" pulumi-lang-dotnet=\"`Compare`\" pulumi-lang-go=\"`compare`\" pulumi-lang-python=\"`compare`\" pulumi-lang-yaml=\"`compare`\" pulumi-lang-java=\"`compare`\" pulumi-lang-hcl=\"`compare`\"\u003e`compare`\u003c/span\u003e renders the declared charts and diffs them against the live cluster, changing nothing, and \u003cspan pulumi-lang-nodejs=\"`deploy`\" pulumi-lang-dotnet=\"`Deploy`\" pulumi-lang-go=\"`deploy`\" pulumi-lang-python=\"`deploy`\" pulumi-lang-yaml=\"`deploy`\" pulumi-lang-java=\"`deploy`\" pulumi-lang-hcl=\"`deploy`\"\u003e`deploy`\u003c/span\u003e applies that comparison once it has been approved at a second review gate — so a compare with no deploy is a diff nobody can act on, and a deploy with no compare is unreviewed convergence. Independent of \u003cspan pulumi-lang-nodejs=\"`planApplyEnabled`\" pulumi-lang-dotnet=\"`PlanApplyEnabled`\" pulumi-lang-go=\"`planApplyEnabled`\" pulumi-lang-python=\"`plan_apply_enabled`\" pulumi-lang-yaml=\"`planApplyEnabled`\" pulumi-lang-java=\"`planApplyEnabled`\" pulumi-lang-hcl=\"`plan_apply_enabled`\"\u003e`planApplyEnabled`\u003c/span\u003e and \u003cspan pulumi-lang-nodejs=\"`configureEnabled`\" pulumi-lang-dotnet=\"`ConfigureEnabled`\" pulumi-lang-go=\"`configureEnabled`\" pulumi-lang-python=\"`configure_enabled`\" pulumi-lang-yaml=\"`configureEnabled`\" pulumi-lang-java=\"`configureEnabled`\" pulumi-lang-hcl=\"`configure_enabled`\"\u003e`configureEnabled`\u003c/span\u003e, so a workspace may declare any combination; **all three false is refused (422)**. The phase order is plan, apply, configure, compare, deploy — the compare follows a configure rather than preceding it, because a gap-filling configure can be a prerequisite of a deploy."
+                },
                 "inventoryPaths": {
                     "type": "array",
                     "items": {
@@ -7165,6 +7182,7 @@
                 "executionBackend",
                 "executionMode",
                 "hardLimit",
+                "helmEnabled",
                 "inventoryPaths",
                 "inventoryScriptsEnabled",
                 "lifecycleReason",
@@ -7354,6 +7372,10 @@
                 "hardLimit": {
                     "type": "string",
                     "description": "A `--limit` no run may escape; empty means no ceiling. Distinct from \u003cspan pulumi-lang-nodejs=\"`defaultLimit`\" pulumi-lang-dotnet=\"`DefaultLimit`\" pulumi-lang-go=\"`defaultLimit`\" pulumi-lang-python=\"`default_limit`\" pulumi-lang-yaml=\"`defaultLimit`\" pulumi-lang-java=\"`defaultLimit`\" pulumi-lang-hcl=\"`default_limit`\"\u003e`defaultLimit`\u003c/span\u003e, which a run REPLACES when it supplies its own: this one is intersected with whatever limit the run ends up with, so a run may narrow within it and none may widen past it. It also bounds what a resolved-inventory read returns for the workspace."
+                },
+                "helmEnabled": {
+                    "type": "boolean",
+                    "description": "Whether this workspace has the Helm compare/deploy phase pair. **Defaults to false**, so it is opt-in and no existing workspace gains an operation by upgrading. One attribute for two phases: \u003cspan pulumi-lang-nodejs=\"`compare`\" pulumi-lang-dotnet=\"`Compare`\" pulumi-lang-go=\"`compare`\" pulumi-lang-python=\"`compare`\" pulumi-lang-yaml=\"`compare`\" pulumi-lang-java=\"`compare`\" pulumi-lang-hcl=\"`compare`\"\u003e`compare`\u003c/span\u003e renders the declared charts and diffs them against the live cluster, changing nothing, and \u003cspan pulumi-lang-nodejs=\"`deploy`\" pulumi-lang-dotnet=\"`Deploy`\" pulumi-lang-go=\"`deploy`\" pulumi-lang-python=\"`deploy`\" pulumi-lang-yaml=\"`deploy`\" pulumi-lang-java=\"`deploy`\" pulumi-lang-hcl=\"`deploy`\"\u003e`deploy`\u003c/span\u003e applies that comparison once it has been approved at a second review gate — so a compare with no deploy is a diff nobody can act on, and a deploy with no compare is unreviewed convergence. Independent of \u003cspan pulumi-lang-nodejs=\"`planApplyEnabled`\" pulumi-lang-dotnet=\"`PlanApplyEnabled`\" pulumi-lang-go=\"`planApplyEnabled`\" pulumi-lang-python=\"`plan_apply_enabled`\" pulumi-lang-yaml=\"`planApplyEnabled`\" pulumi-lang-java=\"`planApplyEnabled`\" pulumi-lang-hcl=\"`plan_apply_enabled`\"\u003e`planApplyEnabled`\u003c/span\u003e and \u003cspan pulumi-lang-nodejs=\"`configureEnabled`\" pulumi-lang-dotnet=\"`ConfigureEnabled`\" pulumi-lang-go=\"`configureEnabled`\" pulumi-lang-python=\"`configure_enabled`\" pulumi-lang-yaml=\"`configureEnabled`\" pulumi-lang-java=\"`configureEnabled`\" pulumi-lang-hcl=\"`configure_enabled`\"\u003e`configureEnabled`\u003c/span\u003e, so a workspace may declare any combination; **all three false is refused (422)**. The phase order is plan, apply, configure, compare, deploy — the compare follows a configure rather than preceding it, because a gap-filling configure can be a prerequisite of a deploy."
                 },
                 "inventoryPaths": {
                     "type": "array",
@@ -7708,6 +7730,10 @@
                     "hardLimit": {
                         "type": "string",
                         "description": "A `--limit` no run may escape; empty means no ceiling. Distinct from \u003cspan pulumi-lang-nodejs=\"`defaultLimit`\" pulumi-lang-dotnet=\"`DefaultLimit`\" pulumi-lang-go=\"`defaultLimit`\" pulumi-lang-python=\"`default_limit`\" pulumi-lang-yaml=\"`defaultLimit`\" pulumi-lang-java=\"`defaultLimit`\" pulumi-lang-hcl=\"`default_limit`\"\u003e`defaultLimit`\u003c/span\u003e, which a run REPLACES when it supplies its own: this one is intersected with whatever limit the run ends up with, so a run may narrow within it and none may widen past it. It also bounds what a resolved-inventory read returns for the workspace."
+                    },
+                    "helmEnabled": {
+                        "type": "boolean",
+                        "description": "Whether this workspace has the Helm compare/deploy phase pair. **Defaults to false**, so it is opt-in and no existing workspace gains an operation by upgrading. One attribute for two phases: \u003cspan pulumi-lang-nodejs=\"`compare`\" pulumi-lang-dotnet=\"`Compare`\" pulumi-lang-go=\"`compare`\" pulumi-lang-python=\"`compare`\" pulumi-lang-yaml=\"`compare`\" pulumi-lang-java=\"`compare`\" pulumi-lang-hcl=\"`compare`\"\u003e`compare`\u003c/span\u003e renders the declared charts and diffs them against the live cluster, changing nothing, and \u003cspan pulumi-lang-nodejs=\"`deploy`\" pulumi-lang-dotnet=\"`Deploy`\" pulumi-lang-go=\"`deploy`\" pulumi-lang-python=\"`deploy`\" pulumi-lang-yaml=\"`deploy`\" pulumi-lang-java=\"`deploy`\" pulumi-lang-hcl=\"`deploy`\"\u003e`deploy`\u003c/span\u003e applies that comparison once it has been approved at a second review gate — so a compare with no deploy is a diff nobody can act on, and a deploy with no compare is unreviewed convergence. Independent of \u003cspan pulumi-lang-nodejs=\"`planApplyEnabled`\" pulumi-lang-dotnet=\"`PlanApplyEnabled`\" pulumi-lang-go=\"`planApplyEnabled`\" pulumi-lang-python=\"`plan_apply_enabled`\" pulumi-lang-yaml=\"`planApplyEnabled`\" pulumi-lang-java=\"`planApplyEnabled`\" pulumi-lang-hcl=\"`plan_apply_enabled`\"\u003e`planApplyEnabled`\u003c/span\u003e and \u003cspan pulumi-lang-nodejs=\"`configureEnabled`\" pulumi-lang-dotnet=\"`ConfigureEnabled`\" pulumi-lang-go=\"`configureEnabled`\" pulumi-lang-python=\"`configure_enabled`\" pulumi-lang-yaml=\"`configureEnabled`\" pulumi-lang-java=\"`configureEnabled`\" pulumi-lang-hcl=\"`configure_enabled`\"\u003e`configureEnabled`\u003c/span\u003e, so a workspace may declare any combination; **all three false is refused (422)**. The phase order is plan, apply, configure, compare, deploy — the compare follows a configure rather than preceding it, because a gap-filling configure can be a prerequisite of a deploy."
                     },
                     "inventoryPaths": {
                         "type": "array",
@@ -8924,6 +8950,9 @@
                     "hardLimit": {
                         "type": "string"
                     },
+                    "helmEnabled": {
+                        "type": "boolean"
+                    },
                     "id": {
                         "type": "string"
                     },
@@ -9139,6 +9168,7 @@
                     "executionBackend",
                     "executionMode",
                     "hardLimit",
+                    "helmEnabled",
                     "id",
                     "inventoryPaths",
                     "inventoryScriptsEnabled",

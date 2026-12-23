@@ -40,6 +40,11 @@ PROPAGATED_FIELDS: dict[str, str] = {
     "ansible-collections": "ansible-collections",
     "plan-apply-enabled": "plan-apply-enabled",
     "configure-enabled": "configure-enabled",
+    # The third capability (#2939). Propagated like the other two: a rule that
+    # declares its workspaces run Helm phases is declaring it of every workspace
+    # it owns, and a rule whose capability set no longer reaches them is the
+    # divergence propagation exists to close.
+    "helm-enabled": "helm-enabled",
     "default-run-kind": "default-run-kind",
     "auto-configure-enabled": "auto-configure-enabled",
     "configure-all-hosts": "configure-all-hosts",

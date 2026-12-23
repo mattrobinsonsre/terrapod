@@ -223,6 +223,7 @@ class TestTheRunPathAsksForTheHandoffAndTheReadDoesNot:
 
         ws = SimpleNamespace(
             configure_enabled=True,
+            helm_enabled=False,
             config_directory="ansible",
             vcs_connection_id=uuid.uuid4(),
             vcs_repo_url="https://example.invalid/r",

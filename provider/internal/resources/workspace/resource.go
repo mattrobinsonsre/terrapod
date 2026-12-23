@@ -77,7 +77,7 @@ func (r *workspaceResource) ValidateConfig(ctx context.Context, req resource.Val
 		)
 	}
 	validateEngineVersionPair(m.EngineVersion, m.TerraformVersion, resp)
-	validateOperationsPair(m.PlanApplyEnabled, m.ConfigureEnabled, resp)
+	validateOperationsPair(m.PlanApplyEnabled, m.ConfigureEnabled, m.HelmEnabled, resp)
 	validatePlaybookAllowList(m.Playbooks, m.DefaultPlaybook, resp)
 }
 
@@ -171,20 +171,29 @@ func validatePlaybookAllowList(playbooks types.List, def types.String, resp *res
 // declaration — it plans as prior state or takes the server's default — so
 // erroring on one would refuse `plan_apply_enabled = false` on a workspace
 // whose `configure_enabled` the server already holds as true.
-func validateOperationsPair(planApply, configure types.Bool, resp *resource.ValidateConfigResponse) {
-	if planApply.IsNull() || planApply.IsUnknown() {
-		return
+// validateOperationsPair errors when a config declares no operations at all.
+//
+// Three booleans since #2939, and the name is kept: a rename would be churn in
+// every call site for a function whose job has not changed. Any attribute that
+// is null or unknown short-circuits, because the stored value then decides and
+// only the server can see it -- the all-false refusal lives there too, against
+// the merged row.
+func validateOperationsPair(
+	planApply, configure, helm types.Bool, resp *resource.ValidateConfigResponse,
+) {
+	for _, declared := range []types.Bool{planApply, configure, helm} {
+		if declared.IsNull() || declared.IsUnknown() {
+			return
+		}
 	}
-	if configure.IsNull() || configure.IsUnknown() {
-		return
-	}
-	if !planApply.ValueBool() && !configure.ValueBool() {
+	if !planApply.ValueBool() && !configure.ValueBool() && !helm.ValueBool() {
 		resp.Diagnostics.AddError(
 			"Workspace declares no operations",
-			"This configuration sets both `plan_apply_enabled` and `configure_enabled` to "+
-				"false, which leaves the workspace with nothing it can run. Enable at "+
-				"least one. To park a workspace without removing it, set `locked = true` "+
-				"instead — that is reversible and keeps its operations declared.",
+			"This configuration sets `plan_apply_enabled`, `configure_enabled` and "+
+				"`helm_enabled` all to false, which leaves the workspace with nothing it "+
+				"can run. Enable at least one. To park a workspace without removing it, "+
+				"set `locked = true` instead — that is reversible and keeps its "+
+				"operations declared.",
 		)
 	}
 }
@@ -837,6 +846,28 @@ func (r *workspaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 					"which is now an ordinary path whose empty value means the " +
 					"configuration version's root. **A workspace with both " +
 					"`configure_enabled` and `plan_apply_enabled` false is refused (422).**",
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"helm_enabled": schema.BoolAttribute{
+				MarkdownDescription: "Whether this workspace has the Helm " +
+					"compare/deploy phase pair. **Defaults to false**, so it is " +
+					"opt-in and no existing workspace gains an operation by " +
+					"upgrading. One attribute for two phases: `compare` renders the " +
+					"declared charts and diffs them against the live cluster, " +
+					"changing nothing, and `deploy` applies that comparison once it " +
+					"has been approved at a second review gate — so a compare with " +
+					"no deploy is a diff nobody can act on, and a deploy with no " +
+					"compare is unreviewed convergence. Independent of " +
+					"`plan_apply_enabled` and `configure_enabled`, so a workspace " +
+					"may declare any combination; **all three false is refused " +
+					"(422)**. The phase order is plan, apply, configure, compare, " +
+					"deploy — the compare follows a configure rather than preceding " +
+					"it, because a gap-filling configure can be a prerequisite of a " +
+					"deploy.",
 				Optional: true,
 				Computed: true,
 				PlanModifiers: []planmodifier.Bool{
@@ -1837,6 +1868,10 @@ func buildCreateWorkspaceRequest(ctx context.Context, m *workspaceModel) (terrap
 		v := m.ConfigureEnabled.ValueBool()
 		req.ConfigureEnabled = &v
 	}
+	if !m.HelmEnabled.IsNull() && !m.HelmEnabled.IsUnknown() {
+		v := m.HelmEnabled.ValueBool()
+		req.HelmEnabled = &v
+	}
 	// A plain string on the create request, so an empty one is simply not
 	// sent: on create "" is both "no preference" and the server default,
 	// which makes omitted and empty the same act (#2479).
@@ -2138,6 +2173,10 @@ func buildUpdateWorkspaceRequest(ctx context.Context, m *workspaceModel) (terrap
 	if !m.ConfigureEnabled.IsNull() && !m.ConfigureEnabled.IsUnknown() {
 		v := m.ConfigureEnabled.ValueBool()
 		req.ConfigureEnabled = &v
+	}
+	if !m.HelmEnabled.IsNull() && !m.HelmEnabled.IsUnknown() {
+		v := m.HelmEnabled.ValueBool()
+		req.HelmEnabled = &v
 	}
 	// A POINTER on the update request, unlike create: here clearing the
 	// preference and leaving it alone are different acts, so an explicit ""
@@ -2482,6 +2521,7 @@ func readWorkspaceIntoModel(ctx context.Context, ws *terrapod.Workspace, m *work
 	// so a false survives the round trip rather than vanishing as absent.
 	m.PlanApplyEnabled = types.BoolValue(ws.PlanApplyEnabled)
 	m.ConfigureEnabled = types.BoolValue(ws.ConfigureEnabled)
+	m.HelmEnabled = types.BoolValue(ws.HelmEnabled)
 	m.DefaultRunKind = types.StringValue(ws.DefaultRunKind)
 	m.AutoConfigureEnabled = types.BoolValue(ws.AutoConfigureEnabled)
 	m.ConfigureAfterApply = types.BoolValue(ws.ConfigureAfterApply)

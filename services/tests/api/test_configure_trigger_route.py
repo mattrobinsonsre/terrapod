@@ -48,7 +48,13 @@ def _user(*, roles=None, auth_method="session", run_id=None):
     )
 
 
-def _ws(*, configure_enabled=True, plan_apply_enabled=True, configure_after_apply=False):
+def _ws(
+    *,
+    configure_enabled=True,
+    helm_enabled=False,
+    plan_apply_enabled=True,
+    configure_after_apply=False,
+):
     ws = MagicMock()
     ws.id = uuid.uuid4()
     ws.name = "cfg-ws"
@@ -64,6 +70,7 @@ def _ws(*, configure_enabled=True, plan_apply_enabled=True, configure_after_appl
     # make every test here pass for the wrong reason.
     ws.plan_apply_enabled = plan_apply_enabled
     ws.configure_enabled = configure_enabled
+    ws.helm_enabled = False
     ws.configure_after_apply = configure_after_apply
     ws.auto_configure_enabled = False
     ws.default_playbook = "site.yml"
@@ -246,7 +253,7 @@ class TestTheIncoherentRequestsAreRefused:
     @patch("terrapod.api.routers.runs.resolve_workspace_capabilities_for")
     async def test_a_configure_on_a_workspace_that_declares_none(self, mock_caps, *_):
         mock_caps.return_value = caps_for_level("write")
-        ws = _ws(configure_enabled=False)
+        ws = _ws(configure_enabled=False, helm_enabled=False)
         app, _db = _app(_user(), ws)
 
         resp = await _post(app, {"is-configure": True, "plan-only": False}, ws)
@@ -279,7 +286,7 @@ class TestTheIncoherentRequestsAreRefused:
         here is a workspace with no configure operation, where silently
         ignoring the playbook would run a plan and say nothing."""
         mock_caps.return_value = caps_for_level("write")
-        ws = _ws(configure_enabled=False)
+        ws = _ws(configure_enabled=False, helm_enabled=False)
         app, _db = _app(_user(), ws)
 
         resp = await _post(app, {"plan-only": False, "playbook": "patch.yml"}, ws)
@@ -291,7 +298,7 @@ class TestTheIncoherentRequestsAreRefused:
     @patch("terrapod.api.routers.runs.resolve_workspace_capabilities_for")
     async def test_a_limit_on_a_run_that_is_not_a_configure(self, mock_caps, *_):
         mock_caps.return_value = caps_for_level("write")
-        ws = _ws(configure_enabled=False)
+        ws = _ws(configure_enabled=False, helm_enabled=False)
         app, _db = _app(_user(), ws)
 
         resp = await _post(app, {"plan-only": False, "limit": "canary"}, ws)
@@ -436,7 +443,7 @@ class TestThePerRunComposite:
     @patch("terrapod.api.routers.runs.resolve_workspace_capabilities_for")
     async def test_a_composite_needs_the_workspace_to_declare_a_configure(self, mock_caps, *_):
         mock_caps.return_value = caps_for_level("write")
-        ws = _ws(configure_enabled=False)
+        ws = _ws(configure_enabled=False, helm_enabled=False)
         app, _db = _app(_user(), ws)
 
         resp = await _post(app, {"configure-after-apply": True}, ws)

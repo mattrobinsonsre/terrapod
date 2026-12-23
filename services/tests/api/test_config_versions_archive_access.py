@@ -295,6 +295,7 @@ async def test_materialised_template_wrapper_needs_platform_admin_for_all_human_
         module=SimpleNamespace(id=module_id, namespace="default", name="example", provider="aws"),
         self_contained=False,
         configure_enabled=False,
+        helm_enabled=False,
         ansible_directory="",
         default_playbook="",
         default_limit="",

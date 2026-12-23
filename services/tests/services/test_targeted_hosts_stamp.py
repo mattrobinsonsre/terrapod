@@ -259,6 +259,7 @@ class TestTheCallSitesPassTheirOwnWorkspace:
         ws.agent_pool_links = []
         ws.plan_apply_enabled = True
         ws.configure_enabled = True
+        ws.helm_enabled = False
         ws.configure_after_apply = False
         ws.auto_configure_enabled = False
         ws.ansible_version = ""

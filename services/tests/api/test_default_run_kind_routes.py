@@ -153,6 +153,7 @@ class TestPatch:
         ws = _mock_workspace(name="has-configure")
         ws.plan_apply_enabled = True
         ws.configure_enabled = True
+        ws.helm_enabled = False
         resp = await _patch(_app_for_patch(ws), ws, {"default-run-kind": "configure"})
         assert resp.status_code == 200, resp.text
         assert ws.default_run_kind == "configure"
@@ -160,6 +161,7 @@ class TestPatch:
         ws2 = _mock_workspace(name="plan-only")
         ws2.plan_apply_enabled = True
         ws2.configure_enabled = False
+        ws2.helm_enabled = False
         resp = await _patch(_app_for_patch(ws2), ws2, {"default-run-kind": "configure"})
         assert resp.status_code == 422, resp.text
         assert "configure-enabled" in resp.json()["detail"]
@@ -191,6 +193,7 @@ class TestPatch:
         ws = _mock_workspace(name="prefers-configure")
         ws.plan_apply_enabled = True
         ws.configure_enabled = True
+        ws.helm_enabled = False
         ws.default_run_kind = "configure"
 
         resp = await _patch(_app_for_patch(ws), ws, {"configure-enabled": False})
@@ -212,6 +215,7 @@ class TestPatch:
         ws = _mock_workspace(name="names-it")
         ws.plan_apply_enabled = True
         ws.configure_enabled = True
+        ws.helm_enabled = False
         ws.default_run_kind = ""
 
         resp = await _patch(
@@ -237,6 +241,7 @@ class TestPatch:
         ws = _mock_workspace(name="prefers-configure")
         ws.plan_apply_enabled = True
         ws.configure_enabled = True
+        ws.helm_enabled = False
         ws.default_run_kind = "configure"
 
         resp = await _patch(
@@ -256,6 +261,7 @@ class TestPatch:
         ws = _mock_workspace(name="prefers-full")
         ws.plan_apply_enabled = True
         ws.configure_enabled = True
+        ws.helm_enabled = False
         ws.default_run_kind = "full"
 
         resp = await _patch(_app_for_patch(ws), ws, {"auto-configure-enabled": True})

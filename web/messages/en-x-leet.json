@@ -214,7 +214,11 @@
     "discarded": "D15c4rd3d",
     "pendingDeletion": "P3nd1ng d3l3710n",
     "archived": "4rch1v3d",
-    "configuring": "C0nf1gur1ng"
+    "configuring": "C0nf1gur1ng",
+    "comparing": "C0mp4r1ng",
+    "compared": "C0mp4r3d",
+    "deploy_confirmed": "D3pl0y 4ppr0v3d",
+    "deploying": "D3pl0y1ng"
   },
   "auth": {
     "loading": "L04d1ng...",
@@ -2439,7 +2443,11 @@
       "canceled": "C4nc3l3d",
       "discarded": "D15c4rd3d",
       "awaitingDecision": "4w4171ng d3c1510n",
-      "configuring": "C0nf1gur1ng"
+      "configuring": "C0nf1gur1ng",
+      "comparing": "C0mp4r1ng",
+      "compared": "C0mp4r3d",
+      "deploy_confirmed": "D3pl0y 4ppr0v3d",
+      "deploying": "D3pl0y1ng"
     },
     "activity": {
       "pending": "Pr3p4r1ng 7h3 run",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "7h3 53cur17y 5c4n f0und bl0ck1ng 155u35 — 0v3rr1d3 17 0r d15c4rd 7h3 run",
       "heldByAiPolicy": "7h3 41 p0l1cy g473 d3n13d 7h15 run — 0v3rr1d3 17 0r d15c4rd 7h3 run",
       "awaitingAiPolicy": "W4171ng f0r 7h3 41 p0l1cy v3rd1c7",
-      "configuring": "Runn1ng 7h3 pl4yb00k5 4g41n57 7h3 1nv3n70ry"
+      "configuring": "Runn1ng 7h3 pl4yb00k5 4g41n57 7h3 1nv3n70ry",
+      "comparing": "C0mp4r1ng 7h3 r3nd3r3d ch4r75 4g41n57 7h3 clu573r",
+      "compared": "W4171ng f0r y0u 70 r3v13w 7h3 c0mp4r150n 4nd d3pl0y",
+      "deploy_confirmed": "574r71ng d3pl0y",
+      "deploying": "4pply1ng 7h3 r3nd3r3d ch4r75 70 7h3 clu573r"
     },
     "badge": {
       "destroy": "d357r0y",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "D0 n07 v3r1fy",
       "sshHostKeyPolicyLead": "Wh1ch 0f 0p3n55H'5 7hr33 4n5w3r5 4 c0nf1gur3 45k5 f0r. 7ru571ng 0n f1r57 c0n74c7 571ll r3fu535 4 ch4ng3d k3y; n07 v3r1fy1ng 4cc3p75 4ny k3y 4 h057 pr353n75, 50 7h3 c0nn3c710n c4n b3 1n73rc3p73d.",
       "sshHostKeyPolicyHint": "73rr4p0d r3nd3r5 34ch h057'5 4ppr0v3d k3y5 45 7h3 kn0wn_h0575 f1l3 0p3n55H ch3ck5 4g41n57, 4nd 7h15 53771ng 15 7h3 57r1c7H057K3yCh3ck1ng v4lu3 7h3 run 45k5 f0r. 7h47 f1l3 15 4n 4ll0w-l157 4nd 7h3 53771ng 15 pr0c355-w1d3, 50 v3r1fy1ng 3v3ry h057 m4k35 4n 4ddr355 n0b0dy h45 4ppr0v3d 4 k3y f0r unr34ch4bl3 r47h3r 7h4n m3r3ly unv3r1f13d. 7ru571ng 0n f1r57 c0n74c7 15 7h3 m1x3d-fl337 4n5w3r: 4ppr0v3d k3y5 4r3 571ll v3r1f13d 57r1c7ly, wh1l3 4n unp1nn3d h057 c0nn3c75 0nc3 4nd 15 r3fu53d 1f 175 k3y l473r ch4ng35. N07h1ng 1n 7h3 1nv3n70ry c4n 0v3rr1d3 17.",
-      "storageLocation": "570r4g3 l0c4710n"
+      "storageLocation": "570r4g3 l0c4710n",
+      "helmEnabled": "H3lm c0mp4r3 4nd d3pl0y",
+      "helmEnabledHint": "R3nd3r5 7h3 d3cl4r3d H3lm ch4r75 4nd c0mp4r35 7h3m 4g41n57 7h3 clu573r, 7h3n d3pl0y5 0nly wh47 y0u 4ppr0v3d. 7h3 c0mp4r150n h45 175 0wn r3v13w g473, 50 n07h1ng r34ch35 7h3 clu573r unr3v13w3d."
     },
     "vcsWorkflowWarning": {
       "title": "4u7h0r1z4710n d3l3g473d 70 y0ur VC5 r3p05170ry.",

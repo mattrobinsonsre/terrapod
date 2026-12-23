@@ -214,7 +214,11 @@
     "discarded": "Discarded",
     "pendingDeletion": "Pendin'' send t'' Davy Jones",
     "archived": "Archived in th'' hold",
-    "configuring": "Riggin''"
+    "configuring": "Riggin''",
+    "comparing": "Comparin''",
+    "compared": "Compared",
+    "deploy_confirmed": "Deploy be approved",
+    "deploying": "Deployin''"
   },
   "auth": {
     "loading": "Loadin''...",
@@ -2439,7 +2443,11 @@
       "canceled": "Canceled",
       "discarded": "Discarded",
       "awaitingDecision": "Awaitin'' the cap''n''s word",
-      "configuring": "Riggin''"
+      "configuring": "Riggin''",
+      "comparing": "Comparin''",
+      "compared": "Compared",
+      "deploy_confirmed": "Deploy be approved",
+      "deploying": "Deployin''"
     },
     "activity": {
       "pending": "Preparin'' th'' run",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "The lookout spied blockin'' reefs — override it or scuttle the run",
       "heldByAiPolicy": "The AI articles gate refused this run — override it or scuttle the run",
       "awaitingAiPolicy": "Awaitin'' the AI articles ruling",
-      "configuring": "Runnin'' the playbooks against the manifest"
+      "configuring": "Runnin'' the playbooks against the manifest",
+      "comparing": "Comparin'' th'' rendered charts against th'' fleet",
+      "compared": "Waitin'' fer ye t'' review th'' comparison an'' deploy",
+      "deploy_confirmed": "Startin'' deploy",
+      "deploying": "Applyin'' th'' rendered charts t'' th'' fleet"
     },
     "badge": {
       "destroy": "send t'' Davy Jones",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Check none o' them",
       "sshHostKeyPolicyLead": "Which o' OpenSSH's three answers a riggin' calls for. Trustin' her on first meetin' still turns away a key wot's changed; checkin' none takes any key a host waves at ye, so th' line can be listened in on.",
       "sshHostKeyPolicyHint": "Terrapod musters every host's approved keys into the known_hosts file OpenSSH checks against, an' this setting be the StrictHostKeyChecking value the run calls for. That file be a list o' them as are let through, an' the setting holds fer the whole crew o' the process: check every host an' an address nobody has approved a key fer ain't merely unchecked, it be out o' reach. Trustin' her on first meetin' be the answer fer a mixed fleet: approved keys be checked strict as ever, while a host nobody has pinned comes alongside the once an' be turned away if its key shifts later. Naught in the manifest can overrule it, arr.",
-      "storageLocation": "Stowage locker"
+      "storageLocation": "Stowage locker",
+      "helmEnabled": "Helm compare an'' deploy",
+      "helmEnabledHint": "Renders th'' declared Helm charts an'' compares them against th'' fleet, then deploys only what ye approved. Th'' comparison has its own review gate, so nothin'' reaches th'' fleet unreviewed."
     },
     "vcsWorkflowWarning": {
       "title": "Authorization handed o''er t'' yer VCS repository.",

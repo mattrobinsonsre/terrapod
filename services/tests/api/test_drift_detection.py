@@ -262,6 +262,14 @@ class TestRunDriftAttributes:
         run.plan_finished_at = datetime(2026, 1, 1, 0, 0, 30, tzinfo=UTC)
         run.apply_started_at = None
         run.apply_finished_at = None
+        run.compare_started_at = None
+        run.compare_finished_at = None
+        run.deploy_started_at = None
+        run.deploy_finished_at = None
+        # The shape the run was created under (#2939). A MagicMock
+        # attribute is truthy and iterates EMPTY, so an unset one makes
+        # every phase read as "not in its recorded sequence".
+        run.phase_sequence = ["plan", "apply"]
         # #1988 serialises these, so an unset MagicMock reaches json.dumps
         # and every test in this file fails on a message naming neither.
         run.configure_started_at = None

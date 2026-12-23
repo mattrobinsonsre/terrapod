@@ -36,6 +36,14 @@ def _run(*, composite: bool, apply_finished=None):
     run.is_configure = composite
     run.apply_started_at = datetime.now(UTC)
     run.apply_finished_at = apply_finished
+    run.compare_started_at = None
+    run.compare_finished_at = None
+    run.deploy_started_at = None
+    run.deploy_finished_at = None
+    # Derived from this fixture's own flags rather than hardcoded: the
+    # sequence IS what those flags produced at creation, so a literal
+    # would let the two disagree and the hand-over would read as absent.
+    run.phase_sequence = ["plan", "apply", "configure"] if composite else ["plan", "apply"]
     run.configure_started_at = None
     run.configure_finished_at = None
     run.error_message = ""
@@ -69,6 +77,14 @@ async def _fake_transition(db, run, target, **kw):
     run.status = target
     if target in ("applied", "errored") and run.apply_started_at and not run.apply_finished_at:
         run.apply_finished_at = datetime.now(UTC)
+        run.compare_started_at = None
+        run.compare_finished_at = None
+        run.deploy_started_at = None
+        run.deploy_finished_at = None
+        # The shape the run was created under (#2939). A MagicMock
+        # attribute is truthy and iterates EMPTY, so an unset one makes
+        # every phase read as "not in its recorded sequence".
+        run.phase_sequence = ["plan", "apply"]
     if target in ("applied", "errored", "canceled") and run.configure_started_at:
         run.configure_finished_at = run.configure_finished_at or datetime.now(UTC)
     return run

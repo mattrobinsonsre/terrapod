@@ -198,6 +198,9 @@ export default function BulkUpdatePage() {
   // one workspace at a time is what this page exists to avoid.
   const [uPlanApplyEnabled, setUPlanApplyEnabled] = useState('')
   const [uConfigureEnabled, setUConfigureEnabled] = useState('')
+  // The Helm compare/deploy pair (#2939). A tri-state string like its
+  // siblings, where '' is "leave alone" rather than false.
+  const [uHelmEnabled, setUHelmEnabled] = useState('')
   // Which of those operations gets the prominent button (#2479). '' is
   // "unchanged" here as everywhere on this page, so the AUTOMATIC value --
   // which the API spells as an empty string -- needs an option value of its
@@ -234,7 +237,8 @@ export default function BulkUpdatePage() {
   // plan/apply off is legitimate for a set that has configure on, and the
   // endpoint answers that against each row — guessing at it client-side would
   // refuse a real fleet operation on a rule the client cannot evaluate.
-  const uWouldLeaveNoOperations = uPlanApplyEnabled === 'false' && uConfigureEnabled === 'false'
+  const uWouldLeaveNoOperations =
+    uPlanApplyEnabled === 'false' && uConfigureEnabled === 'false' && uHelmEnabled === 'false'
   // The Ansible roots and run defaults (#1929).
   //
   // `config-directory` CANNOT use this form's `if (value.trim())` idiom. That
@@ -431,6 +435,7 @@ export default function BulkUpdatePage() {
     // being empty is refused.
     if (uPlanApplyEnabled) u['plan-apply-enabled'] = uPlanApplyEnabled === 'true'
     if (uConfigureEnabled) u['configure-enabled'] = uConfigureEnabled === 'true'
+    if (uHelmEnabled) u['helm-enabled'] = uHelmEnabled === 'true'
     // Mapped, not sent raw: the sentinel becomes the API's empty string, which
     // is how the preference is CLEARED across a matched set. The endpoint
     // checks the kind against each matched workspace's own merged row, so
@@ -670,6 +675,7 @@ export default function BulkUpdatePage() {
   const booleanValues: Record<string, string> = {
     'plan-apply-enabled': uPlanApplyEnabled,
     'configure-enabled': uConfigureEnabled,
+    'helm-enabled': uHelmEnabled,
     'auto-configure-enabled': uAutoConfigureEnabled,
     'configure-after-apply': uConfigureAfterApply,
     'configure-all-hosts': uConfigureAllHosts,
@@ -933,6 +939,22 @@ export default function BulkUpdatePage() {
             <option value="false">{tCommon('no')}</option>
           </select>
           <p className="mt-1 text-xs text-slate-400">{tWs('fields.configureEnabledHint')}</p>
+        </div>
+        <div className="min-w-0">
+          <label className={labelCls} htmlFor="bu-helm-enabled">
+            {tWs('fields.helmEnabled')}
+          </label>
+          <select
+            id="bu-helm-enabled"
+            value={uHelmEnabled}
+            onChange={(e) => setUHelmEnabled(e.target.value)}
+            className={inputCls}
+          >
+            <option value="">{t('unchangedOption')}</option>
+            <option value="true">{tCommon('yes')}</option>
+            <option value="false">{tCommon('no')}</option>
+          </select>
+          <p className="mt-1 text-xs text-slate-400">{tWs('fields.helmEnabledHint')}</p>
         </div>
         <div className="min-w-0">
           <label className={labelCls} htmlFor="bu-default-run-kind">

@@ -214,7 +214,11 @@
     "discarded": "已丢弃",
     "pendingDeletion": "待删除",
     "archived": "已归档",
-    "configuring": "配置中"
+    "configuring": "配置中",
+    "comparing": "正在比较",
+    "compared": "已比较",
+    "deploy_confirmed": "部署已批准",
+    "deploying": "正在部署"
   },
   "auth": {
     "loading": "正在加载...",
@@ -2439,7 +2443,11 @@
       "canceled": "已取消",
       "discarded": "已丢弃",
       "awaitingDecision": "等待决定",
-      "configuring": "配置中"
+      "configuring": "配置中",
+      "comparing": "正在比较",
+      "compared": "已比较",
+      "deploy_confirmed": "部署已批准",
+      "deploying": "正在部署"
     },
     "activity": {
       "pending": "正在准备运行",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "安全扫描发现阻断性问题 — 覆盖它或丢弃此运行",
       "heldByAiPolicy": "AI 策略门禁拒绝了此运行 — 覆盖它或丢弃此运行",
       "awaitingAiPolicy": "正在等待 AI 策略裁定",
-      "configuring": "正在对清单运行 Playbook"
+      "configuring": "正在对清单运行 Playbook",
+      "comparing": "正在将渲染后的 Helm chart 与集群进行比较",
+      "compared": "正在等待您审查比较结果并部署",
+      "deploy_confirmed": "正在开始部署",
+      "deploying": "正在将渲染后的 Helm chart 应用到集群"
     },
     "badge": {
       "destroy": "销毁",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "不检查",
       "sshHostKeyPolicyLead": "配置向 OpenSSH 请求三种回答中的哪一种。首次连接时信任仍会拒绝已更改的密钥；不检查则主机出示的任何密钥都会被接受，连接因而可能被截取。",
       "sshHostKeyPolicyHint": "Terrapod 会把每台主机已批准的密钥生成为 OpenSSH 据以核对的 known_hosts 文件，而此设置就是运行所请求的 StrictHostKeyChecking 取值。该文件是一份允许清单，且该设置作用于整个进程：若检查每台主机，无人批准过密钥的地址不只是未经检查，而是无法连通。首次连接时信任是混合环境下的答案：已批准的密钥仍按严格方式检查，而无人固定过的主机可以连接一次，此后其密钥若有变化即被拒绝。清单中的任何内容都无法覆盖它。",
-      "storageLocation": "存储位置"
+      "storageLocation": "存储位置",
+      "helmEnabled": "Helm 比较与部署",
+      "helmEnabledHint": "渲染已声明的 Helm chart 并与集群进行比较，然后仅部署你已批准的内容。比较本身带有审查步骤，因此未经审查的内容不会到达集群。"
     },
     "vcsWorkflowWarning": {
       "title": "授权已委托给您的 VCS 仓库。",

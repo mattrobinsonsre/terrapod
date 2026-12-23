@@ -129,6 +129,10 @@ def _settings_snapshot(ws: Workspace) -> dict[str, Any]:
         # declared inventory still attached and nothing to run it.
         "plan_apply_enabled": ws.plan_apply_enabled,
         "configure_enabled": ws.configure_enabled,
+        # And the third, for the identical reason (#2939): omit it and a
+        # restored Helm workspace comes back with its declared releases attached
+        # and no compare or deploy phase to act on them.
+        "helm_enabled": ws.helm_enabled,
         # Which of them got the prominent button (#2479). Snapshotted for the
         # same reason as the pair above, and it is the half this project has
         # recorded being missed twice: a default flip or a new declaration
@@ -578,6 +582,17 @@ def _restored_configure(settings: dict) -> bool:
     return settings.get("configure_enabled") is True
 
 
+def _restored_helm(settings: dict) -> bool:
+    """The same reading as `_restored_configure`, one capability along (#2939).
+
+    `is True` rather than truthiness: an absent key means the marker predates
+    the column, and every such workspace had no Helm phases. Reading it as
+    opted in would restore a workspace whose runs suddenly carry a compare and
+    a deploy nobody declared.
+    """
+    return settings.get("helm_enabled") is True
+
+
 def _restored_host_key_policy(settings: dict) -> str:
     """The stored policy, or the default when the marker predates the column.
 
@@ -668,6 +683,7 @@ async def restore_workspace(
     workspace_settings.validate_operations(
         plan_apply=_restored_plan_apply(settings),
         configure=_restored_configure(settings),
+        helm=_restored_helm(settings),
     )
     # A marker is a file in a bucket: its location may have left the config since.
     storage_location = workspace_settings.stored_storage_location(settings.get("storage_location"))
@@ -726,6 +742,7 @@ async def restore_workspace(
         # rather than being read as opted in.
         plan_apply_enabled=_restored_plan_apply(settings),
         configure_enabled=_restored_configure(settings),
+        helm_enabled=_restored_helm(settings),
         # A STRING rather than a boolean, so the `is True` reading its
         # neighbours use does not apply: `""` is the real value meaning "no
         # preference", which is also what a marker written before this column

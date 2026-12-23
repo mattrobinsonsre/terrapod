@@ -35,6 +35,7 @@ def _ws(hard_limit: str = "", **kw):
     ws = MagicMock()
     ws.hard_limit = hard_limit
     ws.configure_enabled = kw.pop("configure_enabled", True)
+    ws.helm_enabled = False
     ws.vcs_connection_id = kw.pop("vcs_connection_id", None)
     ws.vcs_repo_url = kw.pop("vcs_repo_url", None)
     for k, v in kw.items():

@@ -214,7 +214,11 @@
     "discarded": "Zahozeno",
     "pendingDeletion": "Čeká na smazání",
     "archived": "Archivováno",
-    "configuring": "Konfigurování"
+    "configuring": "Konfigurování",
+    "comparing": "Porovnávání",
+    "compared": "Porovnáno",
+    "deploy_confirmed": "Nasazení schváleno",
+    "deploying": "Nasazování"
   },
   "auth": {
     "loading": "Načítání...",
@@ -2439,7 +2443,11 @@
       "canceled": "Zrušeno",
       "discarded": "Zahozeno",
       "awaitingDecision": "Čeká na rozhodnutí",
-      "configuring": "Konfigurování"
+      "configuring": "Konfigurování",
+      "comparing": "Porovnávání",
+      "compared": "Porovnáno",
+      "deploy_confirmed": "Nasazení schváleno",
+      "deploying": "Nasazování"
     },
     "activity": {
       "pending": "Příprava běhu",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "Bezpečnostní kontrola našla blokující nálezy — přepište ji, nebo běh zahoďte",
       "heldByAiPolicy": "Brána zásad AI tento běh zamítla — přepište ji, nebo běh zahoďte",
       "awaitingAiPolicy": "Čeká se na verdikt zásad AI",
-      "configuring": "Spouštění playbooků na inventáři"
+      "configuring": "Spouštění playbooků na inventáři",
+      "comparing": "Porovnávání vygenerovaných chartů s clusterem",
+      "compared": "Čeká na vaši kontrolu porovnání a nasazení",
+      "deploy_confirmed": "Zahájení nasazení",
+      "deploying": "Nasazování vygenerovaných chartů do clusteru"
     },
     "badge": {
       "destroy": "zničit",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Nekontrolovat",
       "sshHostKeyPolicyLead": "Kterou ze tří odpovědí OpenSSH konfigurace žádá. Důvěra při prvním kontaktu stále odmítne změněný klíč; bez kontroly se přijme jakýkoli klíč, který hostitel předloží, takže spojení lze odposlechnout.",
       "sshHostKeyPolicyHint": "Terrapod skládá schválené klíče každého hostitele do souboru known_hosts, podle kterého OpenSSH kontroluje, a toto nastavení je hodnota StrictHostKeyChecking, kterou spuštění žádá. Ten soubor je seznam povolených a nastavení platí pro celý proces: kontroluje-li se každý hostitel, pak adresa, pro kterou nikdo klíč neschválil, není jen nezkontrolovaná, ale nedosažitelná. Důvěra při prvním kontaktu je odpověď pro smíšený park: schválené klíče se nadále kontrolují striktně, zatímco hostitel, kterého nikdo nepřipnul, se připojí jednou a je odmítnut, pokud se jeho klíč později změní. Nic v inventáři to nemůže přebít.",
-      "storageLocation": "Umístění úložiště"
+      "storageLocation": "Umístění úložiště",
+      "helmEnabled": "Porovnání a nasazení Helm",
+      "helmEnabledHint": "Vygeneruje deklarované Helm charty a porovná je s clusterem, poté nasadí jen to, co jste schválili. Porovnání má vlastní bránu kontroly, takže se do clusteru nic nedostane bez kontroly."
     },
     "vcsWorkflowWarning": {
       "title": "Autorizace delegována na váš VCS repozitář.",

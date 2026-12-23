@@ -214,7 +214,11 @@
     "discarded": "Verworpen",
     "pendingDeletion": "In afwachting van verwijdering",
     "archived": "Gearchiveerd",
-    "configuring": "Configureren"
+    "configuring": "Configureren",
+    "comparing": "Bezig met vergelijken",
+    "compared": "Vergeleken",
+    "deploy_confirmed": "Deploy goedgekeurd",
+    "deploying": "Bezig met deployen"
   },
   "auth": {
     "loading": "Bezig met laden...",
@@ -2439,7 +2443,11 @@
       "canceled": "Geannuleerd",
       "discarded": "Verworpen",
       "awaitingDecision": "Wacht op beslissing",
-      "configuring": "Configureren"
+      "configuring": "Configureren",
+      "comparing": "Bezig met vergelijken",
+      "compared": "Vergeleken",
+      "deploy_confirmed": "Deploy goedgekeurd",
+      "deploying": "Bezig met deployen"
     },
     "activity": {
       "pending": "Uitvoering voorbereiden",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "De beveiligingsscan vond blokkerende bevindingen — overschrijf deze of verwerp de uitvoering",
       "heldByAiPolicy": "De AI-beleidspoort weigerde deze uitvoering — overschrijf deze of verwerp de uitvoering",
       "awaitingAiPolicy": "Wachten op het oordeel van het AI-beleid",
-      "configuring": "Playbooks uitvoeren tegen de inventaris"
+      "configuring": "Playbooks uitvoeren tegen de inventaris",
+      "comparing": "De gerenderde charts vergelijken met het cluster",
+      "compared": "Wachten tot u de vergelijking beoordeelt en deployt",
+      "deploy_confirmed": "Deploy starten",
+      "deploying": "De gerenderde charts toepassen op het cluster"
     },
     "badge": {
       "destroy": "vernietigen",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Niet controleren",
       "sshHostKeyPolicyLead": "Welk van de drie antwoorden van OpenSSH een configure-run vraagt. Vertrouwen bij eerste contact weigert een gewijzigde sleutel nog steeds; niet controleren accepteert elke sleutel die een host aanbiedt, zodat de verbinding kan worden afgeluisterd.",
       "sshHostKeyPolicyHint": "Terrapod maakt van de goedgekeurde sleutels van elke host het known_hosts-bestand waartegen OpenSSH controleert, en deze instelling is de StrictHostKeyChecking-waarde die de run vraagt. Dat bestand is een witte lijst en de instelling geldt voor het hele proces: controleer je elke host, dan is een adres waarvoor niemand een sleutel heeft goedgekeurd niet alleen ongecontroleerd maar onbereikbaar. Vertrouwen bij eerste contact is het antwoord voor een gemengd park: goedgekeurde sleutels blijven streng gecontroleerd, en een host die niemand heeft vastgelegd verbindt één keer en wordt geweigerd als zijn sleutel later verandert. Niets in de inventaris kan dit overrulen.",
-      "storageLocation": "Opslaglocatie"
+      "storageLocation": "Opslaglocatie",
+      "helmEnabled": "Helm vergelijken en deployen",
+      "helmEnabledHint": "Rendert de gedeclareerde Helm-charts, vergelijkt ze met het cluster en deployt vervolgens alleen wat je hebt goedgekeurd. De vergelijking heeft een eigen beoordelingspoort, zodat er niets zonder beoordeling het cluster bereikt."
     },
     "vcsWorkflowWarning": {
       "title": "Autorisatie gedelegeerd aan uw VCS-repository.",

@@ -85,6 +85,7 @@ def _mock_workspace(
     # `configure_enabled` (#1966), which defaults False.
     ws.plan_apply_enabled = True
     ws.configure_enabled = False
+    ws.helm_enabled = False
     # Which of them gets the prominent button (#2479). Set explicitly, and the
     # reason is worth keeping: a MagicMock here is TRUTHY, so the serialiser's
     # `ws.default_run_kind or ""` puts the mock itself in the response dict and
@@ -3532,6 +3533,7 @@ class TestAWorkspaceMustHaveAtLeastOneOperation:
         ws = _mock_workspace(name="has-configure")
         ws.plan_apply_enabled = True
         ws.configure_enabled = True
+        ws.helm_enabled = False
         app, mock_db = _make_app(_user(roles=["admin"]))
         _by_entity(mock_db, ws)
         mock_db.refresh = AsyncMock()
@@ -3549,6 +3551,7 @@ class TestAWorkspaceMustHaveAtLeastOneOperation:
         ws2 = _mock_workspace(name="plan-only")
         ws2.plan_apply_enabled = True
         ws2.configure_enabled = False
+        ws2.helm_enabled = False
         app2, mock_db2 = _make_app(_user(roles=["admin"]))
         _by_entity(mock_db2, ws2)
         mock_db2.refresh = AsyncMock()

@@ -214,7 +214,11 @@
     "discarded": "Descartado",
     "pendingDeletion": "Exclusão pendente",
     "archived": "Arquivado",
-    "configuring": "Configurando"
+    "configuring": "Configurando",
+    "comparing": "Comparando",
+    "compared": "Comparado",
+    "deploy_confirmed": "Implantação aprovada",
+    "deploying": "Implantando"
   },
   "auth": {
     "loading": "Carregando...",
@@ -2439,7 +2443,11 @@
       "canceled": "Cancelado",
       "discarded": "Descartado",
       "awaitingDecision": "Aguardando decisão",
-      "configuring": "Configurando"
+      "configuring": "Configurando",
+      "comparing": "Comparando",
+      "compared": "Comparado",
+      "deploy_confirmed": "Implantação aprovada",
+      "deploying": "Implantando"
     },
     "activity": {
       "pending": "Preparando a execução",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "A verificação de segurança encontrou achados bloqueantes — substitua-a ou descarte a execução",
       "heldByAiPolicy": "O portão de política de IA negou esta execução — substitua-o ou descarte a execução",
       "awaitingAiPolicy": "Aguardando o veredito da política de IA",
-      "configuring": "Executando os playbooks no inventário"
+      "configuring": "Executando os playbooks no inventário",
+      "comparing": "Comparando os charts renderizados com o cluster",
+      "compared": "Aguardando você revisar a comparação e implantar",
+      "deploy_confirmed": "Iniciando a implantação",
+      "deploying": "Aplicando os charts renderizados ao cluster"
     },
     "badge": {
       "destroy": "destroy",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Não verificar",
       "sshHostKeyPolicyLead": "Qual das três respostas do OpenSSH uma configuração pede. Confiar no primeiro contato continua recusando uma chave alterada; não verificar aceita qualquer chave que um host apresente, de modo que a conexão pode ser interceptada.",
       "sshHostKeyPolicyHint": "O Terrapod monta as chaves aprovadas de cada host no arquivo known_hosts contra o qual o OpenSSH verifica, e esta opção é o valor StrictHostKeyChecking que a execução pede. Esse arquivo é uma lista de permissões e a opção vale para todo o processo: se cada host for verificado, um endereço para o qual ninguém aprovou uma chave não fica apenas sem verificação, fica inacessível. Confiar no primeiro contato é a resposta para um parque misto: as chaves aprovadas continuam verificadas de forma estrita, enquanto um host que ninguém fixou se conecta uma vez e é recusado se sua chave mudar depois. Nada no inventário pode sobrepor isso.",
-      "storageLocation": "Local de armazenamento"
+      "storageLocation": "Local de armazenamento",
+      "helmEnabled": "Comparar e implantar com Helm",
+      "helmEnabledHint": "Renderiza os charts do Helm declarados e os compara com o cluster, depois implanta apenas o que você aprovou. A comparação tem o próprio portão de revisão, então nada chega ao cluster sem revisão."
     },
     "vcsWorkflowWarning": {
       "title": "Autorização delegada ao seu repositório VCS.",

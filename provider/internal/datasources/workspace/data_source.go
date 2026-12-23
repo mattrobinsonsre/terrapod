@@ -42,6 +42,7 @@ type workspaceDataSourceModel struct {
 	AnsibleExecutionEnvironment   types.String `tfsdk:"ansible_execution_environment"`
 	PlanApplyEnabled              types.Bool   `tfsdk:"plan_apply_enabled"`
 	ConfigureEnabled              types.Bool   `tfsdk:"configure_enabled"`
+	HelmEnabled                   types.Bool   `tfsdk:"helm_enabled"`
 	DefaultRunKind                types.String `tfsdk:"default_run_kind"`
 	AutoConfigureEnabled          types.Bool   `tfsdk:"auto_configure_enabled"`
 	ConfigureAfterApply           types.Bool   `tfsdk:"configure_after_apply"`
@@ -149,6 +150,7 @@ func (d *workspaceDataSource) Schema(_ context.Context, _ datasource.SchemaReque
 			"ansible_execution_environment": computedString("The operator-supplied execution environment this workspace runs its configure operations in, by label. Overrides ansible_version. Null when it names none and runs the built-in image for its line."),
 			"plan_apply_enabled":            computedBool("Whether this workspace has the plan/apply operation — the terraform, OpenTofu or Pulumi half. Defaults to true. A workspace with this and `configure_enabled` both false is refused, so at least one of the pair is always true."),
 			"configure_enabled":             computedBool("Whether this workspace has the ansible configure operation. Defaults to false — configure is opt-in. This is what declares the operation, not the presence of a `config_directory`."),
+			"helm_enabled":                  computedBool("Whether this workspace has the Helm compare and deploy operations. Defaults to false — the pair is opt-in, and the phases are stubs in this release. The compare gets its own review gate, so a deploy runs only what was approved."),
 			"default_run_kind":              computedString("Which run kind gets the prominent button on this workspace. The UI ONLY — no API response is reordered by it: `full`, `plan_apply`, `configure`, `plan`, or empty for no preference — in which case the most complete kind the workspace has is offered. Ordering only; every kind the workspace offers stays available."),
 			"auto_configure_enabled":        computedBool("Whether a push that changes the workspace's ansible config root queues a configure. Defaults to false. The run uses `default_playbook` and `default_limit`, because a push carries no run options."),
 			"configure_all_hosts":           computedBool("Whether a derived configure — one an inventory change or an apply produced — targets every host rather than only the hosts that changed. Defaults to false, which narrows: a derived configure narrows when the ansible code under `config_directory` is unchanged since the last successful configure, and goes wide when it moved."),
@@ -403,6 +405,13 @@ func readDataSourceModel(ctx context.Context, res *terrapod.Resource, m *workspa
 	m.ConfigureEnabled = types.BoolValue(false)
 	if v := terrapod.GetBoolPtrAttr(res, "configure-enabled"); v != nil {
 		m.ConfigureEnabled = types.BoolValue(*v)
+	}
+	// The third capability (#2939). Same default-false shape: the pair is
+	// opt-in, and an older server omits the attribute entirely rather than
+	// sending false, so the absent case has to mean off rather than unknown.
+	m.HelmEnabled = types.BoolValue(false)
+	if v := terrapod.GetBoolPtrAttr(res, "helm-enabled"); v != nil {
+		m.HelmEnabled = types.BoolValue(*v)
 	}
 	// Which of the two is the prominent button (#2479). Native-only like the
 	// pair above, so it reads as the empty string through the compatibility

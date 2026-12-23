@@ -214,7 +214,11 @@
     "discarded": "Kasseret",
     "pendingDeletion": "Afventer sletning",
     "archived": "Arkiveret",
-    "configuring": "Konfigurerer"
+    "configuring": "Konfigurerer",
+    "comparing": "Sammenligner",
+    "compared": "Sammenlignet",
+    "deploy_confirmed": "Deploy godkendt",
+    "deploying": "Deployer"
   },
   "auth": {
     "loading": "Indlæser...",
@@ -2439,7 +2443,11 @@
       "canceled": "Annulleret",
       "discarded": "Kasseret",
       "awaitingDecision": "Afventer beslutning",
-      "configuring": "Konfigurerer"
+      "configuring": "Konfigurerer",
+      "comparing": "Sammenligner",
+      "compared": "Sammenlignet",
+      "deploy_confirmed": "Deploy godkendt",
+      "deploying": "Deployer"
     },
     "activity": {
       "pending": "Forbereder kørslen",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "Sikkerhedsscanningen fandt blokerende fund — tilsidesæt den eller kassér kørslen",
       "heldByAiPolicy": "AI-politikporten afviste denne kørsel — tilsidesæt den eller kassér kørslen",
       "awaitingAiPolicy": "Venter på AI-politikkens kendelse",
-      "configuring": "Kører playbooks mod inventaret"
+      "configuring": "Kører playbooks mod inventaret",
+      "comparing": "Sammenligner de gengivne charts med klyngen",
+      "compared": "Venter på, at du gennemgår sammenligningen og deployer",
+      "deploy_confirmed": "Starter deploy",
+      "deploying": "Anvender de gengivne charts på klyngen"
     },
     "badge": {
       "destroy": "nedriv",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Kontrollér ikke",
       "sshHostKeyPolicyLead": "Hvilket af OpenSSH's tre svar en konfigurationskørsel beder om. At stole på ved første kontakt afviser stadig en ændret nøgle; ikke at kontrollere accepterer enhver nøgle, en vært viser frem, så forbindelsen kan aflyttes.",
       "sshHostKeyPolicyHint": "Terrapod laver hver værts godkendte nøgler til den known_hosts-fil, OpenSSH kontrollerer imod, og denne indstilling er den StrictHostKeyChecking-værdi, kørslen beder om. Filen er en tilladelsesliste, og indstillingen gælder hele processen: kontrolleres hver vært, er en adresse, som ingen har godkendt en nøgle for, ikke blot ukontrolleret men uopnåelig. At stole på ved første kontakt er svaret til en blandet flåde: godkendte nøgler kontrolleres stadig strengt, mens en vært, ingen har fastgjort, forbinder én gang og afvises, hvis dens nøgle senere ændrer sig. Intet i opgørelsen kan tilsidesætte det.",
-      "storageLocation": "Lagringsplacering"
+      "storageLocation": "Lagringsplacering",
+      "helmEnabled": "Sammenlign og deploy med Helm",
+      "helmEnabledHint": "Gengiver de deklarerede Helm-charts, sammenligner dem med klyngen og deployer derefter kun det, du har godkendt. Sammenligningen har sin egen gennemgangsport, så intet når klyngen uden gennemgang."
     },
     "vcsWorkflowWarning": {
       "title": "Autorisation delegeret til dit VCS-repository.",
