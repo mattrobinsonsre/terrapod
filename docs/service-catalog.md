@@ -85,7 +85,7 @@ Catalog access is a **dedicated, opt-in permission axis** — like the pool and 
 |---|---|
 | **none** (default) | No catalog access at all. The catalog is invisible. |
 | **read** | Browse the catalog and view instances of items the role matches. |
-| **use** | read + provision new instances, reconfigure them, and destroy them. |
+| **use** | read + provision new instances, and reconfigure, confirm, discard or destroy **your own**. Acting on an instance somebody else provisioned needs catalog `admin`, or ownership of the item. |
 | **admin** | Manage catalog items and provider templates (platform admin). |
 
 Two things to note:

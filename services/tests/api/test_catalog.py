@@ -1213,3 +1213,120 @@ class TestInstanceClaim:
             )
         assert resp.status_code == 201, resp.text
         mock_destroy.assert_awaited_once()
+
+
+class TestTheClaimsBeyondOwnership:
+    """The claim branches ownership is not, each pinned separately.
+
+    The pre-release review found `catalog:admin` and both owner branches bound
+    while platform-admin, the empty-email refusal and the case normalisation did
+    not -- so each could be deleted with a green suite. The detached-token
+    branch is new and was a shipped break.
+    """
+
+    @staticmethod
+    def _stranger(mock_db, mock_perm, level="use"):
+        ws = _catalog_ws(owner_email="victim@test.com")
+        item = MagicMock()
+        item.name, item.labels, item.owner_email = "vpc", {}, ""
+        mock_db.get = AsyncMock(side_effect=[ws, item])
+        mock_perm.return_value = caps_for_level(level)
+        return ws
+
+    @patch("terrapod.api.routers.catalog.catalog_service.destroy_instance")
+    @patch("terrapod.api.routers.catalog.resolve_catalog_capabilities_for")
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    async def test_a_detached_token_may_manage_the_instance_it_provisioned(
+        self, _db, _redis, _storage, mock_perm, mock_destroy
+    ):
+        """A `service_detached` token is UNBOUND, so ownership cannot be expressed.
+
+        `bound_to` is NULL by definition, so its principal carries `email == ""`
+        and the instance it creates is stamped `owner_email=""`. Keying the claim
+        on an email refused it from managing what it had just provisioned -- and
+        because the catalog-managed clamp leaves the provisioner read-only on the
+        workspace, both routes shut. That is the kind the docs call the supported
+        path for long-lived automation, so the refusal was a break.
+        """
+        from terrapod.api.dependencies import AuthenticatedUser
+
+        detached = AuthenticatedUser(
+            email="",  # unbound: this is the whole point
+            display_name=None,
+            roles=["everyone"],
+            provider_name="api_token",
+            auth_method="api_token",
+            kind="service_detached",
+            pinned_roles=["catalog-user"],
+        )
+        app, mock_db = _make_app(detached)
+        ws = _catalog_ws(owner_email="")  # what provisioning stamps for it
+        item = MagicMock()
+        item.name, item.labels, item.owner_email = "vpc", {}, ""
+        mock_db.get = AsyncMock(side_effect=[ws, item])
+        mock_perm.return_value = caps_for_level("use")
+        run = MagicMock()
+        run.id, run.status, run.is_destroy = uuid.uuid4(), "queued", True
+        mock_destroy.return_value = run
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.post(
+                f"/api/terrapod/v1/catalog-instances/ws-{ws.id}/destroy",
+                json={"data": {"attributes": {"auto-apply": True}}},
+                headers=_AUTH,
+            )
+        assert resp.status_code == 201, resp.text
+        mock_destroy.assert_awaited_once()
+
+    @patch("terrapod.api.routers.catalog.catalog_service.destroy_instance")
+    @patch("terrapod.api.routers.catalog.resolve_catalog_capabilities_for")
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    async def test_a_platform_admin_may_manage_a_strangers_instance(
+        self, _db, _redis, _storage, mock_perm, mock_destroy
+    ):
+        """Pins the platform-admin branch, which nothing exercised."""
+        app, mock_db = _make_app(_user(roles=["admin"]))
+        ws = self._stranger(mock_db, mock_perm, level="use")
+        run = MagicMock()
+        run.id, run.status, run.is_destroy = uuid.uuid4(), "queued", True
+        mock_destroy.return_value = run
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.post(
+                f"/api/terrapod/v1/catalog-instances/ws-{ws.id}/destroy",
+                json={"data": {"attributes": {"auto-apply": True}}},
+                headers=_AUTH,
+            )
+        assert resp.status_code == 201, resp.text
+
+    @patch("terrapod.api.routers.catalog.catalog_service.destroy_instance")
+    @patch("terrapod.api.routers.catalog.resolve_catalog_capabilities_for")
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    async def test_the_owner_match_folds_case_and_padding(
+        self, _db, _redis, _storage, mock_perm, mock_destroy
+    ):
+        """The OVER-binding direction, and the one that reaches production.
+
+        An IdP supplying `U@Test.com` against a stored `u@test.com` must not
+        refuse the real provisioner from managing their own instance.
+        """
+        app, mock_db = _make_app(_user(email="U@Test.com"))
+        ws = _catalog_ws(owner_email="  u@test.com  ")
+        item = MagicMock()
+        item.name, item.labels, item.owner_email = "vpc", {}, ""
+        mock_db.get = AsyncMock(side_effect=[ws, item])
+        mock_perm.return_value = caps_for_level("use")
+        run = MagicMock()
+        run.id, run.status, run.is_destroy = uuid.uuid4(), "queued", True
+        mock_destroy.return_value = run
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.post(
+                f"/api/terrapod/v1/catalog-instances/ws-{ws.id}/destroy",
+                json={"data": {"attributes": {"auto-apply": True}}},
+                headers=_AUTH,
+            )
+        assert resp.status_code == 201, resp.text
