@@ -257,6 +257,46 @@ _RUNNER_OWN_BASE = frozenset({cap.WORKSPACE_READ, cap.RUN_READ, cap.STATE_READ, 
 _RUNNER_CONSUMER = frozenset({cap.WORKSPACE_READ, cap.STATE_READ})
 
 
+def _may_mutate_own_stack(user: AuthenticatedUser, run: Run) -> bool:
+    """Whether a runner token may mutate its own run's stack.
+
+    **`plan_only` is not sufficient, and believing it was is what this closes.**
+    A run that is not plan-only still executes a *preview* Job first, that Job
+    holds a `phase="plan"` token, and the program it previews is the
+    repository's own code. Keying on `plan_only` alone therefore handed
+    `RUN_APPLY` and `STATE_WRITE` to arbitrary code running *before* the
+    approval, the policy checks and the run tasks the run is waiting on.
+
+    GHSA-85hr-vqx4-2pqc fixed this class on the Terraform surface and cited
+    this very function as the path that "rejects plan_only". Rejecting
+    plan-ONLY is not rejecting the plan PHASE, and the remediation recorded
+    there -- require the run to be executing an apply, and phase-bind the
+    token -- is exactly what was missing here.
+
+    Both halves are required and neither suffices alone:
+
+    - **the claim**, matching `require_runner_for_run(phase="apply")`. An
+      absent claim passes, for a listener predating it, exactly as every other
+      phase test in the tree treats it.
+    - **the state**, matching `LIVE_STATES_FOR_PHASE["apply"]`. A runner token
+      is a stateless HMAC good for its TTL, so it outlives the status it was
+      minted in; `create_runner_token` refuses to *issue* a plan-phase token
+      outside `planning`, which bounds the mint and says nothing about what an
+      already-issued token may do. That is this decision.
+
+    The state half is also what bounds an unphased legacy token, which the
+    claim half deliberately lets through. Note that asking only "is the run
+    executing the token's own phase" -- `cloud_identity`'s question -- does
+    *not* close this: a plan-phase token on a `planning` run is executing its
+    own phase, so that test passes it.
+    """
+    from terrapod.services import run_service
+
+    in_apply_phase = user.run_phase in (None, "apply")
+    in_apply_state = run.status in run_service.LIVE_STATES_FOR_PHASE["apply"]
+    return in_apply_phase and in_apply_state
+
+
 async def _runner_caps_on(
     db: AsyncSession, user: AuthenticatedUser, ws: Workspace
 ) -> frozenset[str]:
@@ -271,11 +311,13 @@ async def _runner_caps_on(
 
     Two cases, and the difference between them is the whole rule:
 
-    - **The run's own workspace.** It may read, preview, and — only if the run is
-      apply-capable — update. The narrowing matters: a plan-only run must not be
-      able to begin an update, or a speculative PR plan could apply from inside a
-      Job that runs the author's own code. `RUN_APPLY_DESTROY` is granted only to
-      a run that is actually a destroy, for the same reason.
+    - **The run's own workspace.** It may read, preview, and — only while it is
+      actually executing an apply — update. `_may_mutate_own_stack` is that
+      decision and carries its reasoning. The narrowing matters because a Job
+      runs the author's own code: a token held during a *preview* must not be
+      able to begin an update, whether or not the run it belongs to is one that
+      will eventually apply. `RUN_APPLY_DESTROY` is granted only to a run that is
+      actually a destroy, for the same reason.
     - **Any other workspace.** Read only, and only where that workspace's #344
       consumer allowlist names this run's workspace. That is what makes a Pulumi
       `StackReference` authorized exactly as `terraform_remote_state` is, which
@@ -301,7 +343,7 @@ async def _runner_caps_on(
 
     if run.workspace_id == ws.id:
         caps = set(_RUNNER_OWN_BASE)
-        if not run.plan_only:
+        if not run.plan_only and _may_mutate_own_stack(user, run):
             caps |= {cap.RUN_APPLY, cap.STATE_WRITE}
             if run.is_destroy:
                 caps.add(cap.RUN_APPLY_DESTROY)
@@ -817,16 +859,20 @@ async def encrypt_secret(
     import base64
 
     from terrapod.crypto.service import get_encryption
-    from terrapod.services.pulumi_state_service import seal_bytes
+    from terrapod.services.pulumi_state_service import seal_bytes_for_stack
 
-    await _authorized_stack(db, user, f"{org}/{project}/{stack}", cap.STATE_READ)
+    stack_id = f"{org}/{project}/{stack}"
+    await _authorized_stack(db, user, stack_id, cap.STATE_READ)
     body = await read_body(request)
     plaintext = body.get("plaintext")
     if plaintext is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="plaintext is required")
 
-    # The CLI sends and expects base64 on this surface.
-    sealed = seal_bytes(get_encryption().encrypt, base64.b64decode(plaintext))
+    # The CLI sends and expects base64 on this surface. Sealed BOUND to this
+    # stack (GHSA-579q-r46q-9v65): the deployment has one key, so without a
+    # binding the decrypt endpoint opens any value for anyone holding
+    # `state:read` on any stack at all.
+    sealed = seal_bytes_for_stack(get_encryption().encrypt, base64.b64decode(plaintext), stack_id)
     return {"ciphertext": base64.b64encode(sealed.encode("ascii")).decode()}
 
 
@@ -848,9 +894,13 @@ async def decrypt_secret(
     import base64
 
     from terrapod.crypto.service import get_encryption
-    from terrapod.services.pulumi_state_service import open_sealed
+    from terrapod.services.pulumi_state_service import (
+        SecretNotForThisStack,
+        open_sealed_for_stack,
+    )
 
-    await _authorized_stack(db, user, f"{org}/{project}/{stack}", cap.STATE_READ)
+    stack_id = f"{org}/{project}/{stack}"
+    await _authorized_stack(db, user, stack_id, cap.STATE_READ)
     body = await read_body(request)
     ciphertext = body.get("ciphertext")
     if ciphertext is None:
@@ -858,8 +908,14 @@ async def decrypt_secret(
             status_code=status.HTTP_400_BAD_REQUEST, detail="ciphertext is required"
         )
     sealed = base64.b64decode(ciphertext).decode()
-    # Bytes back, whatever they are: a binary value is not text (#1573).
-    plaintext = open_sealed(get_encryption().decrypt, sealed)
+    # Bytes back, whatever they are: a binary value is not text (#1573). Bound
+    # to this stack, so authorizing `state:read` on the stack in the URL now
+    # governs the value in the BODY too -- it did not, and the workspace from
+    # that check was never used again (GHSA-579q-r46q-9v65).
+    try:
+        plaintext = open_sealed_for_stack(get_encryption().decrypt, sealed, stack_id)
+    except SecretNotForThisStack as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
     return {"plaintext": base64.b64encode(plaintext).decode()}
 
 
@@ -878,15 +934,27 @@ async def batch_decrypt(
     import base64
 
     from terrapod.crypto.service import get_encryption
-    from terrapod.services.pulumi_state_service import open_sealed
+    from terrapod.services.pulumi_state_service import (
+        SecretNotForThisStack,
+        open_sealed_for_stack,
+    )
 
-    await _authorized_stack(db, user, f"{org}/{project}/{stack}", cap.STATE_READ)
+    stack_id = f"{org}/{project}/{stack}"
+    await _authorized_stack(db, user, stack_id, cap.STATE_READ)
     body = await read_body(request)
     decrypt = get_encryption().decrypt
     out: dict[str, str] = {}
     for ciphertext in body.get("ciphertexts") or []:
         sealed = base64.b64decode(ciphertext).decode()
-        out[ciphertext] = base64.b64encode(open_sealed(decrypt, sealed)).decode()
+        # Refuses the WHOLE batch rather than skipping the offending value:
+        # a partial answer here would be a working oracle that merely takes
+        # more calls, and the caller asked for values it has no claim to.
+        try:
+            out[ciphertext] = base64.b64encode(
+                open_sealed_for_stack(decrypt, sealed, stack_id)
+            ).decode()
+        except SecretNotForThisStack as e:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
     return {"plaintexts": out}
 
 
