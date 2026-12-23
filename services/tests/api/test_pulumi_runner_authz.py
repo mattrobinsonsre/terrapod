@@ -25,6 +25,7 @@ import pytest
 
 from terrapod.api.dependencies import AuthenticatedUser
 from terrapod.auth import capabilities as cap
+from terrapod.services.run_service import LIVE_STATES_FOR_PHASE
 
 pytestmark = pytest.mark.asyncio
 
@@ -40,9 +41,17 @@ def _request(header: str = "token runtok:abc") -> MagicMock:
     return req
 
 
-def _user(auth_method: str = "runner_token", run_id: str | None = None) -> AuthenticatedUser:
+def _user(
+    auth_method: str = "runner_token",
+    run_id: str | None = None,
+    run_phase: str | None = None,
+) -> AuthenticatedUser:
     """A principal. `run_id` is taken verbatim when given, so a test can pass the
-    empty or malformed values the real thing has to survive."""
+    empty or malformed values the real thing has to survive.
+
+    `run_phase` defaults to None -- an unphased legacy listener -- because that
+    is what every case here asserted before the phase claim was consulted at all.
+    """
     runner = auth_method == "runner_token"
     if runner and run_id is None:
         run_id = str(uuid.uuid4())
@@ -53,14 +62,27 @@ def _user(auth_method: str = "runner_token", run_id: str | None = None) -> Authe
         provider_name=auth_method,
         auth_method=auth_method,
         run_id=run_id if runner else None,
+        run_phase=run_phase if runner else None,
     )
 
 
-def _run(*, plan_only: bool = True, is_destroy: bool = False, workspace_id=OWN_WS) -> MagicMock:
+def _run(
+    *,
+    plan_only: bool = True,
+    is_destroy: bool = False,
+    status: str = "applying",
+    workspace_id=OWN_WS,
+) -> MagicMock:
+    """A run. `status` MUST be set explicitly rather than left to MagicMock:
+    `_may_mutate_own_stack` tests it against a frozenset of strings, and an
+    auto-attribute is in no such set, so an unset status silently refuses every
+    apply capability and reads as the guard working when it is the fixture.
+    """
     run = MagicMock()
     run.workspace_id = workspace_id
     run.plan_only = plan_only
     run.is_destroy = is_destroy
+    run.status = status
     return run
 
 
@@ -133,12 +155,78 @@ class TestItsOwnStack:
         assert cap.RUN_APPLY_DESTROY not in caps
         assert cap.STATE_WRITE not in caps
 
-    async def test_an_apply_capable_run_may_update_and_write_state(self) -> None:
+    @pytest.mark.parametrize("status", sorted(LIVE_STATES_FOR_PHASE["apply"]))
+    async def test_an_apply_capable_run_may_update_and_write_state(self, status: str) -> None:
+        """The legitimate path, in EVERY state that counts as executing an apply.
+
+        Parametrized off `LIVE_STATES_FOR_PHASE["apply"]` itself rather than a
+        literal list, so the guard and the states it keys on cannot drift. This
+        is the over-binding direction: the careless fix for the gap below is to
+        require `applying` alone, which refuses every apply whose token was
+        requested while the run was still `confirmed`.
+        """
         from terrapod.api.routers.pulumi_service import _runner_caps_on
 
-        caps = await _runner_caps_on(_db_returning_run(_run(plan_only=False)), _user(), _ws())
+        caps = await _runner_caps_on(
+            _db_returning_run(_run(plan_only=False, status=status)),
+            _user(run_phase="apply"),
+            _ws(),
+        )
         assert cap.RUN_APPLY in caps
         assert cap.STATE_WRITE in caps
+
+    @pytest.mark.parametrize("run_phase", ["plan", "configure", "compare", "deploy"])
+    @pytest.mark.parametrize("status", ["planning", "confirmed", "applying"])
+    async def test_a_non_apply_phase_token_may_not_update_or_write_state(
+        self, run_phase: str, status: str
+    ) -> None:
+        """GHSA-2858-2wq2-mv3j: a preview Job must not be able to apply.
+
+        A run that is not plan-only runs its preview with a `phase="plan"`
+        token, and that Job executes the repository's own program. Before this
+        guard, `plan_only=False` alone granted it `RUN_APPLY`, `STATE_WRITE`
+        and -- on a destroy run -- `RUN_APPLY_DESTROY`, so it could overwrite
+        stack state or begin an update, refresh or destroy ahead of the
+        approval, the policy checks and the run tasks.
+
+        The destroy flag is set deliberately: it is the worst case, and the
+        capability it unlocks must be refused along with the others.
+        """
+        from terrapod.api.routers.pulumi_service import _runner_caps_on
+
+        caps = await _runner_caps_on(
+            _db_returning_run(_run(plan_only=False, is_destroy=True, status=status)),
+            _user(run_phase=run_phase),
+            _ws(),
+        )
+        # It keeps everything a preview legitimately needs ...
+        assert cap.WORKSPACE_READ in caps
+        assert cap.STATE_READ in caps
+        assert cap.RUN_PLAN in caps
+        # ... and none of what only an apply may do.
+        assert cap.RUN_APPLY not in caps
+        assert cap.RUN_APPLY_DESTROY not in caps
+        assert cap.STATE_WRITE not in caps
+
+    @pytest.mark.parametrize("status", ["planning", "planned", "policy_checked", "canceling"])
+    async def test_an_unphased_legacy_token_is_bounded_by_the_run_state(self, status: str) -> None:
+        """The claim half lets an unphased token through, so the state half must hold it.
+
+        A listener predating the phase claim presents no phase, and every phase
+        test in the tree passes that -- so for those tokens the run's own status
+        is the whole of the bound. Without it, a token good for its TTL outlives
+        the status it was minted in.
+        """
+        from terrapod.api.routers.pulumi_service import _runner_caps_on
+
+        caps = await _runner_caps_on(
+            _db_returning_run(_run(plan_only=False, is_destroy=True, status=status)),
+            _user(run_phase=None),
+            _ws(),
+        )
+        assert cap.RUN_APPLY not in caps
+        assert cap.RUN_APPLY_DESTROY not in caps
+        assert cap.STATE_WRITE not in caps
 
     async def test_only_a_destroy_run_may_destroy(self) -> None:
         from terrapod.api.routers.pulumi_service import _runner_caps_on
