@@ -1532,7 +1532,7 @@
       "previewDryRun": "Preview (dry run)",
       "applyChanges": "Apply changes",
       "setOidcAudiences": "Set OIDC run identity audiences (replaces the map on every matched workspace)",
-      "operationsNone": "This would leave every matched workspace with no operation at all. A workspace must keep plan and apply, or configure, or both.",
+      "operationsNone": "This would leave every matched workspace with no operation at all, so none of them could ever produce a run.",
       "setHardLimit": "Set hard limit (an empty value removes the ceiling)",
       "setScheduledConfigureCron": "Set the configure schedule (an empty value removes it)"
     },
@@ -3056,7 +3056,7 @@
       "configureEnabledHint": "Ansible runs the playbooks against the inventory. Turning this on adds the Inventory tab.",
       "helmEnabled": "Helm compare and deploy",
       "helmEnabledHint": "Renders the declared Helm charts and compares them against the cluster, then deploys only what you approved. The comparison has its own review gate, so nothing reaches the cluster unreviewed.",
-      "operationsNone": "A workspace must keep plan and apply, or configure, or both. Turn one of them back on.",
+      "operationsNone": "A workspace needs at least one operation, or it can never produce a run. Turn one of them back on.",
       "ansibleConfigureHint": "Where the playbooks and inventory live, and what a configure run does by default.",
       "configDirectory": "Ansible config directory",
       "configDirectoryTitle": "Where ansible.cfg, the playbooks, roles/, group_vars/ and host_vars/ live, relative to the repository root. Leave it empty for the repository root itself. Whether this workspace has a configure operation at all is the Configure setting above, not this path.",
