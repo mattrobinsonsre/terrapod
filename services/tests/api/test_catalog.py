@@ -1064,9 +1064,15 @@ class TestProvision:
 # ── Instance lifecycle (#535 P2) ───────────────────────────────────────
 
 
-def _catalog_ws(catalog_item_id=None):
+def _catalog_ws(catalog_item_id=None, owner_email="u@test.com"):
+    """An instance workspace. `owner_email` defaults to the test caller because
+    that is what production does -- `_materialise` creates the workspace with
+    `owner_email=user.email` -- and lifecycle now requires a claim to the
+    instance (GHSA-4xq5-f68g-3fq4). Pass a different address to play the
+    stranger who must be refused."""
     ws = MagicMock()
     ws.id = uuid.uuid4()
+    ws.owner_email = owner_email
     ws.catalog_item_id = catalog_item_id or uuid.uuid4()
     ws.catalog_version_pin = None
     # Set explicitly: an unset attribute on a MagicMock reaches
@@ -1148,7 +1154,17 @@ class TestInstanceLifecycle:
     async def test_legacy_instance_snapshot_filters_hidden_sensitive_and_unclassified_values(self):
         app, db = _make_app(_user(roles=["everyone"]))
         ws = _catalog_ws()
-        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = "instance", "", {}, []
+        # `owner_email` is the PROVISIONER: `_materialise` creates the instance
+        # workspace with `owner_email=user.email`, and lifecycle now requires a
+        # claim to the instance (GHSA-4xq5-f68g-3fq4). An empty string here made
+        # the caller a stranger to their own instance, so a lifecycle case would
+        # 403 for a reason that is the fixture rather than the product.
+        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = (
+            "instance",
+            "u@test.com",
+            {},
+            [],
+        )
         ws.created_at = datetime(2026, 1, 2, tzinfo=UTC)
         ws.catalog_input_values = {
             "safe": "public",
@@ -1211,7 +1227,17 @@ class TestInstanceLifecycle:
     async def test_instance_snapshot_classifies_native_and_legacy_terraform_variables(self):
         app, db = _make_app(_user(roles=["everyone"]))
         ws = _catalog_ws()
-        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = "instance", "", {}, []
+        # `owner_email` is the PROVISIONER: `_materialise` creates the instance
+        # workspace with `owner_email=user.email`, and lifecycle now requires a
+        # claim to the instance (GHSA-4xq5-f68g-3fq4). An empty string here made
+        # the caller a stranger to their own instance, so a lifecycle case would
+        # 403 for a reason that is the fixture rather than the product.
+        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = (
+            "instance",
+            "u@test.com",
+            {},
+            [],
+        )
         ws.created_at = datetime(2026, 1, 2, tzinfo=UTC)
         ws.catalog_input_values = {
             "native": "public",
@@ -1292,7 +1318,17 @@ class TestInstanceLifecycle:
     async def test_self_contained_legacy_snapshot_fails_closed_when_unclassifiable(self, case):
         app, db = _make_app(_user(roles=["everyone"]))
         ws = _catalog_ws()
-        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = "instance", "", {}, []
+        # `owner_email` is the PROVISIONER: `_materialise` creates the instance
+        # workspace with `owner_email=user.email`, and lifecycle now requires a
+        # claim to the instance (GHSA-4xq5-f68g-3fq4). An empty string here made
+        # the caller a stranger to their own instance, so a lifecycle case would
+        # 403 for a reason that is the fixture rather than the product.
+        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = (
+            "instance",
+            "u@test.com",
+            {},
+            [],
+        )
         ws.created_at = datetime(2026, 1, 2, tzinfo=UTC)
         ws.catalog_version_pin = None if case == "floating" else "1.0.0"
         # Set explicitly: an unset attribute on a MagicMock reaches
@@ -1375,7 +1411,17 @@ class TestInstanceLifecycle:
     async def test_item_change_withholds_old_snapshot_even_if_variables_now_look_safe(self):
         app, db = _make_app(_user(roles=["everyone"]))
         ws = _catalog_ws()
-        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = "instance", "", {}, []
+        # `owner_email` is the PROVISIONER: `_materialise` creates the instance
+        # workspace with `owner_email=user.email`, and lifecycle now requires a
+        # claim to the instance (GHSA-4xq5-f68g-3fq4). An empty string here made
+        # the caller a stranger to their own instance, so a lifecycle case would
+        # 403 for a reason that is the fixture rather than the product.
+        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = (
+            "instance",
+            "u@test.com",
+            {},
+            [],
+        )
         ws.catalog_input_values = {"formerly_hidden": "private"}
         ws.created_at = datetime(2026, 1, 1, tzinfo=UTC)
         item = SimpleNamespace(
@@ -1408,7 +1454,17 @@ class TestInstanceLifecycle:
     ):
         app, db = _make_app(_user(roles=["everyone"]))
         ws = _catalog_ws()
-        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = "instance", "", {}, []
+        # `owner_email` is the PROVISIONER: `_materialise` creates the instance
+        # workspace with `owner_email=user.email`, and lifecycle now requires a
+        # claim to the instance (GHSA-4xq5-f68g-3fq4). An empty string here made
+        # the caller a stranger to their own instance, so a lifecycle case would
+        # 403 for a reason that is the fixture rather than the product.
+        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = (
+            "instance",
+            "u@test.com",
+            {},
+            [],
+        )
         ws.catalog_input_values = {"safe": "public", "region": "east", "token": "private"}
         cv_time = datetime(2026, 1, 3, tzinfo=UTC)
         stable_id, template_id = uuid.uuid4(), uuid.uuid4()
@@ -1492,7 +1548,17 @@ class TestInstanceLifecycle:
     async def test_reconfigure_catalog_cv_reenables_safe_snapshot_after_item_edit(self):
         app, db = _make_app(_user(roles=["everyone"]))
         ws = _catalog_ws()
-        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = "instance", "", {}, []
+        # `owner_email` is the PROVISIONER: `_materialise` creates the instance
+        # workspace with `owner_email=user.email`, and lifecycle now requires a
+        # claim to the instance (GHSA-4xq5-f68g-3fq4). An empty string here made
+        # the caller a stranger to their own instance, so a lifecycle case would
+        # 403 for a reason that is the fixture rather than the product.
+        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = (
+            "instance",
+            "u@test.com",
+            {},
+            [],
+        )
         ws.created_at = datetime(2026, 1, 1, tzinfo=UTC)
         ws.catalog_input_values = {"safe": "public"}
         item = SimpleNamespace(
@@ -1545,7 +1611,17 @@ class TestInstanceLifecycle:
     async def test_missing_catalog_cv_withholds_even_apparently_safe_snapshot(self):
         app, db = _make_app(_user(roles=["everyone"]))
         ws = _catalog_ws()
-        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = "instance", "", {}, []
+        # `owner_email` is the PROVISIONER: `_materialise` creates the instance
+        # workspace with `owner_email=user.email`, and lifecycle now requires a
+        # claim to the instance (GHSA-4xq5-f68g-3fq4). An empty string here made
+        # the caller a stranger to their own instance, so a lifecycle case would
+        # 403 for a reason that is the fixture rather than the product.
+        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = (
+            "instance",
+            "u@test.com",
+            {},
+            [],
+        )
         ws.catalog_input_values = {"safe": "private"}
         item = SimpleNamespace(
             id=ws.catalog_item_id,
@@ -1570,7 +1646,17 @@ class TestInstanceLifecycle:
     async def test_module_metadata_newer_than_catalog_cv_withholds_wrapper_snapshot(self):
         app, db = _make_app(_user(roles=["everyone"]))
         ws = _catalog_ws()
-        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = "instance", "", {}, []
+        # `owner_email` is the PROVISIONER: `_materialise` creates the instance
+        # workspace with `owner_email=user.email`, and lifecycle now requires a
+        # claim to the instance (GHSA-4xq5-f68g-3fq4). An empty string here made
+        # the caller a stranger to their own instance, so a lifecycle case would
+        # 403 for a reason that is the fixture rather than the product.
+        ws.name, ws.owner_email, ws.labels, ws.agent_pool_links = (
+            "instance",
+            "u@test.com",
+            {},
+            [],
+        )
         ws.catalog_input_values = {"safe": "private"}
         cv_time = datetime(2026, 1, 2, tzinfo=UTC)
         item = SimpleNamespace(
@@ -2508,3 +2594,169 @@ class TestTheAnsibleHalfOnACatalogItem:
         assert update_calls, calls
         for c in update_calls:
             assert "current=" in c, c
+
+
+class TestInstanceClaim:
+    """`catalog:use` is not a claim to somebody else's instance.
+
+    GHSA-4xq5-f68g-3fq4. `catalog:use` is the self-service tier an operator
+    hands a consuming team, and the item instance list discloses every instance
+    id and owner email to any reader -- so authorizing lifecycle on the ITEM
+    alone made "can provision my own" mean "can destroy everyone's". The
+    capability ordering is what settles the argument: `orphan`, which leaves the
+    infrastructure running, requires `catalog:admin`, while `destroy`, which
+    irreversibly reclaims it, required only `catalog:use`.
+
+    Both directions are asserted. The careless fix refuses every non-owner,
+    which would take away the cross-user management `catalog:admin` is for.
+    """
+
+    @staticmethod
+    def _stranger_setup(mock_db, mock_perm, level="use"):
+        """A `catalog:use` holder looking at an instance owned by someone else."""
+        ws = _catalog_ws(owner_email="victim@test.com")
+        item = MagicMock()
+        item.name = "vpc"
+        item.labels = {}
+        item.owner_email = ""
+        item.variable_options = []
+        item.self_contained = False
+        item.module_id = uuid.uuid4()
+        item.provider_template_ids = []
+        mock_db.get = AsyncMock(side_effect=[ws, item])
+        mock_perm.return_value = caps_for_level(level)
+        return ws, item
+
+    @patch("terrapod.api.routers.catalog.catalog_service.destroy_instance")
+    @patch("terrapod.api.routers.catalog.resolve_catalog_capabilities_for")
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    async def test_a_use_holder_cannot_destroy_another_users_instance(
+        self, _db, _redis, _storage, mock_perm, mock_destroy
+    ):
+        """The headline: with auto-apply this queues a real destroy run."""
+        app, mock_db = _make_app(_user(roles=["everyone"]))
+        ws, _ = self._stranger_setup(mock_db, mock_perm)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.post(
+                f"/api/terrapod/v1/catalog-instances/ws-{ws.id}/destroy",
+                json={"data": {"attributes": {"auto-apply": True}}},
+                headers=_AUTH,
+            )
+        assert resp.status_code == 403, "a use holder destroyed another user's infrastructure"
+        assert "belongs to another user" in resp.json()["detail"]
+        mock_destroy.assert_not_called(), "refused after the service was already reached"
+
+    @patch("terrapod.api.routers.catalog.catalog_service.reconfigure_instance")
+    @patch("terrapod.api.routers.catalog.resolve_catalog_capabilities_for")
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    async def test_a_use_holder_cannot_reconfigure_another_users_instance(
+        self, _db, _redis, _storage, mock_perm, mock_reconfig
+    ):
+        app, mock_db = _make_app(_user(roles=["everyone"]))
+        ws, _ = self._stranger_setup(mock_db, mock_perm)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.patch(
+                f"/api/terrapod/v1/catalog-instances/ws-{ws.id}",
+                json={"data": {"attributes": {"auto-apply": True}}},
+                headers=_AUTH,
+            )
+        assert resp.status_code == 403
+        mock_reconfig.assert_not_called()
+
+    @patch("terrapod.api.routers.catalog.run_service.confirm_run")
+    @patch("terrapod.api.routers.catalog.resolve_catalog_capabilities_for")
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    async def test_a_use_holder_cannot_confirm_another_users_run(
+        self, _db, _redis, _storage, mock_perm, mock_confirm
+    ):
+        """Confirm alone applies a plan the victim never approved."""
+        app, mock_db = _make_app(_user(roles=["everyone"]))
+        ws, _ = self._stranger_setup(mock_db, mock_perm)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.post(
+                f"/api/terrapod/v1/catalog-instances/ws-{ws.id}/confirm", headers=_AUTH
+            )
+        assert resp.status_code == 403
+        mock_confirm.assert_not_called()
+
+    @patch("terrapod.api.routers.catalog.run_service.discard_run")
+    @patch("terrapod.api.routers.catalog.resolve_catalog_capabilities_for")
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    async def test_a_use_holder_cannot_discard_another_users_run(
+        self, _db, _redis, _storage, mock_perm, mock_discard
+    ):
+        app, mock_db = _make_app(_user(roles=["everyone"]))
+        ws, _ = self._stranger_setup(mock_db, mock_perm)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.post(
+                f"/api/terrapod/v1/catalog-instances/ws-{ws.id}/discard", headers=_AUTH
+            )
+        assert resp.status_code == 403
+        mock_discard.assert_not_called()
+
+    @patch("terrapod.api.routers.catalog.catalog_service.destroy_instance")
+    @patch("terrapod.api.routers.catalog.resolve_catalog_capabilities_for")
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    async def test_a_catalog_admin_may_still_destroy_another_users_instance(
+        self, _db, _redis, _storage, mock_perm, mock_destroy
+    ):
+        """The over-binding direction, and the one that keeps the feature.
+
+        Cross-user lifecycle is not withdrawn -- it moves to the grant that
+        already governs `orphan`, which is what makes the ordering coherent.
+        """
+        app, mock_db = _make_app(_user(roles=["everyone"]))
+        ws, _ = self._stranger_setup(mock_db, mock_perm, level="admin")
+        run = MagicMock()
+        run.id = uuid.uuid4()
+        run.status = "queued"
+        run.is_destroy = True
+        mock_destroy.return_value = run
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.post(
+                f"/api/terrapod/v1/catalog-instances/ws-{ws.id}/destroy",
+                json={"data": {"attributes": {"auto-apply": True}}},
+                headers=_AUTH,
+            )
+        assert resp.status_code == 201, resp.text
+        mock_destroy.assert_awaited_once()
+
+    @patch("terrapod.api.routers.catalog.catalog_service.destroy_instance")
+    @patch("terrapod.api.routers.catalog.resolve_catalog_capabilities_for")
+    @patch("terrapod.api.app.init_storage", new_callable=AsyncMock)
+    @patch("terrapod.api.app.init_redis")
+    @patch("terrapod.api.app.init_db")
+    async def test_the_item_owner_may_destroy_an_instance_of_their_item(
+        self, _db, _redis, _storage, mock_perm, mock_destroy
+    ):
+        app, mock_db = _make_app(_user(roles=["everyone"]))
+        ws = _catalog_ws(owner_email="victim@test.com")
+        item = MagicMock()
+        item.name = "vpc"
+        item.labels = {}
+        item.owner_email = "u@test.com"  # the caller published the item
+        mock_db.get = AsyncMock(side_effect=[ws, item])
+        mock_perm.return_value = caps_for_level("use")
+        run = MagicMock()
+        run.id = uuid.uuid4()
+        run.status = "queued"
+        run.is_destroy = True
+        mock_destroy.return_value = run
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
+            resp = await c.post(
+                f"/api/terrapod/v1/catalog-instances/ws-{ws.id}/destroy",
+                json={"data": {"attributes": {"auto-apply": True}}},
+                headers=_AUTH,
+            )
+        assert resp.status_code == 201, resp.text
+        mock_destroy.assert_awaited_once()
