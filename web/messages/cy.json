@@ -851,7 +851,7 @@
         "exhausted": "Wedi disbyddu"
       },
       "kinds": {
-        "workspace": "Gweithle",
+        "workspace": "Gweithfan",
         "module": "Modiwl",
         "policySet": "Set bolisi",
         "other": "Arall"
@@ -1052,7 +1052,7 @@
       "varFiles": "Ffeiliau var (etifeddir gan weithfannau a grëir)",
       "varFilesHint": "Llwybrau <code>.tfvars</code> perthynol a drosglwyddir i gynllunio/gweithredu.",
       "oidcAudiences": "Cynulleidfaoedd hunaniaeth rhediad (etifeddir gan weithfannau a grëir)",
-      "oidcAudiencesHint": "Disodliadau cynulleidfa a roddir ar bob gweithle a grëir gan y rheol hon, wedi'u hallweddu ar y cyfluniad provider y mae tocyn ar ei gyfer — aws, neu aws.west ar gyfer cyfluniad ag alias. Gadewch yn wag ac mae'r gweithleoedd hynny'n defnyddio cyfluniad y defnydd ei hun.",
+      "oidcAudiencesHint": "Disodliadau cynulleidfa a roddir ar bob gweithfan a grëir gan y rheol hon, wedi'u hallweddu ar y cyfluniad provider y mae tocyn ar ei gyfer — aws, neu aws.west ar gyfer cyfluniad ag alias. Gadewch yn wag ac mae'r gweithfannau hynny'n defnyddio cyfluniad y defnydd ei hun.",
       "addVarFile": "Ychwanegu ffeil var",
       "executionHooks": "Bachau gweithredu (cysylltir â phob gweithfan newydd)",
       "executionHooksHint": "Dewiswch o'r bachau a ddiffinnir ar dudalen weinyddol <page>Bachau Gweithredu</page> — cysylltir pob bach a ddewiswyd â phob gweithfan y mae'r rheol hon yn ei chreu.",
@@ -1085,8 +1085,8 @@
       "terragruntVersion": "Fersiwn Terragrunt",
       "noExpiry": "Dim dod i ben",
       "addDriftIgnoreRule": "Ychwanegu rheol",
-      "debugModeHint": "Cadw podiau rhedwyr a fethodd ar agor ar y gweithleoedd y mae'r rheol hon yn eu creu. I ffwrdd yn ddiofyn — mae pod sy'n cael ei gadw yn cadw tystlythyrau'r gweithle hwnnw.",
-      "allowForkPrPlansHint": "Mae'n berthnasol i bob gweithle y mae'r rheol hon yn ei greu. I ffwrdd yn ddiofyn: nid yw cais tynnu o fforch yn cael cynllun tybiannol, am y byddai'n rhedeg cod ei awdur gyda thystlythyrau'r gweithle."
+      "debugModeHint": "Cadw podiau rhedwyr a fethodd ar agor ar y gweithfannau y mae'r rheol hon yn eu creu. I ffwrdd yn ddiofyn — mae pod sy'n cael ei gadw yn cadw tystlythyrau'r weithfan honno.",
+      "allowForkPrPlansHint": "Mae'n berthnasol i bob gweithfan y mae'r rheol hon yn ei chreu. I ffwrdd yn ddiofyn: nid yw cais tynnu o fforch yn cael cynllun tybiannol, am y byddai'n rhedeg cod ei awdur gyda thystlythyrau'r weithfan."
     },
     "table": {
       "name": "Enw",
@@ -1931,10 +1931,10 @@
       "providerInvalid": "Nid oes bylchau yn enw provider, ac un dot ar y mwyaf — aws, neu aws.west.",
       "providerDuplicate": "Mae cofnod gan y cyfluniad provider hwnnw'n barod.",
       "removeProviderAria": "Tynnu cyfluniad provider {provider}",
-      "badgeOwned": "Gweithle",
+      "badgeOwned": "Gweithfan",
       "badgeInherited": "Rhagosodiad y defnydd",
       "override": "Disodli",
-      "overrideAria": "Disodli cynulleidfaoedd {provider} yn y gweithle hwn",
+      "overrideAria": "Disodli cynulleidfaoedd {provider} yn y weithfan hon",
       "issuerDisabled": "Nid yw'r defnydd hwn yn cyhoeddi unrhyw gyhoeddwr OpenID Connect, felly ni all unrhyw beth a gyflunnir yma gael effaith."
     },
     "autoApplyMode": {
@@ -2425,7 +2425,7 @@
     "drift": {
       "remediate": "Cynllun + gweithredu",
       "remediateTitle": "Ciwio rhediad cynllun + gweithredu i ailalinio''r seilwaith â''r ffurfweddiad",
-      "remediateConfirm": "Ciwio rhediad cynllun + gweithredu ar gyfer y gweithle hwn?",
+      "remediateConfirm": "Ciwio rhediad cynllun + gweithredu ar gyfer y weithfan hon?",
       "remediateMessage": "Wedii giwio o wiriad drifft",
       "remediateFailed": "Methwyd â chiwio''r rhediad cywiro"
     }
@@ -2525,7 +2525,7 @@
       "workingDirectoryPlaceholder": "e.e. environments/dev",
       "agentPool": "Pwll Asiantau",
       "agentPools": "Pyllau Asiantau",
-      "agentPoolsHint": "Cynigir rhediadau i bob pwll ar unwaith — mae'r pwll cyntaf sydd â rhedwr byw yn hawlio'r rhediad, felly nid yw colli un yn atal y gweithle hwn.",
+      "agentPoolsHint": "Cynigir rhediadau i bob pwll ar unwaith — mae'r pwll cyntaf sydd â rhedwr byw yn hawlio'r rhediad, felly nid yw colli un yn atal y weithfan hon.",
       "agentPoolsLocked": "Dim caniatâd i newid",
       "owner": "Perchennog",
       "vcsConnection": "Cysylltiad VCS",
@@ -2622,7 +2622,7 @@
       "modeEnabled": "Crynhoi bob amser",
       "modeDisabled": "Peidio â chrynhoi byth",
       "policyMode": "Giât polisi",
-      "policyModeNote": "Mae giât orfodol yn anwybyddu “Byth”: dim ond o ddyfarniad cynghorol y gall eithrio''r gweithle hwn.",
+      "policyModeNote": "Mae giât orfodol yn anwybyddu “Byth”: dim ond o ddyfarniad cynghorol y gall eithrio''r weithfan hon.",
       "contextLabel": "Cyd-destun y weithfan",
       "contextLabelSuffix": "(dewisol, atodol)",
       "contextPlaceholder": "Ffeithiau y dylai'r AI eu gwybod am y weithfan hon yn benodol. e.e. 'Yn ymyl y gladdgell ar gyfer gwasanaeth X — mae dinistrio'r allwedd KMS yn achosi toriad byd-eang.'",
@@ -2940,7 +2940,7 @@
     },
     "applicableVarsets": {
       "title": "Setiau Newidynnau",
-      "description": "Setiau newidynnau sy'n berthnasol i'r gweithfan hwn. Rheolwch nhw o'r set ei hun.",
+      "description": "Setiau newidynnau sy'n berthnasol i'r weithfan hon. Rheolwch nhw o'r set ei hun.",
       "loadError": "Methwyd â llwytho'r setiau newidynnau",
       "priority": "Blaenoriaeth",
       "variableCount": "{count, plural, one {# newidyn} two {# newidyn} few {# newidyn} many {# newidyn} other {# newidyn}}",
@@ -2976,19 +2976,19 @@
       "title": "Modd dadfygio'r rhedwr",
       "description": "Cadw pod rhediad a fethodd ar agor fel y gallwch fynd i mewn iddo. Caiff y rhediad ei adrodd fel un a fethodd yn gyntaf; dim ond wedyn y bydd y cynhwysydd yn aros ar waith.",
       "label": "Modd dadfygio",
-      "hint": "I ffwrdd yn ddiofyn. Tra bo ymlaen, mae pod rhedwr a fethodd yn aros ar gael drwy exec am y ffenestr a ffurfweddwyd gan eich gweithredwr, ac mae'n cadw tystlythyrau a newidynnau datgryptiedig y gweithle hwn drwy'r amser hwnnw.",
+      "hint": "I ffwrdd yn ddiofyn. Tra bo ymlaen, mae pod rhedwr a fethodd yn aros ar gael drwy exec am y ffenestr a ffurfweddwyd gan eich gweithredwr, ac mae'n cadw tystlythyrau a newidynnau datgryptiedig y weithfan hon drwy'r amser hwnnw.",
       "activeBadge": "Gweithredol",
-      "bannerTitle": "Mae'r modd dadfygio ymlaen ar gyfer y gweithle hwn",
-      "bannerBody": "Caiff pod rhediad a fethodd ei gadw ar agor i'w archwilio yn lle gorffen, ac mae'n cadw tystlythyrau a newidynnau datgryptiedig y gweithle hwn tra'i fod ar gadw. Diffoddwch y modd dadfygio pan fyddwch wedi gorffen datrys problemau.",
-      "confirmEnable": "Troi'r modd dadfygio ymlaen? Bydd pod rhediad a fethodd yn cael ei gadw ar agor gyda thystlythyrau a newidynnau datgryptiedig y gweithle hwn nes i'r ffenestr ddod i ben neu nes i chi ddileu'r pod."
+      "bannerTitle": "Mae'r modd dadfygio ymlaen ar gyfer y weithfan hon",
+      "bannerBody": "Caiff pod rhediad a fethodd ei gadw ar agor i'w archwilio yn lle gorffen, ac mae'n cadw tystlythyrau a newidynnau datgryptiedig y weithfan hon tra'i fod ar gadw. Diffoddwch y modd dadfygio pan fyddwch wedi gorffen datrys problemau.",
+      "confirmEnable": "Troi'r modd dadfygio ymlaen? Bydd pod rhediad a fethodd yn cael ei gadw ar agor gyda thystlythyrau a newidynnau datgryptiedig y weithfan hon nes i'r ffenestr ddod i ben neu nes i chi ddileu'r pod."
     },
     "allowForkPrPlans": {
       "title": "Cynlluniau ar geisiadau tynnu o fforch",
-      "description": "A yw cais tynnu a agorwyd o fforch yn cael cynllun tybiannol. I ffwrdd yn ddiofyn, am fod y cynllun hwnnw'n rhedeg cod awdur y fforch gyda thystlythyrau'r gweithle hwn.",
+      "description": "A yw cais tynnu a agorwyd o fforch yn cael cynllun tybiannol. I ffwrdd yn ddiofyn, am fod y cynllun hwnnw'n rhedeg cod awdur y fforch gyda thystlythyrau'r weithfan hon.",
       "label": "Cynllunio ceisiadau tynnu o fforch",
-      "hint": "Mae rhediad yn derbyn newidynnau amgylchedd y gweithle hwn, gwerthoedd sensitif, unrhyw gyfrinachau a ddatryswyd drwy Vault, a hunaniaeth cwmwl y swydd. Nid oes gan rywun sy'n agor cais tynnu o fforch fynediad ysgrifennu ac ni all gyfuno, felly cynllun tybiannol yw'r unig ffordd i'w god gyrraedd y tystlythyrau hynny. Trowch hyn ymlaen ar gyfer gweithle nad yw'n dal dim gwerth ei gymryd — storfa modiwlau gyhoeddus sy'n derbyn cyfraniadau'r gymuned, dyweder. Nid effeithir ar geisiadau tynnu o ganghennau yn y storfa ei hun, ac maent bob amser yn cael cynllun.",
+      "hint": "Mae rhediad yn derbyn newidynnau amgylchedd y weithfan hon, gwerthoedd sensitif, unrhyw gyfrinachau a ddatryswyd drwy Vault, a hunaniaeth cwmwl y swydd. Nid oes gan rywun sy'n agor cais tynnu o fforch fynediad ysgrifennu ac ni all gyfuno, felly cynllun tybiannol yw'r unig ffordd i'w god gyrraedd y tystlythyrau hynny. Trowch hyn ymlaen ar gyfer gweithfan nad yw'n dal dim gwerth ei gymryd — storfa modiwlau gyhoeddus sy'n derbyn cyfraniadau'r gymuned, dyweder. Nid effeithir ar geisiadau tynnu o ganghennau yn y storfa ei hun, ac maent bob amser yn cael cynllun.",
       "activeBadge": "Ymlaen",
-      "confirmEnable": "Cynllunio ceisiadau tynnu a agorwyd o fforchau? Bydd cod eu hawduron yn rhedeg gyda thystlythyrau a newidynnau datgryptiedig y gweithle hwn, heb i neb ei gymeradwyo ymlaen llaw."
+      "confirmEnable": "Cynllunio ceisiadau tynnu a agorwyd o fforchau? Bydd cod eu hawduron yn rhedeg gyda thystlythyrau a newidynnau datgryptiedig y weithfan hon, heb i neb ei gymeradwyo ymlaen llaw."
     }
   },
   "graphs": {
@@ -3373,7 +3373,7 @@
     "restoring": "Wrthi''n adfer…",
     "restoreConfirm": "Adfer cyflwr „{name}”?\n\nMae hyn yn creu gweithfan NEWYDD — nid yw''r un wreiddiol yn dod yn ôl. Daw''n ôl heb awto-osod, heb ganfod drifft a heb gysylltiad VCS; nid yw''r newidynnau na''r hanes rhedeg yn dod yn ôl. Dim ond y cyflwr a achubir.",
     "restoreDone": "Adferwyd {versions, plural, one {# fersiwn cyflwr} other {# fersiwn cyflwr}} i''r weithfan newydd „{name}”. Gwiriwch ei gosodiadau cyn galluogi awto-osod neu VCS.",
-    "restoreAgainConfirm": "Mae „{name}” wedi''i adfer eisoes, i {existing}.\n\nMae ei adfer eto''n creu AIL weithle sy''n dal yr un llinach cyflwr dros yr un seilwaith. Bydd apply yn y naill neu''r llall wedyn yn gwneud i gynllun nesaf y llall edrych fel drifft llwyr.\n\nParhewch dim ond os yw''r gweithle a adferwyd yn gynharach wedi mynd."
+    "restoreAgainConfirm": "Mae „{name}” wedi''i hadfer eisoes, i {existing}.\n\nMae ei hadfer eto''n creu AIL weithfan sy''n dal yr un llinach cyflwr dros yr un seilwaith. Bydd apply yn y naill neu''r llall wedyn yn gwneud i gynllun nesaf y llall edrych fel drifft llwyr.\n\nParhewch dim ond os yw''r weithfan a adferwyd yn gynharach wedi mynd."
   },
   "roleReach": {
     "title": "Yr hyn y mae''r rôl hon yn ei gyrraedd",
@@ -3407,11 +3407,11 @@
   },
   "resourceAccess": {
     "title": "Pwy all gyrraedd hwn",
-    "subtitle": "Rolau y mae eu rheolau''n cyfateb i''r gweithfan hon, a phwy sy''n eu dal.",
+    "subtitle": "Rolau y mae eu rheolau''n cyfateb i''r weithfan hon, a phwy sy''n eu dal.",
     "loading": "Yn llwytho…",
     "failed": "Methwyd â phennu pwy all gyrraedd hwn.",
     "forbidden": "Mae''r ateb hwn yn rhychwantu''r ystad gyfan, felly dim ond i weinyddwyr ac archwilwyr y platfform y''i dangosir.",
-    "noRoles": "Nid oes rheol rôl yn cyfateb i''r gweithfan hon.",
+    "noRoles": "Nid oes rheol rôl yn cyfateb i''r weithfan hon.",
     "deniedRoles": "Cyfatebodd, yna ei eithrio gan reol wrthod",
     "alsoReachable": "Cyraeddadwy hefyd heb unrhyw rôl",
     "heldBy": "Yn nwylo {who}",
