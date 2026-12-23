@@ -859,16 +859,20 @@ async def encrypt_secret(
     import base64
 
     from terrapod.crypto.service import get_encryption
-    from terrapod.services.pulumi_state_service import seal_bytes
+    from terrapod.services.pulumi_state_service import seal_bytes_for_stack
 
-    await _authorized_stack(db, user, f"{org}/{project}/{stack}", cap.STATE_READ)
+    stack_id = f"{org}/{project}/{stack}"
+    await _authorized_stack(db, user, stack_id, cap.STATE_READ)
     body = await read_body(request)
     plaintext = body.get("plaintext")
     if plaintext is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="plaintext is required")
 
-    # The CLI sends and expects base64 on this surface.
-    sealed = seal_bytes(get_encryption().encrypt, base64.b64decode(plaintext))
+    # The CLI sends and expects base64 on this surface. Sealed BOUND to this
+    # stack (GHSA-579q-r46q-9v65): the deployment has one key, so without a
+    # binding the decrypt endpoint opens any value for anyone holding
+    # `state:read` on any stack at all.
+    sealed = seal_bytes_for_stack(get_encryption().encrypt, base64.b64decode(plaintext), stack_id)
     return {"ciphertext": base64.b64encode(sealed.encode("ascii")).decode()}
 
 
@@ -890,9 +894,13 @@ async def decrypt_secret(
     import base64
 
     from terrapod.crypto.service import get_encryption
-    from terrapod.services.pulumi_state_service import open_sealed
+    from terrapod.services.pulumi_state_service import (
+        SecretNotForThisStack,
+        open_sealed_for_stack,
+    )
 
-    await _authorized_stack(db, user, f"{org}/{project}/{stack}", cap.STATE_READ)
+    stack_id = f"{org}/{project}/{stack}"
+    await _authorized_stack(db, user, stack_id, cap.STATE_READ)
     body = await read_body(request)
     ciphertext = body.get("ciphertext")
     if ciphertext is None:
@@ -900,8 +908,14 @@ async def decrypt_secret(
             status_code=status.HTTP_400_BAD_REQUEST, detail="ciphertext is required"
         )
     sealed = base64.b64decode(ciphertext).decode()
-    # Bytes back, whatever they are: a binary value is not text (#1573).
-    plaintext = open_sealed(get_encryption().decrypt, sealed)
+    # Bytes back, whatever they are: a binary value is not text (#1573). Bound
+    # to this stack, so authorizing `state:read` on the stack in the URL now
+    # governs the value in the BODY too -- it did not, and the workspace from
+    # that check was never used again (GHSA-579q-r46q-9v65).
+    try:
+        plaintext = open_sealed_for_stack(get_encryption().decrypt, sealed, stack_id)
+    except SecretNotForThisStack as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
     return {"plaintext": base64.b64encode(plaintext).decode()}
 
 
@@ -920,15 +934,27 @@ async def batch_decrypt(
     import base64
 
     from terrapod.crypto.service import get_encryption
-    from terrapod.services.pulumi_state_service import open_sealed
+    from terrapod.services.pulumi_state_service import (
+        SecretNotForThisStack,
+        open_sealed_for_stack,
+    )
 
-    await _authorized_stack(db, user, f"{org}/{project}/{stack}", cap.STATE_READ)
+    stack_id = f"{org}/{project}/{stack}"
+    await _authorized_stack(db, user, stack_id, cap.STATE_READ)
     body = await read_body(request)
     decrypt = get_encryption().decrypt
     out: dict[str, str] = {}
     for ciphertext in body.get("ciphertexts") or []:
         sealed = base64.b64decode(ciphertext).decode()
-        out[ciphertext] = base64.b64encode(open_sealed(decrypt, sealed)).decode()
+        # Refuses the WHOLE batch rather than skipping the offending value:
+        # a partial answer here would be a working oracle that merely takes
+        # more calls, and the caller asked for values it has no claim to.
+        try:
+            out[ciphertext] = base64.b64encode(
+                open_sealed_for_stack(decrypt, sealed, stack_id)
+            ).decode()
+        except SecretNotForThisStack as e:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
     return {"plaintexts": out}
 
 

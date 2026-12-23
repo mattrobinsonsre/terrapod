@@ -176,6 +176,10 @@ def with_canonical_service_url(
 #: without it was sealed before #1573 and is read the old way: as text, either
 #: envelope-sealed or, with encryption at rest off, stored as it was.
 BYTES_PREFIX = "terrapod-bytes:v1:"
+#: A value sealed FOR ONE STACK. The stack id lives INSIDE the envelope, so
+#: AES-GCM authenticates it exactly as associated data would, without changing
+#: the envelope's own format or its rotation story.
+STACK_PREFIX = "terrapod-stack:v1:"
 
 
 def seal_bytes(encrypt: Any, raw: bytes) -> str:
@@ -190,9 +194,79 @@ def open_sealed(decrypt: Any, sealed: str) -> bytes:
     in — so a value without the marker comes back as its UTF-8 bytes, which is
     exactly what the CLI sent.
     """
+    if sealed.startswith(STACK_PREFIX):
+        # Deliberately tolerant: this path reads the secrets of a deployment the
+        # caller is already authorized on, rather than ciphertext a caller
+        # supplied, so there is no stack to check against and nothing to check.
+        # `open_sealed_for_stack` is the one that verifies, and it is what the
+        # caller-supplied-ciphertext endpoints use.
+        inner = decrypt(sealed[len(STACK_PREFIX) :])
+        _, _, payload = inner.partition("\n")
+        return base64.b64decode(payload)
     if sealed.startswith(BYTES_PREFIX):
         return base64.b64decode(decrypt(sealed[len(BYTES_PREFIX) :]))
     return decrypt(sealed).encode("utf-8", errors="surrogateescape")
+
+
+class SecretNotForThisStack(ValueError):
+    """A sealed value that this stack has no claim to."""
+
+
+def seal_bytes_for_stack(encrypt: Any, raw: bytes, stack_id: str) -> str:
+    """Seal a value so that only `stack_id` can open it (GHSA-579q-r46q-9v65).
+
+    `seal_bytes` produces a value the deployment-wide key opens, and the
+    `decrypt` endpoint authorized `state:read` on the stack in the URL and then
+    opened whatever ciphertext was in the BODY -- the stack from that check was
+    never used again. One key, no per-value binding, so any signed-in user able
+    to create a Pulumi workspace of their own could open any other stack's
+    `secure:` value. Those values are not secret in themselves: the CLI writes
+    them into `Pulumi.<stack>.yaml`, which is meant to be committed, and they
+    are in the configuration archive any `config:read` holder can download.
+    What was supposed to protect them is that only someone granted on the stack
+    can have them opened.
+
+    The stack id is sealed WITH the payload rather than carried beside it, so
+    altering it breaks the GCM tag. `\n` separates them because a Pulumi stack
+    id is `org/project/stack` and none of those parts can contain a newline.
+    """
+    inner = stack_id + "\n" + base64.b64encode(raw).decode("ascii")
+    return STACK_PREFIX + encrypt(inner)
+
+
+def open_sealed_for_stack(decrypt: Any, sealed: str, stack_id: str) -> bytes:
+    """Open a value only if THIS stack may, refusing anything else.
+
+    Three populations reach this, and they are distinguishable by prefix:
+
+    - **bound** (`STACK_PREFIX`): opened only for the stack it was sealed for.
+    - **a legacy Pulumi secret** (`BYTES_PREFIX`): opened unbound, because it
+      carries no binding and refusing it would stop every `secure:` value
+      already committed to a `Pulumi.<stack>.yaml` from being read. That
+      residual is stated in the advisory rather than hidden; it closes as stacks
+      re-seal.
+    - **anything else**: REFUSED. This is the half that matters most and is not
+      about Pulumi at all. A bare `tpenc:` envelope is what the ENCRYPTED
+      DATABASE COLUMNS hold -- VCS tokens, variable values, the CA key -- and
+      they share this deployment's envelope, so the endpoint would open one as
+      happily as a stack secret. Encryption at rest exists for a leaked
+      `pg_dump`; without this clause anyone holding such a dump and any account
+      at all could have every column opened for them by the API.
+    """
+    if sealed.startswith(STACK_PREFIX):
+        inner = decrypt(sealed[len(STACK_PREFIX) :])
+        bound, sep, payload = inner.partition("\n")
+        if not sep or bound != stack_id:
+            raise SecretNotForThisStack(
+                "This value was sealed for a different stack, so it cannot be opened here."
+            )
+        return base64.b64decode(payload)
+    if sealed.startswith(BYTES_PREFIX):
+        return base64.b64decode(decrypt(sealed[len(BYTES_PREFIX) :]))
+    raise SecretNotForThisStack(
+        "This value was not sealed as a Pulumi secret by this deployment, so it "
+        "cannot be opened here."
+    )
 
 
 def reveal_secrets(deployment: dict[str, Any], decrypt: Any) -> dict[str, Any]:
