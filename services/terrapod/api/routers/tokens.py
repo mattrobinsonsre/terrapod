@@ -197,7 +197,7 @@ def _reject_scope_escape(user: AuthenticatedUser, new_kind: str, pinned: list[st
 
     `service_bound` carries the intersection of its pinned roles and its
     owner's live roles; `service_detached` carries its pin absolutely. Either
-    way the pin is the whole point of the kind, and both token endpoints could
+    way the pin is the whole point of the kind, and three token endpoints could
     step around it without needing any role the caller does not already hold:
     creating an `interactive` token for the same owner yields that owner's
     FULL live roles, and re-tagging the scoped token itself to `interactive`
@@ -525,6 +525,23 @@ async def rotate_token_endpoint(
 
     if api_token.bound_to != user.email and not _is_admin(user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    # Ownership is not enough, and GHSA-f7rp-jm3g-3q6p is why: a scoped token
+    # authenticates as its OWNER, so "it is your token" is satisfied by every
+    # token that owner holds -- including the `interactive` one that carries
+    # their full live roles. Rotate returns the new secret in the response, so
+    # without this a `service_bound` token pinned to one narrow role could
+    # rotate its owner's interactive token and read out a credential with the
+    # owner's whole scope. That advisory's own remediation asked for the
+    # restriction on "token create, retag and rotate"; it reached the first two.
+    #
+    # Judged against the STORED token, because that is the credential whose
+    # secret is about to be reissued. A scoped token rotating ITSELF passes:
+    # same kind, same pin, and rotate changes neither -- only the secret. The
+    # one refusal that is not an escalation is a self-rotate whose pin has
+    # drifted ABOVE the owner's live roles, which fails closed and is pinned by
+    # a test rather than left to be discovered.
+    _reject_scope_escape(user, api_token.kind, api_token.pinned_roles)
 
     rotated = await rotate_token(db, token_id)
     assert rotated is not None  # just fetched it above

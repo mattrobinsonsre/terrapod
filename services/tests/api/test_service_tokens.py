@@ -480,3 +480,126 @@ def test_a_vcs_link_principal_is_held_to_its_pin():
         _reject_scope_escape(principal, "service_bound", ["developers"])
     assert wider.value.status_code == 403
     _reject_scope_escape(principal, "service_bound", ["readers"])
+
+
+# ── Rotate is the third way out of a pin (GHSA-xhg9-8w7v-86fq) ──────────────
+#
+# GHSA-f7rp-jm3g-3q6p closed create and retag and asked for rotate too, which
+# never landed. Rotate returns the new secret in its response, so a scoped
+# token that can rotate a WIDER token of the same owner reads out a credential
+# carrying that owner's full live roles. Ownership alone cannot separate the
+# two, because a scoped token authenticates AS its owner.
+
+
+@_app_patched
+@patch("terrapod.api.routers.tokens.rotate_token")
+@patch("terrapod.api.routers.tokens.get_token_by_id")
+async def test_a_scoped_token_cannot_rotate_its_owners_interactive_token(mock_get, mock_rotate, *_):
+    """The attack: the new secret would carry the owner's whole scope."""
+    mock_get.return_value = _token_mock(kind="interactive", bound_to="dev@example.com")
+    app = _make_app(_scoped_token_user(["plan-only"]))
+    async with _client(app) as c:
+        r = await c.post(
+            "/api/terrapod/v1/authentication-tokens/at-interactive/actions/rotate",
+            headers={"Authorization": "Bearer x"},
+        )
+    assert r.status_code == 403, "a pinned token rotated a credential wider than itself"
+    assert "escaping the pin" in r.json()["detail"]
+    mock_rotate.assert_not_called(), "refused after the secret was already reissued"
+
+
+@_app_patched
+@patch("terrapod.api.routers.tokens.rotate_token")
+@patch("terrapod.api.routers.tokens.get_token_by_id")
+async def test_a_scoped_token_may_rotate_itself(mock_get, mock_rotate, *_):
+    """The legitimate path the guard must not take away.
+
+    A CI job rotating its own credential widens nothing: rotate keeps the kind
+    and the pin and changes only the secret. Asserted explicitly because the
+    careless fix for the case above is to refuse every scoped rotate, which
+    would break exactly this.
+    """
+    own = _token_mock(kind="service_bound", bound_to="dev@example.com", pinned_roles=["plan-only"])
+    mock_get.return_value = own
+    mock_rotate.return_value = (own, "at-svc.tpod.newsecret")
+    app = _make_app(_scoped_token_user(["plan-only"]))
+    async with _client(app) as c:
+        r = await c.post(
+            "/api/terrapod/v1/authentication-tokens/at-svc/actions/rotate",
+            headers={"Authorization": "Bearer x"},
+        )
+    assert r.status_code == 200, r.text
+    mock_rotate.assert_called_once()
+
+
+@_app_patched
+@patch("terrapod.api.routers.tokens.rotate_token")
+@patch("terrapod.api.routers.tokens.get_token_by_id")
+async def test_a_scoped_token_whose_pin_outran_its_live_roles_is_refused(mock_get, mock_rotate, *_):
+    """The one refusal that is not an escalation, pinned so it is visible.
+
+    `effective_platform_roles` makes a `service_bound` token's own scope
+    `live ∩ pinned`, so a pin naming a role its owner has since lost sits
+    ABOVE that scope and a self-rotate is refused. The token is already
+    degraded, the direction is closed, and the remedy is to re-pin it -- but it
+    is a behaviour change on an existing credential, so it is asserted rather
+    than left to be met in production.
+    """
+    own = _token_mock(
+        kind="service_bound", bound_to="dev@example.com", pinned_roles=["plan-only", "deployer"]
+    )
+    mock_get.return_value = own
+    # The owner lost `deployer`, so the token's live roles no longer cover its pin.
+    app = _make_app(_scoped_token_user(["plan-only", "deployer"], roles=["plan-only"]))
+    async with _client(app) as c:
+        r = await c.post(
+            "/api/terrapod/v1/authentication-tokens/at-svc/actions/rotate",
+            headers={"Authorization": "Bearer x"},
+        )
+    assert r.status_code == 403
+    assert "outside its own scope" in r.json()["detail"]
+    mock_rotate.assert_not_called()
+
+
+async def _rotate_as_session(mock_get, mock_rotate, kind: str):
+    """Drive a rotate as a SESSION caller against a stored token of `kind`.
+
+    A helper rather than a `parametrize`, because `mock.patch` wraps the
+    function and pytest then inspects the wrapper's signature -- a keyword-only
+    parameter is absorbed by `*_` and collection fails with "function uses no
+    argument".
+    """
+    t = _token_mock(kind=kind, bound_to="dev@example.com")
+    mock_get.return_value = t
+    mock_rotate.return_value = (t, "at-x.tpod.newsecret")
+    app = _make_app(_user())  # a session, which `_reject_scope_escape` exempts
+    async with _client(app) as c:
+        return await c.post(
+            "/api/terrapod/v1/authentication-tokens/at-x/actions/rotate",
+            headers={"Authorization": "Bearer x"},
+        )
+
+
+@_app_patched
+@patch("terrapod.api.routers.tokens.rotate_token")
+@patch("terrapod.api.routers.tokens.get_token_by_id")
+async def test_a_session_may_still_rotate_its_interactive_token(mock_get, mock_rotate, *_):
+    """The guard is keyed on the CALLER's kind, so a person is unaffected.
+
+    This is the over-binding direction, and it is the one that matters: the
+    careless fix binds every caller, which would stop an ordinary operator
+    rotating the interactive token `terraform login` created.
+    """
+    r = await _rotate_as_session(mock_get, mock_rotate, "interactive")
+    assert r.status_code == 200, r.text
+    mock_rotate.assert_called_once()
+
+
+@_app_patched
+@patch("terrapod.api.routers.tokens.rotate_token")
+@patch("terrapod.api.routers.tokens.get_token_by_id")
+async def test_a_session_may_still_rotate_a_scoped_token(mock_get, mock_rotate, *_):
+    """And the same for a scoped token it owns -- the pin is unchanged by a rotate."""
+    r = await _rotate_as_session(mock_get, mock_rotate, "service_bound")
+    assert r.status_code == 200, r.text
+    mock_rotate.assert_called_once()
