@@ -1043,7 +1043,7 @@ class TestTheAnsibleHalfACatalogItemProvisions:
         ws.config_directory = "ansible"
         ws.default_playbook = "site.yml"
         ws.default_limit = "canary"
-        item = self._item(configure_enabled=False, helm_enabled=False)
+        item = self._item(configure_enabled=False)
         ws, _sent = await self._provision(item, None, ws=ws)
         assert ws.configure_enabled is False
         assert ws.config_directory == ""
@@ -1054,7 +1054,7 @@ class TestTheAnsibleHalfACatalogItemProvisions:
     async def test_the_switch_off_copies_nothing_even_with_a_path(self) -> None:
         """The boolean says whether and the path says where (#1966's correction),
         so a path with the switch off provisions no configure."""
-        item = self._item(configure_enabled=False, helm_enabled=False, ansible_directory="ansible")
+        item = self._item(configure_enabled=False, ansible_directory="ansible")
         _ws, sent = await self._provision(item, None)
         assert not [n for n in (await self._cv_members(sent)) if n.startswith("ansible/")]
 

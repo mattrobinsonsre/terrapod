@@ -191,10 +191,14 @@ test('both operation booleans are offered on the workspace editor', () => {
   assert.match(fields, /'configure-enabled': 'fields\.configureEnabled',/)
 })
 
-test('every surface blocks the both-false save the server refuses', () => {
-  // A workspace with neither operation can never produce a run, so the server
-  // refuses the pair that survives the write. Blocking it here is what turns a
-  // 422-after-save into a sentence beside the controls.
+test('every surface blocks the all-false save the server refuses', () => {
+  // A workspace with NO operation can never produce a run, so the server
+  // refuses the combination that survives the write. Blocking it here is what
+  // turns a 422-after-save into a sentence beside the controls.
+  //
+  // THREE operations since #2939, and the third term is required rather than
+  // tolerated: a guard that stopped at two would block a Helm-only workspace,
+  // which is a legitimate shape and the one that change exists to allow.
   // COUNTED, not merely present. Two of these three pages gate several
   // controls on the same flag, so `assert.match` is satisfied while one of
   // them has lost the guard — a presence check where an application check is
@@ -216,12 +220,20 @@ test('every surface blocks the both-false save the server refuses', () => {
   const guarded = (src: string, flag: string) =>
     occurrences(src, new RegExp(`disabled=\\{[^}]*\\b${flag}\\b[^}]*\\}`, 'g'))
 
-  assert.match(page, /editHasNoOperations = !editPlanApplyEnabled && !editConfigureEnabled/)
+  // The expression is multi-line in the page, so the newline and indentation
+  // between the assignment and the operands are matched rather than assumed.
+  assert.match(
+    page,
+    /editHasNoOperations =\s*\n?\s*!editPlanApplyEnabled && !editConfigureEnabled && !editHelmEnabled/,
+  )
   // One guarded control: Save. (Cancel must stay reachable — an operator who
   // ticked both off needs a way out that is not a save.)
   assert.equal(guarded(page, 'editHasNoOperations'), 1)
 
-  assert.match(autodiscovery, /ruleHasNoOperations = !planApplyEnabled && !configureEnabled/)
+  assert.match(
+    autodiscovery,
+    /ruleHasNoOperations = !planApplyEnabled && !configureEnabled && !helmEnabled/,
+  )
   // THREE guarded controls: the submit, the preview, and save-and-propagate.
   // A preview of a rule that cannot be saved is a plan for workspaces nobody
   // can create; propagation SAVES the rule before it propagates (#2621 item
@@ -232,9 +244,12 @@ test('every surface blocks the both-false save the server refuses', () => {
   // The fleet form blocks only BOTH explicitly false: turning plan/apply off
   // alone is legitimate across a set that already has configure on, and the
   // endpoint answers that against each matched row.
+  // Multi-line in the page, and all THREE tri-states must read `'false'` --
+  // `'keep'` on any one of them means the matched row keeps whatever it has,
+  // so the combination cannot be known to be refused.
   assert.match(
     bulk,
-    /uWouldLeaveNoOperations = uPlanApplyEnabled === 'false' && uConfigureEnabled === 'false'/,
+    /uWouldLeaveNoOperations =\s*\n?\s*uPlanApplyEnabled === 'false' && uConfigureEnabled === 'false' && uHelmEnabled === 'false'/,
   )
   // THREE guarded controls: the dry-run preview, Apply, and Confirm apply.
   // Leaving any one unguarded is a path straight to the 422.

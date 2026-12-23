@@ -126,6 +126,13 @@ class TestTheNativeSurfaceServesEveryEngine:
             "alone and already uses `operations` for TFE's own execution-mode "
             "boolean (#1966)"
         ),
+        "helm-enabled": (
+            "the third operation declaration (#2939), native-only for exactly the "
+            "reason its two siblings are: `/api/tfe/v2` serves Terraform alone, so "
+            "a Helm capability could only ever be noise on that wire -- and a "
+            "provider reading a workspace back from there would see a value it had "
+            "just written come back absent"
+        ),
         # How a configure starts (#1974). Native-only for both reasons above:
         # they are Ansible triggers, and no `terraform`/`tofu`/`tfci`
         # invocation reads them.

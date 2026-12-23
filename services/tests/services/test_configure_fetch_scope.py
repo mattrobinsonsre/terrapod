@@ -65,14 +65,12 @@ class TestTheConfigRootIsFetchedOnlyWhenThereIsAConfigureOperation:
             working_directory="terraform",
             trigger_prefixes=None,
             configure_enabled=True,
-            helm_enabled=False,
             config_directory="ansible",
         )
         disabled = git_fetch.workspace_fetch_paths(
             working_directory="terraform",
             trigger_prefixes=None,
             configure_enabled=False,
-            helm_enabled=False,
             config_directory="ansible",
         )
         # The contrast IS the assertion: one path differs, and it is the root.
@@ -104,14 +102,12 @@ class TestAConfigRootAtTheRepositoryRootForcesTheWholeRepo:
             working_directory="terraform",
             trigger_prefixes=None,
             configure_enabled=True,
-            helm_enabled=False,
             config_directory="ansible",
         )
         whole_repo = git_fetch.workspace_fetch_paths(
             working_directory="terraform",
             trigger_prefixes=None,
             configure_enabled=True,
-            helm_enabled=False,
             config_directory="",
         )
         assert narrowed == ["ansible", "terraform"]
@@ -125,7 +121,6 @@ class TestAConfigRootAtTheRepositoryRootForcesTheWholeRepo:
             working_directory="terraform",
             trigger_prefixes=None,
             configure_enabled=False,
-            helm_enabled=False,
             config_directory="",
         ) == ["terraform"]
 
@@ -139,7 +134,6 @@ class TestTheScopeIsStillCollapsedAndDeduplicated:
             working_directory="tf",
             trigger_prefixes=["ansible/roles"],
             configure_enabled=True,
-            helm_enabled=False,
             config_directory="ansible",
         ) == ["ansible", "tf"]
 
@@ -150,7 +144,6 @@ class TestTheScopeIsStillCollapsedAndDeduplicated:
             working_directory="",
             trigger_prefixes=None,
             configure_enabled=True,
-            helm_enabled=False,
             config_directory="ansible",
         ) == ["ansible"]
 
@@ -164,7 +157,6 @@ class TestTheScopeIsStillCollapsedAndDeduplicated:
             working_directory="",
             trigger_prefixes=None,
             configure_enabled=True,
-            helm_enabled=False,
             config_directory=raw,
         ) == ["ansible"]
 
