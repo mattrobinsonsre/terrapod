@@ -482,21 +482,21 @@ class Workspace(Base):
     # engine_version; empty → latest stable.
     terragrunt_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     terragrunt_version: Mapped[str] = mapped_column(String(20), nullable=False, default="1.0")
-    #: Which operations this workspace HAS: plan/apply, configure, or both
-    #: (#1966). Two independent booleans, and the independence is the point --
-    #: all four combinations are meaningful except one, and both-false is
-    #: refused at the write boundary rather than stored (see
-    #: `workspace_settings.validate_operations`).
+    #: Which operations this workspace HAS: plan/apply, configure, Helm
+    #: compare/deploy, or any combination (#1966, #2939). Independent booleans,
+    #: and the independence is the point -- every combination is meaningful
+    #: except all-false, which is refused at the write boundary rather than
+    #: stored (see `workspace_settings.validate_operations`).
     #:
-    #: **Two booleans rather than an enum or a delimited string**, on the user's
+    #: **Booleans rather than an enum or a delimited string**, on the user's
     #: reasoning: a value that has to be parsed and kept in step across the API,
     #: the provider, MCP and the UI gets mistyped into a third meaning
-    #: eventually, and a pair of booleans cannot be. Reach for booleans over an
+    #: eventually, and a set of booleans cannot be. Reach for booleans over an
     #: enum whenever the states are genuinely independent.
     #:
-    #: The defaults ARE the compatibility story -- plan/apply on, configure off
-    #: -- so every row that predates these columns keeps exactly today's
-    #: behaviour with no data step, and configure is opt-in.
+    #: The defaults ARE the compatibility story -- plan/apply on, configure and
+    #: helm off -- so every row that predates each column keeps exactly today's
+    #: behaviour with no data step, and both later operations are opt-in.
     #:
     #: **Not surfaced on `/api/tfe/v2`**, which never learns about the other
     #: engines (#1407 §2); and the name `operations` was unavailable there in
@@ -505,6 +505,27 @@ class Workspace(Base):
     #: attribute contract.
     plan_apply_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     configure_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    #: Whether this workspace has the Helm compare/deploy phase PAIR (#2939).
+    #:
+    #: One boolean for two phases, because they are not independently
+    #: meaningful: a compare with no deploy is a diff nobody can act on, and a
+    #: deploy with no compare is the unreviewed convergence #2719 exists to
+    #: refuse. The pair is the unit, exactly as plan/apply is.
+    #:
+    #: **It names the tool rather than the phases**, which is the one place this
+    #: column reads inconsistently with `configure_enabled`. `deploy_enabled`
+    #: would match that spelling and was declined: `deploy` is badly overloaded
+    #: here (a Kubernetes Deployment, a Helm release, the second gate's own
+    #: capability), and #2719 decision 9 prefers the Helm name over a neutral
+    #: abstraction while Helm is the only renderer -- `helm_releases` and
+    #: `helm_release_id` are named on the same reasoning.
+    #:
+    #: Defaults FALSE. A Helm-enabled workspace is a third capability rather
+    #: than a run shape (#2719): `phase_sequence` derives the ordered phases
+    #: from these booleans, so a workspace declaring only this one has no plan
+    #: or apply in its sequence and its compare is claimed out of `queued`
+    #: exactly as a plan is.
+    helm_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     #: Which run kind is the PRIMARY button on this workspace (#2479).
     #:
     #: `""` is the default and means "today's ordering", which offers the most
@@ -2462,8 +2483,15 @@ class AutodiscoveryRule(Base):
     #: configure-capable workspaces, and it defaults FALSE -- so every rule that
     #: exists today keeps producing plan/apply workspaces exactly as it does
     #: now. `config_directory` is an ordinary templated path alongside it.
+    #:
+    #: `helm_enabled` is here for the identical reason one step along (#2939): a
+    #: rule that cannot declare the Helm pair materialises workspaces which
+    #: silently cannot deploy, so a fleet of them would have to be edited one at
+    #: a time. It defaults FALSE, so every rule that exists today keeps
+    #: producing exactly what it produces now.
     plan_apply_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     configure_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    helm_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     #: Templated onto every workspace the rule materialises (#2479), for the
     #: same reason every other run setting here is: a rule that can declare a
     #: configure operation and not say which button is primary would leave an
@@ -3818,6 +3846,35 @@ class Run(Base):
     is_configure: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="false", default=False
     )
+    #: The ordered phases THIS run executes, snapshotted at creation (#2939).
+    #:
+    #: Written by `run_service.create_run` from
+    #: `phase_sequence(**workspace capability booleans)`, and the same shape of
+    #: snapshot as `pool_extra_ids` beside it: a run's shape must not be
+    #: rewritten by somebody editing the workspace mid-flight.
+    #:
+    #: **It exists because no set of booleans can express it.** The claim loop
+    #: discriminates on RUN columns rather than the workspace's, deliberately,
+    #: and with five phases `is_configure=False, helm_enabled=True` is ambiguous
+    #: between `(plan, apply, compare, deploy)` and `(compare, deploy)`. A
+    #: fourth boolean would resolve that one case and the next capability would
+    #: need a fifth; the ordered list is the honest representation and it is
+    #: what `_claim_predecessor` already reasons over.
+    #:
+    #: What it then buys, each of which was previously hand-written: the claim's
+    #: discriminators derive from it rather than from a pile of per-collision
+    #: subqueries, `_hand_over_to_next_phase` can answer "what follows this
+    #: phase" at all (nothing could before -- `phase_sequence` had no runtime
+    #: reader), and #2952's per-run decline of the Terraform half becomes a
+    #: shorter sequence rather than another flag.
+    #:
+    #: **NULL means "created before this column", not "no phases".** A rolling
+    #: upgrade has old replicas creating runs that never set it, so the claim
+    #: keeps the pre-#2939 discriminators for a NULL sequence -- which give
+    #: exactly today's behaviour, since an old replica could not have created a
+    #: Helm run in any case. That branch is the contraction to drop in 3.0, and
+    #: until then it is what stops an in-flight run stalling mid-rollout.
+    phase_sequence: Mapped[list[Any] | None] = mapped_column(JSONB, nullable=True)
     #: Whether this configure FOLLOWS an apply on the same run (#1974) -- the
     #: composite -- rather than being the whole of what the run does.
     #:
@@ -3984,6 +4041,28 @@ class Run(Base):
         DateTime(timezone=True), nullable=True
     )
     configure_finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    #: The Helm compare and deploy phases' own pairs (#2939), mirroring the
+    #: three above for the same two reasons: `_phase_start_of` measures a
+    #: phase's stale clock from when THAT phase began, and a run whose apply
+    #: succeeded and whose deploy then failed must not report as a failed apply.
+    #:
+    #: `compare_finished_at` is what the deploy's gate hangs off, exactly as
+    #: `apply_finished_at` is what the composite's configure claim matches on:
+    #: the hand-over is expressed by stamping the finish and clearing the Job,
+    #: never by moving the run into the next phase's status, because the status
+    #: change IS the claim and performing it here is the double-claim race.
+    compare_started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    compare_finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    deploy_started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    deploy_finished_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     created_by: Mapped[str] = mapped_column(String(255), nullable=False, default="")

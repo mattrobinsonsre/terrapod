@@ -84,6 +84,7 @@ _FIELD_MAP: dict[str, str] = {
     # is what bulk update exists to avoid.
     "plan-apply-enabled": "plan_apply_enabled",
     "configure-enabled": "configure_enabled",
+    "helm-enabled": "helm_enabled",
     # Which run kind is the primary button (#2479). Bulk-settable because the
     # case it exists for IS a fleet: workspaces whose Terraform half only
     # maintains an Ansible inventory want Configure as their everyday action,
@@ -471,6 +472,7 @@ _SETTING_RULES: dict[str, Any] = {
     # the two surfaces come to disagree about what is valid (#1763).
     "plan-apply-enabled": lambda v: workspace_settings.validate_bool(v, "plan-apply-enabled"),
     "configure-enabled": lambda v: workspace_settings.validate_bool(v, "configure-enabled"),
+    "helm-enabled": lambda v: workspace_settings.validate_bool(v, "helm-enabled"),
     # The FORMAT half only. The rest of this rule is cross-field -- the kind has
     # to name an operation each matched workspace still has after the merge --
     # so it lives in `_reject_a_run_kind_a_workspace_cannot_offer`, next to the

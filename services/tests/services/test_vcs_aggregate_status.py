@@ -393,6 +393,10 @@ _ALL_STATUSES = [
     "confirmed",
     "applying",
     "configuring",
+    "comparing",
+    "compared",
+    "deploy_confirmed",
+    "deploying",
     "applied",
     "errored",
     "discarded",
@@ -400,13 +404,16 @@ _ALL_STATUSES = [
     "canceling",
 ]
 _STOPPED = {"errored", "discarded", "canceled", "canceling"}
+#: Restated independently of production's `_POST_APPLY_STATUSES`, like
+#: every other expectation in this file -- the point is that the two agree.
+_POST_APPLY = {"configuring", "comparing", "compared", "deploy_confirmed", "deploying"}
 
 
 def _plan_expected(status, plan_finished, apply_started):
     """Independent restatement: when does `plan` mean planned and nothing wrong."""
     if status in ("planned", "confirmed", "applying", "applied"):
         return "success"
-    if status == "configuring":
+    if status in _POST_APPLY:
         return "success" if (apply_started or plan_finished) else "running"
     if status == "planning":
         return "success" if plan_finished else "running"
@@ -425,7 +432,7 @@ def _policy_expected(status, plan_finished, apply_started):
         return "pending" if plan_finished else "running"
     if status in ("pending", "queued"):
         return "running"
-    if status == "configuring" and not (apply_started or plan_finished):
+    if status in _POST_APPLY and not (apply_started or plan_finished):
         return "running"
     return "success"
 

@@ -39,6 +39,7 @@ async def _seed(name: str) -> tuple[Workspace, AgentPool, ConfigurationVersion]:
             # the row afterwards, which proved the claim query and skipped the
             # refusal in front of it.
             configure_enabled=True,
+            helm_enabled=False,
         )
         pool_set.set_workspace_pools(ws, [pool.id])
         db.add(ws)

@@ -630,6 +630,7 @@ class TestReconfigureInstance:
         # an Ansible subtree out of the module and fail on a tarfile it never
         # downloaded, which reads as a storage fault rather than a fixture one.
         item.configure_enabled = False
+        item.helm_enabled = False
         item.ansible_directory = ""
         item.default_playbook = ""
         item.default_limit = ""
@@ -750,6 +751,7 @@ class TestReconfigureInstance:
         item.provider_template_ids = []
         item.variable_options = []
         item.configure_enabled = False
+        item.helm_enabled = False
         mv = SimpleNamespace(
             version="2.0.0",
             inputs=[
@@ -848,6 +850,7 @@ class TestReconfigureInstance:
         # an Ansible subtree out of the module and fail on a tarfile it never
         # downloaded, which reads as a storage fault rather than a fixture one.
         item.configure_enabled = False
+        item.helm_enabled = False
         item.ansible_directory = ""
         item.default_playbook = ""
         item.default_limit = ""
@@ -916,6 +919,7 @@ class TestTheAnsibleHalfACatalogItemProvisions:
         item.variable_options = []
         item.default_version_pin = None
         item.configure_enabled = kw.get("configure_enabled", True)
+        item.helm_enabled = False
         item.self_contained = False
         item.execution_backend_constraints = None
         item.ansible_directory = kw.get("ansible_directory", "ansible")
@@ -1035,6 +1039,7 @@ class TestTheAnsibleHalfACatalogItemProvisions:
         it no longer ships -- which is what an `if enabled:` guard would leave."""
         ws = MagicMock()
         ws.configure_enabled = True
+        ws.helm_enabled = False
         ws.config_directory = "ansible"
         ws.default_playbook = "site.yml"
         ws.default_limit = "canary"
@@ -1114,6 +1119,7 @@ class TestVersionedReconfigure:
             self_contained=False,
             execution_backend_constraints=None,
             configure_enabled=False,
+            helm_enabled=False,
             ansible_directory="",
             default_playbook="",
             default_limit="",

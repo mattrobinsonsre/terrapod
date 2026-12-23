@@ -31,6 +31,7 @@
 //	"ansible-collections" -> ansible_collection blocks (each {name, version})
 //	"plan-apply-enabled" -> plan_apply_enabled  (bool, optional+computed, default true)
 //	"configure-enabled"  -> configure_enabled   (bool, optional+computed, default false)
+//	"helm-enabled"       -> helm_enabled        (bool, optional+computed, default false)
 //	"config-directory"   -> config_directory    (string, optional+computed; "" is the config version's root)
 //	"inventory-paths"    -> inventory_paths     (list of strings, optional+computed; ordered, order is precedence)
 //	"playbooks"          -> playbooks           (list of strings, optional+computed; the allow-list)
@@ -125,6 +126,7 @@ type autodiscoveryRuleModel struct {
 	// rooted at the configuration version's root.
 	PlanApplyEnabled     types.Bool   `tfsdk:"plan_apply_enabled"`
 	ConfigureEnabled     types.Bool   `tfsdk:"configure_enabled"`
+	HelmEnabled          types.Bool   `tfsdk:"helm_enabled"`
 	AutoConfigureEnabled types.Bool   `tfsdk:"auto_configure_enabled"`
 	ConfigureAfterApply  types.Bool   `tfsdk:"configure_after_apply"`
 	ConfigureAllHosts    types.Bool   `tfsdk:"configure_all_hosts"`
@@ -497,6 +499,20 @@ func (r *autodiscoveryRuleResource) Schema(_ context.Context, _ resource.SchemaR
 					"what declares the operation on the workspaces it creates, not the " +
 					"presence of a `config_directory`. **A materialised workspace with " +
 					"both this and `plan_apply_enabled` false is refused (422).**",
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"helm_enabled": schema.BoolAttribute{
+				MarkdownDescription: "Whether workspaces this rule creates have the " +
+					"Helm compare and deploy operations. **Defaults to false** — the pair " +
+					"is opt-in, so an existing rule gains no operations by upgrading, and " +
+					"**the phases are stubs in this release**. The compare has its own " +
+					"review gate, so a deploy runs only what was approved. **A " +
+					"materialised workspace with this, `plan_apply_enabled` and " +
+					"`configure_enabled` all false is refused (422).**",
 				Optional: true,
 				Computed: true,
 				PlanModifiers: []planmodifier.Bool{
@@ -1446,6 +1462,7 @@ func buildAutodiscoveryRuleAttrs(m *autodiscoveryRuleModel) map[string]any {
 		// default is TRUE.
 		{"plan-apply-enabled", m.PlanApplyEnabled},
 		{"configure-enabled", m.ConfigureEnabled},
+		{"helm-enabled", m.HelmEnabled},
 		{"auto-configure-enabled", m.AutoConfigureEnabled},
 		{"configure-after-apply", m.ConfigureAfterApply},
 		{"configure-all-hosts", m.ConfigureAllHosts},
@@ -1795,6 +1812,10 @@ func readAutodiscoveryRuleIntoModel(ctx context.Context, res *terrapod.Resource,
 	m.PlanApplyEnabled = types.BoolValue(true)
 	if v := terrapod.GetBoolPtrAttr(res, "plan-apply-enabled"); v != nil {
 		m.PlanApplyEnabled = types.BoolValue(*v)
+	}
+	m.HelmEnabled = types.BoolValue(false)
+	if v := terrapod.GetBoolPtrAttr(res, "helm-enabled"); v != nil {
+		m.HelmEnabled = types.BoolValue(*v)
 	}
 	m.ConfigureEnabled = types.BoolValue(false)
 	if v := terrapod.GetBoolPtrAttr(res, "configure-enabled"); v != nil {

@@ -214,7 +214,11 @@
     "discarded": "Scartato",
     "pendingDeletion": "Eliminazione in attesa",
     "archived": "Archiviato",
-    "configuring": "Configurazione"
+    "configuring": "Configurazione",
+    "comparing": "Confronto",
+    "compared": "Confrontato",
+    "deploy_confirmed": "Deploy approvato",
+    "deploying": "Deploy in corso"
   },
   "auth": {
     "loading": "Caricamento...",
@@ -1451,7 +1455,7 @@
       "previewDryRun": "Anteprima (dry run)",
       "applyChanges": "Applica modifiche",
       "setOidcAudiences": "Imposta le audience OIDC dell''identità di esecuzione (sostituisce la mappa su ogni workspace corrispondente)",
-      "operationsNone": "Questo lascerebbe ogni spazio di lavoro corrispondente senza alcuna operazione. Uno spazio di lavoro deve conservare pianificare e applicare, o configurare, o entrambe.",
+      "operationsNone": "Questo lascerebbe ogni spazio di lavoro corrispondente senza alcuna operazione, quindi nessuno di essi potrebbe mai produrre un'esecuzione.",
       "setHardLimit": "Imposta il limite rigido (un valore vuoto rimuove il tetto)",
       "setPlaybooks": "Imposta i playbook consentiti (sostituisce l'elenco in ogni workspace corrispondente; un elenco vuoto rimuove la restrizione)",
       "playbooksPairWarning": "Un elenco non vuoto deve contenere il playbook predefinito di ogni workspace corrispondente, quindi impostalo nello stesso aggiornamento se non è già uno di questi.",
@@ -2439,7 +2443,11 @@
       "canceled": "Annullato",
       "discarded": "Scartato",
       "awaitingDecision": "In attesa di decisione",
-      "configuring": "Configurazione"
+      "configuring": "Configurazione",
+      "comparing": "Confronto",
+      "compared": "Confrontato",
+      "deploy_confirmed": "Deploy approvato",
+      "deploying": "Deploy in corso"
     },
     "activity": {
       "pending": "Preparazione dell''esecuzione",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "L'analisi di sicurezza ha trovato risultati bloccanti: sovrascrivila o scarta l'esecuzione",
       "heldByAiPolicy": "Il gate della policy IA ha negato questa esecuzione: sovrascrivilo o scarta l''esecuzione",
       "awaitingAiPolicy": "In attesa del verdetto della policy IA",
-      "configuring": "Esecuzione dei playbook sull’inventario"
+      "configuring": "Esecuzione dei playbook sull’inventario",
+      "comparing": "Confronto dei chart generati con il cluster",
+      "compared": "In attesa che tu esamini il confronto e faccia il deploy",
+      "deploy_confirmed": "Avvio del deploy",
+      "deploying": "Applicazione dei chart generati al cluster"
     },
     "badge": {
       "destroy": "distruggi",
@@ -2960,7 +2972,7 @@
       "planApplyEnabledHint": "OpenTofu, Terraform o Pulumi pianifica la configurazione e applica ciò che hai revisionato.",
       "configureEnabled": "Configurare",
       "configureEnabledHint": "Ansible esegue i playbook sull'inventario. Attivandolo compare la scheda Inventario.",
-      "operationsNone": "Uno spazio di lavoro deve conservare pianificare e applicare, o configurare, o entrambe. Riattivane una.",
+      "operationsNone": "A uno spazio di lavoro serve almeno un'operazione, altrimenti non potrà mai produrre un'esecuzione. Riattivane una.",
       "ansibleConfigureHint": "Dove si trovano i playbook e l'inventario, e cosa fa per impostazione predefinita un'esecuzione di configurazione.",
       "configDirectory": "Directory di configurazione Ansible",
       "configDirectoryTitle": "Dove si trovano ansible.cfg, i playbook, roles/, group_vars/ e host_vars/, rispetto alla radice del repository. Lascia vuoto per la radice del repository stessa. Se questo spazio di lavoro abbia o no un'operazione di configurazione lo decide l'impostazione Configurare qui sopra, non questo percorso.",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Non verificare",
       "sshHostKeyPolicyLead": "Quale delle tre risposte di OpenSSH chiede una configurazione. Fidarsi al primo contatto rifiuta comunque una chiave cambiata; non verificare accetta qualsiasi chiave presentata da un host, così la connessione può essere intercettata.",
       "sshHostKeyPolicyHint": "Terrapod compone le chiavi approvate di ogni host nel file known_hosts contro cui verifica OpenSSH, e questa impostazione è il valore StrictHostKeyChecking che l'esecuzione richiede. Quel file è un elenco di consentiti e l'impostazione vale per tutto il processo: se si verifica ogni host, un indirizzo per cui nessuno ha approvato una chiave non è soltanto non verificato, è irraggiungibile. Fidarsi al primo contatto è la risposta per un parco misto: le chiavi approvate restano verificate in modo rigoroso, mentre un host che nessuno ha fissato si collega una volta e viene rifiutato se la sua chiave cambia in seguito. Nulla nell'inventario può prevalere su questo.",
-      "storageLocation": "Posizione di archiviazione"
+      "storageLocation": "Posizione di archiviazione",
+      "helmEnabled": "Confrontare e fare il deploy con Helm",
+      "helmEnabledHint": "Genera i chart Helm dichiarati e li confronta con il cluster, poi fa il deploy solo di ciò che hai approvato. Il confronto ha un proprio gate di revisione, quindi nulla raggiunge il cluster senza revisione."
     },
     "vcsWorkflowWarning": {
       "title": "Autorizzazione delegata al tuo repository VCS.",

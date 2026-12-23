@@ -45,6 +45,7 @@ def _mock_workspace(**overrides):
     # every one of these fixtures fire a configure as well as a plan.
     ws.plan_apply_enabled = overrides.get("plan_apply_enabled", True)
     ws.configure_enabled = overrides.get("configure_enabled", False)
+    ws.helm_enabled = False
     ws.auto_configure_enabled = overrides.get("auto_configure_enabled", False)
     ws.configure_after_apply = overrides.get("configure_after_apply", False)
     ws.config_directory = overrides.get("config_directory", "")
@@ -2302,7 +2303,9 @@ class TestThePollRecordsWhichWorkspacesEachPRAffects:
         assert d.outcome == "not_affected"
 
     async def test_a_missing_configure_declaration_stays_undecided(self):
-        ws = _mock_workspace(configure_after_apply=True, configure_enabled=False)
+        ws = _mock_workspace(
+            configure_after_apply=True, configure_enabled=False, helm_enabled=False
+        )
         ws.vcs_workflow = "apply_then_merge"
         _, _, d = await self._poll(ws, self._pr(), create=AsyncMock(return_value=None))
         assert d.outcome == "undecided"

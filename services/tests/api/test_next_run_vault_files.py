@@ -81,6 +81,10 @@ async def _claim(resolved, *, read=None, engine="native", phase="plan") -> _Clai
     run.id = uuid.uuid4()
     run.workspace_id = uuid.uuid4()
     run.source = "tfe-api"
+    # Both phases this helper claims for, because the unclaim path resolves the
+    # status to return the run to from its own sequence (#2939) and a MagicMock
+    # attribute is truthy while iterating empty.
+    run.phase_sequence = ["plan", "apply"]
     ws = MagicMock()
     ws.var_files = []
     ws.working_directory = ""

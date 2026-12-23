@@ -43,7 +43,9 @@ from tests.post_plan_stubs import stub_run_lifecycle_task_stages
 NOW = datetime.now(UTC)
 
 
-def _run(status: str, *, started=None, finished=None, configured=None):
+def _run(
+    status: str, *, started=None, finished=None, configured=None, compared=None, deployed=None
+):
     run = MagicMock()
     run.id = uuid.uuid4()
     run.status = status
@@ -54,6 +56,12 @@ def _run(status: str, *, started=None, finished=None, configured=None):
     # the configure failed" once `_apply_status` learned to check it (#1988),
     # and these tests silently stopped being about the branch they name.
     run.configure_started_at = configured
+    # The same trap, one capability along (#2939). `_apply_status` now also
+    # checks the compare's and the deploy's start clocks, so leaving them unset
+    # made EVERY errored run read as `finished` -- and this file's own
+    # contrast test caught it, which is the point of writing it as a pair.
+    run.compare_started_at = compared
+    run.deploy_started_at = deployed
     return run
 
 
@@ -150,6 +158,11 @@ class TestThePremiseTheFixRestsOn:
         # Same reason as `_run` above: truthy when unset.
         run.configure_started_at = kw.get("configure_started_at")
         run.configure_finished_at = kw.get("configure_finished_at")
+        run.compare_started_at = kw.get("compare_started_at")
+        run.compare_finished_at = kw.get("compare_finished_at")
+        run.deploy_started_at = kw.get("deploy_started_at")
+        run.deploy_finished_at = kw.get("deploy_finished_at")
+        run.phase_sequence = kw.get("phase_sequence")
         run.error_message = ""
         run.source = "tfe-api"
         return run

@@ -2810,6 +2810,13 @@
           "description": "a --limit NO RUN MAY ESCAPE; empty means no ceiling. Distinct from default_limit, which a run replaces outright when it supplies its own -- this one is INTERSECTED with whatever limit the run ends up with, so a run may narrow within it and none may widen past it. It also bounds what the resolved inventory shows for this workspace",
           "type": "string"
         },
+        "helm_enabled": {
+          "description": "whether this workspace has the Helm COMPARE/DEPLOY phase pair (#2939). DEFAULTS TO FALSE, so it is opt-in and this is what turns it on. ONE boolean for TWO phases, because they are not independently meaningful: compare renders the declared charts and diffs them against the live cluster, changing nothing, and deploy applies that comparison once a human has approved it at a SECOND review gate -- so a compare with no deploy is a diff nobody can act on, and a deploy with no compare is unreviewed convergence. Independent of plan_apply_enabled and configure_enabled, so a workspace may have any combination; all three off is refused (422). The phase order is plan, apply, configure, compare, deploy -- the compare follows a configure rather than preceding it, because a gap-filling configure can be a PREREQUISITE of a deploy",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "inventory_paths": {
           "description": "the ansible inventory sources, each a FILE or a DIRECTORY relative to the repository root. ORDERED -- the order IS the precedence ansible applies, so this is a list and not a set, and reordering it changes which value wins. Name the files or directories you mean rather than a parent: -i over a directory holding both production and staging MERGES them into one inventory, which is how a staging workspace ends up carrying production hosts. Pass an empty list to remove every source",
           "items": {
@@ -3202,6 +3209,13 @@
           "type": [
             "null",
             "string"
+          ]
+        },
+        "helm_enabled": {
+          "description": "turn this workspace's Helm COMPARE/DEPLOY phase pair on or off (#2939). Omitting the field leaves the stored value alone. Turning it OFF removes both phases from every future run; it does not touch a run already in flight, whose shape was snapshotted at creation",
+          "type": [
+            "null",
+            "boolean"
           ]
         },
         "inventory_paths": {

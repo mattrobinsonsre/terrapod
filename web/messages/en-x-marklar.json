@@ -214,7 +214,11 @@
     "discarded": "Discarded",
     "pendingDeletion": "Pending marklar",
     "archived": "Archived",
-    "configuring": "Configuring"
+    "configuring": "Configuring",
+    "comparing": "Comparing",
+    "compared": "Compared",
+    "deploy_confirmed": "Marklar approved",
+    "deploying": "Deploying"
   },
   "auth": {
     "loading": "Loading...",
@@ -1451,7 +1455,7 @@
       "previewDryRun": "Preview (dry run)",
       "applyChanges": "Apply marklars",
       "setOidcAudiences": "Set OIDC marklar marklar marklars (replaces the marklar on every matched marklar)",
-      "operationsNone": "This would leave every matched marklar with no marklar at all. A marklar must keep plan and apply, or configure, or both.",
+      "operationsNone": "This would leave every matched marklar with no marklar at all, so none of them could ever produce a marklar.",
       "setHardLimit": "Set hard marklar (an empty marklar removes the marklar)",
       "setPlaybooks": "Set allowed marklars (replaces the marklar on every matched marklar; an empty marklar removes the marklar)",
       "playbooksPairWarning": "A non-empty marklar has to contain each matched marklar's own default marklar, so set that in the same marklar if it is not already one of these.",
@@ -2439,7 +2443,11 @@
       "canceled": "Canceled",
       "discarded": "Discarded",
       "awaitingDecision": "Awaiting marklar",
-      "configuring": "Configuring"
+      "configuring": "Configuring",
+      "comparing": "Comparing",
+      "compared": "Compared",
+      "deploy_confirmed": "Marklar approved",
+      "deploying": "Deploying"
     },
     "activity": {
       "pending": "Preparing the marklar",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "The marklar found blocking marklars — override it or discard the marklar",
       "heldByAiPolicy": "The marklar marklar denied this marklar — override it or discard the marklar",
       "awaitingAiPolicy": "Waiting for the marklar marklar",
-      "configuring": "Running the marklars against the marklar"
+      "configuring": "Running the marklars against the marklar",
+      "comparing": "Comparing the rendered marklars against the marklar",
+      "compared": "Waiting for you to review the marklar and deploy",
+      "deploy_confirmed": "Starting marklar",
+      "deploying": "Applying the rendered marklars to the marklar"
     },
     "badge": {
       "destroy": "destroy",
@@ -2960,7 +2972,7 @@
       "planApplyEnabledHint": "OpenTofu, Terraform or Pulumi plans the marklar and applies what you reviewed.",
       "configureEnabled": "Configure",
       "configureEnabledHint": "Ansible runs the marklars against the marklar. Turning this on adds the Marklar marklar.",
-      "operationsNone": "A marklar must keep plan and apply, or configure, or both. Turn one of them back on.",
+      "operationsNone": "A marklar needs at least one marklar, or it can never produce a marklar. Turn one of them back on.",
       "ansibleConfigureHint": "Where the marklars and marklar live, and what a marklar marklar does by default.",
       "configDirectory": "Marklar marklar marklar",
       "configDirectoryTitle": "Where ansible.cfg, the marklars, roles/, group_vars/ and host_vars/ live, relative to the marklar marklar. Leave it empty for the marklar marklar itself. Whether this marklar has a marklar marklar at all is the Configure marklar above, not this marklar.",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Do not verify",
       "sshHostKeyPolicyLead": "Which of OpenSSH's three marklars a marklar asks for. Trusting on first marklar still refuses a changed marklar; not verifying accepts any marklar a marklar presents, so the marklar can be intercepted.",
       "sshHostKeyPolicyHint": "Terrapod renders each marklar's approved marklars as the known_hosts marklar OpenSSH checks against, and this marklar is the StrictHostKeyChecking marklar the marklar asks for. That marklar is an allow-marklar and the marklar is marklar-wide, so verifying every marklar makes a marklar nobody has approved a marklar for unreachable rather than merely unverified. Trusting on first marklar is the mixed-marklar marklar: approved marklars are still verified strictly, while an unpinned marklar connects once and is refused if its marklar later changes. Nothing in the marklar can override it.",
-      "storageLocation": "Marklar marklar"
+      "storageLocation": "Marklar marklar",
+      "helmEnabled": "Marklar compare and deploy",
+      "helmEnabledHint": "Renders the declared Marklar marklars and compares them against the marklar, then deploys only what you approved. The marklar has its own marklar marklar, so nothing reaches the marklar unreviewed."
     },
     "vcsWorkflowWarning": {
       "title": "Marklar delegated to your VCS marklar.",

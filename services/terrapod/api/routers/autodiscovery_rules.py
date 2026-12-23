@@ -120,6 +120,10 @@ def _rule_json(rule: AutodiscoveryRule) -> dict:
             # workspaces.
             "plan-apply-enabled": rule.plan_apply_enabled,
             "configure-enabled": rule.configure_enabled,
+            # And the Helm pair (#2939), defaulting false for the same reason:
+            # a rule written before this goes on producing exactly what it
+            # produced.
+            "helm-enabled": rule.helm_enabled,
             "default-run-kind": rule.default_run_kind or "",
             # And how a configure starts on them (#1974), both default false.
             "auto-configure-enabled": rule.auto_configure_enabled,
@@ -379,6 +383,7 @@ def _coerce_attrs(attrs: dict, *, on_create: bool, existing: Any = None) -> dict
     for _key, _col in (
         ("plan-apply-enabled", "plan_apply_enabled"),
         ("configure-enabled", "configure_enabled"),
+        ("helm-enabled", "helm_enabled"),
         # The configure triggers (#1974). No pair invariant of their own: a
         # trigger on a rule that declares no configure operation is inert, not
         # incoherent, and refusing the combination would stop an operator
@@ -416,6 +421,10 @@ def _coerce_attrs(attrs: dict, *, on_create: bool, existing: Any = None) -> dict
             configure=out.get(
                 "configure_enabled",
                 False if on_create else getattr(existing, "configure_enabled", False),
+            ),
+            helm=out.get(
+                "helm_enabled",
+                False if on_create else getattr(existing, "helm_enabled", False),
             ),
         )
     except ValueError as e:
@@ -1027,6 +1036,7 @@ def _build_transient_rule(fields: dict[str, Any], conn: VCSConnection) -> Autodi
     workspace_settings.validate_operations(
         plan_apply=fields.get("plan_apply_enabled", True),
         configure=fields.get("configure_enabled", False),
+        helm=fields.get("helm_enabled", False),
     )
     rule = AutodiscoveryRule(
         # The transient rule still needs an id so `preview_for_paths`

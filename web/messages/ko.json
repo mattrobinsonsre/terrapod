@@ -214,7 +214,11 @@
     "discarded": "폐기됨",
     "pendingDeletion": "삭제 대기 중",
     "archived": "보관됨",
-    "configuring": "구성 중"
+    "configuring": "구성 중",
+    "comparing": "비교 중",
+    "compared": "비교됨",
+    "deploy_confirmed": "배포 승인됨",
+    "deploying": "배포 중"
   },
   "auth": {
     "loading": "불러오는 중...",
@@ -1451,7 +1455,7 @@
       "previewDryRun": "미리 보기 (드라이 런)",
       "applyChanges": "변경 사항 적용",
       "setOidcAudiences": "실행 ID의 OIDC 대상 설정 (일치하는 모든 워크스페이스의 맵을 대체)",
-      "operationsNone": "이렇게 하면 일치하는 모든 워크스페이스에 작업이 전혀 없게 됩니다. 워크스페이스는 플랜 및 적용, 구성 또는 둘 다 중 하나를 유지해야 합니다.",
+      "operationsNone": "이렇게 하면 일치하는 모든 워크스페이스에 작업이 전혀 없게 되어, 그 어느 것도 실행을 만들어 낼 수 없습니다.",
       "setHardLimit": "강제 limit 설정 (빈 값은 상한을 제거합니다)",
       "setPlaybooks": "허용된 플레이북 설정 (일치하는 모든 워크스페이스의 목록을 대체합니다. 빈 목록은 제한을 제거합니다)",
       "playbooksPairWarning": "비어 있지 않은 목록에는 일치하는 각 워크스페이스의 기본 플레이북이 반드시 포함되어야 합니다. 아직 포함되어 있지 않다면 같은 업데이트에서 기본 플레이북도 함께 설정하십시오.",
@@ -2439,7 +2443,11 @@
       "canceled": "취소됨",
       "discarded": "폐기됨",
       "awaitingDecision": "결정 대기 중",
-      "configuring": "구성 중"
+      "configuring": "구성 중",
+      "comparing": "비교 중",
+      "compared": "비교됨",
+      "deploy_confirmed": "배포 승인됨",
+      "deploying": "배포 중"
     },
     "activity": {
       "pending": "실행 준비 중",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "보안 스캔에서 차단 발견이 나왔습니다 — 재정의하거나 실행을 폐기하세요",
       "heldByAiPolicy": "AI 정책 게이트가 이 실행을 거부했습니다 — 재정의하거나 실행을 폐기하세요",
       "awaitingAiPolicy": "AI 정책 판정을 기다리는 중",
-      "configuring": "인벤토리에 대해 플레이북 실행 중"
+      "configuring": "인벤토리에 대해 플레이북 실행 중",
+      "comparing": "클러스터에 대해 렌더링된 Helm 차트 비교 중",
+      "compared": "비교 결과 검토 및 배포를 기다리는 중",
+      "deploy_confirmed": "배포 시작 중",
+      "deploying": "렌더링된 Helm 차트를 클러스터에 적용 중"
     },
     "badge": {
       "destroy": "삭제",
@@ -2960,7 +2972,7 @@
       "planApplyEnabledHint": "OpenTofu, Terraform 또는 Pulumi 가 구성을 플랜하고 검토한 내용을 적용합니다.",
       "configureEnabled": "구성",
       "configureEnabledHint": "Ansible 이 인벤토리를 대상으로 플레이북을 실행합니다. 이것을 켜면 인벤토리 탭이 추가됩니다.",
-      "operationsNone": "워크스페이스는 플랜 및 적용, 구성 또는 둘 다 중 하나를 유지해야 합니다. 둘 중 하나를 다시 켜십시오.",
+      "operationsNone": "워크스페이스에는 최소한 하나의 작업이 필요합니다. 그렇지 않으면 어떤 실행도 만들어 낼 수 없습니다. 그중 하나를 다시 켜십시오.",
       "ansibleConfigureHint": "플레이북과 인벤토리의 위치, 그리고 구성 실행의 기본 동작입니다.",
       "configDirectory": "Ansible 구성 디렉터리",
       "configDirectoryTitle": "ansible.cfg, 플레이북, roles/, group_vars/, host_vars/ 가 있는 위치를 저장소 루트 기준 상대 경로로 지정합니다. 저장소 루트 자체이면 비워 두십시오. 이 워크스페이스에 구성 작업이 있는지는 위의 구성 설정이 결정하며, 이 경로가 결정하지 않습니다.",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "확인하지 않음",
       "sshHostKeyPolicyLead": "구성이 OpenSSH의 세 가지 응답 중 어느 것을 요청하는지입니다. 첫 접속 시 신뢰해도 변경된 키는 여전히 거부됩니다. 확인하지 않으면 호스트가 제시하는 어떤 키든 받아들여지므로 연결이 가로채일 수 있습니다.",
       "sshHostKeyPolicyHint": "Terrapod는 각 호스트의 승인된 키를 OpenSSH가 대조하는 known_hosts 파일로 만들며, 이 설정은 실행이 요청하는 StrictHostKeyChecking 값입니다. 그 파일은 허용 목록이고 설정은 프로세스 전체에 적용되므로, 모든 호스트를 확인하면 아무도 키를 승인하지 않은 주소는 확인되지 않은 정도가 아니라 도달할 수 없게 됩니다. 첫 접속 시 신뢰는 혼합된 환경을 위한 답입니다. 승인된 키는 계속 엄격하게 확인되고, 아무도 고정하지 않은 호스트는 한 번 연결되며 이후 키가 바뀌면 거부됩니다. 인벤토리의 어떤 것도 이를 덮어쓸 수 없습니다.",
-      "storageLocation": "스토리지 위치"
+      "storageLocation": "스토리지 위치",
+      "helmEnabled": "Helm 비교 및 배포",
+      "helmEnabledHint": "선언된 Helm 차트를 렌더링하여 클러스터와 비교한 다음, 승인한 내용만 배포합니다. 비교 자체에 검토 단계가 있으므로 검토를 거치지 않은 것은 클러스터에 도달하지 못합니다."
     },
     "vcsWorkflowWarning": {
       "title": "권한 부여가 VCS 저장소에 위임되었습니다.",

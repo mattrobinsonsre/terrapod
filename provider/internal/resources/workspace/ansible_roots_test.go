@@ -360,13 +360,35 @@ func TestBothOperationsFalseIsRefusedAtPlanTime(t *testing.T) {
 		name      string
 		planApply tftypes.Value
 		configure tftypes.Value
+		helm      tftypes.Value
 		wantError bool
 	}{
 		{
-			name:      "both explicitly false is refused",
+			// Was "both explicitly false": with a third capability, two being
+			// false no longer describes a workspace that can never run.
+			name:      "all three explicitly false is refused",
 			planApply: tftypes.NewValue(tftypes.Bool, false),
 			configure: tftypes.NewValue(tftypes.Bool, false),
+			helm:      tftypes.NewValue(tftypes.Bool, false),
 			wantError: true,
+		},
+		{
+			// The shape the old table would have refused on its own terms, and
+			// the one #2939 exists to make expressible.
+			name:      "helm-only is fine",
+			planApply: tftypes.NewValue(tftypes.Bool, false),
+			configure: tftypes.NewValue(tftypes.Bool, false),
+			helm:      tftypes.NewValue(tftypes.Bool, true),
+		},
+		{
+			name: "two false with helm UNSET is left to the server",
+			// Same reasoning as the configure case below: the server validates
+			// the MERGED row, and this workspace may already hold
+			// helm_enabled = true, so refusing here would reject a legitimate
+			// configuration.
+			planApply: tftypes.NewValue(tftypes.Bool, false),
+			configure: tftypes.NewValue(tftypes.Bool, false),
+			helm:      tftypes.NewValue(tftypes.Bool, nil),
 		},
 		{
 			name:      "configure-only is fine",
@@ -401,9 +423,16 @@ func TestBothOperationsFalseIsRefusedAtPlanTime(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := NewResource()
+			helm := tc.helm
+			if helm.IsNull() && helm.Type() == nil {
+				// A case that states nothing about Helm means "unset", which is
+				// what every pre-#2939 case in this table meant.
+				helm = tftypes.NewValue(tftypes.Bool, nil)
+			}
 			cfg := configWith(t, ctx, r, map[string]tftypes.Value{
 				"plan_apply_enabled": tc.planApply,
 				"configure_enabled":  tc.configure,
+				"helm_enabled":       helm,
 			})
 
 			var resp resource.ValidateConfigResponse

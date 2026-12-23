@@ -80,6 +80,7 @@ interface AutodiscoveryRule {
     // written before #1966 goes on producing plan/apply workspaces.
     'plan-apply-enabled'?: boolean
     'configure-enabled'?: boolean
+    'helm-enabled'?: boolean
     // Which of those operations gets the prominent button on a materialised
     // workspace (#2479). '' is a real value -- no preference -- so a rule
     // written before #2479 goes on materialising workspaces that offer the
@@ -297,6 +298,10 @@ export default function AutodiscoveryPage() {
   // every rule produced before #1966: plan/apply on, configure off.
   const [planApplyEnabled, setPlanApplyEnabled] = useState(true)
   const [configureEnabled, setConfigureEnabled] = useState(false)
+  // The Helm compare/deploy pair (#2939), FALSE like the column default, so a
+  // rule created without touching it produces exactly what every rule produced
+  // before.
+  const [helmEnabled, setHelmEnabled] = useState(false)
   // Which run kind the materialised workspaces put the prominent button on
   // (#2479). '' is the value meaning "no preference", which is also the
   // default, so there is no third state and a plain string is the honest type.
@@ -324,7 +329,7 @@ export default function AutodiscoveryPage() {
   // Blocked here because a rule carrying it would produce inert workspaces on
   // every future scan, one per matched directory, with nothing in the rule
   // form to say why.
-  const ruleHasNoOperations = !planApplyEnabled && !configureEnabled
+  const ruleHasNoOperations = !planApplyEnabled && !configureEnabled && !helmEnabled
   const [inventoryPaths, setInventoryPaths] = useState<string[]>([])
   const [playbooks, setPlaybooks] = useState<string[]>([])
   const [defaultPlaybook, setDefaultPlaybook] = useState('')
@@ -524,6 +529,7 @@ export default function AutodiscoveryPage() {
     // rule means by not mentioning them.
     setPlanApplyEnabled(true)
     setConfigureEnabled(false)
+    setHelmEnabled(false)
     setDefaultRunKind('')
     setAutoConfigureEnabled(false)
     setConfigureAfterApply(false)
@@ -608,6 +614,7 @@ export default function AutodiscoveryPage() {
     // to turn it back on (#1966).
     setPlanApplyEnabled(a['plan-apply-enabled'] ?? true)
     setConfigureEnabled(a['configure-enabled'] ?? false)
+    setHelmEnabled(a['helm-enabled'] ?? false)
     setDefaultRunKind(a['default-run-kind'] ?? '')
     setAutoConfigureEnabled(a['auto-configure-enabled'] ?? false)
     setConfigureAfterApply(a['configure-after-apply'] ?? false)
@@ -709,6 +716,7 @@ export default function AutodiscoveryPage() {
       // concrete value for each, so there is no "leave alone" to express.
       'plan-apply-enabled': planApplyEnabled,
       'configure-enabled': configureEnabled,
+      'helm-enabled': helmEnabled,
       // Sent verbatim, '' included: the endpoint checks it against the
       // operations this same payload declares, so a rule naming a kind its own
       // workspaces would not have is refused here rather than materialising
@@ -1099,6 +1107,7 @@ export default function AutodiscoveryPage() {
     'resource-memory': resourceMemory,
     'plan-apply-enabled': planApplyEnabled,
     'configure-enabled': configureEnabled,
+    'helm-enabled': helmEnabled,
     'default-run-kind': defaultRunKind,
     'auto-configure-enabled': autoConfigureEnabled,
     'configure-after-apply': configureAfterApply,
@@ -1180,6 +1189,7 @@ export default function AutodiscoveryPage() {
       case 'resource-memory': setResourceMemory(s); break
       case 'plan-apply-enabled': setPlanApplyEnabled(b); break
       case 'configure-enabled': setConfigureEnabled(b); break
+      case 'helm-enabled': setHelmEnabled(b); break
       case 'default-run-kind': setDefaultRunKind(s); break
       case 'auto-configure-enabled': setAutoConfigureEnabled(b); break
       case 'configure-after-apply': setConfigureAfterApply(b); break
@@ -1306,6 +1316,8 @@ export default function AutodiscoveryPage() {
         return hintText(tWs('fields.planApplyEnabledHint'))
       case 'configure-enabled':
         return hintText(tWs('fields.configureEnabledHint'))
+      case 'helm-enabled':
+        return hintText(tWs('fields.helmEnabledHint'))
       case 'default-run-kind':
         return tieredHint(tWs, 'fields.defaultRunKindTitle')
       case 'auto-configure-enabled':
@@ -1555,6 +1567,7 @@ export default function AutodiscoveryPage() {
       <>
         <RuleYesNo attr="plan-apply-enabled" ctx={ruleCtx} />
         <RuleYesNo attr="configure-enabled" ctx={ruleCtx} />
+        <RuleYesNo attr="helm-enabled" ctx={ruleCtx} />
         <Field
           attr="default-run-kind"
           ctx={ruleCtx}

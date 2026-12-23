@@ -678,7 +678,7 @@ def _phase_scheduling(
 
 def build_job_spec(
     run_id: str,
-    phase: str,  # "plan", "apply" or "configure"
+    phase: str,  # "plan", "apply", "configure", "compare" or "deploy"
     runner_config: RunnerConfig,
     auth_secret_name: str,
     env_vars: list[dict],
@@ -724,7 +724,7 @@ def build_job_spec(
         workspace_id: The run's own workspace, exported to the engine as
             TERRAPOD_WORKSPACE so the Terrapod provider defaults to it (#2036).
             Empty from a listener that predates it.
-        phase: "plan", "apply" or "configure".
+        phase: "plan", "apply", "configure", "compare" or "deploy".
         runner_config: Global runner config (image, defaults, etc.).
         auth_secret_name: K8s Secret name containing the runner token.
         vars_secret_name: K8s Secret holding all workspace variable values

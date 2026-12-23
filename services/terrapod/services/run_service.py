@@ -5,7 +5,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import and_, func, not_, or_, select
+from sqlalchemy import and_, func, not_, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -150,7 +150,11 @@ VALID_TRANSITIONS: dict[str, set[str]] = {
     # runs when asked, with nobody prompted (#1407 point 14), so there is no
     # plan to review and nothing to confirm. A configure that an operator
     # should have to approve is a gate on the trigger, which is #1974's.
-    "queued": {"planning", "configuring", "canceled", "errored"},
+    # `queued -> comparing` is a HELM-ONLY workspace's entry, the twin of
+    # `queued -> configuring` (#2939). Whatever phase is FIRST in a run's
+    # sequence is claimed out of `queued`, so a workspace declaring only
+    # `helm_enabled` starts there exactly as a standalone configure does.
+    "queued": {"planning", "configuring", "comparing", "canceled", "errored"},
     # `planning → queued` is the UNCLAIM: a listener claimed the run but the
     # API could not hand it a working environment — today, only a Vault that is
     # unreachable rather than misconfigured. Erroring instead would destroy
@@ -196,7 +200,12 @@ VALID_TRANSITIONS: dict[str, set[str]] = {
     # CLI stays attached through the configure and reads the composite result
     # with no change to that rule. A failed apply is not followed by a
     # configure (#1407 point 1a), so there is no `errored -> configuring`.
-    "applying": {"applied", "configuring", "canceling", "errored", "confirmed"},
+    # `applying -> comparing` is the hand-over on a Helm workspace with NO
+    # configure (#2939) -- the same edge as `applying -> configuring` and for
+    # the same reason. Which of the two a given run takes is decided by its own
+    # `phase_sequence`, not by the table: both edges are valid here and the
+    # claim's discriminator is what picks one.
+    "applying": {"applied", "configuring", "comparing", "canceling", "errored", "confirmed"},
     # `configuring -> applied` is what makes `applied` mean applied AND
     # configured, which is the honest meaning for a run carrying both and is
     # what run triggers, notifications and drift all want to fire after
@@ -204,7 +213,71 @@ VALID_TRANSITIONS: dict[str, set[str]] = {
     # `canceled` for the same reason as `applying`: a configure in flight is
     # mutating hosts, so the terminal has to come from the observed Job
     # outcome, not from the request.
-    "configuring": {"applied", "canceling", "errored"},
+    # `configuring -> comparing` is the hand-over on a workspace declaring
+    # both (#2939). The configure precedes the compare because a gap-filling
+    # configure can be a PREREQUISITE of a deploy -- see `phase_sequence`.
+    #
+    # `configuring -> applying` and `configuring -> queued` are the
+    # configure-phase UNCLAIMs, and they are a FIX rather than a Helm
+    # consequence (#2939). The unclaim target used to be
+    # `"queued" if phase == "plan" else "confirmed"`, so a configure claimed
+    # while Vault was transiently unreachable attempted `configuring ->
+    # confirmed` -- not a valid edge, so the run errored on the transition
+    # instead of going back to the pool, which is the opposite of what the
+    # unclaim exists for. Which of the two a given run takes is derived from its
+    # own sequence by `claim_predecessor_for`.
+    "configuring": {"applied", "comparing", "applying", "queued", "canceling", "errored"},
+    # ── the Helm compare/deploy pair (#2939) ──
+    #
+    # `comparing -> compared` is the ordinary outcome: the compare Job has
+    # written its document and the run is awaiting the SECOND decision.
+    # `compared` is its own state because `planned` is spent by then -- the
+    # compare's diff does not exist until the infrastructure does and the values
+    # hold real apply outputs, so one `planned` cannot express both gates
+    # (#2719).
+    #
+    # A compare is a pure READ -- a server-side dry run per object -- so like a
+    # plan it can be cancelled straight to `canceled` with nothing in flight to
+    # wait on.
+    # The three unclaim targets are every status a compare can be claimed out
+    # of -- `queued` on a Helm-only workspace, `applying` with no configure,
+    # `configuring` with one. A compare resolves Vault-sourced Helm values, so
+    # it is exposed to the same transient the other phases are.
+    "comparing": {
+        "compared",
+        "queued",
+        "applying",
+        "configuring",
+        "canceling",
+        "canceled",
+        "errored",
+    },
+    # `compared -> deploy_confirmed` is the second gate's confirm, the twin of
+    # `planned -> confirmed`. `compared -> discarded` is a human declining the
+    # deploy, exactly as a `planned` run can be discarded; the compare document
+    # stays as the record of what was declined.
+    "compared": {"deploy_confirmed", "discarded", "canceled", "errored"},
+    # `deploy_confirmed -> deploying` is the claim, atomic for the same reason
+    # `confirmed -> applying` is. `deploy_confirmed -> canceled` stays valid
+    # because no Job has launched yet.
+    "deploy_confirmed": {"deploying", "canceling", "canceled", "errored"},
+    # `deploying -> applied` is what makes `applied` mean applied, configured
+    # AND deployed -- the honest meaning for a run carrying all of them, and the
+    # same choice `configuring -> applied` made. There is deliberately NO
+    # `deployed` terminal: a second success terminal would have to be taught to
+    # `TERMINAL_STATES`, the TFE fold, run triggers, notifications, drift and
+    # `run_actions`, and every existing consumer keying on `applied` as success
+    # would silently stop seeing Helm runs.
+    #
+    # `deploying -> deploy_confirmed` is the deploy-phase UNCLAIM, the twin of
+    # `applying -> confirmed`: a claim the API could not serve (an unreachable
+    # Vault) is undone by going back to where it was claimed from. No Job has
+    # launched.
+    #
+    # `deploying -> canceling` rather than straight to `canceled`, for the same
+    # reason as `applying`: a deploy in flight is applying objects to a live
+    # cluster, so the terminal has to come from the observed Job outcome.
+    "deploying": {"applied", "canceling", "errored", "deploy_confirmed"},
     # `canceling` is the intermediate status entered when a user cancels
     # a run that may have already launched (or be in the middle of) an
     # apply Job. We send the runner a cancel_job event but the Job's
@@ -528,12 +601,19 @@ def is_standalone_configure_sql(model) -> object:
 #: `test_the_states_match_the_dispatcher`: a new waiting state added to the
 #: dispatcher and not here would leave the queue silently short of the runs it
 #: exists to report.
-WAITING_STATES: frozenset[str] = frozenset({"pending", "queued", "confirmed"})
+#: `deploy_confirmed` joins `confirmed` here (#2939) and for the identical
+#: reason: it is a GATE'S CLEARED STATUS, so the run is waiting for a runner
+#: to pick its next phase up. `compared` stays out, exactly as `planned`
+#: does -- a run AT a gate is waiting for a person, not for a runner, and
+#: the queue reports the latter.
+WAITING_STATES: frozenset[str] = frozenset({"pending", "queued", "confirmed", "deploy_confirmed"})
 
 #: And the states in which a runner is executing the run. `canceling` counts:
 #: the Job is still winding down, and it is reached only from the apply side
 #: (`confirmed`, `applying`, `configuring`), never from `planning`.
-EXECUTING_STATES: frozenset[str] = frozenset({"planning", "applying", "configuring", "canceling"})
+EXECUTING_STATES: frozenset[str] = frozenset(
+    {"planning", "applying", "configuring", "comparing", "deploying", "canceling"}
+)
 
 
 LIVE_STATES_FOR_PHASE: dict[str, frozenset[str]] = {
@@ -547,6 +627,14 @@ LIVE_STATES_FOR_PHASE: dict[str, frozenset[str]] = {
     # here: nothing has ever minted a configure token, so there is no existing
     # behaviour to preserve and the tight rule is free.
     "configure": frozenset({"configuring"}),
+    # `compare` takes `comparing` alone, like `configure`: nothing has ever
+    # minted a compare token, so the tight rule is free and there is no existing
+    # behaviour to preserve.
+    "compare": frozenset({"comparing"}),
+    # `deploy` takes its gate's cleared status as well as its own, matching
+    # `apply` rather than `configure` -- a gated phase's token may legitimately
+    # be requested between the confirm and the claim.
+    "deploy": frozenset({"deploy_confirmed", "deploying"}),
 }
 
 # How many gated runs one pre-plan pass will open stages for (#1837). The pass
@@ -563,7 +651,23 @@ _PRE_PLAN_SCAN_LIMIT = 50
 # affect infra. `confirmed` has been picked up logically but the
 # listener has not yet transitioned it to `applying` and launched
 # the Job (that's atomic in claim_next_run).
-PRE_EXECUTION_STATES = frozenset({"pending", "queued", "planning", "planned", "confirmed"})
+#: `comparing` is here and `deploying` is NOT, and the line is the same one
+#: `planning` sits on: a compare is a server-side DRY RUN per object, so killing
+#: it cannot have moved anything in the target cluster. A deploy applies
+#: objects, so it must go through `canceling` and take its terminal from the
+#: observed Job outcome. `compared` and `deploy_confirmed` have no Job at all.
+PRE_EXECUTION_STATES = frozenset(
+    {
+        "pending",
+        "queued",
+        "planning",
+        "planned",
+        "confirmed",
+        "comparing",
+        "compared",
+        "deploy_confirmed",
+    }
+)
 
 #: The statuses in which a run holds its workspace's single mutating slot.
 #:
@@ -589,8 +693,26 @@ PRE_EXECUTION_STATES = frozenset({"pending", "queued", "planning", "planned", "c
 #: which answers a different question ("is an auto-configure already on its
 #: way for this workspace") and therefore counts `pending` while deliberately
 #: excluding `planned`.
+#: The Helm states are all here, including the read-only `comparing` and the
+#: two that hold no Job (#2939). The set answers "does this run hold the
+#: workspace's mutating slot", not "is it mutating right now" -- `planned` is
+#: the precedent and holds it as firmly as `applying`, because confirming it is
+#: one click away. A run sitting at the second gate is in exactly that position,
+#: and letting another apply start underneath it is what this set exists to
+#: prevent.
 MUTATING_SLOT_STATES = frozenset(
-    {"planning", "planned", "confirmed", "applying", "configuring", "canceling"}
+    {
+        "planning",
+        "planned",
+        "confirmed",
+        "applying",
+        "configuring",
+        "comparing",
+        "compared",
+        "deploy_confirmed",
+        "deploying",
+        "canceling",
+    }
 )
 
 #: Sources whose runs Terrapod RECORDS but does not EXECUTE (#1563).
@@ -1704,6 +1826,27 @@ async def create_run(
         is_destroy=is_destroy,
         is_configure=is_configure,
         configure_after_apply=configure_after_apply,
+        # The shape this run executes, snapshotted from the workspace's
+        # capability booleans at creation (#2939) -- the same snapshot discipline
+        # as `pool_id`/`pool_extra_ids` above, and for the same reason: a run's
+        # shape must not be rewritten by somebody editing the workspace while it
+        # is in flight.
+        #
+        # Stored as a list because the column is JSONB; `run_phase_sequence` is
+        # the one reader and hands back a tuple.
+        #
+        # NARROWED by this run's own options, which is the whole point: a
+        # standalone configure created on a composite-capable workspace does
+        # only the configure, and storing its workspace's full shape would make
+        # it claimable as a plan -- the exact failure the claim's discriminator
+        # has always existed to prevent.
+        phase_sequence=list(
+            resolved_phase_sequence(
+                workspace,
+                is_configure=is_configure,
+                configure_after_apply=configure_after_apply,
+            )
+        ),
         ee_image=ee_image,
         playbook=playbook,
         ansible_limit=ansible_limit,
@@ -2492,17 +2635,25 @@ async def _complete_plan(
     # it. `docs/ansible-configure.md` promises "every apply on this workspace",
     # and this run reports an `applied-at` timestamp either way.
     #
-    # The condition MIRRORS the claim loop's own (`is_configure` AND
-    # `configure_after_apply`) rather than introducing a predicate, so the
-    # hand-over and the claim cannot come to disagree about what a composite is.
+    # The question is the RUN'S OWN SEQUENCE (#2939): does anything follow the
+    # apply? That used to be asked as `is_configure AND configure_after_apply`
+    # to mirror the claim loop, which was the same answer while a configure was
+    # the only thing that could follow -- and is now one of three.
     if not run.plan_only and run.has_changes is False:
-        if run.is_configure and run.configure_after_apply:
+        if next_phase_after(run, "apply") is not None:
+            # Through `applying` rather than around it: the next phase is
+            # claimed out of a status, so the no-op path has to REACH that
+            # status rather than step over it (#2773). No apply Job launches
+            # either way.
             run = await transition_run(db, run, "applying")
-            run = await _hand_over_to_configure(db, run)
-            logger.info(
-                "Plan succeeded — no changes, no apply Job, handing over to configure",
-                run_id=str(run.id),
-            )
+            handed_over = await _hand_over_to_next_phase(db, run, ended="apply")
+            if handed_over is not None:
+                logger.info(
+                    "Plan succeeded — no changes, no apply Job, handed over",
+                    run_id=str(run.id),
+                    awaiting=next_phase_after(run, "apply"),
+                )
+                return handed_over
             return run
         run = await complete_planned_as_noop(db, run)
         logger.info("Plan succeeded — no changes, skipping apply", run_id=str(run.id))
@@ -2755,39 +2906,103 @@ async def _hand_over_to_configure(db: AsyncSession, run: Run) -> Run:
     # As at creation: record what the limit selects, after whatever set it.
     await inventory_resolve.stamp_targeted_hosts(db, run, document, art_key, ws)
 
-    run.apply_finished_at = now_utc()
-    # Exactly what entering `applying` does to the plan's Job state, and
-    # for the same reason: the reconciler must stop driving this run on the
-    # finished apply Job's status, and must not read that Job's cached
-    # "succeeded" as the configure's.
+    # `_end_phase` stamps `apply_finished_at` and clears the Job state -- see
+    # there for why each of those is load-bearing rather than tidy.
+    return await _end_phase(db, run, "apply", awaiting="configure")
+
+
+async def _end_phase(db: AsyncSession, run: Run, phase: str, *, awaiting: str) -> Run:
+    """End `phase` without ending the RUN, leaving the next phase to be claimed.
+
+    **The generic half of every hand-over** (#2939), extracted from
+    `_hand_over_to_configure` when a second hand-over needed exactly the same
+    four things. Each of them is load-bearing and none is symmetry:
+
+    * `{phase}_finished_at` is stamped, and THAT is what the claim loop matches
+      on. It is also what `_phase_start_of` then measures the next phase's wait
+      from, so a slow claim is judged against when the wait began rather than
+      against the finished phase's own age.
+    * the Job name and namespace are cleared, so the reconciler stops driving
+      this run on the ended Job's status and cannot read that Job's cached
+      "succeeded" as the next phase's.
+    * the ended phase's Redis job status is deleted, for the same reason.
+    * the browser is told. The run's STATUS deliberately does not move -- the
+      status change is the claim, and performing it here would leave the claim
+      with no state to change, so two listeners could each launch a Job -- which
+      means nothing else would say that several columns moved. A composite whose
+      configure was slow to start showed a finished apply as still running until
+      #2720 added exactly this.
+
+    `awaiting` names what the run is now waiting for, for the log line only.
+    """
+    setattr(run, f"{phase}_finished_at", now_utc())
     run.job_name = None
     run.job_namespace = None
     try:
         from terrapod.redis.client import delete_job_status
 
-        await delete_job_status(str(run.id), "apply")
+        await delete_job_status(str(run.id), phase)
     except Exception:
         pass  # Best-effort cleanup
     await db.flush()
-    # The status deliberately stays `applying` here, so the badge is not
-    # wrong -- but the apply phase has ENDED and four columns moved
-    # (`apply_finished_at`, the Job name and namespace, the narrowed limit),
-    # and nothing told the browser. A composite was rescued only by the
-    # configure's own log events arriving about ten seconds later; a composite
-    # whose configure is slow to start showed a finished apply as still
-    # running (#2720).
     run_events.defer_run_updated(
         db,
         workspace_id=str(run.workspace_id),
         run_id=str(run.id),
-        changed="apply-finished",
+        changed=f"{phase}-finished",
     )
     logger.info(
-        "Apply succeeded; awaiting configure claim",
+        "Phase ended; awaiting the next phase's claim",
         run_id=str(run.id),
         workspace_id=str(run.workspace_id),
+        ended=phase,
+        awaiting=awaiting,
     )
     return run
+
+
+async def _hand_over_to_compare(db: AsyncSession, run: Run, *, ended: str) -> Run:
+    """Hand a run from its ended `ended` phase to its compare (#2939).
+
+    Three predecessors reach here -- an apply that finished, a configure that
+    finished, and a zero-change plan that never launched an apply Job -- which
+    is why the hand-over had to be generalised rather than copied: a second
+    hard-wired path is how the apply's and the plan's came to disagree in the
+    first place (#2773).
+
+    **There is deliberately nothing to prepare here yet.** The configure's
+    hand-over re-resolves its inventory because the apply may have changed what
+    that resolves to; a compare's equivalent is RENDERING the charts, which is
+    #2945's and runs in the compare Job rather than in the API. When that lands
+    this is where its cache key is settled, and the comment is here so the
+    emptiness reads as a boundary rather than an omission.
+    """
+    return await _end_phase(db, run, ended, awaiting="compare")
+
+
+async def _hand_over_to_next_phase(db: AsyncSession, run: Run, *, ended: str) -> Run | None:
+    """Hand a run from its ended phase to whatever its own sequence says follows.
+
+    Returns None when nothing follows, which is the caller's signal to take the
+    run terminal. **The one producer of "what happens after a phase ends"**, and
+    the thing `phase_sequence` could not previously answer at all: before #2939
+    its only readers were the static claim tuples, so every hand-over was
+    hard-wired to the configure.
+    """
+    following = next_phase_after(run, ended)
+    if following is None:
+        return None
+    if following == "configure":
+        return await _hand_over_to_configure(db, run)
+    if following == "compare":
+        return await _hand_over_to_compare(db, run, ended=ended)
+    # `deploy` never arrives here: it sits behind the second gate, so what
+    # follows a compare is a human rather than a hand-over. Raising names the
+    # phase rather than silently ending the run.
+    raise ValueError(
+        f"run {run.id}: no hand-over from {ended!r} to {following!r} -- a gated phase is "
+        "reached by its confirm, not by a hand-over"
+    )
 
 
 async def complete_apply(db: AsyncSession, run: Run) -> Run:
@@ -2806,8 +3021,13 @@ async def complete_apply(db: AsyncSession, run: Run) -> Run:
     if run.status != "applying":
         return run
 
-    if run.configure_after_apply:
-        return await _hand_over_to_configure(db, run)
+    # Whatever this run's own sequence says follows the apply -- a configure, a
+    # compare, or nothing (#2939). `configure_after_apply` used to be asked
+    # directly here, which was the same answer while the configure was the only
+    # thing that could follow.
+    handed_over = await _hand_over_to_next_phase(db, run, ended="apply")
+    if handed_over is not None:
+        return handed_over
 
     run = await transition_run(db, run, "applied")
 
@@ -2836,6 +3056,21 @@ async def complete_configure(db: AsyncSession, run: Run) -> Run:
     """
     if run.status != "configuring":
         return run
+
+    # A Helm workspace's compare follows the configure (#2939) -- a gap-filling
+    # configure can be a PREREQUISITE of a deploy, so the ordering is
+    # `plan -> apply -> configure -> compare -> deploy`. The run must not go
+    # terminal in between, for the reason a composite must not: `_serve_log`
+    # closes a phase stream when the RUN is terminal, so reaching `applied`
+    # here would disconnect a CLI from the compare it is attached to.
+    #
+    # Done BEFORE the baseline below, because that is the success record for a
+    # configure that is finished either way -- but the run is not, so the
+    # terminal and its follow-ups wait.
+    handed_over = await _hand_over_to_next_phase(db, run, ended="configure")
+    if handed_over is not None:
+        await _store_configure_baseline(db, handed_over)
+        return handed_over
 
     run = await transition_run(db, run, "applied")
 
@@ -3353,7 +3588,17 @@ async def discard_run(db: AsyncSession, run: Run, *, reason: str | None = None) 
 # `planned` speculative runs when a newer commit supersedes them; they
 # pass `force=True` below to bypass the user-action gate.
 CANCELABLE_STATES = frozenset(
-    {"pending", "queued", "planning", "confirmed", "applying", "configuring"}
+    {
+        "pending",
+        "queued",
+        "planning",
+        "confirmed",
+        "applying",
+        "configuring",
+        "comparing",
+        "deploy_confirmed",
+        "deploying",
+    }
 )
 #: `planned` is deliberately absent: a run that has finished planning has no work
 #: in flight to cancel. The PR-closure sweeps do NOT use this set -- they must
@@ -3828,61 +4073,347 @@ async def _open_pre_plan_stages(db: AsyncSession, pool_id: uuid.UUID) -> None:
             continue
 
 
-#: Per phase: the status a run sits in immediately BEFORE it, and the status
-#: claiming it moves the run to.
+#: Per phase: the status claiming it moves the run INTO.
 #:
-#: The predecessor is what the phase follows when it is NOT first in a run's
-#: sequence. Whatever comes first is claimed out of `queued` -- which is why
-#: `plan` and a standalone `configure` share that status and need a
-#: discriminator in the loop below.
-_PHASE_CLAIM: dict[str, tuple[str, str]] = {
-    "plan": ("queued", "planning"),
-    "apply": ("confirmed", "applying"),
-    "configure": ("applying", "configuring"),
+#: **The predecessor used to be declared here beside it and is now DERIVED**
+#: (#2939). It had to stop being declared: `compare` has THREE predecessors --
+#: `queued` on a Helm-only workspace, `applying` on one with no configure, and
+#: `configuring` on one with -- and a single value per phase cannot express
+#: that. Deriving it also removes the thing that made the old pair fragile,
+#: which is that `("applying", "configuring")` silently encoded "configure
+#: follows apply" in a second place from `phase_sequence`.
+#:
+#: The rule is `_claim_predecessor` below, and it reproduces every tuple the
+#: declared form produced -- asserted by `test_run_spine`.
+_PHASE_CLAIM: dict[str, str] = {
+    "plan": "planning",
+    "apply": "applying",
+    "configure": "configuring",
+    "compare": "comparing",
+    "deploy": "deploying",
+}
+
+#: The phases that sit behind a REVIEW GATE, and the status the gate leaves the
+#: run in once a human has cleared it -- which is what the claim matches on
+#: instead of the preceding phase's own status.
+#:
+#: Two gates, not one, and that is structural rather than stylistic (#2719): a
+#: compare's diff does not exist until the infrastructure does and the values
+#: hold real apply outputs, so by then `planned` is spent. There is no way to
+#: express "awaiting the SECOND decision" with one `planned` and one
+#: `confirmed`.
+#:
+#: **`deploy_confirmed` rather than reusing `confirmed`**, deliberately. Reusing
+#: it would be fewer states and would make `VALID_TRANSITIONS` looser than
+#: reality -- `confirmed -> applying` would have to stay valid for a run whose
+#: next phase is actually `deploy`, leaving the claim's SQL discriminator as the
+#: only thing standing between a deploy-confirmed run and an apply Job. It also
+#: makes a status ambiguous in exactly the places that are read under pressure:
+#: a log line, an audit row, a support conversation. The underscore breaks the
+#: single-word convention every other status keeps; that is the price, and the
+#: UI never shows it because statuses are rendered through `status.*`.
+_GATE_CLEARED_STATUS: dict[str, str] = {
+    "apply": "confirmed",
+    "deploy": "deploy_confirmed",
 }
 
 
-def phase_sequence(*, plan_apply_enabled: bool, configure_enabled: bool) -> tuple[str, ...]:
+def _claim_predecessor(sequence: tuple[str, ...], position: int) -> str:
+    """The status a run sits in immediately before `sequence[position]`.
+
+    Three rules, in order, and between them they reproduce every claim the
+    declared `_PHASE_CLAIM` tuples produced:
+
+    1. the FIRST phase in a sequence is claimed out of `queued`, whatever it is
+       -- which is why `plan`, a standalone `configure` and a Helm-only
+       `compare` all share that status and all need a discriminator in
+       `claim_next_run`;
+    2. a GATED phase is claimed out of its gate's cleared status, because a
+       human has to pass between the preceding phase and it;
+    3. anything else is claimed out of the preceding phase's own claimed
+       status, which is what "the apply landed and the configure follows"
+       actually means.
+
+    Rule 2 is checked before rule 3 rather than after, because `apply` follows
+    `plan` and is gated -- taking rule 3 first would claim it out of `planning`
+    and skip the confirm entirely.
+    """
+    phase = sequence[position]
+    if position == 0:
+        # A gated phase can never BE first -- `apply` follows `plan` and
+        # `deploy` follows `compare` -- so this cannot silently skip a gate.
+        # Asserted rather than assumed, because a future sequence that put one
+        # first would hand a listener work nobody approved.
+        assert phase not in _GATE_CLEARED_STATUS, (
+            f"{phase!r} is gated and first in {sequence!r}: claiming it out of "
+            "`queued` would skip its review gate"
+        )
+        return "queued"
+    if phase in _GATE_CLEARED_STATUS:
+        return _GATE_CLEARED_STATUS[phase]
+    return _PHASE_CLAIM[sequence[position - 1]]
+
+
+def phase_sequence(
+    *, plan_apply_enabled: bool, configure_enabled: bool, helm_enabled: bool = False
+) -> tuple[str, ...]:
     """The ordered phases a workspace's runs execute, from its capability booleans.
 
     The one producer of "what does this workspace do, in what order", derived from
-    the two settings that decide it (#1966) rather than enumerated beside them --
-    because a second list is a second place for the answer to live, and the drift
-    would be invisible since both would still look complete (#2768).
+    the settings that decide it (#1966, #2939) rather than enumerated beside them
+    -- because a second list is a second place for the answer to live, and the
+    drift would be invisible since both would still look complete (#2768).
 
-    `configure` comes last because it configures what the apply produced. A
-    workspace with `configure_enabled` and no plan/apply is the standalone
-    configure: #1974 settled that shape as one Run carrying a flag rather than a
-    second object type, so it starts from `queued` exactly as a plan does.
+    **The order is `plan -> apply -> configure -> compare -> deploy`**, and each
+    step of it is a consequence rather than a convention:
 
-    Neither enabled yields `()`, which is refused at the write boundary by
-    `workspace_settings.validate_operations` -- so no workspace reaches the
+    - `configure` follows the apply, for two reasons rather than one. The
+      obvious one is that it configures what the apply produced -- and the apply
+      may create the very inventory rows it reads. The other is gap-filling: an
+      API call or action with no decent provider behind it, or one not stateful
+      enough to model as a resource, which would otherwise be a `null_resource`
+      and a provisioner that the plan cannot see. A workspace with
+      `configure_enabled` and no plan/apply is the standalone configure: #1974
+      settled that shape as one Run carrying a flag rather than a second object
+      type, so it starts from `queued` exactly as a plan does.
+    - `compare` follows the CONFIGURE, not merely the apply, on the user's
+      reasoning (2026-12-23): Ansible is what completes a deployment where
+      Terraform is awkward, so a configure can be a PREREQUISITE of a Helm
+      deploy rather than a neighbour of it -- the worked case being a workspace
+      that provisions a VM, has configure install Kubernetes on it, and has
+      deploy install charts into that cluster. The converse does not hold,
+      because a configure produces no outputs for a later phase to read; a
+      deploy's products are Kubernetes objects, which is the operations console
+      rather than a configure. `configure` therefore stops being LAST, and that
+      word was always incidental -- "follows the apply" is the part that was
+      load-bearing.
+    - `deploy` follows `compare` through the second review gate, which is why
+      the two are one capability rather than two.
+
+    No combination yields a phase twice, so the sequence doubles as the run's
+    own ordering. All-false yields `()`, which is refused at the write boundary
+    by `workspace_settings.validate_operations` -- so no workspace reaches the
     claim with no phases. Returning it rather than raising keeps this a total
     function of its inputs: the refusal belongs where the value is SET, and a
     producer that raised would make every caller handle a state the database
     cannot hold.
+
+    `helm_enabled` is keyword-with-a-default rather than required, deliberately
+    and narrowly: every caller in the tree passes it, and the default exists so
+    that a call site added on a release line -- where the column does not exist
+    -- cannot be a TypeError. `test_run_spine` asserts the cross product, so a
+    caller that forgets it still fails there rather than silently dropping the
+    Helm phases.
     """
     sequence = ("plan", "apply") if plan_apply_enabled else ()
     if configure_enabled:
         sequence += ("configure",)
+    if helm_enabled:
+        sequence += ("compare", "deploy")
     return sequence
 
 
-#: Every phase sequence a workspace can have, in the order a listener tries the
-#: claims they produce. Derived from the cross product of the two booleans, so a
-#: new capability extends `phase_sequence` rather than this.
+#: The boolean combinations, in the order a listener tries the claims they
+#: produce. A literal ordering rather than `itertools.product`, because the
+#: ORDER is the thing being fixed: the default shape has to come first so
+#: `claim_tuples()` still reproduces the claim order the loop had before #2768,
+#: and the three shapes #2939 adds are appended rather than interleaved so that
+#: diff is reviewable.
 #:
-#: `plan_apply_enabled` defaults True and `configure_enabled` False, so the
-#: product is ordered to put the DEFAULT shape first -- which is also what makes
-#: `claim_tuples()` reproduce the claim order the loop had before (#2768).
+#: Read as (plan_apply, configure, helm). The defaults are (True, False, False).
+_CAPABILITY_COMBINATIONS: tuple[tuple[bool, bool, bool], ...] = (
+    (True, False, False),  # the default: plan, apply
+    (False, True, False),  # standalone configure
+    (True, True, False),  # the composite
+    (False, False, True),  # Helm-only: compare, deploy
+    (True, False, True),  # plan, apply, compare, deploy
+    (False, True, True),  # configure, compare, deploy
+    (True, True, True),  # all five
+    (False, False, False),  # refused at the write boundary; dropped below
+)
+
+#: Every phase sequence a workspace can have. Derived from the cross product of
+#: the capability booleans, so a new capability extends `phase_sequence` and this
+#: ordering rather than being written out as a shape.
 _PHASE_SEQUENCES: tuple[tuple[str, ...], ...] = tuple(
     sequence
     for sequence in (
-        phase_sequence(plan_apply_enabled=plan_apply, configure_enabled=configure)
-        for plan_apply, configure in ((True, False), (False, True), (True, True), (False, False))
+        phase_sequence(
+            plan_apply_enabled=plan_apply,
+            configure_enabled=configure,
+            helm_enabled=helm,
+        )
+        for plan_apply, configure, helm in _CAPABILITY_COMBINATIONS
     )
     if sequence
 )
+
+
+def run_phase_sequence(run: Any) -> tuple[str, ...]:
+    """The ordered phases THIS run executes -- its own snapshot, not its workspace's.
+
+    **The one producer of "what does this run do, in what order"** (#2939), and
+    the only reader of `Run.phase_sequence`. Everything that needs to know what
+    follows a phase goes through here: the claim's discriminators, the
+    hand-over, and the reconciler's "which phase was in flight".
+
+    **A NULL column means "created before #2939", not "no phases".** A rolling
+    upgrade has old replicas still creating runs and they will never set it, so
+    this derives the pre-#2939 shape from the flags that WERE recorded -- which
+    is exact rather than a guess, because an old replica could not have created
+    a run with Helm phases:
+
+      * a standalone configure recorded `is_configure` with
+        `configure_after_apply` false, and its shape was `(configure,)`;
+      * a composite recorded both, and its shape was `(plan, apply, configure)`;
+      * anything else was `(plan, apply)`.
+
+    That fallback is the contraction to drop once every supported line writes
+    the column -- 3.0 at the earliest, per expand/contract -- and until then it
+    is what stops an in-flight run stalling mid-rollout.
+
+    Returns a tuple rather than the stored list so callers cannot mutate a
+    run's recorded shape by accident, and so it compares equal to what
+    `phase_sequence` produces.
+    """
+    stored = getattr(run, "phase_sequence", None)
+    if stored:
+        return tuple(str(phase) for phase in stored)
+    if getattr(run, "is_configure", False):
+        if getattr(run, "configure_after_apply", False):
+            return ("plan", "apply", "configure")
+        return ("configure",)
+    return ("plan", "apply")
+
+
+def next_phase_after(run: Any, phase: str) -> str | None:
+    """The phase that follows `phase` in this run's own sequence, or None.
+
+    None means "this phase is the last one", which is what makes a run
+    terminal rather than handing over. A phase that is not in the sequence at
+    all raises: it means the run is executing something its own snapshot says
+    it does not do, and continuing from there would hand over to whichever
+    phase happened to be first.
+    """
+    sequence = run_phase_sequence(run)
+    if phase not in sequence:
+        raise ValueError(
+            f"run {getattr(run, 'id', '?')} is in phase {phase!r}, which is not in its "
+            f"recorded sequence {sequence!r}"
+        )
+    position = sequence.index(phase)
+    return sequence[position + 1] if position + 1 < len(sequence) else None
+
+
+def resolved_phase_sequence(
+    workspace: Any, *, is_configure: bool, configure_after_apply: bool
+) -> tuple[str, ...]:
+    """The phases THIS run will execute: the workspace's declaration, narrowed.
+
+    The workspace declares what it CAN do; the run's options say which of that
+    this invocation wants. `Run.phase_sequence` records the second, because that
+    is what the claim has to discriminate on -- a standalone configure created
+    on a composite-capable workspace does only the configure, and storing its
+    workspace's full shape would make it claimable as a plan.
+
+    Two narrowings, both from `resolve_configure_shape`'s own vocabulary:
+
+    * a STANDALONE configure (`is_configure` without `configure_after_apply`) is
+      the whole of what the run does. Not "configure, then deploy": asking to
+      configure now is not asking for anything else, which is the same reasoning
+      that keeps it from implying an apply.
+    * an ordinary run on a workspace that declares `configure_enabled` drops the
+      configure, which is #2413 F12's per-run "just the first two phases".
+
+    The Helm pair has no such narrowing yet and is therefore never dropped --
+    a Helm-enabled workspace's every run compares and deploys. #2952 owns the
+    per-run decline, and when it lands this is the function it changes.
+    """
+    sequence = phase_sequence(
+        plan_apply_enabled=workspace.plan_apply_enabled,
+        configure_enabled=workspace.configure_enabled,
+        helm_enabled=getattr(workspace, "helm_enabled", False),
+    )
+    if is_configure and not configure_after_apply:
+        return ("configure",)
+    if not is_configure:
+        sequence = tuple(phase for phase in sequence if phase != "configure")
+    return sequence
+
+
+#: Which phase owns each live status, inverted from `LIVE_STATES_FOR_PHASE`.
+#:
+#: Well defined because no status appears under two phases -- `apply` owns both
+#: `confirmed` and `applying`, `deploy` both `deploy_confirmed` and `deploying`,
+#: and nothing overlaps. Derived rather than written out so it cannot disagree
+#: with the set it inverts.
+_PHASE_OWNING_STATUS: dict[str, str] = {
+    status: phase for phase, states in LIVE_STATES_FOR_PHASE.items() for status in states
+}
+
+#: How the claim discriminates a run whose `phase_sequence` is NULL -- one
+#: created before #2939, by a replica mid-rolling-upgrade.
+#:
+#: Only the three pre-#2939 claims have an entry. The Helm claims have none and
+#: need none: a NULL column never matches the shape `IN`, so they are
+#: unreachable for a legacy run, which is exactly right because no such replica
+#: could have created a run with Helm phases.
+#:
+#: This whole mapping is the contraction to drop once every supported line
+#: writes the column.
+_LEGACY_SHAPE_DISCRIMINATOR: dict[tuple[str, str], Any] = {
+    ("queued", "plan"): lambda m: not_(is_standalone_configure_sql(m)),
+    ("queued", "configure"): is_standalone_configure_sql,
+    ("confirmed", "apply"): lambda _m: true(),
+    ("applying", "configure"): lambda m: and_(
+        m.is_configure.is_(True), m.configure_after_apply.is_(True)
+    ),
+}
+
+
+def claim_predecessor_for(run: Any, phase: str) -> str:
+    """The status this run's `phase` was claimed OUT OF -- its unclaim target.
+
+    The public face of `_claim_predecessor`, for the one caller that has to undo
+    a claim: a Vault that is transiently unreachable puts the run back rather
+    than erroring every queued run in the estate over a restart (#1646).
+
+    **This replaces `"queued" if phase == "plan" else "confirmed"`**, which was
+    the fourth of the silent `apply` defaults #2939 set out to remove and the
+    only one that was already broken rather than merely fragile: a configure
+    claimed during a Vault blip attempted `configuring -> confirmed`, which
+    `transition_run` refuses outright, so the run errored on an invalid
+    transition instead of going back to the pool.
+    """
+    sequence = run_phase_sequence(run)
+    if phase not in sequence:
+        raise ValueError(
+            f"run {getattr(run, 'id', '?')} cannot unclaim phase {phase!r}: it is not in "
+            f"the run's recorded sequence {sequence!r}"
+        )
+    return _claim_predecessor(sequence, sequence.index(phase))
+
+
+def shapes_producing(predecessor: str, phase: str) -> tuple[tuple[str, ...], ...]:
+    """Every phase sequence in which `phase` is claimed out of `predecessor`.
+
+    This is what lets the claim DISCRIMINATE without a hand-written predicate
+    per collision (#2939). With five phases, `queued` is the claim status of
+    three different first-phases and `applying` of two, and the question "is
+    this run one where a compare follows an apply" is answered by its own
+    recorded shape rather than by a pile of boolean subqueries that can
+    disagree.
+
+    Both halves are derived -- the shapes from the capability cross product, the
+    predecessor from `_claim_predecessor` -- so a new phase, or a reordering,
+    changes what this returns rather than needing a new branch in the loop.
+    """
+    return tuple(
+        sequence
+        for sequence in _PHASE_SEQUENCES
+        for position, candidate in enumerate(sequence)
+        if candidate == phase and _claim_predecessor(sequence, position) == predecessor
+    )
 
 
 def claim_tuples() -> list[tuple[str, str, str]]:
@@ -3904,8 +4435,7 @@ def claim_tuples() -> list[tuple[str, str, str]]:
     out: list[tuple[str, str, str]] = []
     for sequence in _PHASE_SEQUENCES:
         for position, phase in enumerate(sequence):
-            predecessor, claimed = _PHASE_CLAIM[phase]
-            claim = ("queued" if position == 0 else predecessor, phase, claimed)
+            claim = (_claim_predecessor(sequence, position), phase, _PHASE_CLAIM[phase])
             if claim not in out:
                 out.append(claim)
     return out
@@ -3932,12 +4462,15 @@ async def claim_next_run(
 ) -> tuple[Run, str] | None:
     """Claim the next available run for a listener.
 
-    Returns (run, phase) where phase is "plan" or "apply", or None if
-    no runs are available.
+    Returns (run, phase) where phase is any member of the run's own
+    `phase_sequence`, or None if no runs are available. It used to say "plan or
+    apply", which was true until a run could carry five phases (#2939); the
+    claim is derived from the sequence now, so hardcoding the pair here would
+    be a second producer of the thing `_claim_predecessor` owns.
 
-    Looks for both queued runs (plan phase) and confirmed runs (apply phase).
-    This ensures apply phases are picked up even if the original listener
-    that ran the plan is no longer available — listeners are stateless.
+    Every phase is picked up even if the listener that ran the previous one is
+    no longer available — listeners are stateless, so the claim is keyed on the
+    run's recorded shape and clocks rather than on who ran what.
 
     Uses SELECT ... FOR UPDATE SKIP LOCKED for Postgres job queue pattern.
 
@@ -4021,16 +4554,53 @@ async def claim_next_run(
         # cost that `plan_only` is dishonest in both directions here. Serialising
         # too much is a throughput question; serialising too little is a
         # correctness one, so this errs that way until #1975 decides.
-        if target_status == "applying":
-            conditions.append(Run.is_configure.is_(True))
-            conditions.append(Run.configure_after_apply.is_(True))
-            conditions.append(Run.apply_finished_at.is_not(None))
+        # ── 1. SHAPE. Is this a run in which `phase` follows `target_status`?
+        #
+        # Derived from the run's own `phase_sequence` snapshot (#2939) rather
+        # than from a predicate per collision. A NULL column means the run
+        # predates that snapshot, so it falls back to the pre-#2939
+        # discriminators below -- and a NULL never matches `IN`, which is what
+        # makes the Helm claims correctly unreachable for a legacy run without
+        # needing to say so.
+        shapes = shapes_producing(target_status, phase)
+        shape_conditions = [Run.phase_sequence.in_([list(s) for s in shapes])] if shapes else []
+        legacy_shape = _LEGACY_SHAPE_DISCRIMINATOR.get((target_status, phase))
+        if legacy_shape is not None:
+            shape_conditions.append(and_(Run.phase_sequence.is_(None), legacy_shape(Run)))
+        if shape_conditions:
+            conditions.append(or_(*shape_conditions))
+
+        # ── 2. READINESS. Has the phase we are following actually finished?
+        #
+        # Derived from which phase owns `target_status`. `queued` follows
+        # nothing, and a gate's cleared status IS the readiness signal, so
+        # neither needs a clock. This reproduces exactly the
+        # `apply_finished_at IS NOT NULL` the configure claim carried, and the
+        # reason is unchanged: claiming on the status alone hands a listener a
+        # run whose predecessor Job is still running.
+        preceding = _PHASE_OWNING_STATUS.get(target_status)
+        if preceding is not None and target_status not in _GATE_CLEARED_STATUS.values():
+            conditions.append(getattr(Run, f"{preceding}_finished_at").is_not(None))
+
+        # ── 3. BELT AND BRACES on the one failure that is catastrophic.
+        #
+        # The run options are ALREADY folded into the snapshot by
+        # `resolved_phase_sequence`, so for any run created by this release
+        # step 1 is sufficient and this predicate is redundant. It is kept
+        # anyway, for one claim only, because of what it defends: a standalone
+        # configure claimed as a plan makes a listener run `tofu plan` against a
+        # directory of playbooks, which is the failure the claim loop's own
+        # comment has recorded since #1974. A snapshot written wrongly by some
+        # future path would reopen it, and one predicate is a cheap price for
+        # the thing that cannot be allowed to happen.
+        #
+        # Deliberately NOT generalised to every claim: re-stating the whole
+        # shape here would be the second producer this snapshot exists to
+        # remove.
+        if phase == "plan":
+            conditions.append(not_(is_standalone_configure_sql(Run)))
 
         if target_status == "queued":
-            if phase == "configure":
-                conditions.append(is_standalone_configure_sql(Run))
-            else:
-                conditions.append(not_(is_standalone_configure_sql(Run)))
             other = aliased(Run)
             in_flight = (
                 select(other.id)

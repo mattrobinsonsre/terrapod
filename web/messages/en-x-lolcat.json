@@ -214,7 +214,11 @@
     "discarded": "Discardd",
     "pendingDeletion": "Pendin deleshun",
     "archived": "Arkived",
-    "configuring": "Konfigurin"
+    "configuring": "Konfigurin",
+    "comparing": "Comparin",
+    "compared": "Compard",
+    "deploy_confirmed": "Deploy approovd",
+    "deploying": "Deployin"
   },
   "auth": {
     "loading": "Loadin...",
@@ -1451,7 +1455,7 @@
       "previewDryRun": "Preview (dry run)",
       "applyChanges": "Apply chaenges",
       "setOidcAudiences": "Set OIDC run identitee audiencez (replacez teh map on every matchd workspace)",
-      "operationsNone": "Dis wud leev evry matchd werkspace wif no opurashun at all. A werkspace must keep plan an apply, or konfigur, or bof.",
+      "operationsNone": "Dis wud leev evry matchd werkspace wif no opurashun at all, so noen of em cud evr maek a run.",
       "setHardLimit": "Set hard limit (a empteh valoo remooves teh ceilin)",
       "setPlaybooks": "Set allowd playbookz (replacez teh list on every matchd werkspace; a empteh list takez teh limitz off)",
       "playbooksPairWarning": "A list wot aint empteh gotta contain each matchd werkspace's own defawlt playbook, so set dat in teh same updayt if it aint alreddy wun ov deez. srsly",
@@ -2439,7 +2443,11 @@
       "canceled": "Canceld",
       "discarded": "Discardd",
       "awaitingDecision": "Waitin fer decizun",
-      "configuring": "Konfigurin"
+      "configuring": "Konfigurin",
+      "comparing": "Comparin",
+      "compared": "Compard",
+      "deploy_confirmed": "Deploy approovd",
+      "deploying": "Deployin"
     },
     "activity": {
       "pending": "Preparin teh run",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "Teh sekurity scan findz blockin problemz — overryd it or discard teh run",
       "heldByAiPolicy": "Teh AI polisy gate sez no to dis run — overryd it or discard teh run",
       "awaitingAiPolicy": "Waitin for teh AI polisy verdikt",
-      "configuring": "Runnin teh playbookz at teh invntory"
+      "configuring": "Runnin teh playbookz at teh invntory",
+      "comparing": "Comparin teh renderd chartz agenst teh clustr",
+      "compared": "Waitin fer u ta review teh comparishun an deploy",
+      "deploy_confirmed": "Startin deploy",
+      "deploying": "Applyin teh renderd chartz ta teh clustr"
     },
     "badge": {
       "destroy": "destroy",
@@ -2960,7 +2972,7 @@
       "planApplyEnabledHint": "OpenTofu, Terraform or Pulumi planz teh konfig an applyz wot u lookd at.",
       "configureEnabled": "Konfigur",
       "configureEnabledHint": "Ansibul runz teh playbookz agenst teh inventree. Turnin dis on addz teh Inventree tab.",
-      "operationsNone": "A werkspace must keep plan an apply, or konfigur, or bof. Turn wun of em bak on. srsly",
+      "operationsNone": "A werkspace needz at leest wun opurashun, or it can nevr maek a run. Turn wun of em bak on. srsly",
       "ansibleConfigureHint": "Wher teh playbookz an teh inventoree livez, an wot a konfigur run doez by defawlt.",
       "configDirectory": "Ansibul Konfig Direktoree",
       "configDirectoryTitle": "Wher ansible.cfg an teh playbookz an roles/ an group_vars/ an host_vars/ livez, relativ ta teh reepo root. Leev it empteh fer teh reepo root itself. Wether dis werkspace haz a konfigur opurashun at all iz teh Konfigur setting abuv, not dis path. srsly",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Dont chek at all",
       "sshHostKeyPolicyLead": "Wich of OpenSSHz three anserz a konfigur askz 4. Trustin it teh furst time still sez NO to a key wot changd; not chekin takes any key teh host showz u, so sumwun can lissen in on teh konekshun.",
       "sshHostKeyPolicyHint": "Terrapod makez all teh approovd keyz of every host into teh known_hosts fiel wot OpenSSH chekz against, an dis setting is teh StrictHostKeyChecking valu teh run askz 4. Dat fiel is a allow-list an teh setting coverz teh hole prosess, so if u chek every host den a adres wot nobuddy approovd a key 4 isnt jus unchekd, it is unreechabul. Trustin it teh furst time is teh anser 4 a mixd fleet: approovd keyz still get chekd reel strikt, but a host nobuddy pinnd connekts wunce an gets refusd if itz key changez l8r. Nuffin in teh inventory can beet it. srsly",
-      "storageLocation": "Storaj locashun"
+      "storageLocation": "Storaj locashun",
+      "helmEnabled": "Helm compare an deploy",
+      "helmEnabledHint": "Renderz teh declard Helm chartz an comparez em agenst teh clustr, den deployz only wot u approovd. Teh comparishun haz its own review gayt, so nuthin reechez teh clustr unrevewd."
     },
     "vcsWorkflowWarning": {
       "title": "Authorizashun delegayted ta ur VCS repozitory.",

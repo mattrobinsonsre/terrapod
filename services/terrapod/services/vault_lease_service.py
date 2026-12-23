@@ -80,7 +80,7 @@ _LEASE_FIELD_PREFIX = "lease:"
 # -- a playbook reaching a database or a cloud API needs the same credential
 # (#1988). Omitting it here would not refuse anything: the leases would simply
 # never be revoked when the configure's Job ended, which is the quiet direction.
-_PHASES = ("plan", "apply", "configure")
+_PHASES = ("plan", "apply", "configure", "compare", "deploy")
 
 
 def record_id(run_id: object, phase: str) -> str:

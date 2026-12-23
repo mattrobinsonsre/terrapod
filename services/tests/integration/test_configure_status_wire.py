@@ -117,6 +117,7 @@ async def _queued_standalone_configure(pool_uuid: str, tag: str) -> uuid.UUID:
             config_directory="ansible",
             default_playbook="site.yml",
             configure_enabled=True,
+            helm_enabled=False,
         )
         pool_set.set_workspace_pools(ws, [uuid.UUID(pool_uuid)])
         db.add(ws)

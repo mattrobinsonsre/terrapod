@@ -167,6 +167,7 @@ class TestTheChokepointEnforces:
         ws = MagicMock()
         ws.plan_apply_enabled = plan_apply
         ws.configure_enabled = configure
+        ws.helm_enabled = False
 
         def call():
             workspace_settings.require_run_operations(

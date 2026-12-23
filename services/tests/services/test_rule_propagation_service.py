@@ -978,6 +978,7 @@ def bulk_ws(**columns: Any) -> SimpleNamespace:
         "default_run_kind": "",
         "plan_apply_enabled": True,
         "configure_enabled": False,
+        "helm_enabled": False,
         "vcs_workflow": "merge_then_apply",
     }
     return make_ws(**{**defaults, **columns})
@@ -1055,8 +1056,12 @@ OPS_CHANGED = {"configure-enabled": False, "default-run-kind": "plan"}
 
 class TestPropagationRunKind:
     async def test_a_customised_kind_the_flags_would_clear_refuses_before_applying(self):
-        early = rule_ws("a", configure_enabled=True, default_run_kind="plan_apply")
-        ws = rule_ws("own", configure_enabled=True, default_run_kind="configure")
+        early = rule_ws(
+            "a", configure_enabled=True, helm_enabled=False, default_run_kind="plan_apply"
+        )
+        ws = rule_ws(
+            "own", configure_enabled=True, helm_enabled=False, default_run_kind="configure"
+        )
         fake = FakeBulk()
 
         with pytest.raises(HTTPException) as exc:
@@ -1068,7 +1073,11 @@ class TestPropagationRunKind:
 
     async def test_a_customised_kind_the_flags_keep_is_applied(self):
         ws = rule_ws(
-            "own", plan_apply_enabled=False, configure_enabled=True, default_run_kind="full"
+            "own",
+            plan_apply_enabled=False,
+            configure_enabled=True,
+            helm_enabled=False,
+            default_run_kind="full",
         )
         previous = {"plan-apply-enabled": False, "default-run-kind": "configure"}
         changed = {"plan-apply-enabled": True, "default-run-kind": "plan"}
@@ -1078,7 +1087,7 @@ class TestPropagationRunKind:
         assert [names for names, _, _ in fake.calls] == [["own"]]
 
     async def test_a_kind_the_reconcile_changes_is_reported_in_the_diff_and_audit(self):
-        ws = rule_ws("w", configure_enabled=True, default_run_kind="configure")
+        ws = rule_ws("w", configure_enabled=True, helm_enabled=False, default_run_kind="configure")
 
         result, _, db = await propagate(
             [ws], {"configure-enabled": True}, {"configure-enabled": False}, fake=FakeBulk(True)

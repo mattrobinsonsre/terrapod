@@ -744,15 +744,21 @@ def validate_schedule_cron(raw: object, *, timezone: str = "UTC") -> str:
     return value
 
 
-def validate_operations(*, plan_apply: bool, configure: bool) -> None:
-    """Refuse a workspace that declares no operations at all (#1966).
+def validate_operations(*, plan_apply: bool, configure: bool, helm: bool) -> None:
+    """Refuse a workspace that declares no operations at all (#1966, #2939).
 
-    The one combination two independent booleans permit and nobody wants. A
+    The one combination independent booleans permit and nobody wants. A
     workspace with neither operation can never produce a run, so accepting it
     would push a "nothing to do" branch into the dispatcher, the reconciler,
     autodiscovery materialisation and every UI surface -- to represent a state
     whose only honest meaning is "I did not mean to do that". `locked` already
     expresses "park this workspace", reversibly.
+
+    **`helm` is required rather than defaulted.** A default of `False` would
+    make every call site that forgot it refuse a legitimate Helm-only
+    workspace -- failing closed in the direction nobody would look, since the
+    message would name two fields the caller never touched. Required turns a
+    forgotten site into a TypeError at import time instead.
 
     **Takes the RESULTING values, not the submitted ones**, so it must be
     called with the merge of what the caller sent over what is stored. That is
@@ -762,10 +768,10 @@ def validate_operations(*, plan_apply: bool, configure: bool) -> None:
     invariant is the exception that proves the rule -- it is about the state the
     write produces, so it cannot be answered from the submitted fields alone.
     """
-    if not plan_apply and not configure:
+    if not plan_apply and not configure and not helm:
         raise ValueError(
-            "a workspace must have at least one operation: set plan-apply-enabled "
-            "or configure-enabled (or both)"
+            "a workspace must have at least one operation: set plan-apply-enabled, "
+            "configure-enabled or helm-enabled (or any combination)"
         )
 
 
@@ -1044,9 +1050,22 @@ def require_run_operations(workspace, *, is_configure: bool, configure_after_app
     if is_configure and not configure_after_apply:
         require_configure_operation(workspace)
         return
-    require_plan_apply_operation(workspace)
     if is_configure:
+        # A composite: an apply AND a configure on one run, so both halves have
+        # to be declared.
+        require_plan_apply_operation(workspace)
         require_configure_operation(workspace)
+        return
+    # An ordinary run, which now has two ways to have something to do (#2939):
+    # plan/apply, or the Helm compare/deploy pair. A workspace declaring only
+    # `helm_enabled` would otherwise be refused every run it exists to make --
+    # the same defect `require_plan_apply_operation` on its own once had for
+    # configure-only workspaces, one capability along.
+    #
+    # The plan/apply refusal is still what SPEAKS when neither is declared,
+    # because it names the column an operator is likelier to have meant.
+    if not getattr(workspace, "helm_enabled", False):
+        require_plan_apply_operation(workspace)
 
 
 def _validate_path_list(raw: object, field: str, cap: int) -> list[str]:

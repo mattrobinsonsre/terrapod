@@ -42,6 +42,15 @@ class TestTheMutatingSlotSet:
         A floor alone catches the set EMPTYING and not the set SHRINKING, and
         shrinking is the realistic accident -- dropping `planned`, say, would
         let a run awaiting confirmation stop holding the workspace.
+
+        Widening it is therefore a deliberate act, and #2939's four states are
+        one: all of them hold the slot, including the read-only `comparing` and
+        the two that hold no Job at all. The set answers "does this run hold the
+        workspace's mutating slot", not "is it mutating right now" -- `planned`
+        is the precedent and holds it as firmly as `applying`, because
+        confirming it is one click away. A run waiting at the SECOND gate is in
+        exactly that position, so letting another apply start underneath it is
+        the thing this set exists to prevent.
         """
         assert set(run_service.MUTATING_SLOT_STATES) == {
             "planning",
@@ -49,6 +58,10 @@ class TestTheMutatingSlotSet:
             "confirmed",
             "applying",
             "configuring",
+            "comparing",
+            "compared",
+            "deploy_confirmed",
+            "deploying",
             "canceling",
         }
 

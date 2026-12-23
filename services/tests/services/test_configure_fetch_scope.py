@@ -307,7 +307,7 @@ class TestEachCallSiteHandsTheRuleTheRightValues:
     """A keyword existing is not its value being right.
 
     Both gates follow the link from the keyword to what it resolves to, rather
-    than checking the keyword is present -- `configure_enabled=False` would
+    than checking the keyword is present -- `configure_enabled=False, helm_enabled=False` would
     satisfy the latter while restoring the whole defect.
     """
 

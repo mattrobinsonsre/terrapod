@@ -214,7 +214,11 @@
     "discarded": "woDlu'pu'",
     "pendingDeletion": "Qaw' loStaH",
     "archived": "polpu'",
-    "configuring": "QumtaH"
+    "configuring": "QumtaH",
+    "comparing": "rItlhtaH",
+    "compared": "rItlhpu'",
+    "deploy_confirmed": "ngeH chaw'lu'",
+    "deploying": "ngeHtaH"
   },
   "auth": {
     "loading": "gheltaH...",
@@ -1451,7 +1455,7 @@
       "previewDryRun": "tI'ang (QaD Sar)",
       "applyChanges": "choHmey lo'",
       "setOidcAudiences": "OIDC vum pong HevwI''mey choq (Hoch rurbogh Qumwo''Daq chart chartlh)",
-      "operationsNone": "Qumwo''mey rurbogh Hoch pagh Qu'' ghajmoH. nab ''ej lo'', ghap Qum, ghap cha'' Hoch polnIS Qumwo''.",
+      "operationsNone": "Qumwo''mey rurbogh Hoch pagh Qu'' ghajmoH, vaj not Sar chenmoHlaH bIH.",
       "setHardLimit": "veH let choq (valur chIm veH teq)",
       "setPlaybooks": "chaw''lu''bogh Qu'' paqmey choq (Hoch rurbogh Qumwo''Daq tetlh qa''; tetlh chIm vaj Hoch chaw''lu'')",
       "playbooksPairWarning": "tetlh chImbe'' Hoch rurbogh Qumwo'' Qu'' paq motlh ngaSnIS; vaj tetlhvamDaq tu''be''lu''chugh, rapbogh choHDaq ''oH choq.",
@@ -2439,7 +2443,11 @@
       "canceled": "qIlpu'",
       "discarded": "woDlu'pu'",
       "awaitingDecision": "wuq loS",
-      "configuring": "QumtaH"
+      "configuring": "QumtaH",
+      "comparing": "rItlhtaH",
+      "compared": "rItlhpu'",
+      "deploy_confirmed": "ngeH chaw'lu'",
+      "deploying": "ngeHtaH"
     },
     "activity": {
       "pending": "Sar ghuHmoHtaH",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "Hurgh QaD wanI' QaD botlh tu' — DIvI'moH pagh Sar woD",
       "heldByAiPolicy": "AI chut lojmIt wanI''vam lajQo'' — DIvI''moH pagh Sar woD",
       "awaitingAiPolicy": "AI chut wuq loStaH",
-      "configuring": "playbook-mey QumtaH"
+      "configuring": "playbook-mey QumtaH",
+      "comparing": "ghomDaq 'anglu'pu'bogh chartmey rItlhtaH",
+      "compared": "pIm laD 'ej ngeH 'e' loStaH",
+      "deploy_confirmed": "ngeH taghtaH",
+      "deploying": "ghomDaq 'anglu'pu'bogh chartmey lo'taH"
     },
     "badge": {
       "destroy": "Qaw'",
@@ -2960,7 +2972,7 @@
       "planApplyEnabledHint": "OpenTofu, Terraform ghap Pulumi Qum nab, ''ej nuq DanojlaHpu'' lo''.",
       "configureEnabled": "Qum",
       "configureEnabledHint": "tetlh-vaD Qu'' paqmey qaS Ansible. chu''lu''chugh, tetlh HuchHommey chel.",
-      "operationsNone": "nab ''ej lo'', ghap Qum, ghap cha'' Hoch polnIS Qumwo''. wa'' chu''qa''.",
+      "operationsNone": "wa'' Qu'' puS ghajnIS Qumwo''vam, pagh not Sar chenmoHlaH. wa'' chu''qa''.",
       "ansibleConfigureHint": "nuqDaq Qu'' paqmey ghom tetlh je Daq, ''ej motlh Qum nab chay'' Qu''.",
       "configDirectory": "Ansible Qum tetlh",
       "configDirectoryTitle": "ansible.cfg, Qu'' paqmey, roles/, group_vars/ je host_vars/ Daq, qawHaq mung-vo''. qawHaq mung ''e'' DaneHchugh, chIm yIlI''Ha''. Qum Qu'' ghaj''a'' Qumwo''vam, Qum Dochmey Dung ngu'', qechvam He ngu''be''.",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "yItobQo'",
       "sshHostKeyPolicyLead": "OpenSSH wej jangmeH mIw'a' Qum poQbogh. wa'DIch rarDI' voq 'ach ngaQHa'moHwI' choHlu'bogh lajQo'taH; tobbe'chugh, host nobbogh ngaQHa'moHwI' Hoch lajlu', vaj rar HIvlaH.",
       "sshHostKeyPolicyHint": "Hoch host ngaQHa'moHwI'mey chaw'lu'bogh known_hosts ghItlh moj, 'ej OpenSSH ghItlhvetlh lo'taHvIS tob; Dochvam 'oH StrictHostKeyChecking poQbogh Qum'e'. ghItlhvetlh chaw'lu'bogh tetlh 'oH, 'ej Hoch mIw Dochvam Sang: Hoch host tobchugh, ngaQHa'moHwI' chaw'be'lu'bogh Daq tobbe'lu' neH qar'a'? ghobe' -- SIchlaHbe'lu'. wa'DIch rarDI' voq, mIn'a' ngaDHa' jang: ngaQHa'moHwI' chaw'lu'bogh tobtaH 'ej host chaw'be'lu'bogh wa'logh rar 'ach ngaQHa'moHwI'Daj choHDI' lajQo'lu'. tetlh pagh Dochvam DIvI'laHbe'.",
-      "storageLocation": "qawHaq Daq"
+      "storageLocation": "qawHaq Daq",
+      "helmEnabled": "Helm rItlh ''ej ngeH",
+      "helmEnabledHint": "maqlu''bogh Helm chartmey ''ang ''ej ghomDaq rItlh, vaj nuq Dachaw''pu'' neH ngeH. laD lojmIt ghaj rItlh, vaj ghom SIch laDlu''be''bogh pagh."
     },
     "vcsWorkflowWarning": {
       "title": "VCS repolIjDaq chaw'moH nobbogh.",

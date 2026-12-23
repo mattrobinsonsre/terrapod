@@ -58,6 +58,7 @@ def _mock_rule(
     # #1929's six, which `_rule_json` serialises.
     r.plan_apply_enabled = True
     r.configure_enabled = False
+    r.helm_enabled = False
     # Which of them the materialised workspaces put the prominent button on
     # (#2479). Set explicitly because a MagicMock is truthy, so `_rule_json`'s
     # `rule.default_run_kind or ""` would put the mock in the response document
@@ -1858,6 +1859,7 @@ class TestARuleCannotDeclareNeitherOperation:
         rule = _mock_rule()
         rule.plan_apply_enabled = True
         rule.configure_enabled = True
+        rule.helm_enabled = False
         app, db = _make_app(_admin())
         db.get = AsyncMock(return_value=rule)
         db.commit = AsyncMock()
@@ -1875,6 +1877,7 @@ class TestARuleCannotDeclareNeitherOperation:
         rule2 = _mock_rule()
         rule2.plan_apply_enabled = True
         rule2.configure_enabled = False
+        rule2.helm_enabled = False
         app2, db2 = _make_app(_admin())
         db2.get = AsyncMock(return_value=rule2)
         db2.commit = AsyncMock()
@@ -1899,6 +1902,7 @@ class TestARuleCannotDeclareNeitherOperation:
         rule3 = _mock_rule()
         rule3.plan_apply_enabled = False
         rule3.configure_enabled = True
+        rule3.helm_enabled = False
         app3, db3 = _make_app(_admin())
         db3.get = AsyncMock(return_value=rule3)
         db3.commit = AsyncMock()
@@ -2072,6 +2076,7 @@ class TestARuleCannotPreferARunKindItsWorkspacesWouldNotHave:
         # (a) the rule already grants configure -> setting the preference is fine.
         rule = _mock_rule()
         rule.configure_enabled = True
+        rule.helm_enabled = False
         app, db = _make_app(_admin())
         db.get = AsyncMock(side_effect=[rule])
         db.commit = AsyncMock()
@@ -2099,6 +2104,7 @@ class TestARuleCannotPreferARunKindItsWorkspacesWouldNotHave:
         # refused -- case (d) below.
         rule2 = _mock_rule()
         rule2.configure_enabled = True
+        rule2.helm_enabled = False
         rule2.default_run_kind = "configure"
         app2, db2 = _make_app(_admin())
         db2.get = AsyncMock(side_effect=[rule2])
@@ -2121,6 +2127,7 @@ class TestARuleCannotPreferARunKindItsWorkspacesWouldNotHave:
         # would read as "the refusal was deleted".
         rule4 = _mock_rule()
         rule4.configure_enabled = False
+        rule4.helm_enabled = False
         app4, db4 = _make_app(_admin())
         db4.get = AsyncMock(side_effect=[rule4])
         db4.commit = AsyncMock()

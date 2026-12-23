@@ -92,6 +92,7 @@ class TestTheConfigRootReachesTheFetchScope:
             {
                 "working_directory": "terraform",
                 "configure_enabled": True,
+                "helm_enabled": False,
                 "config_directory": "",
             }
         )
@@ -105,6 +106,7 @@ class TestTheConfigRootReachesTheFetchScope:
                 "working_directory": "",
                 "plan_apply_enabled": False,
                 "configure_enabled": True,
+                "helm_enabled": False,
                 "config_directory": "ansible",
             }
         )
@@ -121,6 +123,7 @@ class TestTheUnionAcrossWorkspacesSharingARepository:
             {
                 "working_directory": "terraform",
                 "configure_enabled": True,
+                "helm_enabled": False,
                 "config_directory": "ansible",
             },
         )
@@ -134,6 +137,7 @@ class TestTheUnionAcrossWorkspacesSharingARepository:
             {
                 "working_directory": "terraform",
                 "configure_enabled": True,
+                "helm_enabled": False,
                 "config_directory": "",
             },
         )

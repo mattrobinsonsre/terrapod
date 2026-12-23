@@ -47,6 +47,14 @@ def _mock_run(**kwargs):
     run.discard_reason = kwargs.get("discard_reason", None)
     run.apply_started_at = kwargs.get("apply_started_at", None)
     run.apply_finished_at = kwargs.get("apply_finished_at", None)
+    run.compare_started_at = None
+    run.compare_finished_at = None
+    run.deploy_started_at = None
+    run.deploy_finished_at = None
+    # The shape the run was created under (#2939). A MagicMock
+    # attribute is truthy and iterates EMPTY, so an unset one makes
+    # every phase read as "not in its recorded sequence".
+    run.phase_sequence = ["plan", "apply"]
     run.auto_apply = kwargs.get("auto_apply", False)
     # `create_run` snapshots the boolean and the mode together, so the fixture
     # derives one from the other unless a test states a conditional mode. It

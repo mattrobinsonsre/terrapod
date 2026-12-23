@@ -214,7 +214,11 @@
     "discarded": "Verworfen",
     "pendingDeletion": "Löschung ausstehend",
     "archived": "Archiviert",
-    "configuring": "Wird konfiguriert"
+    "configuring": "Wird konfiguriert",
+    "comparing": "Wird verglichen",
+    "compared": "Verglichen",
+    "deploy_confirmed": "Deployment freigegeben",
+    "deploying": "Wird ausgerollt"
   },
   "auth": {
     "loading": "Wird geladen...",
@@ -1451,7 +1455,7 @@
       "previewDryRun": "Vorschau (Probelauf)",
       "applyChanges": "Änderungen anwenden",
       "setOidcAudiences": "OIDC-Audiences der Lauf-Identität setzen (ersetzt die Zuordnung auf jedem getroffenen Arbeitsbereich)",
-      "operationsNone": "Dies würde jeden passenden Workspace ohne jede Operation zurücklassen. Ein Workspace muss Planen und Anwenden oder Konfigurieren oder beides behalten.",
+      "operationsNone": "Dies würde jeden passenden Workspace ohne jede Operation zurücklassen, sodass keiner von ihnen je einen Lauf erzeugen könnte.",
       "setHardLimit": "Hartes Limit setzen (ein leerer Wert entfernt die Obergrenze)",
       "setPlaybooks": "Erlaubte Playbooks setzen (ersetzt die Liste in jedem passenden Workspace; eine leere Liste hebt die Einschränkung auf)",
       "playbooksPairWarning": "Eine nicht leere Liste muss das jeweilige Standard-Playbook jedes passenden Workspace enthalten; setzen Sie dieses also in derselben Aktualisierung, wenn es nicht schon eines davon ist.",
@@ -2439,7 +2443,11 @@
       "canceled": "Abgebrochen",
       "discarded": "Verworfen",
       "awaitingDecision": "Wartet auf Entscheidung",
-      "configuring": "Konfiguriert"
+      "configuring": "Konfiguriert",
+      "comparing": "Vergleicht",
+      "compared": "Verglichen",
+      "deploy_confirmed": "Deployment freigegeben",
+      "deploying": "Rollt aus"
     },
     "activity": {
       "pending": "Ausführung wird vorbereitet",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "Der Sicherheits-Scan hat blockierende Funde – überschreiben oder die Ausführung verwerfen",
       "heldByAiPolicy": "Das KI-Richtlinien-Gate hat diesen Lauf abgelehnt – überschreiben oder die Ausführung verwerfen",
       "awaitingAiPolicy": "Warten auf das Urteil der KI-Richtlinie",
-      "configuring": "Playbooks werden gegen das Inventar ausgeführt"
+      "configuring": "Playbooks werden gegen das Inventar ausgeführt",
+      "comparing": "Die gerenderten Charts werden mit dem Cluster verglichen",
+      "compared": "Warten auf Ihre Prüfung des Vergleichs und das Deployment",
+      "deploy_confirmed": "Deployment wird gestartet",
+      "deploying": "Die gerenderten Charts werden auf den Cluster angewendet"
     },
     "badge": {
       "destroy": "Zerstören",
@@ -2960,7 +2972,7 @@
       "planApplyEnabledHint": "OpenTofu, Terraform oder Pulumi plant die Konfiguration und wendet an, was Sie geprüft haben.",
       "configureEnabled": "Konfigurieren",
       "configureEnabledHint": "Ansible führt die Playbooks gegen das Inventar aus. Wird dies aktiviert, erscheint der Tab Inventar.",
-      "operationsNone": "Ein Workspace muss Planen und Anwenden oder Konfigurieren oder beides behalten. Aktivieren Sie eines davon wieder.",
+      "operationsNone": "Ein Workspace braucht mindestens eine Operation, sonst kann er nie einen Lauf erzeugen. Aktivieren Sie eine davon wieder.",
       "ansibleConfigureHint": "Wo die Playbooks und das Inventar liegen und was ein Konfigurationslauf standardmäßig tut.",
       "configDirectory": "Ansible-Konfigurationsverzeichnis",
       "configDirectoryTitle": "Wo ansible.cfg, die Playbooks, roles/, group_vars/ und host_vars/ liegen, relativ zum Repository-Wurzelverzeichnis. Leer lassen für das Repository-Wurzelverzeichnis selbst. Ob dieser Workspace überhaupt eine Konfigurationsoperation hat, entscheidet die Einstellung Konfigurieren oben, nicht dieser Pfad.",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Nicht prüfen",
       "sshHostKeyPolicyLead": "Welche der drei Antworten von OpenSSH ein Konfigurationslauf anfordert. Beim ersten Kontakt zu vertrauen weist einen geänderten Schlüssel weiterhin ab; nicht zu prüfen akzeptiert jeden Schlüssel eines Hosts, sodass die Verbindung abgehört werden kann.",
       "sshHostKeyPolicyHint": "Terrapod erzeugt aus den freigegebenen Schlüsseln jedes Hosts die known_hosts-Datei, gegen die OpenSSH prüft, und diese Einstellung ist der StrictHostKeyChecking-Wert, den der Lauf anfordert. Die Datei ist eine Positivliste und die Einstellung gilt prozessweit: Wird jeder Host geprüft, ist eine Adresse, für die niemand einen Schlüssel freigegeben hat, nicht nur ungeprüft, sondern unerreichbar. Beim ersten Kontakt zu vertrauen ist die Antwort für gemischte Bestände: freigegebene Schlüssel werden weiterhin streng geprüft, ein nicht freigegebener Host verbindet sich einmal und wird abgewiesen, sobald sich sein Schlüssel ändert. Nichts im Inventar kann dies überschreiben.",
-      "storageLocation": "Speicherort"
+      "storageLocation": "Speicherort",
+      "helmEnabled": "Helm vergleichen und ausrollen",
+      "helmEnabledHint": "Rendert die deklarierten Helm-Charts, vergleicht sie mit dem Cluster und rollt dann nur das aus, was Sie freigegeben haben. Der Vergleich hat ein eigenes Prüf-Gate, sodass nichts ohne Überprüfung in den Cluster gelangt."
     },
     "vcsWorkflowWarning": {
       "title": "Autorisierung an Ihr VCS-Repository delegiert.",

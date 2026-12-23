@@ -387,6 +387,7 @@ class TestTheRunSnapshotsItAtCreation:
         workspace.agent_pool_links = []
         workspace.plan_apply_enabled = True
         workspace.configure_enabled = True
+        workspace.helm_enabled = False
         workspace.configure_after_apply = False
         workspace.auto_configure_enabled = False
         workspace.ansible_version = ""

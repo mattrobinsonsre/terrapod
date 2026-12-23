@@ -642,6 +642,11 @@ class TestEveryTemplatedSettingReachesTheWorkspace:
         # afterwards is what the rule exists to avoid.
         "plan_apply_enabled",
         "configure_enabled",
+        # And the Helm compare/deploy pair (#2939), for the identical reason one
+        # capability along: a rule that can declare the operation is how a fleet
+        # of Helm-deploying workspaces gets created, and one that cannot means
+        # every workspace it makes has to be switched on by hand.
+        "helm_enabled",
         # And how a configure starts on them (#1974). A rule that could declare
         # the operation but not its trigger would materialise workspaces an
         # operator then has to switch on one at a time, which is the gap this

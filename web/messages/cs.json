@@ -214,7 +214,11 @@
     "discarded": "Zahozeno",
     "pendingDeletion": "Čeká na smazání",
     "archived": "Archivováno",
-    "configuring": "Konfigurování"
+    "configuring": "Konfigurování",
+    "comparing": "Porovnávání",
+    "compared": "Porovnáno",
+    "deploy_confirmed": "Nasazení schváleno",
+    "deploying": "Nasazování"
   },
   "auth": {
     "loading": "Načítání...",
@@ -1451,7 +1455,7 @@
       "previewDryRun": "Náhled (zkušební běh)",
       "applyChanges": "Aplikovat změny",
       "setOidcAudiences": "Nastavit OIDC audience identity běhu (nahradí mapu na každém odpovídajícím pracovním prostoru)",
-      "operationsNone": "Tím by každý odpovídající pracovní prostor zůstal vůbec bez operací. Pracovní prostor si musí ponechat plánování a použití, konfiguraci nebo obojí.",
+      "operationsNone": "Tím by každý odpovídající pracovní prostor zůstal vůbec bez operací, takže žádný z nich by nikdy nevytvořil běh.",
       "setHardLimit": "Nastavit pevný limit (prázdná hodnota strop odstraní)",
       "setPlaybooks": "Nastavit povolené playbooky (nahradí seznam v každém odpovídajícím pracovním prostoru; prázdný seznam odstraní omezení)",
       "playbooksPairWarning": "Neprázdný seznam musí obsahovat vlastní výchozí playbook každého odpovídajícího pracovního prostoru, takže jej nastavte ve stejné aktualizaci, pokud ještě není jednou z těchto položek.",
@@ -2439,7 +2443,11 @@
       "canceled": "Zrušeno",
       "discarded": "Zahozeno",
       "awaitingDecision": "Čeká na rozhodnutí",
-      "configuring": "Konfigurování"
+      "configuring": "Konfigurování",
+      "comparing": "Porovnávání",
+      "compared": "Porovnáno",
+      "deploy_confirmed": "Nasazení schváleno",
+      "deploying": "Nasazování"
     },
     "activity": {
       "pending": "Příprava běhu",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "Bezpečnostní kontrola našla blokující nálezy — přepište ji, nebo běh zahoďte",
       "heldByAiPolicy": "Brána zásad AI tento běh zamítla — přepište ji, nebo běh zahoďte",
       "awaitingAiPolicy": "Čeká se na verdikt zásad AI",
-      "configuring": "Spouštění playbooků na inventáři"
+      "configuring": "Spouštění playbooků na inventáři",
+      "comparing": "Porovnávání vygenerovaných chartů s clusterem",
+      "compared": "Čeká na vaši kontrolu porovnání a nasazení",
+      "deploy_confirmed": "Zahájení nasazení",
+      "deploying": "Nasazování vygenerovaných chartů do clusteru"
     },
     "badge": {
       "destroy": "zničit",
@@ -2960,7 +2972,7 @@
       "planApplyEnabledHint": "OpenTofu, Terraform nebo Pulumi naplánuje konfiguraci a použije to, co jste zkontrolovali.",
       "configureEnabled": "Konfigurace",
       "configureEnabledHint": "Ansible spouští playbooky proti inventáři. Zapnutím se přidá karta Inventář.",
-      "operationsNone": "Pracovní prostor si musí ponechat plánování a použití, konfiguraci nebo obojí. Jedno z nich znovu zapněte.",
+      "operationsNone": "Pracovní prostor potřebuje alespoň jednu operaci, jinak nikdy nevytvoří žádný běh. Jednu z nich znovu zapněte.",
       "ansibleConfigureHint": "Kde leží playbooky a inventář a co konfigurační běh dělá ve výchozím stavu.",
       "configDirectory": "Konfigurační adresář Ansible",
       "configDirectoryTitle": "Kde leží ansible.cfg, playbooky, roles/, group_vars/ a host_vars/, relativně ke kořeni repozitáře. Pro samotný kořen repozitáře nechte prázdné. Jestli tento pracovní prostor vůbec má konfigurační operaci, rozhoduje nastavení Konfigurace výše, nikoli tato cesta.",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Nekontrolovat",
       "sshHostKeyPolicyLead": "Kterou ze tří odpovědí OpenSSH konfigurace žádá. Důvěra při prvním kontaktu stále odmítne změněný klíč; bez kontroly se přijme jakýkoli klíč, který hostitel předloží, takže spojení lze odposlechnout.",
       "sshHostKeyPolicyHint": "Terrapod skládá schválené klíče každého hostitele do souboru known_hosts, podle kterého OpenSSH kontroluje, a toto nastavení je hodnota StrictHostKeyChecking, kterou spuštění žádá. Ten soubor je seznam povolených a nastavení platí pro celý proces: kontroluje-li se každý hostitel, pak adresa, pro kterou nikdo klíč neschválil, není jen nezkontrolovaná, ale nedosažitelná. Důvěra při prvním kontaktu je odpověď pro smíšený park: schválené klíče se nadále kontrolují striktně, zatímco hostitel, kterého nikdo nepřipnul, se připojí jednou a je odmítnut, pokud se jeho klíč později změní. Nic v inventáři to nemůže přebít.",
-      "storageLocation": "Umístění úložiště"
+      "storageLocation": "Umístění úložiště",
+      "helmEnabled": "Porovnání a nasazení Helm",
+      "helmEnabledHint": "Vygeneruje deklarované Helm charty a porovná je s clusterem, poté nasadí jen to, co jste schválili. Porovnání má vlastní bránu kontroly, takže se do clusteru nic nedostane bez kontroly."
     },
     "vcsWorkflowWarning": {
       "title": "Autorizace delegována na váš VCS repozitář.",

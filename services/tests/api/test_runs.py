@@ -83,6 +83,14 @@ def _mock_run(
     run.plan_finished_at = None
     run.apply_started_at = None
     run.apply_finished_at = None
+    run.compare_started_at = None
+    run.compare_finished_at = None
+    run.deploy_started_at = None
+    run.deploy_finished_at = None
+    # The shape the run was created under (#2939). A MagicMock
+    # attribute is truthy and iterates EMPTY, so an unset one makes
+    # every phase read as "not in its recorded sequence".
+    run.phase_sequence = ["plan", "apply"]
     # #1988 serialises these, so an unset MagicMock reaches json.dumps
     # and every test in this file fails on a message naming neither.
     run.configure_started_at = None
@@ -185,6 +193,7 @@ def _mock_workspace(ws_id=None, name="test-ws", catalog_item_id=None):
     # so the route would gate it as a configure and `create_run` would resolve
     # an inventory -- a behaviour change invisible in any individual test.
     ws.configure_enabled = False
+    ws.helm_enabled = False
     ws.configure_after_apply = False
     ws.auto_configure_enabled = False
     ws.default_playbook = ""
@@ -2101,9 +2110,12 @@ class TestTheRuleTheBulkMenuRestates:
     """
 
     @staticmethod
-    def _ws(*, plan_apply: bool, configure: bool):
+    def _ws(*, plan_apply: bool, configure: bool, helm: bool = False):
         return SimpleNamespace(
-            id=uuid.uuid4(), plan_apply_enabled=plan_apply, configure_enabled=configure
+            id=uuid.uuid4(),
+            plan_apply_enabled=plan_apply,
+            configure_enabled=configure,
+            helm_enabled=False,
         )
 
     @pytest.mark.parametrize(
@@ -3048,6 +3060,7 @@ class TestThePlaybookAllowListRefusesAConfigureOnTheRoute:
         mock_resolve.return_value = caps_for_level("write")
         ws = _mock_workspace()
         ws.configure_enabled = True
+        ws.helm_enabled = False
         ws.playbooks = ["release.yml"]
         ws.default_playbook = "release.yml"
         app = self._app_for(ws)
@@ -3106,6 +3119,7 @@ class TestALockedWorkspaceRefusesAConfigureOnTheRoute:
         mock_resolve.return_value = caps_for_level("write")
         ws = _mock_workspace()
         ws.configure_enabled = True
+        ws.helm_enabled = False
         ws.locked = True
         # `create_run` reads the configuration version with `db.get`, and on an
         # AsyncMock that returns a mock whose `speculative` is TRUTHY -- so the

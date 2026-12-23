@@ -214,7 +214,11 @@
     "discarded": "破棄済み",
     "pendingDeletion": "削除保留中",
     "archived": "アーカイブ済み",
-    "configuring": "構成中"
+    "configuring": "構成中",
+    "comparing": "比較中",
+    "compared": "比較完了",
+    "deploy_confirmed": "デプロイ承認済み",
+    "deploying": "デプロイ中"
   },
   "auth": {
     "loading": "読み込み中...",
@@ -1451,7 +1455,7 @@
       "previewDryRun": "プレビュー（ドライラン）",
       "applyChanges": "変更を適用",
       "setOidcAudiences": "実行アイデンティティの OIDC オーディエンスを設定（一致したすべてのワークスペースのマップを置き換えます）",
-      "operationsNone": "これでは一致するすべてのワークスペースに操作が一切なくなります。ワークスペースはプランと適用、構成、またはその両方のいずれかを保持する必要があります。",
+      "operationsNone": "これでは一致するすべてのワークスペースに操作が一切なくなり、どれも実行を生成できなくなります。",
       "setHardLimit": "強制 limit を設定（空の値で上限を解除）",
       "setPlaybooks": "許可するプレイブックを設定（一致したすべてのワークスペースのリストを置き換えます。空のリストで制限を解除）",
       "playbooksPairWarning": "空でないリストには、一致した各ワークスペースのそれぞれの既定のプレイブックが含まれていなければなりません。まだ含まれていない場合は、同じ更新で既定のプレイブックも設定してください。",
@@ -2439,7 +2443,11 @@
       "canceled": "キャンセル済み",
       "discarded": "破棄済み",
       "awaitingDecision": "判断待ち",
-      "configuring": "構成中"
+      "configuring": "構成中",
+      "comparing": "比較中",
+      "compared": "比較完了",
+      "deploy_confirmed": "デプロイ承認済み",
+      "deploying": "デプロイ中"
     },
     "activity": {
       "pending": "実行を準備中",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "セキュリティスキャンでブロック検出がありました — オーバーライドするか実行を破棄してください",
       "heldByAiPolicy": "AI ポリシーゲートがこの実行を拒否しました — オーバーライドするか実行を破棄してください",
       "awaitingAiPolicy": "AI ポリシーの判定を待っています",
-      "configuring": "インベントリに対して Playbook を実行中"
+      "configuring": "インベントリに対して Playbook を実行中",
+      "comparing": "クラスターに対して生成された Helm チャートを比較中",
+      "compared": "比較結果の確認とデプロイの待機中",
+      "deploy_confirmed": "デプロイを開始中",
+      "deploying": "生成された Helm チャートをクラスターに適用中"
     },
     "badge": {
       "destroy": "破棄",
@@ -2960,7 +2972,7 @@
       "planApplyEnabledHint": "OpenTofu、Terraform または Pulumi が構成をプランし、確認済みの内容を適用します。",
       "configureEnabled": "構成",
       "configureEnabledHint": "Ansible がインベントリに対してプレイブックを実行します。これを有効にすると インベントリ タブが追加されます。",
-      "operationsNone": "ワークスペースはプランと適用、構成、またはその両方のいずれかを保持する必要があります。どちらか一方を再度有効にしてください。",
+      "operationsNone": "ワークスペースには少なくとも 1 つの操作が必要です。そうでないと実行を生成できません。いずれかを再度有効にしてください。",
       "ansibleConfigureHint": "プレイブックとインベントリの場所、および構成実行の既定の動作。",
       "configDirectory": "Ansible 設定ディレクトリ",
       "configDirectoryTitle": "ansible.cfg、プレイブック、roles/、group_vars/、host_vars/ の場所をリポジトリのルートからの相対パスで指定します。リポジトリのルート自体の場合は空のままにしてください。このワークスペースが構成操作を持つかどうかは、上の 構成 設定が決めるものであり、このパスではありません。",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "確認しない",
       "sshHostKeyPolicyLead": "構成が OpenSSH の 3 つの応答のどれを求めるかです。初回接続時に信頼しても、変更された鍵はやはり拒否されます。確認しない場合は、ホストが提示するどの鍵も受け入れられるため、接続を傍受されるおそれがあります。",
       "sshHostKeyPolicyHint": "Terrapod は各ホストの承認済み鍵を、OpenSSH が照合する known_hosts ファイルとして生成し、この設定は実行が求める StrictHostKeyChecking の値です。このファイルは許可リストであり、設定はプロセス全体に及びます。すべてのホストを確認すると、誰も鍵を承認していないアドレスは未確認であるだけでなく到達不能になります。初回接続時に信頼するのは混在した環境向けの答えで、承認済みの鍵は引き続き厳密に確認され、誰も固定していないホストは一度だけ接続でき、その後に鍵が変わると拒否されます。インベントリの何もこれを上書きできません。",
-      "storageLocation": "ストレージの場所"
+      "storageLocation": "ストレージの場所",
+      "helmEnabled": "Helm の比較とデプロイ",
+      "helmEnabledHint": "宣言された Helm チャートを生成してクラスターと比較し、承認済みの内容のみをデプロイします。比較自体にレビューステップがあるため、レビューを経ていないものがクラスターに届くことはありません。"
     },
     "vcsWorkflowWarning": {
       "title": "認可はVCSリポジトリに委譲されます。",

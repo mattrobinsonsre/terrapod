@@ -197,6 +197,23 @@ def configure_log_key(workspace_id: str, run_id: str) -> str:
     return f"logs/{workspace_id}/configures/{run_id}.log"
 
 
+def compare_log_key(workspace_id: str, run_id: str) -> str:
+    """Key for a run's Helm compare log output (#2939).
+
+    A fourth named key rather than a generic `{phase}` form, matching the three
+    above. One Job runs exactly one phase, so a compare Job's own
+    `log_artifact_phase` is `compare` and it uploads here -- the same property
+    `configure_log_key` documents, and the reason the reconciler can promote a
+    phase's live log without overwriting a sibling phase's.
+    """
+    return f"logs/{workspace_id}/compares/{run_id}.log"
+
+
+def deploy_log_key(workspace_id: str, run_id: str) -> str:
+    """Key for a run's Helm deploy log output (#2939)."""
+    return f"logs/{workspace_id}/deploys/{run_id}.log"
+
+
 def plan_output_key(workspace_id: str, run_id: str) -> str:
     """Key for a run's binary plan output (tfplan file)."""
     return f"plans/{workspace_id}/{run_id}.tfplan"

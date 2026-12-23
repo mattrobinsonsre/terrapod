@@ -214,7 +214,11 @@
     "discarded": "İptal Edildi",
     "pendingDeletion": "Silinmeyi bekliyor",
     "archived": "Arşivlendi",
-    "configuring": "Yapılandırılıyor"
+    "configuring": "Yapılandırılıyor",
+    "comparing": "Karşılaştırılıyor",
+    "compared": "Karşılaştırıldı",
+    "deploy_confirmed": "Dağıtım onaylandı",
+    "deploying": "Dağıtılıyor"
   },
   "auth": {
     "loading": "Yükleniyor...",
@@ -1451,7 +1455,7 @@
       "previewDryRun": "Önizleme (deneme çalıştırması)",
       "applyChanges": "Değişiklikleri uygula",
       "setOidcAudiences": "OIDC çalıştırma kimliği audience''larını ayarla (eşleşen her çalışma alanındaki eşlemeyi değiştirir)",
-      "operationsNone": "Bu, eşleşen her çalışma alanını hiç işlemi olmadan bırakırdı. Bir çalışma alanı planlama ve uygulamayı, yapılandırmayı ya da ikisini birlikte korumalıdır.",
+      "operationsNone": "Bu, eşleşen her çalışma alanını hiç işlemi olmadan bırakırdı, bu yüzden hiçbiri asla çalıştırma üretemezdi.",
       "setHardLimit": "Katı limiti ayarla (boş değer üst sınırı kaldırır)",
       "setPlaybooks": "İzin verilen playbook''ları ayarla (eşleşen her çalışma alanındaki listeyi değiştirir; boş liste kısıtlamayı kaldırır)",
       "playbooksPairWarning": "Boş olmayan bir liste, eşleşen her çalışma alanının kendi varsayılan playbook''unu içermek zorundadır; bu nedenle bu girdilerden biri değilse onu da aynı güncellemede ayarlayın.",
@@ -2439,7 +2443,11 @@
       "canceled": "İptal Edildi",
       "discarded": "İptal Edildi",
       "awaitingDecision": "Karar bekleniyor",
-      "configuring": "Yapılandırılıyor"
+      "configuring": "Yapılandırılıyor",
+      "comparing": "Karşılaştırılıyor",
+      "compared": "Karşılaştırıldı",
+      "deploy_confirmed": "Dağıtım onaylandı",
+      "deploying": "Dağıtılıyor"
     },
     "activity": {
       "pending": "Çalıştırma hazırlanıyor",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "Güvenlik taraması engelleyen bulgular buldu — geçersiz kılın veya çalıştırmayı iptal edin",
       "heldByAiPolicy": "AI politika kapısı bu çalıştırmayı reddetti — geçersiz kılın veya çalıştırmayı iptal edin",
       "awaitingAiPolicy": "AI politika kararı bekleniyor",
-      "configuring": "Playbook’lar envantere karşı çalıştırılıyor"
+      "configuring": "Playbook’lar envantere karşı çalıştırılıyor",
+      "comparing": "Oluşturulan chart''lar kümeyle karşılaştırılıyor",
+      "compared": "Karşılaştırmayı gözden geçirip dağıtmanız bekleniyor",
+      "deploy_confirmed": "Dağıtım başlatılıyor",
+      "deploying": "Oluşturulan chart''lar kümeye uygulanıyor"
     },
     "badge": {
       "destroy": "yok et",
@@ -2960,7 +2972,7 @@
       "planApplyEnabledHint": "OpenTofu, Terraform veya Pulumi yapılandırmayı planlar ve incelediğinizi uygular.",
       "configureEnabled": "Yapılandırma",
       "configureEnabledHint": "Ansible, playbook'ları envantere karşı çalıştırır. Bunu açmak Envanter sekmesini ekler.",
-      "operationsNone": "Bir çalışma alanı planlama ve uygulamayı, yapılandırmayı ya da ikisini birlikte korumalıdır. Bunlardan birini yeniden açın.",
+      "operationsNone": "Bir çalışma alanı en az bir işleme ihtiyaç duyar, yoksa hiçbir zaman çalıştırma üretemez. Bunlardan birini yeniden açın.",
       "ansibleConfigureHint": "Playbook'ların ve envanterin bulunduğu yer ve bir yapılandırma çalıştırmasının varsayılan olarak ne yaptığı.",
       "configDirectory": "Ansible yapılandırma dizini",
       "configDirectoryTitle": "ansible.cfg, playbook'lar, roles/, group_vars/ ve host_vars/ dosyalarının depo kökünden göreli olarak bulunduğu yer. Deponun kendi kökü için boş bırakın. Bu çalışma alanının hiç yapılandırma işlemi olup olmadığına yukarıdaki Yapılandırma ayarı karar verir, bu yol değil.",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Denetleme",
       "sshHostKeyPolicyLead": "Bir yapılandırmanın OpenSSH'ın üç yanıtından hangisini istediği. İlk temasta güvenmek değişmiş bir anahtarı yine de reddeder; denetlememek bir ana makinenin sunduğu her anahtarı kabul eder, dolayısıyla bağlantı araya girilerek dinlenebilir.",
       "sshHostKeyPolicyHint": "Terrapod her ana makinenin onaylı anahtarlarını OpenSSH'ın karşılaştırdığı known_hosts dosyasına dönüştürür ve bu ayar, çalıştırmanın istediği StrictHostKeyChecking değeridir. O dosya bir izin listesidir ve ayar tüm süreç için geçerlidir: her ana makine denetlenirse, kimsenin anahtar onaylamadığı bir adres yalnızca denetlenmemiş değil, ulaşılamaz olur. İlk temasta güvenmek, karma bir filo için verilen yanıttır: onaylı anahtarlar yine katı biçimde denetlenir, kimsenin sabitlemediği bir ana makine ise bir kez bağlanır ve anahtarı sonradan değişirse reddedilir. Envanterdeki hiçbir şey bunu geçersiz kılamaz.",
-      "storageLocation": "Depolama konumu"
+      "storageLocation": "Depolama konumu",
+      "helmEnabled": "Helm karşılaştırma ve dağıtım",
+      "helmEnabledHint": "Bildirilen Helm chart''larını oluşturur, kümeyle karşılaştırır ve yalnızca onayladığınızı dağıtır. Karşılaştırmanın kendi inceleme kapısı vardır, bu yüzden kümeye inceleme olmadan hiçbir şey ulaşmaz."
     },
     "vcsWorkflowWarning": {
       "title": "Yetkilendirme VCS deponuza devredildi.",

@@ -80,6 +80,7 @@ func registerCRUD(s *mcp.Server, c *terrapod.Client) {
 		// A plain string rather than a *bool-style tri-state: "" is a real
 		// value meaning "no preference", so on CREATE omitted and empty mean
 		// the same thing and there is no third state left to express.
+		HelmEnabled    *bool  `json:"helm_enabled,omitempty" jsonschema:"whether this workspace has the Helm COMPARE/DEPLOY phase pair (#2939). DEFAULTS TO FALSE, so it is opt-in and this is what turns it on. ONE boolean for TWO phases, because they are not independently meaningful: compare renders the declared charts and diffs them against the live cluster, changing nothing, and deploy applies that comparison once a human has approved it at a SECOND review gate -- so a compare with no deploy is a diff nobody can act on, and a deploy with no compare is unreviewed convergence. Independent of plan_apply_enabled and configure_enabled, so a workspace may have any combination; all three off is refused (422). The phase order is plan, apply, configure, compare, deploy -- the compare follows a configure rather than preceding it, because a gap-filling configure can be a PREREQUISITE of a deploy"`
 		DefaultRunKind string `json:"default_run_kind,omitempty" jsonschema:"which run kind gets the PROMINENT button on this workspace. ORDERING IN THE WEB UI ONLY -- no API or tool response is reordered by it, so setting this changes nothing an agent observes. Empty or omitted means NO PREFERENCE, and the platform offers the most complete kind the workspace has -- which is usually right. Set it where the everyday action is not the biggest one: a workspace whose terraform half only maintains the ansible inventory, applying unattended and never configuring after an apply, wants 'configure' here. One of 'full' (plan+apply+configure), 'plan_apply', 'configure' or 'plan'. REFUSED (422) when it names an operation the workspace does not have -- 'configure' needs configure_enabled and 'full' needs both -- rather than being stored and ignored, so pass the operation flags it needs in the same call. It changes only the ORDERING: every kind the workspace offers stays available, and a caller whose role cannot run the preferred kind falls back to the ordinary order"`
 		// The ansible configure operation's roots and run defaults (#1929).
 		// ConfigDirectory is a plain string: it is an ordinary path whose ""
@@ -197,6 +198,7 @@ func registerCRUD(s *mcp.Server, c *terrapod.Client) {
 			// re-checked here, for the reason PulumiBindPlan gives above.
 			PlanApplyEnabled:     in.PlanApplyEnabled,
 			ConfigureEnabled:     in.ConfigureEnabled,
+			HelmEnabled:          in.HelmEnabled,
 			DefaultRunKind:       in.DefaultRunKind,
 			AutoConfigureEnabled: in.AutoConfigureEnabled,
 			ConfigureAfterApply:  in.ConfigureAfterApply,
@@ -268,6 +270,7 @@ func registerCRUD(s *mcp.Server, c *terrapod.Client) {
 		AutoConfigureEnabled *bool   `json:"auto_configure_enabled,omitempty" jsonschema:"turn the GIT trigger for this workspace's configure on or off: a push that changes its ansible config root queues one, running default_playbook against default_limit. Omitting the field leaves the stored value alone"`
 		ConfigureAllHosts    *bool   `json:"configure_all_hosts,omitempty" jsonschema:"turn the host narrowing off or back on: true makes every derived configure on this workspace sweep the whole inventory, false lets one an inventory change produced target only the hosts that changed. Omitting the field leaves the stored value alone"`
 		ConfigureAfterApply  *bool   `json:"configure_after_apply,omitempty" jsonschema:"turn CONFIGURE-AFTER-APPLY on or off: an apply on this workspace is followed by a configure on the same run, which is what lets a terraform/tofu CLI apply stream the configure's logs. A destroy apply never chains one. Omitting the field leaves the stored value alone"`
+		HelmEnabled          *bool   `json:"helm_enabled,omitempty" jsonschema:"turn this workspace's Helm COMPARE/DEPLOY phase pair on or off (#2939). Omitting the field leaves the stored value alone. Turning it OFF removes both phases from every future run; it does not touch a run already in flight, whose shape was snapshotted at creation"`
 		ConfigureEnabled     *bool   `json:"configure_enabled,omitempty" jsonschema:"turn this workspace's ansible CONFIGURE operation on or off. Omitting the field leaves the stored value alone. This is the ONLY way to turn the operation off (#1966), and it deliberately does NOT move config_directory, so a later configure_enabled=true resumes in the same directory. Turning it on does not need config_directory: empty means the configuration version's root. Turning it off is refused (422) if the workspace has no plan/apply operation either, checked against the merged row. Independent of plan_apply_enabled"`
 		DefaultRunKind       *string `json:"default_run_kind,omitempty" jsonschema:"which run kind gets the PROMINENT button on this workspace. ORDERING IN THE WEB UI ONLY -- no API or tool response is reordered by it, so setting this changes nothing an agent observes. Omitting the field leaves the stored value alone; passing an EMPTY STRING clears the preference, after which the platform offers the most complete kind the workspace has. One of 'full' (plan+apply+configure), 'plan_apply', 'configure' or 'plan'. Checked against the MERGED row, so a kind this workspace does not have is refused (422) unless the same call gives it the operation -- and conversely, turning an operation OFF is refused while this still names it, so clear it in the same call. It changes only the ORDERING: every kind the workspace offers stays available"`
 		// The ansible configure operation's roots and run defaults (#1929).
@@ -434,6 +437,7 @@ func registerCRUD(s *mcp.Server, c *terrapod.Client) {
 			// payload, which is the half that cannot answer the question.
 			PlanApplyEnabled:     in.PlanApplyEnabled,
 			ConfigureEnabled:     in.ConfigureEnabled,
+			HelmEnabled:          in.HelmEnabled,
 			DefaultRunKind:       in.DefaultRunKind,
 			AutoConfigureEnabled: in.AutoConfigureEnabled,
 			ConfigureAfterApply:  in.ConfigureAfterApply,

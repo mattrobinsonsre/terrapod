@@ -120,6 +120,7 @@ def _mock_ws(
     # it exists to catch.
     w.plan_apply_enabled = True
     w.configure_enabled = False
+    w.helm_enabled = False
     # Which of them gets the prominent button (#2479). Set for the same reason
     # as the pair above, and the failure mode is sharper: the sweep reads
     # `w.default_run_kind or ""` and then looks the result up in
@@ -1128,6 +1129,7 @@ class TestABulkUpdateCannotLeaveAWorkspaceInert:
         ws = _mock_ws(name="plan-only")
         ws.plan_apply_enabled = True
         ws.configure_enabled = False
+        ws.helm_enabled = False
         app, db = self._app_with(ws)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
@@ -1153,6 +1155,7 @@ class TestABulkUpdateCannotLeaveAWorkspaceInert:
         ws = _mock_ws(name="has-configure")
         ws.plan_apply_enabled = True
         ws.configure_enabled = True
+        ws.helm_enabled = False
         app, db = self._app_with(ws)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
@@ -1179,6 +1182,7 @@ class TestABulkUpdateCannotLeaveAWorkspaceInert:
         ws = _mock_ws(name="migrating")
         ws.plan_apply_enabled = True
         ws.configure_enabled = False
+        ws.helm_enabled = False
         app, db = self._app_with(ws)
 
         async with AsyncClient(transport=ASGITransport(app=app), base_url=_BASE) as c:
@@ -1390,8 +1394,10 @@ class TestBulkUpdateRefusesAnUnofferableRunKind:
         """
         ok = _mock_ws(name="has-configure")
         ok.configure_enabled = True
+        ok.helm_enabled = False
         bad = _mock_ws(name="plan-only")
         bad.configure_enabled = False
+        bad.helm_enabled = False
 
         resp, db = await self._post(
             {"filter": {"all": True}, "update": {"default-run-kind": "configure"}},
@@ -1451,9 +1457,11 @@ class TestBulkUpdateRefusesAnUnofferableRunKind:
         """
         prefers = _mock_ws(name="prefers-configure")
         prefers.configure_enabled = True
+        prefers.helm_enabled = False
         prefers.default_run_kind = "configure"
         plain = _mock_ws(name="plain")
         plain.configure_enabled = True
+        plain.helm_enabled = False
 
         resp, db = await self._post(
             {"filter": {"all": True}, "update": {"configure-enabled": False}},
@@ -1477,6 +1485,7 @@ class TestBulkUpdateRefusesAnUnofferableRunKind:
     async def test_clearing_the_preference_in_the_same_update_lets_the_flag_go_off(self, *_mocks):
         prefers = _mock_ws(name="prefers-configure")
         prefers.configure_enabled = True
+        prefers.helm_enabled = False
         prefers.default_run_kind = "configure"
 
         resp, db = await self._post(
@@ -1503,6 +1512,7 @@ class TestBulkUpdateRefusesAnUnofferableRunKind:
         """
         stuck = _mock_ws(name="legacy-stuck")
         stuck.configure_enabled = False
+        stuck.helm_enabled = False
         stuck.default_run_kind = "configure"
 
         resp, db = await self._post(

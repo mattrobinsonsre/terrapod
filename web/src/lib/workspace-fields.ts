@@ -244,6 +244,10 @@ export const FIELDS: readonly FieldSpec[] = [
   // --- operations -------------------------------------------------------
   { attr: 'plan-apply-enabled', id: 'ws-plan-apply-enabled', group: 'operations' },
   { attr: 'configure-enabled', id: 'ws-configure-enabled', group: 'operations' },
+  // The Helm compare/deploy pair (#2939). Not `dependsOn`-gated: it is a
+  // third independent operation, not a trigger for one of the other two, so it
+  // is meaningful whatever they hold.
+  { attr: 'helm-enabled', id: 'ws-helm-enabled', group: 'operations' },
   // Which run kind is the primary button (#2479). In `operations` because it is
   // a statement about which of this workspace's operations is the everyday one,
   // and NOT `dependsOn`-gated: `dependsOn` names a single boolean, while this
@@ -656,6 +660,7 @@ export const LABEL_KEY: Record<string, string> = {
   // operations
   'plan-apply-enabled': 'fields.planApplyEnabled',
   'configure-enabled': 'fields.configureEnabled',
+  'helm-enabled': 'fields.helmEnabled',
   'auto-configure-enabled': 'fields.autoConfigureEnabled',
   'configure-after-apply': 'fields.configureAfterApply',
   'configure-all-hosts': 'fields.configureAllHosts',

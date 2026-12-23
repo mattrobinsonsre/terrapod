@@ -33,10 +33,11 @@ from terrapod.services import inventory_service, run_service, workspace_settings
 pytestmark = pytest.mark.asyncio
 
 
-def _ws(*, configure_enabled: bool, config_directory: str):
+def _ws(*, helm_enabled=False, configure_enabled: bool, config_directory: str):
     ws = MagicMock()
     ws.id = uuid.uuid4()
     ws.configure_enabled = configure_enabled
+    ws.helm_enabled = False
     ws.config_directory = config_directory
     return ws
 
@@ -86,7 +87,11 @@ class TestHasAnythingKeysOnTheBooleanNotOnEmptiness:
         self, configure_enabled, config_directory, expected, because
     ):
         db = AsyncMock()
-        ws = _ws(configure_enabled=configure_enabled, config_directory=config_directory)
+        ws = _ws(
+            configure_enabled=configure_enabled,
+            helm_enabled=False,
+            config_directory=config_directory,
+        )
         with (
             patch.object(inventory_service, "count_hosts", AsyncMock(return_value=0)),
             patch.object(inventory_service, "count_groups", AsyncMock(return_value=0)),
@@ -155,6 +160,7 @@ class TestThePlanApplyDeclarationIsEnforcedNotJustStored:
             ws = MagicMock()
             ws.plan_apply_enabled = True
             ws.configure_enabled = configure
+            ws.helm_enabled = False
             assert workspace_settings.require_plan_apply_operation(ws) is None
 
 

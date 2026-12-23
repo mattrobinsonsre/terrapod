@@ -88,6 +88,7 @@ class TestAutodiscoveryRule:
             ansible_collections=[],
             plan_apply_enabled=True,
             configure_enabled=False,
+            helm_enabled=False,
             # Which of them the materialised workspaces put the prominent button
             # on (#2479). Set explicitly because a MagicMock is TRUTHY, so
             # `rule.default_run_kind or ""` would put the mock itself into the

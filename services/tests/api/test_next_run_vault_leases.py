@@ -83,6 +83,10 @@ async def _claim(resolved, read, *, phase="plan", record=None, engine="terraform
     run.id = uuid.uuid4()
     run.workspace_id = uuid.uuid4()
     run.source = "tfe-api"
+    # Both phases this helper claims for, because the unclaim path resolves the
+    # status to return the run to from its own sequence (#2939) and a MagicMock
+    # attribute is truthy while iterating empty.
+    run.phase_sequence = ["plan", "apply"]
     ws = MagicMock(var_files=[], working_directory="")
     # The engine seam (#1407): next_run emits the workspace's engine, and for a
     # Pulumi workspace its stack (from `project::stack`) and bind-plan setting.

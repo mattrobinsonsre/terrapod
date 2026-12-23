@@ -214,7 +214,11 @@
     "discarded": "Discarded",
     "pendingDeletion": "Deletion, pending",
     "archived": "Archived",
-    "configuring": "Configuring"
+    "configuring": "Configuring",
+    "comparing": "Comparing",
+    "compared": "Compared",
+    "deploy_confirmed": "Approved, the deploy is",
+    "deploying": "Deploying"
   },
   "auth": {
     "loading": "Loading, it is...",
@@ -1451,7 +1455,7 @@
       "previewDryRun": "Preview (run, dry)",
       "applyChanges": "changes, Apply",
       "setOidcAudiences": "audiences, Set OIDC run identity (on every matched workspace, the map replaces)",
-      "operationsNone": "With no operation at all, every matched workspace this would leave. Plan and apply, or configure, or both, a workspace must keep.",
+      "operationsNone": "With no operation at all, every matched workspace this would leave, so produce a run, none of them ever could.",
       "setHardLimit": "hard limit, Set (the ceiling, an empty value removes)",
       "setPlaybooks": "allowed playbooks, Set (on every matched workspace, the list replaces; the restriction, an empty list removes)",
       "playbooksPairWarning": "Each matched workspace's own default playbook, a non-empty list has to contain, so in the same update set that, if already one of these it is not.",
@@ -2439,7 +2443,11 @@
       "canceled": "Canceled",
       "discarded": "Discarded",
       "awaitingDecision": "A decision, awaiting",
-      "configuring": "Configuring"
+      "configuring": "Configuring",
+      "comparing": "Comparing",
+      "compared": "Compared",
+      "deploy_confirmed": "Approved, the deploy is",
+      "deploying": "Deploying"
     },
     "activity": {
       "pending": "The run, preparing it",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "Blocking issues, the security scan found — override it or discard the run, you must",
       "heldByAiPolicy": "Denied this run, the AI policy gate has — override it or discard the run, you must",
       "awaitingAiPolicy": "For the AI policy verdict, waiting we are",
-      "configuring": "Against the inventory, the playbooks run"
+      "configuring": "Against the inventory, the playbooks run",
+      "comparing": "Against the cluster, the rendered charts compare",
+      "compared": "For you to review the comparison and deploy, waiting",
+      "deploy_confirmed": "The deploy, starting it",
+      "deploying": "To the cluster, the rendered charts apply"
     },
     "badge": {
       "destroy": "destroy",
@@ -2960,7 +2972,7 @@
       "planApplyEnabledHint": "The configuration, OpenTofu, Terraform or Pulumi plans, and applies what you reviewed, it does.",
       "configureEnabled": "Configure",
       "configureEnabledHint": "Against the inventory, Ansible runs the playbooks. The Inventory tab, turning this on adds.",
-      "operationsNone": "Plan and apply, or configure, or both, a workspace must keep. Back on, turn one of them.",
+      "operationsNone": "At least one operation, a workspace needs, or produce a run it never can. Back on, turn one of them.",
       "ansibleConfigureHint": "Where the playbooks and inventory live, and what by default a configure run does.",
       "configDirectory": "directory, Ansible config",
       "configDirectoryTitle": "Relative to the repository root, where ansible.cfg, the playbooks, roles/, group_vars/ and host_vars/ live, this is. For the repository root itself, leave it empty. The Configure setting above it is, not this path, that decides whether a configure operation at all this workspace has.",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Verify, do not",
       "sshHostKeyPolicyLead": "Which of OpenSSH's three answers a configure asks for, this is. Trusting on first contact, a changed key it still refuses; not verifying, any key a host presents it accepts, so intercepted the connection can be.",
       "sshHostKeyPolicyHint": "Each host's approved keys as the known_hosts file OpenSSH checks against, Terrapod renders, and the StrictHostKeyChecking value the run asks for, this setting is. An allow-list that file is, and process-wide the setting is, so verifying every host, an address nobody has approved a key for it makes unreachable rather than merely unverified. The mixed-fleet answer, trusting on first contact is: strictly verified the approved keys still are, while an unpinned host connects once and refused it is, if its key later changes. Override it, nothing in the inventory can, hmm.",
-      "storageLocation": "Location, Storage"
+      "storageLocation": "Location, Storage",
+      "helmEnabled": "deploy, Helm compare and",
+      "helmEnabledHint": "The declared Helm charts, it renders, and against the cluster compares them, then deploys only what you approved. Its own review gate, the comparison has, so unreviewed, nothing reaches the cluster."
     },
     "vcsWorkflowWarning": {
       "title": "To your VCS repository, authorization delegated it is.",

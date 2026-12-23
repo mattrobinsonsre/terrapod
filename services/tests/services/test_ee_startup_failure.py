@@ -50,6 +50,14 @@ def _run(**kwargs):
     # is a TypeError comparing it to a timedelta, which says nothing about the
     # cause.
     run.apply_finished_at = None
+    run.compare_started_at = None
+    run.compare_finished_at = None
+    run.deploy_started_at = None
+    run.deploy_finished_at = None
+    # The shape the run was created under (#2939). A MagicMock
+    # attribute is truthy and iterates EMPTY, so an unset one makes
+    # every phase read as "not in its recorded sequence".
+    run.phase_sequence = ["plan", "apply"]
     run.configure_started_at = None
     run.ee_image = "ghcr.io/example/terrapod-ee:2.16"
     for k, v in kwargs.items():

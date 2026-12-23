@@ -249,7 +249,14 @@ class TestAppliedAtMeansTheRunReachedApplied:
         applied = datetime(2026, 10, 26, 16, 8, 16, tzinfo=UTC)
         configured = datetime(2026, 10, 26, 16, 8, 57, tzinfo=UTC)
         s = self._stamps(
-            self._run(apply_finished_at=applied, configure_finished_at=configured),
+            self._run(
+                apply_finished_at=applied,
+                compare_started_at=None,
+                compare_finished_at=None,
+                deploy_started_at=None,
+                deploy_finished_at=None,
+                configure_finished_at=configured,
+            ),
             tfe=False,
         )
         assert s["applied-at"].startswith("2026-10-26T16:08:57"), (
@@ -265,7 +272,16 @@ class TestAppliedAtMeansTheRunReachedApplied:
         from datetime import UTC, datetime
 
         applied = datetime(2026, 10, 26, 16, 8, 16, tzinfo=UTC)
-        s = self._stamps(self._run(apply_finished_at=applied), tfe=True)
+        s = self._stamps(
+            self._run(
+                apply_finished_at=applied,
+                compare_started_at=None,
+                compare_finished_at=None,
+                deploy_started_at=None,
+                deploy_finished_at=None,
+            ),
+            tfe=True,
+        )
         assert s["applied-at"].startswith("2026-10-26T16:08:16")
 
     @pytest.mark.asyncio
@@ -276,6 +292,10 @@ class TestAppliedAtMeansTheRunReachedApplied:
 
         run = self._run(
             apply_finished_at=datetime(2026, 10, 26, 16, 8, 16, tzinfo=UTC),
+            compare_started_at=None,
+            compare_finished_at=None,
+            deploy_started_at=None,
+            deploy_finished_at=None,
             configure_started_at=datetime(2026, 10, 26, 16, 8, 38, tzinfo=UTC),
             configure_finished_at=datetime(2026, 10, 26, 16, 8, 57, tzinfo=UTC),
         )

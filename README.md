@@ -94,6 +94,30 @@ MPL-2.0, the same licence as OpenTofu. There is no paid tier.
 
 ![The workspace list](docs/images/workspaces.png)
 
+## What it is shaped around
+
+Terrapod is built for Terraform or OpenTofu, and for Terraform **plus** Ansible — the
+engine creates the infrastructure, and a configure phase finishes it. That shape runs
+through the whole design: a workspace is one unit of state, a run is a phase you
+review and a phase that executes what you reviewed, and configure sits after apply
+because its two jobs both assume the apply has happened — configuring what Terraform
+created, and filling the gaps where there is an API call or an action no provider
+covers properly, or that is not stateful.
+
+**You can also run it as purely an Ansible orchestrator, and that is a supported
+configuration rather than a side effect.** Plan-and-apply and configure are
+independent per-workspace switches, so a workspace with plan and apply turned off is
+an ordinary workspace that happens to have no Terraform half. It keeps the same RBAC,
+run tasks, notifications, audit trail and review gate as any other, and policy sets
+still apply — a configure is evaluated against its resolved inventory where a plan is
+evaluated against its plan JSON. What it does not get is a shape of its own: it lives
+inside the run lifecycle that was designed around Terraform.
+
+So the honest summary is that single-engine Ansible works and is not second-class,
+while the thing Terrapod is architected for is Terraform carrying the infrastructure
+and Ansible completing it. A Helm compare-and-deploy phase pair is in development for
+2.2 and will sit in the same place for the same reason.
+
 ## About that AI card
 
 Terrapod can summarise a plan, assess its risk, explain a failure and answer

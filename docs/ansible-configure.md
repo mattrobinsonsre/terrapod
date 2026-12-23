@@ -26,6 +26,32 @@ automatic one is off until you turn it on:
 | **On an inventory change** (the same `auto-configure-enabled`) | any change to the declared inventory that did **not** arrive through git — a host, group, membership or variable written through the API, the MCP tools, the UI, or by a Terraform apply declaring `terrapod_inventory_*` rows | the declared defaults |
 | **On a cron schedule** (`scheduled-configure-enabled`) | the workspace's own `scheduled-configure-cron` in its `scheduled-configure-timezone`, firing once per occurrence and never catching up | the declared defaults |
 
+### What apply-then-configure is for
+
+Two uses, and they are worth separating because only the first is obvious.
+
+**Configuring what Terraform just created.** The apply provisions the EC2
+instances, the VMs, the managed hosts; the configure in the same run installs
+and configures what runs on them. The apply may create the very inventory rows
+the configure reads, which is why the ordering is forced rather than chosen.
+
+**Filling the gaps Terraform leaves.** Plenty of real work has no decent
+provider resource behind it, or is not stateful enough to model as one — an API
+call that has to happen after the infrastructure exists, a one-shot
+registration, a vendor endpoint nobody has written a provider for, a step whose
+result is not a resource. Reaching for a `null_resource` and a
+`local-exec`/`remote-exec` provisioner is the usual answer, and it is a poor
+one: a provisioner is invisible to the plan, so nobody reviews it before it
+runs, and when it fails it fails outside the engine's model of what happened. A
+configure phase is the better home for exactly that work -- a reviewed phase of
+the same run, with its own log, its own per-host result rows and its own place
+in the audit trail.
+
+The second use is also why **`compare` and `deploy` follow `configure`** rather
+than the other way round on a workspace that declares both — a gap-filling
+configure can be a *prerequisite* of a Helm deploy, not merely a neighbour of
+it.
+
 ### Asking for one apply-then-configure, or declining one
 
 `configure-after-apply` on the **workspace** is a standing setting: every apply

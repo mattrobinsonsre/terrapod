@@ -214,7 +214,11 @@
     "discarded": "已丟棄",
     "pendingDeletion": "待刪除",
     "archived": "已歸檔",
-    "configuring": "設定中"
+    "configuring": "設定中",
+    "comparing": "正在比較",
+    "compared": "已比較",
+    "deploy_confirmed": "部署已核准",
+    "deploying": "正在部署"
   },
   "auth": {
     "loading": "正在載入...",
@@ -1451,7 +1455,7 @@
       "previewDryRun": "預覽（試執行）",
       "applyChanges": "應用更改",
       "setOidcAudiences": "設定執行身分的 OIDC 受眾（替換每個相符工作區上的對映）",
-      "operationsNone": "這會讓所有相符的工作區完全沒有任何作業。工作區必須保留計畫與套用、設定，或兩者之一。",
+      "operationsNone": "這會讓所有相符的工作區完全沒有任何作業，因此它們都無法產生任何執行。",
       "setHardLimit": "設定強制 limit（空值會移除上限）",
       "setPlaybooks": "設定允許的 playbook（取代每個相符工作區上的清單；空清單會移除限制）",
       "playbooksPairWarning": "非空清單必須包含每個相符工作區各自的預設 playbook；如果其中還沒有，請在同一次更新中一併設定預設 playbook。",
@@ -2439,7 +2443,11 @@
       "canceled": "已取消",
       "discarded": "已丟棄",
       "awaitingDecision": "等待決定",
-      "configuring": "設定中"
+      "configuring": "設定中",
+      "comparing": "正在比較",
+      "compared": "已比較",
+      "deploy_confirmed": "部署已核准",
+      "deploying": "正在部署"
     },
     "activity": {
       "pending": "正在準備執行",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "安全掃描發現阻斷性問題 — 覆蓋它或丟棄此執行",
       "heldByAiPolicy": "AI 政策閘門拒絕了此執行 — 覆蓋它或丟棄此執行",
       "awaitingAiPolicy": "正在等待 AI 政策裁定",
-      "configuring": "正在對清單執行 Playbook"
+      "configuring": "正在對清單執行 Playbook",
+      "comparing": "正在將渲染後的 Helm chart 與叢集進行比較",
+      "compared": "正在等待您審查比較結果並部署",
+      "deploy_confirmed": "正在開始部署",
+      "deploying": "正在將渲染後的 Helm chart 應用到叢集"
     },
     "badge": {
       "destroy": "銷毀",
@@ -2960,7 +2972,7 @@
       "planApplyEnabledHint": "OpenTofu、Terraform 或 Pulumi 計畫該設定，並套用你已檢閱的內容。",
       "configureEnabled": "設定",
       "configureEnabledHint": "Ansible 針對清單執行 playbook。啟用後會出現 清單 索引標籤。",
-      "operationsNone": "工作區必須保留計畫與套用、設定，或兩者之一。請重新啟用其中一項。",
+      "operationsNone": "工作區至少需要一項作業，否則永遠無法產生任何執行。請重新啟用其中一項。",
       "ansibleConfigureHint": "playbook 與清冊所在的位置，以及設定執行預設的行為。",
       "configDirectory": "Ansible 設定目錄",
       "configDirectoryTitle": "ansible.cfg、playbook、roles/、group_vars/ 與 host_vars/ 所在的位置，相對於儲存庫根目錄。若就是儲存庫根目錄本身，請留空。此工作區是否擁有設定作業由上方的 設定 選項決定，而不是這個路徑。",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "不檢查",
       "sshHostKeyPolicyLead": "設定向 OpenSSH 要求三種回答中的哪一種。首次連線時信任仍會拒絕已變更的金鑰；不檢查則主機出示的任何金鑰都會被接受，連線因而可能被攔截。",
       "sshHostKeyPolicyHint": "Terrapod 會把每一台主機已核准的金鑰產生為 OpenSSH 用來比對的 known_hosts 檔案，而此設定就是執行所要求的 StrictHostKeyChecking 值。該檔案是一份允許清單，且該設定作用於整個行程：若檢查每一台主機，無人核准過金鑰的位址不只是未經檢查，而是無法連通。首次連線時信任是混合環境下的答案：已核准的金鑰仍以嚴格方式檢查，而無人釘選過的主機可以連線一次，之後其金鑰若有變動便會被拒絕。清單中的任何內容都無法覆寫它。",
-      "storageLocation": "儲存位置"
+      "storageLocation": "儲存位置",
+      "helmEnabled": "Helm 比較與部署",
+      "helmEnabledHint": "渲染已宣告的 Helm chart 並與叢集進行比較，然後僅部署你已核准的內容。比較本身帶有審查步驟，因此未經審查的內容不會到達叢集。"
     },
     "vcsWorkflowWarning": {
       "title": "授權已委託給您的 VCS 倉庫。",

@@ -36,7 +36,7 @@ from terrapod.api.routers.runs import (
     _run_json,
 )
 from terrapod.auth.runner_tokens import RUNNER_PHASES
-from terrapod.services import run_service, workspace_settings
+from terrapod.services import run_reconciler, run_service, workspace_settings
 from terrapod.services.run_reconciler import _phase_of
 from terrapod.services.run_service import (
     LIVE_STATES_FOR_PHASE,
@@ -45,7 +45,13 @@ from terrapod.services.run_service import (
     PlanOnlyConfigureConflict,
     refuse_plan_only_configure,
 )
-from terrapod.storage.keys import apply_log_key, configure_log_key, plan_log_key
+from terrapod.storage.keys import (
+    apply_log_key,
+    compare_log_key,
+    configure_log_key,
+    deploy_log_key,
+    plan_log_key,
+)
 from tests.post_plan_stubs import stub_run_lifecycle_task_stages
 
 NOW = datetime.now(UTC)
@@ -67,8 +73,21 @@ def _run(status="configuring", **kw):
         "apply_finished_at",
         "configure_started_at",
         "configure_finished_at",
+        # The Helm pair's own clocks (#2939). Explicit for the reason the six
+        # above are: an UNSET MagicMock attribute is TRUTHY, and `_phase_of`
+        # now reads every `*_started_at` to resolve a cancelled run's phase --
+        # so a fixture that left them out would make every such run resolve to
+        # the LAST phase in its sequence.
+        "compare_started_at",
+        "compare_finished_at",
+        "deploy_started_at",
+        "deploy_finished_at",
     ):
         setattr(run, f, kw.get(f))
+    # The run's own recorded shape (#2939). Explicit and defaulting to None --
+    # the pre-#2939 reading -- so a fixture that says nothing gets exactly the
+    # legacy behaviour `run_phase_sequence` derives from the two flags below.
+    run.phase_sequence = kw.get("phase_sequence")
     run.is_configure = kw.get("is_configure", False)
     # Explicit for the same reason the timestamps above are: it is UNSET-truthy
     # otherwise, and `_reported_run_status` reads it to decide whether a `queued`
@@ -237,11 +256,34 @@ class TestConfiguringSitsBetweenApplyingAndApplied:
 
     def test_a_configure_run_ends_in_the_runs_own_terminal_states(self):
         """#1973 decided `succeeded`/`failed`/`canceled` under the superseded
-        independent-operation shape; a Run has its own vocabulary (#1974)."""
-        assert VALID_TRANSITIONS["configuring"] <= (TERMINAL_STATES | {"canceling"})
-        for invented in ("succeeded", "failed"):
+        independent-operation shape; a Run has its own vocabulary (#1974).
+
+        Widened for #2939: a configure can now also hand over to a compare, and
+        can be UNCLAIMED back to whichever status it was claimed from. What the
+        test is about is unchanged -- that no invented terminal creeps in -- so
+        the edges are enumerated and the invented names still refused.
+        """
+        assert VALID_TRANSITIONS["configuring"] <= (
+            TERMINAL_STATES | {"canceling", "comparing", "applying", "queued"}
+        )
+        for invented in ("succeeded", "failed", "configured"):
             assert invented not in VALID_TRANSITIONS["configuring"]
             assert invented not in TERMINAL_STATES
+
+    def test_there_is_no_second_success_terminal(self):
+        """`applied` means applied, configured AND deployed (#2939).
+
+        The epic's working inventory named `deployed` as a fourth new state.
+        Adding it would have meant teaching a second success terminal to
+        `TERMINAL_STATES`, the TFE fold, run triggers, notifications, drift and
+        `run_actions` -- and every existing consumer keying on `applied` as
+        success would have silently stopped seeing Helm runs. `configuring ->
+        applied` had already decided this question the same way.
+        """
+        assert "deployed" not in TERMINAL_STATES
+        assert "deployed" not in VALID_TRANSITIONS
+        assert "applied" in VALID_TRANSITIONS["deploying"]
+        assert TERMINAL_STATES == {"applied", "errored", "discarded", "canceled"}
 
 
 class TestTheConfigureTimestamps:
@@ -297,15 +339,49 @@ class TestEveryPlaceThatDecidesWhatAPhaseIsAgrees:
         )
 
     def test_the_reconciler_derives_the_phase_rather_than_restating_it(self):
+        """`_phase_of` takes the RUN now (#2939), not a bare status.
+
+        It had to: it used to end `return "apply"` for `canceling` and the
+        terminals, conceding in its own comment that a status alone cannot say
+        which phase was in flight. Survivable while `apply` was the last
+        mutating phase; with a deploy in the sequence the default fetches the
+        wrong log and revokes Vault leases under the wrong record.
+        """
         for phase, states in LIVE_STATES_FOR_PHASE.items():
             for status in states:
-                if status == "confirmed":
+                if status in ("confirmed", "deploy_confirmed"):
                     continue  # pre-claim; no Job exists to reconcile
-                assert _phase_of(status) == phase, (
-                    f"the reconciler maps {status!r} to {_phase_of(status)!r}, not {phase!r} -- "
+                run = _run(status=status)
+                assert _phase_of(run) == phase, (
+                    f"the reconciler maps {status!r} to {_phase_of(run)!r}, not {phase!r} -- "
                     "a configure Job read as an apply fetches the wrong log and revokes "
                     "leases under the wrong record"
                 )
+
+    def test_a_cancelled_run_resolves_to_the_phase_that_was_IN_FLIGHT(self):
+        """The case the old `return "apply"` got wrong, in both directions.
+
+        `canceling` maps to no live phase, so the clocks decide -- the last
+        phase to have stamped a start. Asserted for a cancelled deploy, which
+        the default would have read as an apply, and for a cancelled plan,
+        which it would have read as an apply too.
+        """
+        deploy = _run(
+            status="canceling",
+            plan_started_at=NOW,
+            apply_started_at=NOW,
+            deploy_started_at=NOW,
+            phase_sequence=["plan", "apply", "compare", "deploy"],
+        )
+        assert _phase_of(deploy) == "deploy"
+
+        plan = _run(status="canceling", plan_started_at=NOW)
+        assert _phase_of(plan) == "plan"
+
+    def test_a_run_whose_phase_cannot_be_told_RAISES(self):
+        """No guess. The old default answered `apply` for anything unlisted."""
+        with pytest.raises(ValueError, match="cannot tell which phase"):
+            _phase_of(_run(status="canceling"))
 
     def test_the_reconciler_derives_no_phase_from_an_inline_conditional(self):
         """An AST check, not a text match.
@@ -362,9 +438,15 @@ class TestEveryPlaceThatDecidesWhatAPhaseIsAgrees:
             "plan": plan_log_key("ws", "run"),
             "apply": apply_log_key("ws", "run"),
             "configure": configure_log_key("ws", "run"),
+            "compare": compare_log_key("ws", "run"),
+            "deploy": deploy_log_key("ws", "run"),
         }
         assert set(keys) == set(LIVE_STATES_FOR_PHASE)
-        assert len(set(keys.values())) == 3, f"two phases share a log key: {keys}"
+        # Derived from the phase set rather than a literal count, so a sixth
+        # phase cannot quietly share a fifth phase's key.
+        assert len(set(keys.values())) == len(LIVE_STATES_FOR_PHASE), (
+            f"two phases share a log key: {keys}"
+        )
 
     # ─── the claim sequence (#2768) ───
 
@@ -378,11 +460,50 @@ class TestEveryPlaceThatDecidesWhatAPhaseIsAgrees:
         A deliberate change to the claim order has to edit this test, which is
         the point: it should not be possible to change it by accident."""
         assert run_service.claim_tuples() == [
+            # The four the literal list named, in the order it named them.
+            # #2939 restructured how the predecessor is DERIVED and this is the
+            # no-behaviour-change property: the first four are byte-identical.
             ("queued", "plan", "planning"),
             ("confirmed", "apply", "applying"),
             ("queued", "configure", "configuring"),
             ("applying", "configure", "configuring"),
+            # The Helm pair's four, appended rather than interleaved so this
+            # diff stays reviewable. `compare` has THREE predecessors, which is
+            # why the declared `(predecessor, claimed)` pair had to go.
+            ("queued", "compare", "comparing"),
+            ("deploy_confirmed", "deploy", "deploying"),
+            ("applying", "compare", "comparing"),
+            ("configuring", "compare", "comparing"),
         ]
+
+    def test_the_predecessor_is_derived_and_a_gate_is_never_skipped(self):
+        """`_claim_predecessor`'s three rules, and the one that must come first.
+
+        A gated phase is claimed out of its gate's cleared status, NOT out of
+        its predecessor's -- so the gate rule has to be checked before the
+        follows-the-previous-phase rule, or `apply` would be claimed straight
+        out of `planning` and the confirm skipped entirely.
+        """
+        for sequence in run_service._PHASE_SEQUENCES:
+            for position, phase in enumerate(sequence):
+                predecessor = run_service._claim_predecessor(sequence, position)
+                if phase in run_service._GATE_CLEARED_STATUS:
+                    assert predecessor == run_service._GATE_CLEARED_STATUS[phase], (
+                        f"{phase!r} in {sequence!r} is claimed out of {predecessor!r}, "
+                        "skipping its review gate"
+                    )
+                elif position == 0:
+                    assert predecessor == "queued"
+                else:
+                    assert predecessor == run_service._PHASE_CLAIM[sequence[position - 1]]
+
+    def test_a_gated_phase_is_never_first_in_a_sequence(self):
+        """Rule 1 returns `queued` unconditionally, so this is what keeps it safe."""
+        for sequence in run_service._PHASE_SEQUENCES:
+            assert sequence[0] not in run_service._GATE_CLEARED_STATUS, (
+                f"{sequence!r} opens with a gated phase, which would be claimed out of "
+                "`queued` with nobody having approved it"
+            )
 
     def test_the_phase_sequence_comes_from_the_capability_booleans(self):
         """#2768's first acceptance item: derived, not enumerated.
@@ -401,6 +522,18 @@ class TestEveryPlaceThatDecidesWhatAPhaseIsAgrees:
             "apply",
             "configure",
         )
+        # The third capability (#2939), and the ORDER is the thing being
+        # pinned: `compare` follows `configure` rather than preceding it,
+        # because a gap-filling configure can be a prerequisite of a deploy.
+        assert run_service.phase_sequence(
+            plan_apply_enabled=False, configure_enabled=False, helm_enabled=True
+        ) == ("compare", "deploy")
+        assert run_service.phase_sequence(
+            plan_apply_enabled=True, configure_enabled=True, helm_enabled=True
+        ) == ("plan", "apply", "configure", "compare", "deploy")
+        assert run_service.phase_sequence(
+            plan_apply_enabled=True, configure_enabled=False, helm_enabled=True
+        ) == ("plan", "apply", "compare", "deploy")
 
     def test_the_shapes_are_exactly_the_cross_product_of_the_booleans(self):
         """The gate against a hand-written row creeping back in.
@@ -413,8 +546,10 @@ class TestEveryPlaceThatDecidesWhatAPhaseIsAgrees:
         expected = tuple(
             seq
             for seq in (
-                run_service.phase_sequence(plan_apply_enabled=pa, configure_enabled=cf)
-                for pa, cf in product((True, False), repeat=2)
+                run_service.phase_sequence(
+                    plan_apply_enabled=pa, configure_enabled=cf, helm_enabled=hl
+                )
+                for pa, cf, hl in product((True, False), repeat=3)
             )
             if seq
         )
@@ -429,10 +564,27 @@ class TestEveryPlaceThatDecidesWhatAPhaseIsAgrees:
         `phase_sequence` stays a total function of its inputs: the empty tuple is
         the honest answer, and `validate_operations` is what stops a workspace
         ever holding it."""
-        assert run_service.phase_sequence(plan_apply_enabled=False, configure_enabled=False) == ()
+        assert (
+            run_service.phase_sequence(
+                plan_apply_enabled=False, configure_enabled=False, helm_enabled=False
+            )
+            == ()
+        )
         with pytest.raises(ValueError):
-            workspace_settings.validate_operations(plan_apply=False, configure=False)
+            workspace_settings.validate_operations(plan_apply=False, configure=False, helm=False)
         assert () not in run_service._PHASE_SEQUENCES
+
+    def test_a_workspace_declaring_only_helm_is_accepted(self):
+        """The capability is a third operation, so it satisfies the invariant
+        on its own -- the same way `configure_enabled` does (#2939)."""
+        workspace_settings.validate_operations(plan_apply=False, configure=False, helm=True)
+
+    def test_the_helm_argument_is_required(self):
+        """A default of False would make any call site that forgot it refuse a
+        legitimate Helm-only workspace, naming two fields the caller never
+        touched. Required makes a forgotten site a TypeError instead."""
+        with pytest.raises(TypeError):
+            workspace_settings.validate_operations(plan_apply=False, configure=False)
 
     def test_every_phase_has_a_claim_row_and_every_claim_row_is_a_phase(self):
         assert set(run_service._PHASE_CLAIM) == set(RUNNER_PHASES), (
@@ -453,43 +605,106 @@ class TestEveryPlaceThatDecidesWhatAPhaseIsAgrees:
         """Within one shape the claims must be distinct, or a run is claimable
         twice for the same phase from two different statuses."""
         for sequence in run_service._PHASE_SEQUENCES:
-            claims = []
-            for position, phase in enumerate(sequence):
-                predecessor, claimed = run_service._PHASE_CLAIM[phase]
-                claims.append(("queued" if position == 0 else predecessor, phase, claimed))
+            claims = [
+                (
+                    run_service._claim_predecessor(sequence, position),
+                    phase,
+                    run_service._PHASE_CLAIM[phase],
+                )
+                for position, phase in enumerate(sequence)
+            ]
             assert len(set(claims)) == len(claims), f"{sequence} claims something twice: {claims}"
 
-    def test_every_shared_claim_status_is_discriminated_in_the_loop(self):
-        """The gate that catches the failure the loop's own comment describes.
+    def test_every_shared_claim_status_is_discriminated_BY_SHAPE(self):
+        """The failure the loop's own comment describes, asserted as a PROPERTY.
 
         "First matching tuple wins", so when two claims share a `target_status`
-        the loop MUST branch on the phase -- otherwise a standalone configure is
+        something must separate them -- otherwise a standalone configure is
         claimed as a plan and a listener runs `tofu plan` against a directory of
-        playbooks. Both halves are derived: which statuses collide comes from
-        `shared_claim_statuses()`, and which the loop discriminates comes from
-        its AST. So a new phase that introduces a collision fails here rather
-        than being noticed."""
-        tree = ast.parse(pathlib.Path(run_service.__file__).read_text())
-        fn = next(
-            n
-            for n in ast.walk(tree)
-            if isinstance(n, ast.AsyncFunctionDef) and n.name == "claim_next_run"
+        playbooks.
+
+        **This used to be an AST check for a literal `target_status == "..."`
+        branch, and #2939 replaced it with the thing it was standing in for.**
+        An AST check asks whether a BRANCH EXISTS; the question is whether two
+        claims can both match one run. Now that discrimination is derived from
+        the run's own `phase_sequence`, the real property is directly
+        checkable: for any two claims sharing a status, the shapes that produce
+        them must be DISJOINT. That is strictly stronger -- it would fail on a
+        branch that exists and does not separate -- and it cannot be satisfied
+        by writing a comparison the loop does not act on.
+        """
+        by_status: dict[str, list[tuple[str, tuple[tuple[str, ...], ...]]]] = {}
+        for predecessor, phase, _claimed in run_service.claim_tuples():
+            by_status.setdefault(predecessor, []).append(
+                (phase, run_service.shapes_producing(predecessor, phase))
+            )
+
+        assert run_service.shared_claim_statuses(), "no collisions at all -- gate is vacuous"
+
+        for status, claims in by_status.items():
+            for i, (phase_a, shapes_a) in enumerate(claims):
+                for phase_b, shapes_b in claims[i + 1 :]:
+                    overlap = set(shapes_a) & set(shapes_b)
+                    assert not overlap, (
+                        f"claims {status!r}->{phase_a!r} and {status!r}->{phase_b!r} both "
+                        f"match shape(s) {sorted(overlap)}, so the first matching tuple wins "
+                        "and a run is claimed for the wrong phase"
+                    )
+
+    def test_every_claim_a_LEGACY_run_can_reach_is_discriminated_too(self):
+        """The NULL-`phase_sequence` branch has no shape to match on.
+
+        A run created before #2939 falls back to the pre-#2939 predicates, so
+        the collision argument above does not cover it. Only the four
+        pre-#2939 claims have an entry -- the Helm claims deliberately have
+        none, because a NULL column never matches the shape `IN` and no such
+        replica could have created a Helm run -- and the two that share
+        `queued` must be mutually exclusive, which `is_standalone_configure` and
+        its negation are by construction.
+        """
+        legacy = run_service._LEGACY_SHAPE_DISCRIMINATOR
+        assert set(legacy) == {
+            ("queued", "plan"),
+            ("queued", "configure"),
+            ("confirmed", "apply"),
+            ("applying", "configure"),
+        }, "a legacy discriminator was added or removed without re-reading this gate"
+
+        for predecessor, phase, _claimed in run_service.claim_tuples():
+            if phase in ("compare", "deploy"):
+                assert (predecessor, phase) not in legacy, (
+                    f"{phase!r} has a legacy discriminator, but no pre-#2939 replica could "
+                    "have created a run with Helm phases"
+                )
+
+    def test_the_claim_reads_the_runs_own_shape_rather_than_its_workspaces(self):
+        """A standalone configure on a composite-capable workspace does ONLY the
+        configure, so its recorded shape must be `(configure,)` -- otherwise it
+        matches the plan claim and gets `tofu plan` over a directory of
+        playbooks (#2939)."""
+
+        class _WS:
+            plan_apply_enabled = True
+            configure_enabled = True
+            helm_enabled = True
+
+        standalone = run_service.resolved_phase_sequence(
+            _WS(), is_configure=True, configure_after_apply=False
         )
-        discriminated = {
-            cmp.comparators[0].value
-            for cmp in ast.walk(fn)
-            if isinstance(cmp, ast.Compare)
-            and isinstance(cmp.left, ast.Name)
-            and cmp.left.id == "target_status"
-            and len(cmp.comparators) == 1
-            and isinstance(cmp.comparators[0], ast.Constant)
-        }
-        shared = run_service.shared_claim_statuses()
-        assert shared <= discriminated, (
-            f"claims share {sorted(shared - discriminated)} with no branch on it in "
-            "claim_next_run, so the first matching tuple wins and a run is claimed "
-            "for the wrong phase"
+        assert standalone == ("configure",)
+        assert standalone not in run_service.shapes_producing("queued", "plan")
+
+        composite = run_service.resolved_phase_sequence(
+            _WS(), is_configure=True, configure_after_apply=True
         )
+        assert composite == ("plan", "apply", "configure", "compare", "deploy")
+
+        # F12's per-run "just the first two phases" drops the configure and
+        # keeps the Helm pair, which is what the workspace still declares.
+        ordinary = run_service.resolved_phase_sequence(
+            _WS(), is_configure=False, configure_after_apply=False
+        )
+        assert ordinary == ("plan", "apply", "compare", "deploy")
 
 
 # ─────────────────────────── plan_only is refused ──────────────────────────
@@ -539,3 +754,64 @@ class TestPlanOnlyIsRefusedOnAConfigureRun:
         assert passed == {"plan_only", "is_configure"}, (
             f"the rule is handed {sorted(passed)}; it needs both options to decide"
         )
+
+
+class TestTheReconcilerSupervisesEveryExecutingState:
+    """The query that picks up live runs must cover every state a phase can
+    occupy, or a phase is added to the state machine and supervised by nothing.
+
+    This gate exists because the query was a literal
+    `["planning", "applying", "configuring", "canceling"]` and #2939 added two
+    more states without it -- so a stuck compare or deploy Job would have sat
+    live for ever: no Job-status check, no stale timeout, no unschedulable
+    handling. The literal's own comment already carried the argument against
+    itself, saying `configuring` is there "or nothing supervises a configure".
+
+    A floor is no use here -- `len(states) >= 4` is as true at six as at four,
+    which is exactly how the gap arose -- so this is an equality against the
+    set the state machine itself declares.
+    """
+
+    def test_the_query_is_derived_from_EXECUTING_STATES(self):
+        src = pathlib.Path(run_reconciler.__file__).read_text()
+        tree = ast.parse(src)
+        fn = next(
+            n
+            for n in ast.walk(tree)
+            if isinstance(n, ast.AsyncFunctionDef) and n.name == "reconcile_runs"
+        )
+        in_calls = [
+            c
+            for c in ast.walk(fn)
+            if isinstance(c, ast.Call)
+            and isinstance(c.func, ast.Attribute)
+            and c.func.attr == "in_"
+            and "Run.status" in ast.unparse(c.func.value)
+        ]
+        assert len(in_calls) == 1, (
+            f"reconcile_runs has {len(in_calls)} `Run.status.in_(...)` filters; "
+            "the supervising set must be decided in exactly one place"
+        )
+        argument = ast.unparse(in_calls[0].args[0])
+        assert "EXECUTING_STATES" in argument, (
+            f"the supervising query filters on {argument} -- a literal list, so a "
+            "new phase is supervised by nothing until somebody remembers this line. "
+            "Derive it from run_service.EXECUTING_STATES."
+        )
+
+    def test_every_executing_state_has_a_phase_clock(self):
+        """Derived the other way round: whatever the query picks up reaches
+        `_phase_start_of`, which raises on a status it cannot place. So the two
+        sets have to agree, and this fails if a state joins one and not both."""
+        for status in sorted(run_service.EXECUTING_STATES):
+            run = _run(status=status)
+            # `canceling` is placed by its clocks rather than by its name, so
+            # give it one to read.
+            run.apply_started_at = NOW
+            try:
+                run_reconciler._phase_start_of(run)
+            except ValueError as exc:  # pragma: no cover - the failure path
+                raise AssertionError(
+                    f"{status!r} is supervised by the reconciler and has no phase "
+                    f"clock, so every cycle raises on it: {exc}"
+                ) from exc

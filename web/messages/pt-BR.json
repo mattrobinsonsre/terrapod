@@ -214,7 +214,11 @@
     "discarded": "Descartado",
     "pendingDeletion": "Exclusão pendente",
     "archived": "Arquivado",
-    "configuring": "Configurando"
+    "configuring": "Configurando",
+    "comparing": "Comparando",
+    "compared": "Comparado",
+    "deploy_confirmed": "Implantação aprovada",
+    "deploying": "Implantando"
   },
   "auth": {
     "loading": "Carregando...",
@@ -1451,7 +1455,7 @@
       "previewDryRun": "Prévia (simulação)",
       "applyChanges": "Aplicar alterações",
       "setOidcAudiences": "Definir audiences OIDC da identidade de execução (substitui o mapa em cada workspace correspondente)",
-      "operationsNone": "Isso deixaria cada espaço de trabalho correspondente sem nenhuma operação. Um espaço de trabalho precisa manter planejar e aplicar, ou configurar, ou ambas.",
+      "operationsNone": "Isso deixaria cada espaço de trabalho correspondente sem nenhuma operação, então nenhum deles jamais poderia produzir uma execução.",
       "setHardLimit": "Definir o limite rígido (um valor vazio remove o teto)",
       "setPlaybooks": "Definir os playbooks permitidos (substitui a lista em cada workspace correspondente; uma lista vazia remove a restrição)",
       "playbooksPairWarning": "Uma lista não vazia tem de conter o playbook padrão de cada workspace correspondente, então defina-o na mesma atualização se ele ainda não for um destes.",
@@ -2439,7 +2443,11 @@
       "canceled": "Cancelado",
       "discarded": "Descartado",
       "awaitingDecision": "Aguardando decisão",
-      "configuring": "Configurando"
+      "configuring": "Configurando",
+      "comparing": "Comparando",
+      "compared": "Comparado",
+      "deploy_confirmed": "Implantação aprovada",
+      "deploying": "Implantando"
     },
     "activity": {
       "pending": "Preparando a execução",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "A verificação de segurança encontrou achados bloqueantes — substitua-a ou descarte a execução",
       "heldByAiPolicy": "O portão de política de IA negou esta execução — substitua-o ou descarte a execução",
       "awaitingAiPolicy": "Aguardando o veredito da política de IA",
-      "configuring": "Executando os playbooks no inventário"
+      "configuring": "Executando os playbooks no inventário",
+      "comparing": "Comparando os charts renderizados com o cluster",
+      "compared": "Aguardando você revisar a comparação e implantar",
+      "deploy_confirmed": "Iniciando a implantação",
+      "deploying": "Aplicando os charts renderizados ao cluster"
     },
     "badge": {
       "destroy": "destroy",
@@ -2960,7 +2972,7 @@
       "planApplyEnabledHint": "OpenTofu, Terraform ou Pulumi planeja a configuração e aplica o que você revisou.",
       "configureEnabled": "Configurar",
       "configureEnabledHint": "O Ansible executa os playbooks contra o inventário. Ativar isso adiciona a aba Inventário.",
-      "operationsNone": "Um espaço de trabalho precisa manter planejar e aplicar, ou configurar, ou ambas. Reative uma das duas.",
+      "operationsNone": "Um espaço de trabalho precisa de pelo menos uma operação, ou nunca poderá produzir uma execução. Reative uma delas.",
       "ansibleConfigureHint": "Onde ficam os playbooks e o inventário, e o que uma execução de configuração faz por padrão.",
       "configDirectory": "Diretório de configuração do Ansible",
       "configDirectoryTitle": "Onde ficam ansible.cfg, os playbooks, roles/, group_vars/ e host_vars/, em relação à raiz do repositório. Deixe vazio para a própria raiz do repositório. Se este espaço de trabalho tem ou não uma operação de configuração é decidido pela configuração Configurar acima, não por este caminho.",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Não verificar",
       "sshHostKeyPolicyLead": "Qual das três respostas do OpenSSH uma configuração pede. Confiar no primeiro contato continua recusando uma chave alterada; não verificar aceita qualquer chave que um host apresente, de modo que a conexão pode ser interceptada.",
       "sshHostKeyPolicyHint": "O Terrapod monta as chaves aprovadas de cada host no arquivo known_hosts contra o qual o OpenSSH verifica, e esta opção é o valor StrictHostKeyChecking que a execução pede. Esse arquivo é uma lista de permissões e a opção vale para todo o processo: se cada host for verificado, um endereço para o qual ninguém aprovou uma chave não fica apenas sem verificação, fica inacessível. Confiar no primeiro contato é a resposta para um parque misto: as chaves aprovadas continuam verificadas de forma estrita, enquanto um host que ninguém fixou se conecta uma vez e é recusado se sua chave mudar depois. Nada no inventário pode sobrepor isso.",
-      "storageLocation": "Local de armazenamento"
+      "storageLocation": "Local de armazenamento",
+      "helmEnabled": "Comparar e implantar com Helm",
+      "helmEnabledHint": "Renderiza os charts do Helm declarados e os compara com o cluster, depois implanta apenas o que você aprovou. A comparação tem o próprio portão de revisão, então nada chega ao cluster sem revisão."
     },
     "vcsWorkflowWarning": {
       "title": "Autorização delegada ao seu repositório VCS.",

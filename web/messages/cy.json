@@ -214,7 +214,11 @@
     "discarded": "Taflwyd",
     "pendingDeletion": "Yn aros i'w ddileu",
     "archived": "Archifwyd",
-    "configuring": "Cyflunio"
+    "configuring": "Cyflunio",
+    "comparing": "Cymharu",
+    "compared": "Cymharwyd",
+    "deploy_confirmed": "Defnydd wedi'i gymeradwyo",
+    "deploying": "Defnyddio"
   },
   "auth": {
     "loading": "Wrthi'n llwytho...",
@@ -1451,7 +1455,7 @@
       "previewDryRun": "Rhagolwg (rhediad sych)",
       "applyChanges": "Gweithredu newidiadau",
       "setOidcAudiences": "Gosod cynulleidfaoedd hunaniaeth rhediad OIDC (yn amnewid y map ar bob gweithfan gyfatebol)",
-      "operationsNone": "Byddai hyn yn gadael pob gweithle cyfatebol heb unrhyw weithrediad o gwbl. Rhaid i weithle gadw cynllunio a gweithredu, neu gyflunio, neu'r ddau.",
+      "operationsNone": "Byddai hyn yn gadael pob gweithle cyfatebol heb unrhyw weithrediad o gwbl, felly ni allai'r un ohonynt gynhyrchu rhediad.",
       "setHardLimit": "Gosod y terfyn caled (mae gwerth gwag yn tynnu''r terfyn uchaf)",
       "setPlaybooks": "Gosod y llyfrau chwarae a ganiateir (yn disodli'r rhestr ar bob gweithle sy'n cyfateb; mae rhestr wag yn tynnu'r cyfyngiad)",
       "playbooksPairWarning": "Mae'n rhaid i restr nad yw'n wag gynnwys llyfr chwarae rhagosodedig pob gweithle sy'n cyfateb, felly gosodwch hwnnw yn yr un diweddariad os nad yw'n un o'r rhain eisoes.",
@@ -2439,7 +2443,11 @@
       "canceled": "Canslwyd",
       "discarded": "Taflwyd",
       "awaitingDecision": "Yn aros am benderfyniad",
-      "configuring": "Cyflunio"
+      "configuring": "Cyflunio",
+      "comparing": "Cymharu",
+      "compared": "Cymharwyd",
+      "deploy_confirmed": "Defnydd wedi'i gymeradwyo",
+      "deploying": "Defnyddio"
     },
     "activity": {
       "pending": "Wrthi'n paratoi'r rhediad",
@@ -2462,7 +2470,11 @@
       "heldBySecurityScan": "Canfu'r sgan diogelwch broblemau rhwystro — diystyrwch ef neu taflwch y rhediad",
       "heldByAiPolicy": "Gwrthododd y giât polisi AI y rhediad hwn — diystyrwch ef neu taflwch y rhediad",
       "awaitingAiPolicy": "Aros am ddyfarniad polisi AI",
-      "configuring": "Wrthi'n rhedeg y llyfrau chwarae yn erbyn y rhestr"
+      "configuring": "Wrthi'n rhedeg y llyfrau chwarae yn erbyn y rhestr",
+      "comparing": "Wrthi'n cymharu'r Helm charts a gynhyrchwyd yn erbyn y clwstwr",
+      "compared": "Yn aros i chi adolygu'r gymhariaeth a defnyddio",
+      "deploy_confirmed": "Wrthi'n dechrau defnyddio",
+      "deploying": "Wrthi'n gweithredu'r Helm charts a gynhyrchwyd ar y clwstwr"
     },
     "badge": {
       "destroy": "dinistrio",
@@ -2960,7 +2972,7 @@
       "planApplyEnabledHint": "Mae OpenTofu, Terraform neu Pulumi yn cynllunio'r cyfluniad ac yn gweithredu'r hyn a adolygwyd gennych.",
       "configureEnabled": "Cyflunio",
       "configureEnabledHint": "Mae Ansible yn rhedeg y llyfrau chwarae yn erbyn y rhestr eiddo. Mae troi hyn ymlaen yn ychwanegu'r tab Rhestr Eiddo.",
-      "operationsNone": "Rhaid i weithle gadw cynllunio a gweithredu, neu gyflunio, neu'r ddau. Trowch un ohonynt yn ôl ymlaen.",
+      "operationsNone": "Mae angen o leiaf un gweithrediad ar weithle, neu ni all gynhyrchu rhediad o gwbl. Trowch un ohonynt yn ôl ymlaen.",
       "ansibleConfigureHint": "Lle mae'r llyfrau chwarae a'r rhestr eiddo yn byw, a beth mae rhediad cyflunio yn ei wneud yn rhagosodedig.",
       "configDirectory": "Cyfeiriadur cyfluniad Ansible",
       "configDirectoryTitle": "Lle mae ansible.cfg, y llyfrau chwarae, roles/, group_vars/ a host_vars/ yn byw, yn gymharol i wraidd y gadwrfa. Gadewch hwn yn wag ar gyfer gwraidd y gadwrfa ei hun. Y gosodiad Cyflunio uchod sy'n penderfynu a oes gan y gweithle hwn weithrediad cyflunio o gwbl, nid y llwybr hwn.",
@@ -3092,7 +3104,9 @@
       "sshHostKeyPolicyOff": "Peidio â gwirio",
       "sshHostKeyPolicyLead": "Pa un o dri ateb OpenSSH y mae cyflunio yn ei ofyn. Mae ymddiried ar y cyswllt cyntaf yn gwrthod allwedd sydd wedi newid o hyd; mae peidio â gwirio yn derbyn pa allwedd bynnag a gyflwynir gan westeiwr, felly gellir rhyng-gipio'r cysylltiad.",
       "sshHostKeyPolicyHint": "Mae Terrapod yn troi allweddi cymeradwy pob gwesteiwr yn y ffeil known_hosts y mae OpenSSH yn gwirio yn ei herbyn, a'r gosodiad hwn yw'r gwerth StrictHostKeyChecking y mae'r rhediad yn ei ofyn. Rhestr ganiatáu yw'r ffeil honno, ac mae'r gosodiad yn berthnasol i'r broses gyfan: os gwirir pob gwesteiwr, mae cyfeiriad nad yw neb wedi cymeradwyo allwedd ar ei gyfer nid yn unig heb ei wirio ond yn anghyraeddadwy. Ymddiried ar y cyswllt cyntaf yw'r ateb ar gyfer fflyd gymysg: gwirir allweddi cymeradwy yn llwyr o hyd, ond mae gwesteiwr nad yw neb wedi'i binio yn cysylltu unwaith ac yn cael ei wrthod os bydd ei allwedd yn newid wedyn. Ni all dim yn y rhestr eiddo ddiystyru hyn.",
-      "storageLocation": "Lleoliad storio"
+      "storageLocation": "Lleoliad storio",
+      "helmEnabled": "Cymharu a defnyddio gyda Helm",
+      "helmEnabledHint": "Mae Helm yn cynhyrchu'r charts a ddatganwyd ac yn eu cymharu â'r clwstwr, yna'n defnyddio dim ond yr hyn a gymeradwywyd gennych. Mae gan y gymhariaeth ei giât adolygu ei hun, felly nid oes dim yn cyrraedd y clwstwr heb adolygiad."
     },
     "vcsWorkflowWarning": {
       "title": "Awdurdodi wedi'i ddirprwyo i'ch storfa VCS.",

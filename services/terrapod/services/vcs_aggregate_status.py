@@ -19,6 +19,14 @@ State = Literal["pending", "running", "success", "failure"]
 
 _APPLY_THEN_MERGE = "apply_then_merge"
 _PLANNED_STATUSES = frozenset({"planned", "confirmed", "applying", "applied"})
+#: Phases that run AFTER the apply, so the plan is finished for all of them
+#: and none has a check of its own (#2939). One set rather than two literal
+#: tuples, because the two sites below answered the same question about
+#: `configuring` separately and a third phase would have had to be added to
+#: each -- which is how one of them comes to lag the other.
+_POST_APPLY_STATUSES = frozenset(
+    {"configuring", "comparing", "compared", "deploy_confirmed", "deploying"}
+)
 _STOPPED_STATUSES = frozenset({"errored", "discarded", "canceled", "canceling"})
 _NO_AFFECTED = "No Terrapod workspaces affected"
 _EVALUATING = "Evaluating affected workspaces"
@@ -157,7 +165,7 @@ def _plan_done(r: WorkspaceRun) -> bool:
         return True
     if r.status == "planning":
         return r.plan_finished
-    if r.status == "configuring":
+    if r.status in _POST_APPLY_STATUSES:
         return r.apply_started or r.plan_finished
     return r.status == "errored" and r.apply_started
 
@@ -209,7 +217,7 @@ def _apply_blocker(r: WorkspaceRun) -> _Blocker | None:
     for g in gates:
         if not g.passed and g.pending:
             return _Blocker("pending", r.name, f"{g.name} running", r.run_url)
-    if r.status in ("applying", "configuring"):
+    if r.status == "applying" or r.status in _POST_APPLY_STATUSES:
         label = "applying"
     elif r.status in ("planned", "confirmed") or _held(r):
         label = "awaiting apply"

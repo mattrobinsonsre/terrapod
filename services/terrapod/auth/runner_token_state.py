@@ -81,6 +81,8 @@ GRACE_PATH_SUFFIXES: frozenset[str] = frozenset(
         "/artifacts/plan-log",
         "/artifacts/apply-log",
         "/artifacts/configure-log",
+        "/artifacts/compare-log",
+        "/artifacts/deploy-log",
         "/resource-profile",
     }
 )
