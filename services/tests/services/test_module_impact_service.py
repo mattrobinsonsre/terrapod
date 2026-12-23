@@ -1233,7 +1233,6 @@ class TestSelfContainedPublish:
             variable_options=overrides or [],
             execution_backend_constraints=backend_constraints or {"tofu": ">=1.12,<2"},
             configure_enabled=configure_directory,
-            helm_enabled=False is not None,
             ansible_directory=configure_directory or "",
         )
         version = MagicMock(version="2.0.0")
