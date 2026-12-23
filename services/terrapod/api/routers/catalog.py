@@ -1192,6 +1192,27 @@ def _has_instance_claim(
         return True
     if "admin" in effective_platform_roles(user):
         return True
+    # A `service_detached` token is UNBOUND -- `bound_to` is NULL by definition,
+    # so `dependencies` gives it `email == ""` and `_materialise` stamps the
+    # instance it provisions with `owner_email=""`. Ownership is not expressible
+    # for it at all, and keying the claim on an email therefore refused the one
+    # credential kind `docs/authentication.md` calls "the supported path for
+    # long-lived, business-critical automation" -- from managing the instance it
+    # had itself just created. Worse than a 403 on destroy: the catalog-managed
+    # clamp leaves the provisioner read-only on the workspace, so both routes
+    # shut and an instance queued with `auto-apply: false` had no path to apply
+    # or discard it short of a platform admin.
+    #
+    # Keyed on the KIND, not on the absence of an email, so it is a decision
+    # rather than something a future principal falls into by having no address.
+    # Admissible because such a token is admin-minted with an absolute pinned
+    # scope -- it is not the self-service tier GHSA-4xq5-f68g-3fq4 is about,
+    # whose attacker holds `catalog:use` through a label-matched role and always
+    # has an email. The cost, stated rather than hidden: two detached tokens
+    # both holding `catalog:use` can manage each other's instances, which is the
+    # same reach the admin who minted both already granted.
+    if user.kind == "service_detached":
+        return True
     me = (user.email or "").strip().lower()
     if not me:
         return False

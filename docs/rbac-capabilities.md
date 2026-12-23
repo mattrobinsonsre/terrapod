@@ -232,7 +232,7 @@ Hierarchy `read < use < admin`. No `everyone` floor; `none` grants nothing
 | Preset | Capability | Gates |
 |---|---|---|
 | read | `catalog:read` | GET catalog-items (filter); GET item; GET item form/interface; GET item instances; GET instance. Ordinary item list/show redact **all authored** defaults and choices, regardless of current sensitivity or platform role; the selected-version form still shows non-sensitive defaults and choices. |
-| use | `catalog:use` | POST item provision (also needs `pool:assign`); PATCH instance reconfigure; POST instance destroy/confirm/discard |
+| use | `catalog:use` | POST item provision (also needs `pool:assign`); PATCH instance reconfigure; POST instance destroy/confirm/discard — each **on an instance you have a claim to**: you provisioned it, you hold `catalog:admin` on the item, you own the item, or you are a platform admin. Reads stay item-scoped. |
 | admin | `catalog:admin` | DELETE catalog-instance (orphan-delete) |
 
 Catalog **item** authoring (POST/PATCH/DELETE catalog-items) and
