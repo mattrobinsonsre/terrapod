@@ -319,7 +319,9 @@ func (c *Client) GetCatalogInstance(ctx context.Context, wsID string) (*CatalogI
 }
 
 // ReconfigureCatalogInstance updates an instance's inputs and/or version pin
-// and queues a run. Requires catalog 'use' on the originating item. Returns the
+// and queues a run. Requires catalog 'use' on the originating item AND a claim to
+// the instance (you provisioned it, catalog 'admin' on the item, item owner, or
+// platform admin); an unrelated 'use' holder gets 403. Returns the
 // queued run reference.
 func (c *Client) ReconfigureCatalogInstance(ctx context.Context, wsID string, attrs map[string]any) (*CatalogRunRef, error) {
 	body, err := MarshalResource("catalog-instances", attrs, nil)
@@ -334,7 +336,8 @@ func (c *Client) ReconfigureCatalogInstance(ctx context.Context, wsID string, at
 }
 
 // DestroyCatalogInstance queues a destroy run for an instance. On a successful
-// apply the workspace is archived. Requires catalog 'use' on the originating
+// apply the workspace is archived. Requires catalog 'use' AND a claim to the
+// instance (see Reconfigure). Requires catalog 'use' on the originating
 // item. Returns the queued run reference.
 func (c *Client) DestroyCatalogInstance(ctx context.Context, wsID string, attrs map[string]any) (*CatalogRunRef, error) {
 	body, err := MarshalResource("catalog-instances", attrs, nil)
@@ -351,7 +354,8 @@ func (c *Client) DestroyCatalogInstance(ctx context.Context, wsID string, attrs 
 // ConfirmCatalogInstanceRun confirms the instance's pending planned run for
 // apply. This is the catalog-surface confirm — the workspace clamp gives the
 // provisioner only read, so a non-auto-apply provision/reconfigure/destroy is
-// confirmed here rather than via the workspace run API. Requires catalog 'use'.
+// confirmed here rather than via the workspace run API. Requires catalog 'use'
+// AND a claim to the instance (see Reconfigure).
 func (c *Client) ConfirmCatalogInstanceRun(ctx context.Context, wsID string) (*CatalogRunRef, error) {
 	data, err := c.Post(ctx, "/api/v1/catalog-instances/"+url.PathEscape(wsID)+"/confirm", nil)
 	if err != nil {
@@ -361,7 +365,8 @@ func (c *Client) ConfirmCatalogInstanceRun(ctx context.Context, wsID string) (*C
 }
 
 // DiscardCatalogInstanceRun discards the instance's pending planned run.
-// Catalog-surface counterpart of confirm. Requires catalog 'use'.
+// Catalog-surface counterpart of confirm. Requires catalog 'use' AND a claim to
+// the instance (see Reconfigure).
 func (c *Client) DiscardCatalogInstanceRun(ctx context.Context, wsID string) (*CatalogRunRef, error) {
 	data, err := c.Post(ctx, "/api/v1/catalog-instances/"+url.PathEscape(wsID)+"/discard", nil)
 	if err != nil {

@@ -258,3 +258,110 @@ class TestASecretIsBoundToItsStack:
                 AsyncMock(),
             )
         assert e.value.status_code == 403
+
+
+@MODES
+class TestTheBindingIsAnEquality:
+    """Three properties of the binding that nothing pinned, each separately.
+
+    The review's mutations showed the cross-stack test passing under
+    *containment* and *prefix* comparisons, and under carrying the stack id in
+    CLEARTEXT outside the envelope -- which is the whole advisory reintroduced.
+    The single negative fixture differed in the project component, so it could
+    not distinguish any of them.
+    """
+
+    async def test_a_stack_whose_id_is_a_prefix_cannot_open_it(self, enabled: bool) -> None:
+        """`default/proj/dev` must not open `default/proj/dev-2`, either way round.
+
+        Pins EQUALITY rather than any looser comparison. Under a containment or
+        startswith mutant a secret sealed for `prod` opens from `prod-dr`.
+        """
+        from fastapi import HTTPException
+
+        from terrapod.api.routers.pulumi_service import decrypt_secret
+        from terrapod.services.pulumi_state_service import seal_bytes_for_stack
+
+        svc = _svc(enabled=enabled)
+        # `_call` opens at default/proj/dev, so seal for a strict EXTENSION of it.
+        sealed = seal_bytes_for_stack(svc.encrypt, b"prod-secret", "default/proj/dev-2")
+        ct = base64.b64encode(sealed.encode("ascii")).decode()
+        with pytest.raises(HTTPException) as e:
+            await _call(decrypt_secret, {"ciphertext": ct}, svc)
+        assert e.value.status_code == 403
+        assert "sealed for a different stack" in str(e.value.detail)
+
+    async def test_a_stack_whose_id_is_an_extension_cannot_open_it(self, enabled: bool) -> None:
+        """And the other direction: sealed for a PREFIX of the opening stack."""
+        from fastapi import HTTPException
+
+        from terrapod.api.routers.pulumi_service import decrypt_secret
+        from terrapod.services.pulumi_state_service import seal_bytes_for_stack
+
+        svc = _svc(enabled=enabled)
+        sealed = seal_bytes_for_stack(svc.encrypt, b"prod-secret", "default/proj/de")
+        ct = base64.b64encode(sealed.encode("ascii")).decode()
+        with pytest.raises(HTTPException) as e:
+            await _call(decrypt_secret, {"ciphertext": ct}, svc)
+        assert e.value.status_code == 403
+
+    async def test_the_binding_is_sealed_with_the_payload_not_beside_it(
+        self, enabled: bool
+    ) -> None:
+        """The integrity claim, which no test asserted.
+
+        The docstring says the stack id is sealed WITH the payload so altering
+        it breaks the GCM tag. A mutant carrying it in cleartext outside the
+        envelope passed every test, because neither the round-trip nor the
+        cross-stack case tampers. Asserted structurally: the stack id must NOT
+        appear in the sealed string outside the envelope.
+
+        With encryption at rest OFF the envelope is passthrough, so the id is
+        genuinely readable -- which is why this asserts the id is inside the
+        part the envelope owns rather than asserting it is unreadable.
+        """
+        from terrapod.services.pulumi_state_service import (
+            STACK_PREFIX,
+            seal_bytes_for_stack,
+        )
+
+        svc = _svc(enabled=enabled)
+        sealed = seal_bytes_for_stack(svc.encrypt, b"x", "default/proj/dev")
+        assert sealed.startswith(STACK_PREFIX)
+        if enabled:
+            # The property, and it is only meaningful with encryption on: with
+            # it off the envelope is passthrough, so the id is legitimately
+            # readable and asserting otherwise would be asserting nothing.
+            assert "default/proj/dev" not in sealed, (
+                "the stack id is carried OUTSIDE the envelope, so a holder can rewrite it"
+            )
+            # Tampering must not merely change the answer -- it must fail.
+            body = sealed[len(STACK_PREFIX) :]
+            flipped = body[:-2] + ("A" if body[-2] != "A" else "B") + body[-1]
+            from terrapod.services.pulumi_state_service import open_sealed_for_stack
+
+            with pytest.raises(Exception) as e:  # noqa: PT011 -- any refusal will do
+                open_sealed_for_stack(svc.decrypt, STACK_PREFIX + flipped, "default/proj/dev")
+            assert e.type is not AssertionError
+
+
+@MODES
+class TestTheTolerantOpenerUnderstandsBoundValues:
+    """`open_sealed`'s own `STACK_PREFIX` branch, which had ZERO coverage.
+
+    It is production code -- `reveal_secrets` reaches it, and a CLI-encrypted
+    bound value lands in a deployment through `stack import` or
+    `change-secrets-provider` -- and no test executed it, so any mutation inside
+    it survived, including returning the stack id in place of the secret.
+    """
+
+    @pytest.mark.parametrize("raw", [b"hunter2", b"", bytes(range(256))])
+    async def test_it_returns_the_payload_and_not_the_binding(
+        self, enabled: bool, raw: bytes
+    ) -> None:
+        from terrapod.services.pulumi_state_service import open_sealed, seal_bytes_for_stack
+
+        svc = _svc(enabled=enabled)
+        sealed = seal_bytes_for_stack(svc.encrypt, raw, "default/proj/dev")
+        got = open_sealed(svc.decrypt, sealed)
+        assert got == raw, "the tolerant opener returned the binding instead of the secret"

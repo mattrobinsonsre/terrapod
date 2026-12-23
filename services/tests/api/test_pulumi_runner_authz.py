@@ -71,6 +71,7 @@ def _run(
     plan_only: bool = True,
     is_destroy: bool = False,
     status: str = "applying",
+    refresh_only: bool = False,
     workspace_id=OWN_WS,
 ) -> MagicMock:
     """A run. `status` MUST be set explicitly rather than left to MagicMock:
@@ -82,6 +83,7 @@ def _run(
     run.workspace_id = workspace_id
     run.plan_only = plan_only
     run.is_destroy = is_destroy
+    run.refresh_only = refresh_only
     run.status = status
     return run
 
@@ -195,7 +197,7 @@ class TestItsOwnStack:
         from terrapod.api.routers.pulumi_service import _runner_caps_on
 
         caps = await _runner_caps_on(
-            _db_returning_run(_run(plan_only=False, is_destroy=True, status=status)),
+            _db_returning_run(_run(plan_only=False, status=status)),
             _user(run_phase=run_phase),
             _ws(),
         )
@@ -220,7 +222,7 @@ class TestItsOwnStack:
         from terrapod.api.routers.pulumi_service import _runner_caps_on
 
         caps = await _runner_caps_on(
-            _db_returning_run(_run(plan_only=False, is_destroy=True, status=status)),
+            _db_returning_run(_run(plan_only=False, status=status)),
             _user(run_phase=None),
             _ws(),
         )
@@ -313,3 +315,84 @@ class TestOrdinaryCallersAreUnaffected:
         ) as resolve:
             assert await _caps_on(AsyncMock(), _user("api_token"), MagicMock()) == resolved
         resolve.assert_awaited_once()
+
+
+class TestAnOperationPreviewsItself:
+    """A destroy or refresh-only run must be able to PREVIEW its own operation.
+
+    Each Pulumi operation previews itself: a destroy run's plan phase runs
+    `destroy --preview-only`, which posts to the same `/destroy` endpoint the
+    apply uses and is priced at `RUN_APPLY_DESTROY`. Gating purely on the apply
+    phase therefore 403'd every destroy and every refresh-only run before a plan
+    existed -- including the teardown of every Pulumi-backed catalog instance.
+    These pin the allowance and, just as importantly, its bounds.
+    """
+
+    async def test_a_destroy_run_may_preview_its_own_destroy(self) -> None:
+        from terrapod.api.routers.pulumi_service import _runner_caps_on
+
+        caps = await _runner_caps_on(
+            _db_returning_run(_run(plan_only=False, is_destroy=True, status="planning")),
+            _user(run_phase="plan"),
+            _ws(),
+        )
+        assert cap.RUN_APPLY_DESTROY in caps, "a destroy run cannot preview its own destroy"
+        # ... and NOTHING more. `/update` and a state write stay out of reach,
+        # which is what keeps this narrower than the `plan_only` gate it replaces.
+        assert cap.RUN_APPLY not in caps
+        assert cap.STATE_WRITE not in caps
+
+    async def test_a_refresh_only_run_may_preview_its_own_refresh(self) -> None:
+        from terrapod.api.routers.pulumi_service import _runner_caps_on
+
+        caps = await _runner_caps_on(
+            _db_returning_run(_run(plan_only=False, refresh_only=True, status="planning")),
+            _user(run_phase="plan"),
+            _ws(),
+        )
+        assert cap.RUN_APPLY in caps, "a refresh-only run cannot preview its own refresh"
+        assert cap.RUN_APPLY_DESTROY not in caps
+        assert cap.STATE_WRITE not in caps
+
+    async def test_an_ordinary_run_gets_nothing_from_this(self) -> None:
+        """The advisory's own attacker: an ordinary run's preview Job."""
+        from terrapod.api.routers.pulumi_service import _runner_caps_on
+
+        caps = await _runner_caps_on(
+            _db_returning_run(_run(plan_only=False, status="planning")),
+            _user(run_phase="plan"),
+            _ws(),
+        )
+        assert cap.RUN_APPLY not in caps
+        assert cap.RUN_APPLY_DESTROY not in caps
+        assert cap.STATE_WRITE not in caps
+
+    @pytest.mark.parametrize("status", ["planned", "policy_checked", "confirmed", "canceling"])
+    async def test_the_allowance_is_bounded_to_the_planning_state(self, status: str) -> None:
+        """Outside `planning` there is no preview to serve, so nothing is granted.
+
+        This is the half that stops an exfiltrated plan-phase token being
+        replayed later: the run has left `planning`, so the preview allowance
+        is gone and the apply allowance needs an apply-phase claim.
+        """
+        from terrapod.api.routers.pulumi_service import _runner_caps_on
+
+        caps = await _runner_caps_on(
+            _db_returning_run(_run(plan_only=False, is_destroy=True, status=status)),
+            _user(run_phase="plan"),
+            _ws(),
+        )
+        assert cap.RUN_APPLY_DESTROY not in caps
+        assert cap.RUN_APPLY not in caps
+        assert cap.STATE_WRITE not in caps
+
+    async def test_a_plan_only_run_still_gets_nothing_even_as_a_destroy(self) -> None:
+        """`plan_only` remains the outer gate -- a speculative run previews nothing."""
+        from terrapod.api.routers.pulumi_service import _runner_caps_on
+
+        caps = await _runner_caps_on(
+            _db_returning_run(_run(plan_only=True, is_destroy=True, status="planning")),
+            _user(run_phase="plan"),
+            _ws(),
+        )
+        assert cap.RUN_APPLY_DESTROY not in caps
