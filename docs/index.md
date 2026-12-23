@@ -6,6 +6,20 @@ Terrapod provides the collaboration, governance, state management, and UI layer 
 
 Terrapod is **not** a fork of Terraform or OpenTofu. It orchestrates them.
 
+**What it is shaped around.** Terrapod is built for Terraform or OpenTofu, and for
+Terraform **plus** Ansible: the engine creates the infrastructure and a
+[configure](ansible-configure.md) phase finishes it — either configuring what Terraform
+created, or filling a gap where there is an API call or an action no provider covers
+properly, or that is not stateful. That shape runs through the design, which is why the
+phases have a fixed order and why configure sits after apply rather than beside it.
+**Running Terrapod as purely an Ansible orchestrator is supported rather than
+incidental**: plan-and-apply and configure are independent per-workspace switches, so a
+workspace with plan and apply off is an ordinary workspace with no Terraform half, and
+it keeps the same RBAC, policy sets, run tasks, notifications, audit trail and review
+gate. What it does not get is a shape of its own — it lives inside a run lifecycle
+designed around Terraform. A Helm compare-and-deploy phase pair is in development for
+2.2 and will sit in the same place for the same reason.
+
 **Which line this tree documents.** These pages document **2.0**, the stable line.
 The features marked below as 2.0 — Pulumi, Ansible, and Ansible-first catalog
 provisioning — are **not** in 1.11.x, which is held under extended support until at
