@@ -123,19 +123,138 @@ class TestEncryptionOnHidesTheValue:
 
 @MODES
 class TestValuesSealedBeforeThisStillOpen:
-    """Every secret written before #1573 was text, sealed as text."""
+    """What these endpoints will and will not open, and why the line is there.
 
-    @pytest.mark.parametrize("text", ["hunter2", "pässwörd ✓", ""])
-    async def test_an_old_ciphertext_decrypts_to_the_same_text(
-        self, enabled: bool, text: str
+    A value carrying the `terrapod-bytes:v1:` marker is a Pulumi secret this
+    deployment sealed, and it still opens even though it carries no stack
+    binding -- otherwise every `secure:` value already committed to a
+    `Pulumi.<stack>.yaml` would stop being readable.
+
+    A BARE envelope does not open any more, and that is the sharper half of
+    GHSA-579q-r46q-9v65. A bare `tpenc:` value is exactly what the ENCRYPTED
+    DATABASE COLUMNS hold -- VCS tokens, variable values, the CA key -- because
+    they share this deployment's envelope, so the endpoint opened one as
+    happily as a stack secret. Encryption at rest exists for a leaked
+    `pg_dump`; anyone holding one and any account at all could have every
+    column opened for them by the API.
+
+    The two populations are indistinguishable, so this costs the pre-#1573
+    text-sealed form. Measured before taking it: the Pulumi router appears in
+    NO 1.x release, and every tag that has it (`v2.0.0-alpha.1`, `v2.0.0`,
+    `v2.0.1`) already seals through `seal_bytes`. So no released version ever
+    produced a bare-form Pulumi secret and nothing an operator holds is lost.
+    """
+
+    @pytest.mark.parametrize("raw", [b"hunter2", "pässwörd ✓".encode(), b""])
+    async def test_a_marked_legacy_value_still_opens_unbound(
+        self, enabled: bool, raw: bytes
     ) -> None:
+        """The legacy form that genuinely exists: marked, but carrying no binding."""
+        from terrapod.api.routers.pulumi_service import batch_decrypt, decrypt_secret
+        from terrapod.services.pulumi_state_service import seal_bytes
+
+        svc = _svc(enabled=enabled)
+        legacy = base64.b64encode(seal_bytes(svc.encrypt, raw).encode("ascii")).decode()
+
+        back = await _call(decrypt_secret, {"ciphertext": legacy}, svc)
+        assert base64.b64decode(back["plaintext"]) == raw
+        batch = await _call(batch_decrypt, {"ciphertexts": [legacy]}, svc)
+        assert base64.b64decode(batch["plaintexts"][legacy]) == raw
+
+    async def test_a_bare_envelope_is_refused_because_a_db_column_looks_the_same(
+        self, enabled: bool
+    ) -> None:
+        """A column value must not be openable through the stack surface."""
+        from fastapi import HTTPException
+
         from terrapod.api.routers.pulumi_service import batch_decrypt, decrypt_secret
 
         svc = _svc(enabled=enabled)
-        # Exactly what `encrypt` produced before #1573.
-        old = base64.b64encode(svc.encrypt(text).encode()).decode()
+        # Indistinguishable from what `EncryptedText` stores for a VCS token.
+        column = base64.b64encode(svc.encrypt("a-vcs-token").encode()).decode()
 
-        back = await _call(decrypt_secret, {"ciphertext": old}, svc)
-        assert base64.b64decode(back["plaintext"]) == text.encode()
-        batch = await _call(batch_decrypt, {"ciphertexts": [old]}, svc)
-        assert base64.b64decode(batch["plaintexts"][old]) == text.encode()
+        for fn, body in (
+            (decrypt_secret, {"ciphertext": column}),
+            (batch_decrypt, {"ciphertexts": [column]}),
+        ):
+            with pytest.raises(HTTPException) as e:
+                await _call(fn, body, svc)
+            assert e.value.status_code == 403
+            assert "not sealed as a Pulumi secret" in str(e.value.detail)
+
+
+@MODES
+class TestASecretIsBoundToItsStack:
+    """GHSA-579q-r46q-9v65: `state:read` on the stack in the URL now governs
+    the value in the BODY as well.
+
+    Before this the workspace from that check was never used again, so any
+    signed-in user able to create a Pulumi workspace of their own could open
+    another stack's `secure:` value -- and those values are not secret in
+    themselves, being committed to `Pulumi.<stack>.yaml` and present in the
+    configuration archive any `config:read` holder can download.
+    """
+
+    @pytest.mark.parametrize("raw", [b"hunter2", b"", bytes(range(256))])
+    async def test_a_value_opens_on_the_stack_it_was_sealed_for(
+        self, enabled: bool, raw: bytes
+    ) -> None:
+        """The legitimate path, including a binary value (#1573)."""
+        from terrapod.api.routers.pulumi_service import decrypt_secret
+
+        svc = _svc(enabled=enabled)
+        sealed = await _seal(raw, svc)
+        back = await _call(decrypt_secret, {"ciphertext": sealed}, svc)
+        assert base64.b64decode(back["plaintext"]) == raw
+
+    async def test_another_stack_cannot_open_it(self, enabled: bool) -> None:
+        """The attack: a stack of one's own as a key to everybody else's."""
+        from fastapi import HTTPException
+
+        from terrapod.api.routers.pulumi_service import decrypt_secret
+
+        svc = _svc(enabled=enabled)
+        sealed = await _seal(b"alices-production-secret", svc)  # default/proj/dev
+
+        with (
+            patch("terrapod.crypto.service.get_encryption", return_value=svc),
+            patch(f"{MOD}._authorized_stack", AsyncMock(return_value=MagicMock(id=uuid.uuid4()))),
+            pytest.raises(HTTPException) as e,
+        ):
+            # Authorized on THIS stack -- which is the point: the caller holds
+            # `state:read` here legitimately, on a workspace of their own.
+            await decrypt_secret(
+                "default",
+                "mallory",
+                "dev",
+                _request({"ciphertext": sealed}),
+                MagicMock(email="mallory@b.c"),
+                AsyncMock(),
+            )
+        assert e.value.status_code == 403
+        assert "sealed for a different stack" in str(e.value.detail)
+
+    async def test_the_batch_endpoint_refuses_the_whole_batch(self, enabled: bool) -> None:
+        """A partial answer would be a working oracle that merely takes more calls."""
+        from fastapi import HTTPException
+
+        from terrapod.api.routers.pulumi_service import batch_decrypt
+
+        svc = _svc(enabled=enabled)
+        mine = await _seal(b"mine", svc)
+        theirs = await _seal(b"theirs", svc)
+
+        with (
+            patch("terrapod.crypto.service.get_encryption", return_value=svc),
+            patch(f"{MOD}._authorized_stack", AsyncMock(return_value=MagicMock(id=uuid.uuid4()))),
+            pytest.raises(HTTPException) as e,
+        ):
+            await batch_decrypt(
+                "default",
+                "mallory",
+                "dev",
+                _request({"ciphertexts": [mine, theirs]}),
+                MagicMock(email="mallory@b.c"),
+                AsyncMock(),
+            )
+        assert e.value.status_code == 403
