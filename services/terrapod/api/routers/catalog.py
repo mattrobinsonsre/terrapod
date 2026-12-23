@@ -779,6 +779,54 @@ def _run_ref(run) -> dict:
     }
 
 
+def _has_instance_claim(
+    user: AuthenticatedUser, ws: Workspace, item: CatalogItem, caps: frozenset[str] | set[str]
+) -> bool:
+    """Whether this caller has a claim to THIS instance, not merely to its item.
+
+    `catalog:use` is the self-service tier -- the grant an operator hands a
+    consuming team so its members can provision for themselves. It says nothing
+    about whose instance a given workspace is, and the item instance list
+    discloses every instance id and owner email to any reader, so without a
+    claim check the capability to provision your own instance is also the
+    capability to destroy everybody else's (GHSA-4xq5-f68g-3fq4).
+
+    The ordering is what settles it. `orphan` -- which leaves the infrastructure
+    running and merely stops tracking it -- requires `catalog:admin`, while
+    `destroy`, which irreversibly reclaims it, required only `catalog:use`. No
+    reading of the product makes detaching more privileged than destroying, and
+    every sibling surface authorizes against the child resource: the workspace
+    routes resolve capabilities on the workspace, the Pulumi stack routes on the
+    stack, inventory on its workspace. Catalog lifecycle was the one mutation
+    path authorizing against the parent alone.
+
+    A claim is any of:
+
+    - **the instance is yours.** `_materialise` sets `owner_email=user.email` on
+      the workspace it creates, so this is the provisioner.
+    - **`catalog:admin` on the item**, which is the grant that already governs
+      `orphan`, so cross-user lifecycle remains available to whoever operators
+      intend to have it.
+    - **you own the item**, so the person who published it can manage what came
+      from it.
+    - **platform admin**, which holds the maximum scope everywhere.
+
+    Reads are deliberately unaffected and stay item-scoped, which is what the
+    catalog documentation describes.
+    """
+    if has_capability(caps, cap.CATALOG_ADMIN):
+        return True
+    if "admin" in effective_platform_roles(user):
+        return True
+    me = (user.email or "").strip().lower()
+    if not me:
+        return False
+    return me in {
+        (ws.owner_email or "").strip().lower(),
+        (item.owner_email or "").strip().lower(),
+    }
+
+
 async def _load_instance(
     db: AsyncSession,
     user: AuthenticatedUser,
@@ -788,9 +836,20 @@ async def _load_instance(
     active_only: bool = False,
 ) -> Workspace:
     """Load a catalog instance workspace and enforce the `required_cap` catalog
-    capability on its originating item. Lifecycle actions are gated by catalog
-    'use' on the item — NOT by workspace permission (the clamp gives the
-    provisioner read only; the catalog surface is the control plane).
+    capability on its originating item. The catalog surface is the control
+    plane: lifecycle is gated by catalog capabilities rather than by workspace
+    permission, because the clamp deliberately leaves the provisioner read only
+    on their own instance.
+
+    That is necessary and was not sufficient. A `catalog:use` grant is held by
+    every member of a consuming team, so the item capability alone could not
+    tell one team member's instance from another's and any of them could
+    destroy, reconfigure, confirm or discard the rest (GHSA-4xq5-f68g-3fq4).
+    Every MUTATING action therefore also requires a claim to the instance --
+    see `_has_instance_claim`, which carries the reasoning. Derived from
+    `required_cap` rather than passed per call site, so a lifecycle endpoint
+    added later is covered without anyone remembering to opt it in; reads
+    (`catalog:read`) and `orphan` (`catalog:admin`) are unaffected.
 
     ``active_only`` rejects (409) an instance that's already been torn down
     (``lifecycle_state == "archived"``), so reconfigure/destroy can't queue a
@@ -813,6 +872,17 @@ async def _load_instance(
     )
     if not has_capability(caps, required_cap):
         raise HTTPException(status_code=403, detail=f"Requires '{required_cap}' on this item")
+    # `catalog:use` is the self-service tier and is the one that needs narrowing
+    # to this instance; `catalog:read` is a documented item-scoped read and
+    # `catalog:admin` is already the cross-user grant.
+    if required_cap == cap.CATALOG_USE and not _has_instance_claim(user, ws, item, caps):
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "This catalog instance belongs to another user. Managing it requires "
+                "'catalog:admin' on the item, or ownership of the instance or the item."
+            ),
+        )
     return ws
 
 
