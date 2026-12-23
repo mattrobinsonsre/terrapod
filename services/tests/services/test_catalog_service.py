@@ -1119,7 +1119,6 @@ class TestVersionedReconfigure:
             self_contained=False,
             execution_backend_constraints=None,
             configure_enabled=False,
-            helm_enabled=False,
             ansible_directory="",
             default_playbook="",
             default_limit="",
