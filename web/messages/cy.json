@@ -88,7 +88,7 @@
       "engine": "Peiriant",
       "engineTerraform": "Terraform / OpenTofu",
       "enginePulumi": "Pulumi",
-      "engineHelp": "Pa beiriant sy'n rhedeg y gweithle hwn. Nid y backend gweithredu, sy'n dewis y ffeil ddeuaidd o fewn peiriant Terraform.",
+      "engineHelp": "Pa beiriant sy'n rhedeg y weithfan hon. Nid y backend gweithredu, sy'n dewis y ffeil ddeuaidd o fewn peiriant Terraform.",
       "namePatternPulumi": "Dwy ran wedi'u gwahanu gan '::' — project::stack. Llythrennau, rhifau, cysylltnodau a thanlinellau yn unig; rhaid i bob rhan ddechrau â llythyren neu rif.",
       "namePlaceholderPulumi": "my-project::dev",
       "pulumiNameHint": "Cyfeiriwch y CLI ato gyda <code>pulumi stack select default/project/stack</code>.",
@@ -107,8 +107,8 @@
     },
     "bulk": {
       "selectionCount": "Dewis · {count}",
-      "menuLabel": "Gweithredoedd ar gyfer y gweithleoedd a ddewiswyd",
-      "selectAll": "Dewis pob gweithle",
+      "menuLabel": "Gweithredoedd ar gyfer y gweithfannau a ddewiswyd",
+      "selectAll": "Dewis pob gweithfan",
       "selectRow": "Dewis {name}",
       "eligible": "{eligible} o {total} yn gymwys",
       "action": {
@@ -118,13 +118,13 @@
         "apply": "Gweithredu",
         "discard": "Taflu"
       },
-      "confirmApply": "Cymhwyso’r rhediadau arfaethedig ar y gweithleoedd a ddewiswyd ({count})?\n\n{names}{more}\n\nMae hyn yn newid seilwaith go iawn ac ni ellir ei ddadwneud.",
-      "confirmDiscard": "Taflu’r rhediadau arfaethedig ar y gweithleoedd a ddewiswyd ({count})?\n\n{names}{more}\n\nMae’r cynlluniau’n cael eu taflu ac ni ellir eu hadfer.",
-      "confirmPlan": "Ciwio rhediad cynllun yn unig ar y gweithleoedd a ddewiswyd ({count})?\n\n{names}{more}",
-      "confirmRetry": "Ailgeisio'r rhediad diweddaraf ar y gweithleoedd a ddewiswyd ({count})?\n\n{names}{more}\n\nAr weithle â hunan-gymhwyso, gall ailgeisio gymhwyso newidiadau.",
-      "confirmCancel": "Canslo'r rhediad diweddaraf ar y gweithleoedd a ddewiswyd ({count})?\n\n{names}{more}",
+      "confirmApply": "Cymhwyso’r rhediadau arfaethedig ar y gweithfannau a ddewiswyd ({count})?\n\n{names}{more}\n\nMae hyn yn newid seilwaith go iawn ac ni ellir ei ddadwneud.",
+      "confirmDiscard": "Taflu’r rhediadau arfaethedig ar y gweithfannau a ddewiswyd ({count})?\n\n{names}{more}\n\nMae’r cynlluniau’n cael eu taflu ac ni ellir eu hadfer.",
+      "confirmPlan": "Ciwio rhediad cynllun yn unig ar y gweithfannau a ddewiswyd ({count})?\n\n{names}{more}",
+      "confirmRetry": "Ailgeisio'r rhediad diweddaraf ar y gweithfannau a ddewiswyd ({count})?\n\n{names}{more}\n\nAr weithfan â hunan-gymhwyso, gall ailgeisio gymhwyso newidiadau.",
+      "confirmCancel": "Canslo'r rhediad diweddaraf ar y gweithfannau a ddewiswyd ({count})?\n\n{names}{more}",
       "andMore": "\n…a {count} arall",
-      "running": "Yn rhedeg {action} ar y gweithleoedd a ddewiswyd ({count})…",
+      "running": "Yn rhedeg {action} ar y gweithfannau a ddewiswyd ({count})…",
       "resultSummary": "{action}: llwyddodd {ok} o {total}",
       "resultFailed": "{name}: {reason}",
       "failure": {
@@ -478,7 +478,7 @@
         "help": "Nenfwd yw''r pin: ni all y cysylltiad byth wneud mwy na chi, na mwy na''r rolau rydych yn eu ticio yma, ac mae rôl rydych yn ei cholli yn peidio â chyfrif ar unwaith. Ticiwch y rolau culaf sydd eu hangen arnoch o pull request.",
         "adminWarning": "Mae pinio admin yn dirprwyo eich holl awdurdod i''r cyfrif VCS hwn. Piniwch rôl gulach oni bai bod gwir angen hynny arnoch.",
         "noRoles": "Nid oes gennych unrhyw rolau y gellid eu pinio, felly ni allwch gysylltu cyfrif eto.",
-        "ownerNote": "Nid yw''r admin sydd gennych ar weithle am mai chi yw ei berchennog byth yn mynd drwy gysylltiad.",
+        "ownerNote": "Nid yw''r admin sydd gennych ar weithfan am mai chi yw ei pherchennog byth yn mynd drwy gysylltiad.",
         "assignedOnly": "Dim ond rolau a neilltuwyd i chi yn Terrapod y gellir eu pinio. Mae rôl y mae eich darparwr hunaniaeth yn ei rhoi wrth fewngofnodi wedi''i rhestru yma hefyd, ond caiff ei gwrthod."
       },
       "list": {
@@ -1004,7 +1004,7 @@
         "exhausted": "Wedi disbyddu"
       },
       "kinds": {
-        "workspace": "Gweithle",
+        "workspace": "Gweithfan",
         "module": "Modiwl",
         "policySet": "Set bolisi",
         "other": "Arall"
@@ -1220,9 +1220,9 @@
       "terragruntVersion": "Fersiwn Terragrunt",
       "noExpiry": "Dim dod i ben",
       "addDriftIgnoreRule": "Ychwanegu rheol",
-      "debugModeHint": "Cadw podiau rhedwyr a fethodd ar agor ar y gweithleoedd y mae'r rheol hon yn eu creu. I ffwrdd yn ddiofyn — mae pod sy'n cael ei gadw yn cadw tystlythyrau'r gweithle hwnnw.",
-      "allowForkPrPlansHint": "Mae'n berthnasol i bob gweithle y mae'r rheol hon yn ei greu. I ffwrdd yn ddiofyn: nid yw cais tynnu o fforch yn cael cynllun tybiannol, am y byddai'n rhedeg cod ei awdur gyda thystlythyrau'r gweithle.",
-      "oidcAudiencesHint": "Disodliadau cynulleidfa a roddir ar bob gweithle a grëir gan y rheol hon, wedi'u hallweddu ar y cyfluniad provider y mae tocyn ar ei gyfer — aws, neu aws.west ar gyfer cyfluniad ag alias. Gadewch yn wag ac mae'r gweithleoedd hynny'n defnyddio cyfluniad y defnydd ei hun.",
+      "debugModeHint": "Cadw podiau rhedwyr a fethodd ar agor ar y gweithfannau y mae'r rheol hon yn eu creu. I ffwrdd yn ddiofyn — mae pod sy'n cael ei gadw yn cadw tystlythyrau'r weithfan honno.",
+      "allowForkPrPlansHint": "Mae'n berthnasol i bob gweithfan y mae'r rheol hon yn ei chreu. I ffwrdd yn ddiofyn: nid yw cais tynnu o fforch yn cael cynllun tybiannol, am y byddai'n rhedeg cod ei awdur gyda thystlythyrau'r weithfan.",
+      "oidcAudiencesHint": "Disodliadau cynulleidfa a roddir ar bob gweithfan a grëir gan y rheol hon, wedi'u hallweddu ar y cyfluniad provider y mae tocyn ar ei gyfer — aws, neu aws.west ar gyfer cyfluniad ag alias. Gadewch yn wag ac mae'r gweithfannau hynny'n defnyddio cyfluniad y defnydd ei hun.",
       "matchPatternHint": "Yn cael ei gyfateb â llwybrau'r ffeiliau a newidiwyd, ar ddull gitignore. Mae <code>*</code> yn aros o fewn un segment llwybr; mae <code>**</code> yn rhychwantu unrhyw nifer ohonynt.",
       "varFilesHint": "Caiff pob cofnod ei drosglwyddo fel <code>-var-file</code>, yn y drefn a restrir. Darllenir llwybr cymharol o'r cyfeiriadur gwaith.",
       "nameTemplateHint": "Dalfannau: <path></path> (pob <code>/</code> wedi'i ddisodli gan <code>-</code>) a <root></root> (y cyfeiriadur fel y'i hysgrifennwyd). Gadewch yn wag ar gyfer <path></path>.",
@@ -1442,8 +1442,8 @@
       "setConfigDirectory": "Gosod cyfeiriadur cyfluniad Ansible (gwraidd y gadwrfa yw gwerth gwag)",
       "setDefaultPlaybook": "Gosod y llyfr chwarae rhagosodedig (mae gwerth gwag yn ei glirio)",
       "setDefaultLimit": "Gosod y terfyn rhagosodedig (mae gwerth gwag yn targedu'r rhestr eiddo gyfan)",
-      "setInventoryPaths": "Gosod llwybrau'r rhestr eiddo (yn disodli'r rhestr ar bob gweithle sy'n cyfateb)",
-      "setAnsibleCollections": "Gosod casgliadau Ansible (yn disodli'r rhestr ar bob gweithle cyfatebol)",
+      "setInventoryPaths": "Gosod llwybrau'r rhestr eiddo (yn disodli'r rhestr ar bob gweithfan sy'n cyfateb)",
+      "setAnsibleCollections": "Gosod casgliadau Ansible (yn disodli'r rhestr ar bob gweithfan gyfatebol)",
       "setRunTasks": "Gosod tasgau rhediad (upsertir yn ôl enw ar bob gweithfan gyfatebol)",
       "setNotifications": "Gosod ffurfweddiadau hysbysu (upsertir yn ôl enw)",
       "dryRun": "Rhediad sych (rhagolwg yn unig — ni ysgrifennir unrhyw newidiadau)",
@@ -1455,12 +1455,12 @@
       "previewDryRun": "Rhagolwg (rhediad sych)",
       "applyChanges": "Gweithredu newidiadau",
       "setOidcAudiences": "Gosod cynulleidfaoedd hunaniaeth rhediad OIDC (yn amnewid y map ar bob gweithfan gyfatebol)",
-      "operationsNone": "Byddai hyn yn gadael pob gweithle cyfatebol heb unrhyw weithrediad o gwbl, felly ni allai'r un ohonynt gynhyrchu rhediad.",
+      "operationsNone": "Byddai hyn yn gadael pob gweithfan gyfatebol heb unrhyw weithrediad o gwbl, felly ni allai'r un ohonynt gynhyrchu rhediad.",
       "setHardLimit": "Gosod y terfyn caled (mae gwerth gwag yn tynnu''r terfyn uchaf)",
-      "setPlaybooks": "Gosod y llyfrau chwarae a ganiateir (yn disodli'r rhestr ar bob gweithle sy'n cyfateb; mae rhestr wag yn tynnu'r cyfyngiad)",
-      "playbooksPairWarning": "Mae'n rhaid i restr nad yw'n wag gynnwys llyfr chwarae rhagosodedig pob gweithle sy'n cyfateb, felly gosodwch hwnnw yn yr un diweddariad os nad yw'n un o'r rhain eisoes.",
+      "setPlaybooks": "Gosod y llyfrau chwarae a ganiateir (yn disodli'r rhestr ar bob gweithfan sy'n cyfateb; mae rhestr wag yn tynnu'r cyfyngiad)",
+      "playbooksPairWarning": "Mae'n rhaid i restr nad yw'n wag gynnwys llyfr chwarae rhagosodedig pob gweithfan sy'n cyfateb, felly gosodwch hwnnw yn yr un diweddariad os nad yw'n un o'r rhain eisoes.",
       "setScheduledConfigureCron": "Gosod amserlen y cyflunio (mae gwerth gwag yn ei dynnu)",
-      "setSlackTriggers": "Gosod digwyddiadau Slack (yn disodli'r rhestr ar bob gweithle cyfatebol)"
+      "setSlackTriggers": "Gosod digwyddiadau Slack (yn disodli'r rhestr ar bob gweithfan gyfatebol)"
     },
     "diff": {
       "colWorkspace": "Gweithfan",
@@ -1604,7 +1604,7 @@
       "descriptionPlaceholder": "Beth mae'r eitem catalog hon yn ei ddarparu…",
       "enabled": "Wedi'i alluogi (yn weladwy yn y catalog pori)",
       "selfContained": "Archif gwraidd hunangynhwysol",
-      "selfContainedHint": "Defnyddiwch archif y modiwl a uwchlwythwyd fel cyfluniad gwraidd y gweithle.",
+      "selfContainedHint": "Defnyddiwch archif y modiwl a uwchlwythwyd fel cyfluniad gwraidd y weithfan.",
       "restrictBackends": "Cyfyngu ar beiriannau gweithredu",
       "backendRangesHint": "Dewiswch beiriannau a gefnogir a rhowch ystodau fersiynau PEP 440 (er enghraifft >=1.12,<2).",
       "backendRange": "Ystod fersiynau {backend}",
@@ -2199,7 +2199,7 @@
     "reconfigure": {
       "updateBlockedInputs": "Mae angen ailffurfweddu fersiwn {version} cyn iddi allu rhedeg.",
       "updateBlockedArchive": "Ni all fersiwn {version} redeg gan nad yw ei harchif ar gael neu ei bod yn annilys. Gofynnwch i berchennog y catalog ei chywiro.",
-      "updateBlockedRuntime": "Ni all fersiwn {version} redeg gyda chefnlen a fersiwn y gweithle hwn. Dewiswch fersiwn gydnaws drwy''r API ac ailffurfweddwch.",
+      "updateBlockedRuntime": "Ni all fersiwn {version} redeg gyda chefnlen a fersiwn y weithfan hon. Dewiswch fersiwn gydnaws drwy''r API ac ailffurfweddwch.",
       "removedInputs": "Nid ydynt yn cael eu defnyddio gan y fersiwn hon mwyach",
       "removedHint": "Caiff y mewnbynnau hyn eu tynnu pan fyddwch yn rhoi'r ailgyfluniad hwn yn y ciw. Adolygwch y meysydd newydd cyn parhau.",
       "title": "Ailffurfweddu {name}",
@@ -2324,10 +2324,10 @@
       "addProvider": "Ychwanegu cyfluniad provider",
       "audiences": "Cynulleidfaoedd",
       "badgeInherited": "Rhagosodiad y defnydd",
-      "badgeOwned": "Gweithle",
+      "badgeOwned": "Gweithfan",
       "issuerDisabled": "Nid yw'r defnydd hwn yn cyhoeddi unrhyw gyhoeddwr OpenID Connect, felly ni all unrhyw beth a gyflunnir yma gael effaith.",
       "override": "Disodli",
-      "overrideAria": "Disodli cynulleidfaoedd {provider} yn y gweithle hwn",
+      "overrideAria": "Disodli cynulleidfaoedd {provider} yn y weithfan hon",
       "providerDuplicate": "Mae cofnod gan y cyfluniad provider hwnnw'n barod.",
       "providerInvalid": "Nid oes bylchau yn enw provider, ac un dot ar y mwyaf — aws, neu aws.west.",
       "providerPlaceholder": "aws, neu aws.west",
@@ -2479,7 +2479,7 @@
     "badge": {
       "destroy": "dinistrio",
       "savedPlan": "cynllun wedi'i gadw",
-      "savedPlanHint": "Gweithredu wedi'i ohirio: nid yw'r rhediad hwn yn dal y gweithle nes bod y cynllun wedi'i gadw yn cael ei weithredu."
+      "savedPlanHint": "Gweithredu wedi'i ohirio: nid yw'r rhediad hwn yn dal y weithfan nes bod y cynllun wedi'i gadw yn cael ei weithredu."
     },
     "actions": {
       "retryShort": "Ailgeisio",
@@ -2961,21 +2961,21 @@
       "versionTitle": "Fersiwn ar ffurf X.Y neu X.Y.Z (e.e. 1.11 neu 1.11.5)",
       "ansibleVersion": "Fersiwn Ansible",
       "ansibleVersionPlaceholder": "e.e. 2.21",
-      "ansibleVersionTitle": "Fersiwn ansible-core ar gyfer y gweithfan hon. Gadewch yn wag i ddilyn rhagosodiad y defnydd.",
+      "ansibleVersionTitle": "Fersiwn ansible-core ar gyfer y weithfan hon. Gadewch yn wag i ddilyn rhagosodiad y defnydd.",
       "ansibleCollections": "Casgliadau Ansible",
       "ansibleCollectionsHint": "Casgliadau a osodir cyn i ffurfweddiad redeg, un fesul llinell fel namespace.name neu namespace.name:version. Fe'u gosodir ar ôl ffeil gofynion y ffurfweddiad ei hun ac yn ei ddisodli, felly mae fersiwn a osodir yma'n trechu un a ymrwymwyd yn yr ystorfa.",
       "ansibleCollectionsPlaceholder": "e.e. community.general:9.2.0",
       "ansibleCollectionsAdd": "Ychwanegu casgliad",
       "operations": "Gweithrediadau",
-      "operationsHint": "Pa weithrediadau sydd gan y gweithle hwn. Mae angen un o leiaf.",
+      "operationsHint": "Pa weithrediadau sydd gan y weithfan hon. Mae angen un o leiaf.",
       "planApplyEnabled": "Cynllunio a gweithredu",
       "planApplyEnabledHint": "Mae OpenTofu, Terraform neu Pulumi yn cynllunio'r cyfluniad ac yn gweithredu'r hyn a adolygwyd gennych.",
       "configureEnabled": "Cyflunio",
       "configureEnabledHint": "Mae Ansible yn rhedeg y llyfrau chwarae yn erbyn y rhestr eiddo. Mae troi hyn ymlaen yn ychwanegu'r tab Rhestr Eiddo.",
-      "operationsNone": "Mae angen o leiaf un gweithrediad ar weithle, neu ni all gynhyrchu rhediad o gwbl. Trowch un ohonynt yn ôl ymlaen.",
+      "operationsNone": "Mae angen o leiaf un gweithrediad ar weithfan, neu ni all gynhyrchu rhediad o gwbl. Trowch un ohonynt yn ôl ymlaen.",
       "ansibleConfigureHint": "Lle mae'r llyfrau chwarae a'r rhestr eiddo yn byw, a beth mae rhediad cyflunio yn ei wneud yn rhagosodedig.",
       "configDirectory": "Cyfeiriadur cyfluniad Ansible",
-      "configDirectoryTitle": "Lle mae ansible.cfg, y llyfrau chwarae, roles/, group_vars/ a host_vars/ yn byw, yn gymharol i wraidd y gadwrfa. Gadewch hwn yn wag ar gyfer gwraidd y gadwrfa ei hun. Y gosodiad Cyflunio uchod sy'n penderfynu a oes gan y gweithle hwn weithrediad cyflunio o gwbl, nid y llwybr hwn.",
+      "configDirectoryTitle": "Lle mae ansible.cfg, y llyfrau chwarae, roles/, group_vars/ a host_vars/ yn byw, yn gymharol i wraidd y gadwrfa. Gadewch hwn yn wag ar gyfer gwraidd y gadwrfa ei hun. Y gosodiad Cyflunio uchod sy'n penderfynu a oes gan y weithfan hon weithrediad cyflunio o gwbl, nid y llwybr hwn.",
       "configDirectoryPlaceholder": "e.e. ansible",
       "configDirectoryRoot": "Gwraidd y gadwrfa",
       "inventoryPaths": "Llwybrau rhestr eiddo",
@@ -2996,7 +2996,7 @@
       "workingDirectoryPlaceholder": "e.e. environments/dev",
       "agentPool": "Pwll Asiantau",
       "agentPools": "Pyllau Asiantau",
-      "agentPoolsHint": "Cynigir rhediadau i bob pwll ar unwaith — mae'r pwll cyntaf sydd â rhedwr byw yn hawlio'r rhediad, felly nid yw colli un yn atal y gweithle hwn.",
+      "agentPoolsHint": "Cynigir rhediadau i bob pwll ar unwaith — mae'r pwll cyntaf sydd â rhedwr byw yn hawlio'r rhediad, felly nid yw colli un yn atal y weithfan hon.",
       "agentPoolsLocked": "Dim caniatâd i newid",
       "owner": "Perchennog",
       "vcsConnection": "Cysylltiad VCS",
@@ -3036,7 +3036,7 @@
       "oidcAudiencesNone": "Dim (mae rhediadau yn defnyddio hunaniaeth y pwll asiantau ei hun)",
       "oidcAudiencesPlaceholder": "e.e. sts.amazonaws.com",
       "ansibleExecutionEnvironment": "Amgylchedd gweithredu Ansible",
-      "ansibleExecutionEnvironmentTitle": "Un o amgylcheddau gweithredu'r gosodiad hwn, drwy label. Mae'n disodli fersiwn Ansible, felly bydd gweithle â label yn anwybyddu ei linell. Gadewch yn wag i ddefnyddio delwedd fewnol y llinell.",
+      "ansibleExecutionEnvironmentTitle": "Un o amgylcheddau gweithredu'r gosodiad hwn, drwy label. Mae'n disodli fersiwn Ansible, felly bydd gweithfan â label yn anwybyddu ei llinell. Gadewch yn wag i ddefnyddio delwedd fewnol y llinell.",
       "ansibleExecutionEnvironmentPlaceholder": "e.e. rhel8-hardened",
       "ansibleExecutionEnvironmentNone": "Dim un wedi'i ffurfweddu ar y gosodiad hwn",
       "ansibleVersionUnconfirmed": "Methwyd cadarnhau'r fersiynau sydd ar gael — teipiwch un",
@@ -3068,7 +3068,7 @@
       "bindPlanLead": "Pan fydd ymlaen, mae'r diweddariad yn gweithredu'r union gynllun a gadwodd y rhagolwg, felly mae unrhyw beth a newidiodd ers y rhagolwg yn methu'r diweddariad yn hytrach na chael ei weithredu.",
       "configDirectoryLead": "Lle mae ansible.cfg, y llyfrau chwarae, roles/, group_vars/ a host_vars/ yn byw, yn gymharol i wraidd y gadwrfa. Mae gwag yn golygu'r gwraidd ei hun.",
       "ansibleCollectionsLead": "Casgliadau a osodir cyn i ffurfweddiad redeg, un fesul llinell fel namespace.name neu namespace.name:version.",
-      "ansibleExecutionEnvironmentLead": "Un o amgylcheddau gweithredu'r gosodiad hwn, drwy label. Mae gosod un yn disodli fersiwn Ansible y gweithle.",
+      "ansibleExecutionEnvironmentLead": "Un o amgylcheddau gweithredu'r gosodiad hwn, drwy label. Mae gosod un yn disodli fersiwn Ansible y weithfan.",
       "labelsLead": "Mae labeli yn gwneud gwaith deublyg: cyfateb RBAC yn seiliedig ar labeli, a'r \"tagiau\" y gall bloc cloud ddewis gweithfan drwyddynt.",
       "nameTitlePulumiLead": "Dwy ran wedi'u gwahanu gan '::' — project::stack.",
       "hardLimit": "Terfyn caled",
@@ -3084,7 +3084,7 @@
       "configureParallelismLead": "Sawl gwesteiwr y mae cyflunio yn eu gyrru ar yr un pryd — forks ansible (1-256). Gadewch yn wag i etifeddu Cyfochredd.",
       "playbooks": "Llyfrau chwarae a ganiateir",
       "playbooksLead": "Y llyfrau chwarae y caiff gweithrediad cyflunio yma eu rhedeg. Gadewch hwn yn wag a chaniateir enwi unrhyw lyfr chwarae, sy'n rhagosodedig; ychwanegwch eitemau ac fe wrthodir rhediad sy'n enwi unrhyw beth arall.",
-      "playbooksTitle": "Mae pob eitem yn llwybr yn gymharol i'r cyfeiriadur cyfluniad, ac mae opsiwn y rhediad yn dod yn ddewisydd drostynt yn lle blwch testun. Mae'n rhaid i'r llyfr chwarae rhagosodedig fod yn un o'r eitemau, am fod Cyflunio moel yn rhedeg y rhagosodiad. Defnyddiwch hwn i gadw llyfr chwarae i ffwrdd o weithle na ddylai byth ei gyffwrdd — draenio nod, uwchraddio cronfa ddata — lle mae rhestr yn gyfrwng rheoli yn hytrach nag yn gonfensiwn.",
+      "playbooksTitle": "Mae pob eitem yn llwybr yn gymharol i'r cyfeiriadur cyfluniad, ac mae opsiwn y rhediad yn dod yn ddewisydd drostynt yn lle blwch testun. Mae'n rhaid i'r llyfr chwarae rhagosodedig fod yn un o'r eitemau, am fod Cyflunio moel yn rhedeg y rhagosodiad. Defnyddiwch hwn i gadw llyfr chwarae i ffwrdd o weithfan na ddylai byth ei gyffwrdd — draenio nod, uwchraddio cronfa ddata — lle mae rhestr yn gyfrwng rheoli yn hytrach nag yn gonfensiwn.",
       "playbooksPlaceholder": "e.e. release.yml",
       "playbooksAdd": "Ychwanegu llyfr chwarae",
       "playbooksAny": "Unrhyw un",
@@ -3168,7 +3168,7 @@
       "modeEnabled": "Crynhoi bob amser",
       "modeDisabled": "Peidio â chrynhoi byth",
       "policyMode": "Giât polisi",
-      "policyModeNote": "Mae giât orfodol yn anwybyddu “Byth”: dim ond o ddyfarniad cynghorol y gall eithrio''r gweithle hwn.",
+      "policyModeNote": "Mae giât orfodol yn anwybyddu “Byth”: dim ond o ddyfarniad cynghorol y gall eithrio''r weithfan hon.",
       "contextLabel": "Cyd-destun y weithfan",
       "contextLabelSuffix": "(dewisol, atodol)",
       "contextPlaceholder": "Ffeithiau y dylai'r AI eu gwybod am y weithfan hon yn benodol. e.e. 'Yn ymyl y gladdgell ar gyfer gwasanaeth X — mae dinistrio'r allwedd KMS yn achosi toriad byd-eang.'",
@@ -3328,7 +3328,7 @@
       "sourceModulePublish": "cyhoeddi modiwl",
       "awaitingDecision": "yn aros am benderfyniad",
       "typeSavedPlan": "cynllun wedi'i gadw",
-      "typeSavedPlanHint": "Gweithredu wedi'i ohirio: nid yw'r rhediad hwn yn dal y gweithle nes bod y cynllun wedi'i gadw yn cael ei weithredu.",
+      "typeSavedPlanHint": "Gweithredu wedi'i ohirio: nid yw'r rhediad hwn yn dal y weithfan nes bod y cynllun wedi'i gadw yn cael ei weithredu.",
       "queueConfigure": "Cyflunio",
       "queueConfigureTitle": "Rhedeg y llyfr chwarae yn erbyn y rhestr eiddo nawr. Nid oes cynllun yn dod o'i flaen.",
       "queueConfigureConfirmAll": "Rhedeg y llyfr chwarae yn erbyn y rhestr eiddo GYFAN, pob gwesteiwr ynddi? Mae hyn yn newid gwesteiwyr go iawn ac ni ellir ei ddadwneud.",
@@ -3341,15 +3341,15 @@
       "typeConfigure": "cyflunio",
       "typeConfigureHint": "Yn rhedeg y llyfr chwarae yn erbyn y rhestr eiddo. Dim cynllun a dim gweithredu.",
       "typeConfigureAfterApplyHint": "Mae cyflunio yn dilyn y gweithrediad ar yr un rhediad hwn.",
-      "queueConfigureConfirmDynamic": "Mae'r gweithle hwn yn datrys ffynonellau rhestr eiddo ar y rhedwr, felly nid yw'r gwesteiwyr y bydd yn eu cyrraedd yn hysbys hyd nes i'r rhediad ddechrau.",
+      "queueConfigureConfirmDynamic": "Mae'r weithfan hon yn datrys ffynonellau rhestr eiddo ar y rhedwr, felly nid yw'r gwesteiwyr y bydd yn eu cyrraedd yn hysbys hyd nes i'r rhediad ddechrau.",
       "configureReachAll": "Bydd cyflunio yn cyrraedd POB gwesteiwr yn y rhestr eiddo — nid oes terfyn wedi’i osod.",
       "configureReachLimited": "Bydd cyflunio yn cyrraedd {limit}.",
       "queueFullRun": "Rhediad Llawn",
-      "queueFullRunConfirm": "Cynllunio, gweithredu A chyflunio’r gweithle hwn? Mae’r cyflunio yn newid gwesteiwyr go iawn ar ôl i’r gweithredu newid seilwaith go iawn, ac nid oes adolygiad ar wahân rhyngddynt.",
+      "queueFullRunConfirm": "Cynllunio, gweithredu A chyflunio’r weithfan hon? Mae’r cyflunio yn newid gwesteiwyr go iawn ar ôl i’r gweithredu newid seilwaith go iawn, ac nid oes adolygiad ar wahân rhyngddynt.",
       "moreRunKinds": "Mathau rhediad eraill",
       "openExplainingPhase": "agor log y cyfnod sy’n ei esbonio",
       "configurePlaybookDefaultSuffix": "(rhagosodedig)",
-      "playbookIsDefault": "Llyfr chwarae rhagosodedig y gweithle"
+      "playbookIsDefault": "Llyfr chwarae rhagosodedig y weithfan"
     },
     "state": {
       "deleteConfirm": "Dileu fersiwn cyflwr #{serial}? Ni ellir dadwneud hyn.",
@@ -3450,7 +3450,7 @@
     "inventory": {
       "scope": {
         "heading": "Rhestr Eiddo",
-        "body": "Y gwesteiwyr a’r grwpiau y mae’r gweithfan hon yn eu dal, a’r hyn y mae ansible yn eu datrys iddo. Mae pob rhes yn olygadwy yma."
+        "body": "Y gwesteiwyr a’r grwpiau y mae’r weithfan hon yn eu dal, a’r hyn y mae ansible yn eu datrys iddo. Mae pob rhes yn olygadwy yma."
       },
       "nav": {
         "label": "Adrannau’r rhestr eiddo",
@@ -3727,7 +3727,7 @@
     },
     "applicableVarsets": {
       "title": "Setiau Newidynnau",
-      "description": "Setiau newidynnau sy'n berthnasol i'r gweithfan hwn. Rheolwch nhw o'r set ei hun.",
+      "description": "Setiau newidynnau sy'n berthnasol i'r weithfan hon. Rheolwch nhw o'r set ei hun.",
       "loadError": "Methwyd â llwytho'r setiau newidynnau",
       "priority": "Blaenoriaeth",
       "variableCount": "{count, plural, one {# newidyn} two {# newidyn} few {# newidyn} many {# newidyn} other {# newidyn}}",
@@ -3763,20 +3763,20 @@
       "title": "Modd dadfygio'r rhedwr",
       "description": "Cadw pod rhediad a fethodd ar agor fel y gallwch fynd i mewn iddo. Caiff y rhediad ei adrodd fel un a fethodd yn gyntaf; dim ond wedyn y bydd y cynhwysydd yn aros ar waith.",
       "label": "Modd dadfygio",
-      "hint": "I ffwrdd yn ddiofyn. Tra bo ymlaen, mae pod rhedwr a fethodd yn aros ar gael drwy exec am y ffenestr a ffurfweddwyd gan eich gweithredwr, ac mae'n cadw tystlythyrau a newidynnau datgryptiedig y gweithle hwn drwy'r amser hwnnw.",
+      "hint": "I ffwrdd yn ddiofyn. Tra bo ymlaen, mae pod rhedwr a fethodd yn aros ar gael drwy exec am y ffenestr a ffurfweddwyd gan eich gweithredwr, ac mae'n cadw tystlythyrau a newidynnau datgryptiedig y weithfan hon drwy'r amser hwnnw.",
       "activeBadge": "Gweithredol",
-      "bannerTitle": "Mae'r modd dadfygio ymlaen ar gyfer y gweithle hwn",
-      "bannerBody": "Caiff pod rhediad a fethodd ei gadw ar agor i'w archwilio yn lle gorffen, ac mae'n cadw tystlythyrau a newidynnau datgryptiedig y gweithle hwn tra'i fod ar gadw. Diffoddwch y modd dadfygio pan fyddwch wedi gorffen datrys problemau.",
-      "confirmEnable": "Troi'r modd dadfygio ymlaen? Bydd pod rhediad a fethodd yn cael ei gadw ar agor gyda thystlythyrau a newidynnau datgryptiedig y gweithle hwn nes i'r ffenestr ddod i ben neu nes i chi ddileu'r pod."
+      "bannerTitle": "Mae'r modd dadfygio ymlaen ar gyfer y weithfan hon",
+      "bannerBody": "Caiff pod rhediad a fethodd ei gadw ar agor i'w archwilio yn lle gorffen, ac mae'n cadw tystlythyrau a newidynnau datgryptiedig y weithfan hon tra'i fod ar gadw. Diffoddwch y modd dadfygio pan fyddwch wedi gorffen datrys problemau.",
+      "confirmEnable": "Troi'r modd dadfygio ymlaen? Bydd pod rhediad a fethodd yn cael ei gadw ar agor gyda thystlythyrau a newidynnau datgryptiedig y weithfan hon nes i'r ffenestr ddod i ben neu nes i chi ddileu'r pod."
     },
     "allowForkPrPlans": {
       "title": "Cynlluniau ar geisiadau tynnu o fforch",
-      "description": "A yw cais tynnu a agorwyd o fforch yn cael cynllun tybiannol. I ffwrdd yn ddiofyn, am fod y cynllun hwnnw'n rhedeg cod awdur y fforch gyda thystlythyrau'r gweithle hwn.",
+      "description": "A yw cais tynnu a agorwyd o fforch yn cael cynllun tybiannol. I ffwrdd yn ddiofyn, am fod y cynllun hwnnw'n rhedeg cod awdur y fforch gyda thystlythyrau'r weithfan hon.",
       "label": "Cynllunio ceisiadau tynnu o fforch",
-      "hint": "Mae rhediad yn derbyn newidynnau amgylchedd y gweithle hwn, gwerthoedd sensitif, unrhyw gyfrinachau a ddatryswyd drwy Vault, a hunaniaeth cwmwl y swydd. Nid oes gan rywun sy'n agor cais tynnu o fforch fynediad ysgrifennu ac ni all gyfuno, felly cynllun tybiannol yw'r unig ffordd i'w god gyrraedd y tystlythyrau hynny. Trowch hyn ymlaen ar gyfer gweithle nad yw'n dal dim gwerth ei gymryd — storfa modiwlau gyhoeddus sy'n derbyn cyfraniadau'r gymuned, dyweder. Nid effeithir ar geisiadau tynnu o ganghennau yn y storfa ei hun, ac maent bob amser yn cael cynllun.",
+      "hint": "Mae rhediad yn derbyn newidynnau amgylchedd y weithfan hon, gwerthoedd sensitif, unrhyw gyfrinachau a ddatryswyd drwy Vault, a hunaniaeth cwmwl y swydd. Nid oes gan rywun sy'n agor cais tynnu o fforch fynediad ysgrifennu ac ni all gyfuno, felly cynllun tybiannol yw'r unig ffordd i'w god gyrraedd y tystlythyrau hynny. Trowch hyn ymlaen ar gyfer gweithfan nad yw'n dal dim gwerth ei gymryd — storfa modiwlau gyhoeddus sy'n derbyn cyfraniadau'r gymuned, dyweder. Nid effeithir ar geisiadau tynnu o ganghennau yn y storfa ei hun, ac maent bob amser yn cael cynllun.",
       "activeBadge": "Ymlaen",
-      "confirmEnable": "Cynllunio ceisiadau tynnu a agorwyd o fforchau? Bydd cod eu hawduron yn rhedeg gyda thystlythyrau a newidynnau datgryptiedig y gweithle hwn, heb i neb ei gymeradwyo ymlaen llaw.",
-      "lead": "Yn llacio amddiffyniad: mae cynllun o gais tynnu fforch yn cyrraedd newidynnau amgylchedd y gweithle hwn, ei werthoedd sensitif, cyfrinachau Vault a hunaniaeth y cwmwl — ac fe'i agorwyd gan rywun heb fynediad ysgrifennu a heb allu cyfuno."
+      "confirmEnable": "Cynllunio ceisiadau tynnu a agorwyd o fforchau? Bydd cod eu hawduron yn rhedeg gyda thystlythyrau a newidynnau datgryptiedig y weithfan hon, heb i neb ei gymeradwyo ymlaen llaw.",
+      "lead": "Yn llacio amddiffyniad: mae cynllun o gais tynnu fforch yn cyrraedd newidynnau amgylchedd y weithfan hon, ei gwerthoedd sensitif, cyfrinachau Vault a hunaniaeth y cwmwl — ac fe'i agorwyd gan rywun heb fynediad ysgrifennu a heb allu cyfuno."
     },
     "groups": {
       "identity": "Hunaniaeth",
@@ -4020,7 +4020,7 @@
       "warning": "Peidiwch â pharhau oni bai eich bod newydd ddechrau'r cyswllt hwn o Slack eich hun. Os na wnaethoch, caewch y tab hwn a pheidiwch â chysylltu — mae hyn yn rhwymo'r cyfrif Slack uchod i'ch adnabyddiaeth Terrapod <em>chi</em>.",
       "button": "Cadarnhau a chysylltu",
       "namesUnavailable": "Ni allai Terrapod chwilio enw'r cyfrif Slack hwn. Gwiriwch yr IDau uchod, a pharhewch dim ond os dechreuoch y cysylltiad hwn o Slack eich hunan.",
-      "nameIsSelfChosen": "Mae'r llawenw yn unigryw yn y gweithle Slack; mae'r enw arddangos oddi tano wedi'i ddewis gan ei berchennog, felly barnwch wrth y llawenw."
+      "nameIsSelfChosen": "Mae'r llawenw yn unigryw yn y weithfan Slack; mae'r enw arddangos oddi tano wedi'i ddewis gan ei berchennog, felly barnwch wrth y llawenw."
     },
     "success": {
       "message": "Mae eich cyfrif Slack bellach wedi'i gysylltu â Terrapod.",
@@ -4178,7 +4178,7 @@
     "restoring": "Wrthi''n adfer…",
     "restoreConfirm": "Adfer cyflwr „{name}”?\n\nMae hyn yn creu gweithfan NEWYDD — nid yw''r un wreiddiol yn dod yn ôl. Daw''n ôl heb awto-osod, heb ganfod drifft a heb gysylltiad VCS; nid yw''r newidynnau na''r hanes rhedeg yn dod yn ôl. Dim ond y cyflwr a achubir.",
     "restoreDone": "Adferwyd {versions, plural, one {# fersiwn cyflwr} other {# fersiwn cyflwr}} i''r weithfan newydd „{name}”. Gwiriwch ei gosodiadau cyn galluogi awto-osod neu VCS.",
-    "restoreAgainConfirm": "Mae „{name}” wedi''i adfer eisoes, i {existing}.\n\nMae ei adfer eto''n creu AIL weithle sy''n dal yr un llinach cyflwr dros yr un seilwaith. Bydd apply yn y naill neu''r llall wedyn yn gwneud i gynllun nesaf y llall edrych fel drifft llwyr.\n\nParhewch dim ond os yw''r gweithle a adferwyd yn gynharach wedi mynd."
+    "restoreAgainConfirm": "Mae „{name}” wedi''i hadfer eisoes, i {existing}.\n\nMae ei hadfer eto''n creu AIL weithfan sy''n dal yr un llinach cyflwr dros yr un seilwaith. Bydd apply yn y naill neu''r llall wedyn yn gwneud i gynllun nesaf y llall edrych fel drifft llwyr.\n\nParhewch dim ond os yw''r weithfan a adferwyd yn gynharach wedi mynd."
   },
   "roleReach": {
     "title": "Yr hyn y mae''r rôl hon yn ei gyrraedd",
@@ -4212,11 +4212,11 @@
   },
   "resourceAccess": {
     "title": "Pwy all gyrraedd hwn",
-    "subtitle": "Rolau y mae eu rheolau''n cyfateb i''r gweithfan hon, a phwy sy''n eu dal.",
+    "subtitle": "Rolau y mae eu rheolau''n cyfateb i''r weithfan hon, a phwy sy''n eu dal.",
     "loading": "Yn llwytho…",
     "failed": "Methwyd â phennu pwy all gyrraedd hwn.",
     "forbidden": "Mae''r ateb hwn yn rhychwantu''r ystad gyfan, felly dim ond i weinyddwyr ac archwilwyr y platfform y''i dangosir.",
-    "noRoles": "Nid oes rheol rôl yn cyfateb i''r gweithfan hon.",
+    "noRoles": "Nid oes rheol rôl yn cyfateb i''r weithfan hon.",
     "deniedRoles": "Cyfatebodd, yna ei eithrio gan reol wrthod",
     "alsoReachable": "Cyraeddadwy hefyd heb unrhyw rôl",
     "heldBy": "Yn nwylo {who}",
@@ -4270,7 +4270,7 @@
         "discardedHeading": "Taflwyd — angen ail-gynllunio",
         "driftCheckNowTitle": "Ciwio rhediad cynllun-yn-unig i wirio am ddrifft",
         "driftRemediate": "Cynllun + gweithredu",
-        "driftRemediateConfirm": "Ciwio rhediad cynllun + gweithredu ar gyfer y gweithle hwn?",
+        "driftRemediateConfirm": "Ciwio rhediad cynllun + gweithredu ar gyfer y weithfan hon?",
         "driftRemediateTitle": "Ciwio rhediad cynllun + gweithredu i ailalinio''r seilwaith â''r ffurfweddiad",
         "errorsQueuePlan": "Methwyd ciwio'r cynllun",
         "errorsQueuePlanStatus": "Methwyd ciwio'r cynllun ({status})",
@@ -4359,7 +4359,7 @@
         "discardedHeading": "Taflwyd — angen ail-greu''r rhagolwg",
         "driftCheckNowTitle": "Ciwio rhediad rhagolwg-yn-unig i wirio am ddrifft",
         "driftRemediate": "Rhagolwg + diweddaru",
-        "driftRemediateConfirm": "Ciwio rhediad rhagolwg + diweddaru ar gyfer y gweithle hwn?",
+        "driftRemediateConfirm": "Ciwio rhediad rhagolwg + diweddaru ar gyfer y weithfan hon?",
         "driftRemediateTitle": "Ciwio rhediad rhagolwg + diweddaru i ailalinio''r seilwaith â''r ffurfweddiad",
         "errorsQueuePlan": "Methwyd ciwio''r rhagolwg",
         "errorsQueuePlanStatus": "Methwyd ciwio''r rhagolwg ({status})",
