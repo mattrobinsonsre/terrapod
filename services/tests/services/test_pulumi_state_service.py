@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import uuid
 
 import pytest
 
@@ -18,11 +19,11 @@ from terrapod.services import pulumi_state_service as svc
 SIG = {svc.SECRET_SIG_KEY: svc.SECRET_SIG}
 
 
-def _encrypt(value: str) -> str:
+def _encrypt(value: str, *, purpose: str = "test") -> str:
     return f"sealed({value})"
 
 
-def _decrypt(value: str) -> str:
+def _decrypt(value: str, *, purpose: str = "test") -> str:
     assert value.startswith("sealed(") and value.endswith(")")
     return value[len("sealed(") : -1]
 
@@ -36,6 +37,10 @@ def _plain(plaintext: str) -> dict:
 
 
 SERVICE = {"type": "service", "state": {"url": "https://tp/api/v1/pulumi", "owner": "default"}}
+
+#: The workspace these sealed values belong to. A secret is bound to its
+#: workspace uuid, so seal and open must be handed the same one.
+WS = uuid.UUID("11111111-1111-4111-8111-111111111111")
 
 
 def _stored() -> dict:
@@ -57,7 +62,7 @@ def _stored() -> dict:
 
 class TestReveal:
     def test_every_secret_is_opened_wherever_it_sits(self) -> None:
-        out = svc.reveal_secrets(_stored(), _decrypt)
+        out = svc.reveal_secrets(_stored(), _decrypt, WS)
         outputs = out["resources"][0]["outputs"]
         assert outputs["result"] == _plain('"hunter2"')
         assert outputs["nested"]["list"][1] == _plain('{"k":"v"}')
@@ -65,19 +70,19 @@ class TestReveal:
 
     def test_the_provider_block_is_removed(self) -> None:
         """The runner supplies its own; the stored one names Terrapod's key."""
-        assert "secrets_providers" not in svc.reveal_secrets(_stored(), _decrypt)
+        assert "secrets_providers" not in svc.reveal_secrets(_stored(), _decrypt, WS)
 
     def test_the_stored_deployment_is_not_mutated(self) -> None:
         stored = _stored()
         before = copy.deepcopy(stored)
-        svc.reveal_secrets(stored, _decrypt)
+        svc.reveal_secrets(stored, _decrypt, WS)
         assert stored == before
 
     def test_foreign_ciphertext_is_refused_by_name(self) -> None:
         stored = _stored()
         stored["secrets_providers"] = {"type": "passphrase", "state": {"salt": "v1:x"}}
         with pytest.raises(svc.UnreadableSecretsError) as exc:
-            svc.reveal_secrets(stored, _decrypt)
+            svc.reveal_secrets(stored, _decrypt, WS)
         assert exc.value.provider == "passphrase"
 
     def test_a_foreign_provider_with_no_secrets_is_fine(self) -> None:
@@ -86,36 +91,38 @@ class TestReveal:
             "secrets_providers": {"type": "passphrase", "state": {}},
             "resources": [{"urn": "urn:a", "outputs": {"x": 1}}],
         }
-        assert svc.reveal_secrets(stored, _decrypt)["resources"] == stored["resources"]
+        assert svc.reveal_secrets(stored, _decrypt, WS)["resources"] == stored["resources"]
 
 
 class TestSeal:
     def test_round_trip(self) -> None:
         """What is sealed opens to the same deployment. It is not byte-for-byte
         the stored form it came from: values are re-sealed byte-safely (#1573)."""
-        opened = svc.reveal_secrets(_stored(), _decrypt)
-        sealed = svc.seal_secrets(opened, _encrypt, SERVICE)
-        assert svc.reveal_secrets(sealed, _decrypt) == opened
+        opened = svc.reveal_secrets(_stored(), _decrypt, WS)
+        sealed = svc.seal_secrets(opened, _encrypt, SERVICE, WS)
+        assert svc.reveal_secrets(sealed, _decrypt, WS) == opened
         for secret in (sealed["resources"][0]["outputs"]["result"],):
             assert base64.b64decode(secret["ciphertext"]).decode().startswith(svc.BYTES_PREFIX)
 
     def test_the_uploaded_provider_block_is_replaced(self) -> None:
-        opened = svc.reveal_secrets(_stored(), _decrypt)
+        opened = svc.reveal_secrets(_stored(), _decrypt, WS)
         opened["secrets_providers"] = {"type": "passphrase", "state": {"salt": "v1:runner"}}
-        assert svc.seal_secrets(opened, _encrypt, SERVICE)["secrets_providers"] == SERVICE
+        assert svc.seal_secrets(opened, _encrypt, SERVICE, WS)["secrets_providers"] == SERVICE
 
     def test_no_plaintext_survives(self) -> None:
-        sealed = svc.seal_secrets(svc.reveal_secrets(_stored(), _decrypt), _encrypt, SERVICE)
+        sealed = svc.seal_secrets(
+            svc.reveal_secrets(_stored(), _decrypt, WS), _encrypt, SERVICE, WS
+        )
         assert "hunter2" not in repr(sealed)
         assert '"plaintext"' not in repr(sealed).replace("'", '"')
 
     def test_ciphertext_in_an_upload_is_refused(self) -> None:
         """Sealed under the runner's passphrase, which died with its Pod —
         storing it would destroy the secret."""
-        opened = svc.reveal_secrets(_stored(), _decrypt)
+        opened = svc.reveal_secrets(_stored(), _decrypt, WS)
         opened["resources"][0]["outputs"]["result"] = {**SIG, "ciphertext": "v1:gone"}
         with pytest.raises(svc.SealedSecretInUploadError):
-            svc.seal_secrets(opened, _encrypt, SERVICE)
+            svc.seal_secrets(opened, _encrypt, SERVICE, WS)
 
 
 class TestTheProviderToStore:

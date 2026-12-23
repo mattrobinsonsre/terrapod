@@ -911,10 +911,10 @@ async def encrypt_secret(
     import base64
 
     from terrapod.crypto.service import get_encryption
-    from terrapod.services.pulumi_state_service import seal_bytes_for_stack
+    from terrapod.services.pulumi_state_service import seal_bytes
 
     stack_id = f"{org}/{project}/{stack}"
-    await _authorized_stack(db, user, stack_id, cap.STATE_READ)
+    ws = await _authorized_stack(db, user, stack_id, cap.STATE_READ)
     body = await read_body(request)
     plaintext = body.get("plaintext")
     if plaintext is None:
@@ -924,7 +924,7 @@ async def encrypt_secret(
     # stack (GHSA-579q-r46q-9v65): the deployment has one key, so without a
     # binding the decrypt endpoint opens any value for anyone holding
     # `state:read` on any stack at all.
-    sealed = seal_bytes_for_stack(get_encryption().encrypt, base64.b64decode(plaintext), stack_id)
+    sealed = seal_bytes(get_encryption().encrypt, base64.b64decode(plaintext), ws.id)
     return {"ciphertext": base64.b64encode(sealed.encode("ascii")).decode()}
 
 
@@ -952,7 +952,7 @@ async def decrypt_secret(
     )
 
     stack_id = f"{org}/{project}/{stack}"
-    await _authorized_stack(db, user, stack_id, cap.STATE_READ)
+    ws = await _authorized_stack(db, user, stack_id, cap.STATE_READ)
     body = await read_body(request)
     ciphertext = body.get("ciphertext")
     if ciphertext is None:
@@ -965,7 +965,7 @@ async def decrypt_secret(
     # governs the value in the BODY too -- it did not, and the workspace from
     # that check was never used again (GHSA-579q-r46q-9v65).
     try:
-        plaintext = open_sealed_for_stack(get_encryption().decrypt, sealed, stack_id)
+        plaintext = open_sealed_for_stack(get_encryption().decrypt, sealed, ws.id)
     except SecretNotForThisStack as e:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
     return {"plaintext": base64.b64encode(plaintext).decode()}
@@ -992,7 +992,7 @@ async def batch_decrypt(
     )
 
     stack_id = f"{org}/{project}/{stack}"
-    await _authorized_stack(db, user, stack_id, cap.STATE_READ)
+    ws = await _authorized_stack(db, user, stack_id, cap.STATE_READ)
     body = await read_body(request)
     decrypt = get_encryption().decrypt
     out: dict[str, str] = {}
@@ -1003,7 +1003,7 @@ async def batch_decrypt(
         # more calls, and the caller asked for values it has no claim to.
         try:
             out[ciphertext] = base64.b64encode(
-                open_sealed_for_stack(decrypt, sealed, stack_id)
+                open_sealed_for_stack(decrypt, sealed, ws.id)
             ).decode()
         except SecretNotForThisStack as e:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e

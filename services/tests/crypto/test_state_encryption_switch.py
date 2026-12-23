@@ -18,6 +18,7 @@ from structlog.testing import capture_logs
 from terrapod.config import settings
 from terrapod.crypto import envelope
 from terrapod.crypto import service as svc_mod
+from terrapod.crypto.columns import PURPOSE_COLUMN
 from terrapod.crypto.service import EncryptionService, warn_about_encryption_posture
 
 
@@ -86,9 +87,9 @@ class TestTheColumnsAreUnaffected:
     def test_a_column_still_round_trips_with_state_off(self, monkeypatch):
         monkeypatch.setattr(settings.encryption, "state_enabled", False)
         svc = _enabled_service()
-        stored = svc.encrypt("a-vcs-token")
+        stored = svc.encrypt("a-vcs-token", purpose=PURPOSE_COLUMN)
         assert envelope.is_encrypted(stored)
-        assert svc.decrypt(stored) == "a-vcs-token"
+        assert svc.decrypt(stored, purpose=PURPOSE_COLUMN) == "a-vcs-token"
         # ...while the state path beside it is a passthrough.
         assert svc.encrypt_state(b"s") == b"s"
 
