@@ -22,7 +22,30 @@ import base64
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 MARKER = "tpenc"
-FORMAT_VERSION = "1"
+
+# The format version is the dispatch point for how a ciphertext is AUTHENTICATED,
+# not merely how it is laid out. Version 2 binds a PURPOSE into the AES-GCM tag
+# as associated data; version 1 did not bind anything.
+#
+# Why that matters, and why the version field is the right place for it: before
+# version 2 every ciphertext in the deployment was interchangeable, because they
+# all authenticated under the same key with no domain separation. A ciphertext
+# lifted from an encrypted DB column could therefore be presented to a surface
+# that decrypts Pulumi secrets, which would open it and return the plaintext --
+# a general-purpose decryption oracle for the DEK, reachable by anyone holding a
+# stolen envelope and read access to any stack (GHSA-579q-r46q-9v65). Binding the
+# purpose closes it in the cipher rather than by a filter: a column ciphertext
+# presented under the Pulumi purpose fails the tag, with nothing for a caller to
+# shape or guess around.
+#
+# Version 1 is READ FOR EVER and never written again. Values in that format sit
+# in operators' own git repositories (a Pulumi `secure:` config value) where we
+# cannot rewrite them, so refusing it would break their stacks permanently. It is
+# accepted unbound, which is exactly what it was; what closes the oracle is that
+# the surfaces reachable by an attacker stop MINTING it.
+FORMAT_VERSION = "2"
+LEGACY_FORMAT_VERSION = "1"
+READABLE_FORMAT_VERSIONS = frozenset({LEGACY_FORMAT_VERSION, FORMAT_VERSION})
 _NONCE_LEN = 12  # AES-GCM standard nonce length
 DEK_LEN = 32  # AES-256
 
@@ -41,8 +64,16 @@ def is_encrypted(value: str) -> bool:
     return value.startswith(MARKER + ":")
 
 
-def encrypt(plaintext: str, dek: bytes, dek_version: int) -> str:
-    """Encrypt ``plaintext`` with ``dek`` (AES-256-GCM) into an envelope string."""
+def encrypt(plaintext: str, dek: bytes, dek_version: int, *, purpose: str) -> str:
+    """Encrypt ``plaintext`` with ``dek`` (AES-256-GCM) into an envelope string.
+
+    ``purpose`` is bound into the GCM tag as associated data, so the result can
+    only be opened by a caller presenting the same purpose. It is REQUIRED and
+    has no default: a default is how an unbound write gets back in, and an
+    unbound write is the whole of the defect this exists to prevent.
+    """
+    if not purpose:
+        raise ValueError("purpose must be a non-empty string")
     if len(dek) != DEK_LEN:
         raise ValueError(f"DEK must be {DEK_LEN} bytes, got {len(dek)}")
     import os
@@ -52,7 +83,7 @@ def encrypt(plaintext: str, dek: bytes, dek_version: int) -> str:
     # nonce reused under a single DEK is AES-GCM's catastrophic failure mode.
     # So the seam carried that risk and bought nothing (#2715).
     n = os.urandom(_NONCE_LEN)
-    ct = AESGCM(dek).encrypt(n, plaintext.encode("utf-8"), None)
+    ct = AESGCM(dek).encrypt(n, plaintext.encode("utf-8"), purpose.encode("utf-8"))
     return f"{MARKER}:{FORMAT_VERSION}:{dek_version}:{_b64e(n)}:{_b64e(ct)}"
 
 
@@ -64,15 +95,45 @@ def parse_version(envelope: str) -> int:
     return int(parts[2])
 
 
-def decrypt(envelope: str, dek: bytes) -> str:
-    """Decrypt a ``tpenc`` envelope with the matching ``dek``."""
+def parse_format_version(envelope: str) -> str:
+    """Return the ENVELOPE FORMAT version (not the DEK version) of ``envelope``.
+
+    Callers that must distinguish a bound ciphertext from an unbound one read
+    this rather than attempting a decryption: the surfaces that accept a legacy
+    unbound value need to refuse a bound one WITHOUT trying the key on it, or
+    the attempt is itself the oracle.
+    """
+    parts = envelope.split(":", 4)
+    if len(parts) != 5 or parts[0] != MARKER:
+        raise ValueError("not a tpenc envelope")
+    return parts[1]
+
+
+def decrypt(envelope: str, dek: bytes, *, purpose: str) -> str:
+    """Decrypt a ``tpenc`` envelope with the matching ``dek``.
+
+    Dispatches on the envelope's own format version, so a deployment holding a
+    mixture reads all of it:
+
+    - version 1 authenticated nothing, so ``purpose`` is not checked. Those
+      values predate the binding and are read unbound for ever.
+    - version 2 binds the purpose into the GCM tag, so a mismatch fails the tag
+      rather than returning somebody else's plaintext.
+
+    An unrecognised version raises rather than guessing -- a replica that meets
+    a format newer than itself must say so, never hand back ciphertext as if it
+    were plaintext.
+    """
+    if not purpose:
+        raise ValueError("purpose must be a non-empty string")
     parts = envelope.split(":", 4)
     if len(parts) != 5 or parts[0] != MARKER:
         raise ValueError("not a tpenc envelope")
     _, fmt, _ver, nonce_b64, ct_b64 = parts
-    if fmt != FORMAT_VERSION:
+    if fmt not in READABLE_FORMAT_VERSIONS:
         raise ValueError(f"unsupported envelope format version {fmt!r}")
-    pt = AESGCM(dek).decrypt(_b64d(nonce_b64), _b64d(ct_b64), None)
+    aad = None if fmt == LEGACY_FORMAT_VERSION else purpose.encode("utf-8")
+    pt = AESGCM(dek).decrypt(_b64d(nonce_b64), _b64d(ct_b64), aad)
     return pt.decode("utf-8")
 
 
@@ -98,6 +159,15 @@ def new_dek() -> bytes:
 # state, so there is no chunk-reordering/truncation footgun — it decrypts whole or
 # fails whole.
 
+# Deliberately NOT purpose-bound, unlike the string path above. The oracle the
+# binding closes is reached by submitting a ciphertext to a surface that decrypts
+# Pulumi secrets, and that surface takes a base64 STRING envelope -- a TPENC1
+# blob is a different format read by a different function from a different
+# endpoint, so it cannot be presented there at all. Binding it would change the
+# stored format of every state file for no reachable attacker, and state blobs
+# are the one thing here measured in megabytes. The individual secret STRINGS
+# inside a deployment are a different matter and are bound, because those do go
+# through the string path.
 _BLOB_MAGIC = b"TPENC1"
 _BLOB_VER_LEN = 4
 

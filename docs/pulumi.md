@@ -183,9 +183,15 @@ Three things it does **not** buy:
   is encrypted at rest and never returned by the API. Encryption on by default
   is tracked for 2.1; until then this is the operator's to set.
 
-  The value is base64 of `terrapod-stack:v1:<org>/<project>/<stack>` followed by
-  a newline and the base64 of the secret, so it decodes in two steps rather than
-  one — do not conclude from a single `base64 -d` that the secret is not there.
+  The value is base64 of `terrapod-bytes:v1:` followed by the envelope, which
+  decodes in two steps rather than one — do not conclude from a single
+  `base64 -d` that the secret is not there.
+
+  A secret sealed from this release on is **bound to its workspace**: the
+  workspace is authenticated as part of the ciphertext's own tag, so presenting
+  it against a different stack fails rather than returning the plaintext. The
+  binding is keyed on the workspace rather than on the `org/project/stack` you
+  address it by, so renaming a stack does not orphan its secrets.
 
 A stack whose secrets provider has been moved to a passphrase or cloud KMS
 cannot run on an agent at all, secrets or not; see

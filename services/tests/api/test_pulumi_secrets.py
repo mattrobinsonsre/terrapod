@@ -58,20 +58,59 @@ def _b64(raw: bytes) -> str:
     return base64.b64encode(raw).decode()
 
 
-async def _call(fn, body: dict, svc: EncryptionService) -> dict:
+#: The workspace a round-trip happens on. A secret is bound to its WORKSPACE
+#: (its uuid, not the `org/project/stack` the CLI addresses it by), so seal and
+#: open must be told the same one or every value fails its tag -- which is the
+#: property these exercise rather than something to work around: minting a fresh
+#: uuid per call made the suite assert that a value sealed on one workspace
+#: cannot be opened on another, by accident, in every test at once.
+WS_ID = uuid.UUID("11111111-1111-4111-8111-111111111111")
+OTHER_WS_ID = uuid.UUID("22222222-2222-4222-8222-222222222222")
+
+
+def _format_one_sealed(raw: bytes, svc: EncryptionService) -> str:
+    """A sealed value in the format every SHIPPED release produced.
+
+    Format 1 bound nothing, so it cannot be produced by `seal_bytes` any more --
+    which is the point. These values live in operators' own git repositories (a
+    Pulumi `secure:` value is committed by design), so they must keep opening for
+    ever and cannot be rewritten by us. Built here the way the released code
+    built one, rather than by calling today's sealer, so the test exercises the
+    real back-compatibility path instead of a re-spelling of the new one.
+
+    With encryption at rest off there is no envelope at all and the payload is
+    stored as it was -- also a shipped shape, and also one that must keep working.
+    """
+    from terrapod.services.pulumi_state_service import BYTES_PREFIX
+
+    payload = base64.b64encode(raw).decode("ascii")
+    if not svc.enabled:
+        return BYTES_PREFIX + payload
+    import os as _os
+
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    dek = svc._deks[1]
+    n = _os.urandom(12)
+    ct = AESGCM(dek).encrypt(n, payload.encode(), None)  # no AAD: that IS format 1
+    e = lambda r: base64.urlsafe_b64encode(r).decode().rstrip("=")  # noqa: E731
+    return f"{BYTES_PREFIX}tpenc:1:1:{e(n)}:{e(ct)}"
+
+
+async def _call(fn, body: dict, svc: EncryptionService, *, ws_id: uuid.UUID = WS_ID) -> dict:
     with (
         patch("terrapod.crypto.service.get_encryption", return_value=svc),
-        patch(f"{MOD}._authorized_stack", AsyncMock(return_value=MagicMock(id=uuid.uuid4()))),
+        patch(f"{MOD}._authorized_stack", AsyncMock(return_value=MagicMock(id=ws_id))),
     ):
         return await fn(
             "default", "proj", "dev", _request(body), MagicMock(email="a@b.c"), AsyncMock()
         )
 
 
-async def _seal(raw: bytes, svc: EncryptionService) -> str:
+async def _seal(raw: bytes, svc: EncryptionService, *, ws_id: uuid.UUID = WS_ID) -> str:
     from terrapod.api.routers.pulumi_service import encrypt_secret
 
-    return (await _call(encrypt_secret, {"plaintext": _b64(raw)}, svc))["ciphertext"]
+    return (await _call(encrypt_secret, {"plaintext": _b64(raw)}, svc, ws_id=ws_id))["ciphertext"]
 
 
 @MODES
@@ -107,7 +146,7 @@ class TestAnyValueRoundTrips:
         svc = _svc(enabled=enabled)
         seen: list[str] = []
         real = svc.encrypt
-        svc.encrypt = lambda p: seen.append(p) or real(p)  # type: ignore[method-assign]
+        svc.encrypt = lambda p, **kw: seen.append(p) or real(p, **kw)  # type: ignore[method-assign]
         await _seal(b"\xff\x00\x80", svc)
         assert seen
         assert all(s.isascii() for s in seen)
@@ -151,10 +190,9 @@ class TestValuesSealedBeforeThisStillOpen:
     ) -> None:
         """The legacy form that genuinely exists: marked, but carrying no binding."""
         from terrapod.api.routers.pulumi_service import batch_decrypt, decrypt_secret
-        from terrapod.services.pulumi_state_service import seal_bytes
 
         svc = _svc(enabled=enabled)
-        legacy = base64.b64encode(seal_bytes(svc.encrypt, raw).encode("ascii")).decode()
+        legacy = base64.b64encode(_format_one_sealed(raw, svc).encode("ascii")).decode()
 
         back = await _call(decrypt_secret, {"ciphertext": legacy}, svc)
         assert base64.b64decode(back["plaintext"]) == raw
@@ -171,7 +209,11 @@ class TestValuesSealedBeforeThisStillOpen:
 
         svc = _svc(enabled=enabled)
         # Indistinguishable from what `EncryptedText` stores for a VCS token.
-        column = base64.b64encode(svc.encrypt("a-vcs-token").encode()).decode()
+        from terrapod.crypto.columns import PURPOSE_COLUMN
+
+        column = base64.b64encode(
+            svc.encrypt("a-vcs-token", purpose=PURPOSE_COLUMN).encode()
+        ).decode()
 
         for fn, body in (
             (decrypt_secret, {"ciphertext": column}),
@@ -209,6 +251,13 @@ class TestASecretIsBoundToItsStack:
 
     async def test_another_stack_cannot_open_it(self, enabled: bool) -> None:
         """The attack: a stack of one's own as a key to everybody else's."""
+        if not enabled:
+            pytest.skip(
+                "the binding lives in the envelope's GCM tag, so with encryption at "
+                "rest off there is no tag and nothing to bind -- which is covered "
+                "explicitly by TestWithEncryptionOffThereIsNothingToBind rather than "
+                "left to a passing test that would be asserting the wrong thing"
+            )
         from fastapi import HTTPException
 
         from terrapod.api.routers.pulumi_service import decrypt_secret
@@ -218,7 +267,7 @@ class TestASecretIsBoundToItsStack:
 
         with (
             patch("terrapod.crypto.service.get_encryption", return_value=svc),
-            patch(f"{MOD}._authorized_stack", AsyncMock(return_value=MagicMock(id=uuid.uuid4()))),
+            patch(f"{MOD}._authorized_stack", AsyncMock(return_value=MagicMock(id=OTHER_WS_ID))),
             pytest.raises(HTTPException) as e,
         ):
             # Authorized on THIS stack -- which is the point: the caller holds
@@ -235,6 +284,8 @@ class TestASecretIsBoundToItsStack:
         assert "sealed for a different stack" in str(e.value.detail)
 
     async def test_the_batch_endpoint_refuses_the_whole_batch(self, enabled: bool) -> None:
+        if not enabled:
+            pytest.skip("no envelope, so no tag to bind -- see the encryption-off class")
         """A partial answer would be a working oracle that merely takes more calls."""
         from fastapi import HTTPException
 
@@ -246,7 +297,7 @@ class TestASecretIsBoundToItsStack:
 
         with (
             patch("terrapod.crypto.service.get_encryption", return_value=svc),
-            patch(f"{MOD}._authorized_stack", AsyncMock(return_value=MagicMock(id=uuid.uuid4()))),
+            patch(f"{MOD}._authorized_stack", AsyncMock(return_value=MagicMock(id=OTHER_WS_ID))),
             pytest.raises(HTTPException) as e,
         ):
             await batch_decrypt(
@@ -261,88 +312,116 @@ class TestASecretIsBoundToItsStack:
 
 
 @MODES
-class TestTheBindingIsAnEquality:
-    """Three properties of the binding that nothing pinned, each separately.
+class TestTheBindingIsTheWorkspaceNotTheAddress:
+    """What the binding is keyed on, which is the part easiest to get wrong.
 
-    The review's mutations showed the cross-stack test passing under
-    *containment* and *prefix* comparisons, and under carrying the stack id in
-    CLEARTEXT outside the envelope -- which is the whole advisory reintroduced.
-    The single negative fixture differed in the project component, so it could
-    not distinguish any of them.
+    An earlier form of this fix bound to the `org/project/stack` string the CLI
+    addresses a stack by. These pin why that was replaced by the workspace's
+    uuid -- each point below would otherwise be a live defect rather than a
+    style preference.
     """
 
-    async def test_a_stack_whose_id_is_a_prefix_cannot_open_it(self, enabled: bool) -> None:
-        """`default/proj/dev` must not open `default/proj/dev-2`, either way round.
-
-        Pins EQUALITY rather than any looser comparison. Under a containment or
-        startswith mutant a secret sealed for `prod` opens from `prod-dr`.
-        """
-        from fastapi import HTTPException
-
-        from terrapod.api.routers.pulumi_service import decrypt_secret
-        from terrapod.services.pulumi_state_service import seal_bytes_for_stack
-
-        svc = _svc(enabled=enabled)
-        # `_call` opens at default/proj/dev, so seal for a strict EXTENSION of it.
-        sealed = seal_bytes_for_stack(svc.encrypt, b"prod-secret", "default/proj/dev-2")
-        ct = base64.b64encode(sealed.encode("ascii")).decode()
-        with pytest.raises(HTTPException) as e:
-            await _call(decrypt_secret, {"ciphertext": ct}, svc)
-        assert e.value.status_code == 403
-        assert "sealed for a different stack" in str(e.value.detail)
-
-    async def test_a_stack_whose_id_is_an_extension_cannot_open_it(self, enabled: bool) -> None:
-        """And the other direction: sealed for a PREFIX of the opening stack."""
-        from fastapi import HTTPException
-
-        from terrapod.api.routers.pulumi_service import decrypt_secret
-        from terrapod.services.pulumi_state_service import seal_bytes_for_stack
-
-        svc = _svc(enabled=enabled)
-        sealed = seal_bytes_for_stack(svc.encrypt, b"prod-secret", "default/proj/de")
-        ct = base64.b64encode(sealed.encode("ascii")).decode()
-        with pytest.raises(HTTPException) as e:
-            await _call(decrypt_secret, {"ciphertext": ct}, svc)
-        assert e.value.status_code == 403
-
-    async def test_the_binding_is_sealed_with_the_payload_not_beside_it(
+    async def test_the_unvalidated_org_segment_cannot_change_the_binding(
         self, enabled: bool
     ) -> None:
-        """The integrity claim, which no test asserted.
+        """`org` is not validated on these routes and `_find_stack` discards it.
 
-        The docstring says the stack id is sealed WITH the payload so altering
-        it breaks the GCM tag. A mutant carrying it in cleartext outside the
-        envelope passed every test, because neither the round-trip nor the
-        cross-stack case tampers. Asserted structurally: the stack id must NOT
-        appear in the sealed string outside the envelope.
-
-        With encryption at rest OFF the envelope is passthrough, so the id is
-        genuinely readable -- which is why this asserts the id is inside the
-        part the envelope owns rather than asserting it is unreadable.
+        Only `create_stack` and `get_organization` check it; the secret routes
+        resolve `project::stack` against the workspace name and throw the org
+        away. Binding to the addressed triple would therefore have let a caller
+        choose part of their own binding, and a value sealed through one
+        spelling could not be opened through another -- a self-inflicted outage
+        on a surface the CLI drives.
         """
-        from terrapod.services.pulumi_state_service import (
-            STACK_PREFIX,
-            seal_bytes_for_stack,
-        )
+        from terrapod.api.routers.pulumi_service import decrypt_secret, encrypt_secret
 
         svc = _svc(enabled=enabled)
-        sealed = seal_bytes_for_stack(svc.encrypt, b"x", "default/proj/dev")
-        assert sealed.startswith(STACK_PREFIX)
-        if enabled:
-            # The property, and it is only meaningful with encryption on: with
-            # it off the envelope is passthrough, so the id is legitimately
-            # readable and asserting otherwise would be asserting nothing.
-            assert "default/proj/dev" not in sealed, (
-                "the stack id is carried OUTSIDE the envelope, so a holder can rewrite it"
+        with (
+            patch("terrapod.crypto.service.get_encryption", return_value=svc),
+            patch(f"{MOD}._authorized_stack", AsyncMock(return_value=MagicMock(id=WS_ID))),
+        ):
+            sealed = (
+                await encrypt_secret(
+                    "whatever-org-they-typed",
+                    "proj",
+                    "dev",
+                    _request({"plaintext": _b64(b"s3cr3t")}),
+                    MagicMock(email="a@b.c"),
+                    AsyncMock(),
+                )
+            )["ciphertext"]
+            # A different org, the SAME workspace -- must still open.
+            back = await decrypt_secret(
+                "default",
+                "proj",
+                "dev",
+                _request({"ciphertext": sealed}),
+                MagicMock(email="a@b.c"),
+                AsyncMock(),
             )
-            # Tampering must not merely change the answer -- it must fail.
-            body = sealed[len(STACK_PREFIX) :]
-            flipped = body[:-2] + ("A" if body[-2] != "A" else "B") + body[-1]
-            from terrapod.services.pulumi_state_service import open_sealed_for_stack
+        assert base64.b64decode(back["plaintext"]) == b"s3cr3t"
 
-            with pytest.raises(Exception) as e:  # noqa: PT011 -- any refusal will do
-                open_sealed_for_stack(svc.decrypt, STACK_PREFIX + flipped, "default/proj/dev")
-            assert e.type is not AssertionError
+    async def test_renaming_the_workspace_does_not_orphan_its_secrets(self, enabled: bool) -> None:
+        """The id survives a rename; the `project::stack` name does not.
+
+        Bound to the name, every `secure:` value on a renamed workspace would
+        have become unopenable -- silently, and only at the next run.
+        """
+        from terrapod.api.routers.pulumi_service import decrypt_secret
+
+        svc = _svc(enabled=enabled)
+        sealed = await _seal(b"survives-a-rename", svc)  # addressed as proj/dev
+        with (
+            patch("terrapod.crypto.service.get_encryption", return_value=svc),
+            patch(f"{MOD}._authorized_stack", AsyncMock(return_value=MagicMock(id=WS_ID))),
+        ):
+            back = await decrypt_secret(
+                "default",
+                "renamed",  # same workspace, new name
+                "dev",
+                _request({"ciphertext": sealed}),
+                MagicMock(email="a@b.c"),
+                AsyncMock(),
+            )
+        assert base64.b64decode(back["plaintext"]) == b"survives-a-rename"
+
+
+class TestWithEncryptionOffThereIsNothingToBind:
+    """Stated rather than silently untested: the binding needs an envelope.
+
+    With encryption at rest disabled -- the default -- `encrypt` is a
+    passthrough, so a sealed value carries no envelope, no tag and therefore no
+    binding. That is not a gap in this fix: with no ciphertext anywhere there is
+    nothing for anyone to present to any surface, and a Pulumi `secure:` value
+    is plaintext in the operator's own repository, which `docs/pulumi.md` says
+    in as many words. The protection this fix adds exists exactly where the
+    thing it protects does.
+    """
+
+    async def test_a_value_is_not_bound_when_encryption_is_off(self) -> None:
+        from terrapod.api.routers.pulumi_service import decrypt_secret
+
+        svc = _svc(enabled=False)
+        sealed = await _seal(b"not-really-protected", svc)
+        assert "tpenc:" not in base64.b64decode(sealed).decode(), (
+            "no envelope, so nothing is authenticated"
+        )
+        # Another workspace opens it, because there is no tag to fail.
+        back = await _call(decrypt_secret, {"ciphertext": sealed}, svc, ws_id=OTHER_WS_ID)
+        assert base64.b64decode(back["plaintext"]) == b"not-really-protected"
+
+    async def test_turning_encryption_on_binds_the_same_value(self) -> None:
+        """The transition, which must not need a re-seal to take effect."""
+        from fastapi import HTTPException
+
+        from terrapod.api.routers.pulumi_service import decrypt_secret
+
+        svc = _svc(enabled=True)
+        sealed = await _seal(b"now-protected", svc)
+        assert "tpenc:2:" in base64.b64decode(sealed).decode()
+        with pytest.raises(HTTPException) as e:
+            await _call(decrypt_secret, {"ciphertext": sealed}, svc, ws_id=OTHER_WS_ID)
+        assert e.value.status_code == 403
 
 
 @MODES
@@ -359,9 +438,9 @@ class TestTheTolerantOpenerUnderstandsBoundValues:
     async def test_it_returns_the_payload_and_not_the_binding(
         self, enabled: bool, raw: bytes
     ) -> None:
-        from terrapod.services.pulumi_state_service import open_sealed, seal_bytes_for_stack
+        from terrapod.services.pulumi_state_service import open_sealed, seal_bytes
 
         svc = _svc(enabled=enabled)
-        sealed = seal_bytes_for_stack(svc.encrypt, raw, "default/proj/dev")
-        got = open_sealed(svc.decrypt, sealed)
+        sealed = seal_bytes(svc.encrypt, raw, WS_ID)
+        got = open_sealed(svc.decrypt, sealed, WS_ID)
         assert got == raw, "the tolerant opener returned the binding instead of the secret"
