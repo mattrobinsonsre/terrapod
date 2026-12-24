@@ -4,19 +4,20 @@ import pytest
 from cryptography.exceptions import InvalidTag
 
 from terrapod.crypto import envelope
+from terrapod.crypto.columns import PURPOSE_COLUMN
 from terrapod.crypto.providers import StaticKEKProvider
-from terrapod.crypto.service import EncryptionService
+from terrapod.crypto.service import PURPOSE_CANARY, EncryptionService
 
 # ── Envelope (local AES-GCM data path) ────────────────────────────────────────
 
 
 def test_envelope_round_trip():
     dek = envelope.new_dek()
-    env = envelope.encrypt("s3cr3t-value", dek, 1)
+    env = envelope.encrypt("s3cr3t-value", dek, 1, purpose=PURPOSE_COLUMN)
     assert envelope.is_encrypted(env)
-    assert env.startswith("tpenc:1:1:")
+    assert env.startswith("tpenc:2:1:")  # format 2 = purpose-bound
     assert envelope.parse_version(env) == 1
-    assert envelope.decrypt(env, dek) == "s3cr3t-value"
+    assert envelope.decrypt(env, dek, purpose=PURPOSE_COLUMN) == "s3cr3t-value"
 
 
 def test_is_encrypted_rejects_plaintext():
@@ -26,17 +27,19 @@ def test_is_encrypted_rejects_plaintext():
 
 def test_decrypt_wrong_key_fails():
     dek = envelope.new_dek()
-    env = envelope.encrypt("x", dek, 1)
+    env = envelope.encrypt("x", dek, 1, purpose=PURPOSE_COLUMN)
     with pytest.raises(InvalidTag):
-        envelope.decrypt(env, envelope.new_dek())  # different DEK → GCM tag fail
+        envelope.decrypt(
+            env, envelope.new_dek(), purpose=PURPOSE_COLUMN
+        )  # different DEK → GCM tag fail
 
 
 def test_decrypt_tampered_ciphertext_fails():
     dek = envelope.new_dek()
-    env = envelope.encrypt("x", dek, 1)
+    env = envelope.encrypt("x", dek, 1, purpose=PURPOSE_COLUMN)
     tampered = env[:-2] + ("AA" if not env.endswith("AA") else "BB")
     with pytest.raises(InvalidTag):
-        envelope.decrypt(tampered, dek)
+        envelope.decrypt(tampered, dek, purpose=PURPOSE_COLUMN)
 
 
 def test_new_dek_is_32_bytes():
@@ -85,40 +88,40 @@ def _enabled_service() -> EncryptionService:
 
 def test_service_disabled_is_passthrough():
     svc = EncryptionService()  # disabled by default
-    assert svc.encrypt("plain") == "plain"
-    assert svc.decrypt("plain") == "plain"
+    assert svc.encrypt("plain", purpose=PURPOSE_COLUMN) == "plain"
+    assert svc.decrypt("plain", purpose=PURPOSE_COLUMN) == "plain"
 
 
 def test_service_enabled_round_trip():
     svc = _enabled_service()
-    enc = svc.encrypt("token-123")
+    enc = svc.encrypt("token-123", purpose=PURPOSE_COLUMN)
     assert envelope.is_encrypted(enc)
-    assert svc.decrypt(enc) == "token-123"
+    assert svc.decrypt(enc, purpose=PURPOSE_COLUMN) == "token-123"
 
 
 def test_service_decrypts_legacy_plaintext_passthrough():
     # An enabled service must still read un-prefixed legacy rows unchanged.
     svc = _enabled_service()
-    assert svc.decrypt("legacy-plaintext") == "legacy-plaintext"
+    assert svc.decrypt("legacy-plaintext", purpose=PURPOSE_COLUMN) == "legacy-plaintext"
 
 
 def test_service_decrypt_unknown_version_fails_loud():
     svc = _enabled_service()
     # Envelope says version 9, which isn't in the cache → must raise, never
     # return ciphertext as if it were plaintext.
-    foreign = envelope.encrypt("x", envelope.new_dek(), 9)
+    foreign = envelope.encrypt("x", envelope.new_dek(), 9, purpose=PURPOSE_COLUMN)
     with pytest.raises(RuntimeError):
-        svc.decrypt(foreign)
+        svc.decrypt(foreign, purpose=PURPOSE_COLUMN)
 
 
 def test_service_disabled_can_still_decrypt_loaded_versions():
     # Disabled-but-keys-loaded (mid disable migration): encrypt passthrough,
     # but marked values still decrypt.
     svc = _enabled_service()
-    enc = svc.encrypt("v")
+    enc = svc.encrypt("v", purpose=PURPOSE_COLUMN)
     svc.enabled = False
-    assert svc.encrypt("new") == "new"  # no longer encrypts
-    assert svc.decrypt(enc) == "v"  # still reads old ciphertext
+    assert svc.encrypt("new", purpose=PURPOSE_COLUMN) == "new"  # no longer encrypts
+    assert svc.decrypt(enc, purpose=PURPOSE_COLUMN) == "v"  # still reads old ciphertext
 
 
 # ── Durability safety net (#553 Phase 2) ──────────────────────────────────────
@@ -233,7 +236,7 @@ async def test_verify_live_ok_and_failure(monkeypatch):
     good = _GoodProvider()
     dek = envelope.new_dek()
     good._dek = dek
-    canary = envelope.encrypt(svc_mod._CANARY, dek, 1)
+    canary = envelope.encrypt(svc_mod._CANARY, dek, 1, purpose=PURPOSE_CANARY)
     row = CryptoKey(version=1, wrapped_dek="wrapped", provider="static", canary=canary, active=True)
 
     monkeypatch.setattr(svc_mod, "build_provider", lambda: good)
@@ -337,7 +340,7 @@ async def test_refresh_keys_picks_up_dek_rotated_on_another_replica(monkeypatch)
             version=2,
             wrapped_dek="w2",
             provider="static",
-            canary=envelope.encrypt(svc_mod._CANARY, dek, 2),
+            canary=envelope.encrypt(svc_mod._CANARY, dek, 2, purpose=PURPOSE_CANARY),
             active=True,
         ),
     ]
@@ -448,18 +451,18 @@ def test_plan_row_encrypt_and_decrypt_paths():
     assert envelope.parse_version(new) == active
 
     # encrypt: already at active version → skip
-    at_active = svc.encrypt("x")
+    at_active = svc.encrypt("x", purpose=PURPOSE_COLUMN)
     assert _plan_row(at_active, "encrypt", active, svc) == (None, None)
 
     # encrypt: an older DEK version still in the cache → re-keyed to active
     dek0 = envelope.new_dek()
     svc._deks[0] = dek0
-    older = envelope.encrypt("z", dek0, 0)
+    older = envelope.encrypt("z", dek0, 0, purpose=PURPOSE_COLUMN)
     new2, pt2 = _plan_row(older, "encrypt", active, svc)
     assert pt2 == "z" and envelope.parse_version(new2) == active
 
     # decrypt: envelope → plaintext
-    enc = svc.encrypt("secret")
+    enc = svc.encrypt("secret", purpose=PURPOSE_COLUMN)
     new3, pt3 = _plan_row(enc, "decrypt", active, svc)
     assert new3 == "secret" and pt3 == "secret"
 
@@ -729,3 +732,108 @@ def test_every_state_io_call_site_routes_through_crypto_helpers():
     assert plaintext_arms == 2, (
         f"expected 2 streamed puts on the encryption-off arm, found {plaintext_arms}"
     )
+
+
+class TestFormatOneIsReadForEver:
+    """Back compatibility, which is the whole constraint on this change.
+
+    Format 1 bound nothing. Values in that format sit in operators' own git
+    repositories -- a Pulumi `secure:` config value is committed by design -- so
+    we cannot rewrite them and must read them for ever. These pin that, and pin
+    that a format we do not know is refused loudly rather than guessed at.
+    """
+
+    @staticmethod
+    def _format_one(plaintext: str, dek: bytes) -> str:
+        """A format-1 envelope, built the way the shipped releases built one."""
+        import base64 as _b64
+        import os
+
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+        n = os.urandom(12)
+        ct = AESGCM(dek).encrypt(n, plaintext.encode(), None)  # no AAD: that IS format 1
+        e = lambda r: _b64.urlsafe_b64encode(r).decode().rstrip("=")  # noqa: E731
+        return f"tpenc:1:1:{e(n)}:{e(ct)}"
+
+    def test_a_format_one_value_still_opens_under_any_purpose(self) -> None:
+        dek = envelope.new_dek()
+        old = self._format_one("s3cr3t-from-2.0.1", dek)
+        # Unbound by construction, so the purpose is not consulted -- which is
+        # exactly why a shipped value keeps working whatever seals it now.
+        assert envelope.decrypt(old, dek, purpose=PURPOSE_COLUMN) == "s3cr3t-from-2.0.1"
+        assert envelope.decrypt(old, dek, purpose="pulumi:anything") == "s3cr3t-from-2.0.1"
+
+    def test_a_format_two_value_is_refused_under_the_wrong_purpose(self) -> None:
+        from cryptography.exceptions import InvalidTag
+
+        dek = envelope.new_dek()
+        bound = envelope.encrypt("x", dek, 1, purpose="pulumi:ws-1")
+        with pytest.raises(InvalidTag):
+            envelope.decrypt(bound, dek, purpose="pulumi:ws-2")
+
+    def test_an_unknown_format_is_refused_loudly(self) -> None:
+        """A replica meeting a format newer than itself must say so.
+
+        Never hand back ciphertext as if it were plaintext -- the service's own
+        stated contract, and the reason the version field is a dispatch point
+        rather than decoration.
+        """
+        dek = envelope.new_dek()
+        future = envelope.encrypt("x", dek, 1, purpose="p").replace("tpenc:2:", "tpenc:9:", 1)
+        with pytest.raises(ValueError, match="unsupported envelope format version"):
+            envelope.decrypt(future, dek, purpose="p")
+
+    def test_the_format_version_is_readable_without_decrypting(self) -> None:
+        """Reading the version must not require the key.
+
+        A surface that accepts an unbound legacy value has to refuse a bound one
+        WITHOUT attempting a decryption, because the attempt is itself the
+        oracle that binding exists to close.
+        """
+        dek = envelope.new_dek()
+        assert envelope.parse_format_version(envelope.encrypt("x", dek, 1, purpose="p")) == "2"
+        assert envelope.parse_format_version(self._format_one("x", dek)) == "1"
+
+
+class TestTheMigrationAdvancesTheFormat:
+    """`encryption_migrate encrypt` is what completes the format advance.
+
+    The skip test used to be the DEK version alone, so on a deployment whose DEK
+    has not rotated -- the common case -- every row would be skipped for ever and
+    none would ever become purpose-bound. Advancing them is what closes the
+    residual in GHSA-579q-r46q-9v65 for values written before the binding
+    existed, so this is the one property that decides whether the fix completes.
+    """
+
+    @staticmethod
+    def _svc_with_dek():
+        from terrapod.crypto.service import EncryptionService
+
+        svc = EncryptionService()
+        svc.enabled = True
+        svc._deks = {1: envelope.new_dek()}
+        svc._active_version = 1
+        return svc
+
+    def test_a_format_one_row_at_the_active_dek_is_REWRITTEN_not_skipped(self) -> None:
+        from terrapod.cli.encryption_migrate import _plan_row
+
+        svc = self._svc_with_dek()
+        old = TestFormatOneIsReadForEver._format_one("a-vcs-token", svc._deks[1])
+        assert envelope.parse_version(old) == 1, "same DEK, so only the FORMAT differs"
+
+        new_value, plaintext = _plan_row(old, "encrypt", 1, svc)
+
+        assert new_value is not None, "a format-1 row was skipped and can never advance"
+        assert envelope.parse_format_version(new_value) == envelope.FORMAT_VERSION
+        assert plaintext == "a-vcs-token"
+        assert svc.decrypt(new_value, purpose=PURPOSE_COLUMN) == "a-vcs-token"
+
+    def test_a_row_already_at_the_current_format_is_skipped(self) -> None:
+        """The other direction: the run must stay idempotent and resumable."""
+        from terrapod.cli.encryption_migrate import _plan_row
+
+        svc = self._svc_with_dek()
+        current = svc.encrypt("a-vcs-token", purpose=PURPOSE_COLUMN)
+        assert _plan_row(current, "encrypt", 1, svc) == (None, None)

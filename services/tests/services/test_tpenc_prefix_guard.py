@@ -17,7 +17,7 @@ class _Svc:
     def __init__(self, enabled):
         self.enabled = enabled
 
-    def encrypt(self, plaintext):
+    def encrypt(self, plaintext, *, purpose: str = "test"):
         # Mirrors the real passthrough-when-disabled behaviour.
         return plaintext if not self.enabled else f"{envelope.MARKER}:1:1:n:{plaintext}"
 

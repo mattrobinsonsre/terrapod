@@ -7,6 +7,18 @@ model columns are EncryptedText, and the migration drives off this list.
 """
 
 # (table_name, column_name) — all TEXT columns; id is the uuid primary key.
+# The purpose every encrypted DB column is bound under (envelope format 2).
+#
+# One value for all of them rather than per-column: what the binding has to
+# achieve is that a column ciphertext cannot be opened by the surface that
+# decrypts Pulumi secrets, and a single domain separator does that completely.
+# Per-column binding would additionally stop a ciphertext being MOVED between
+# columns, which is worth having -- but `EncryptedText` is declared as a bare
+# class on all of the columns below, so it would mean changing every one of
+# those declarations to carry its own name. Left as later hardening rather than
+# bundled into a security fix.
+PURPOSE_COLUMN = "column"
+
 ENCRYPTED_COLUMNS: list[tuple[str, str]] = [
     ("certificate_authority", "ca_key_pem"),
     ("oidc_signing_keys", "private_key_pem"),

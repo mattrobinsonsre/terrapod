@@ -63,7 +63,7 @@ unique-constrained (ciphertext is non-deterministic).
 - A **KEK** (key-encryption key), held by your chosen provider, *wraps* the DEK.
   The KEK never reaches the data path: the DEK is unwrapped **once at startup**
   and cached in memory, so per-row crypto is local and fast.
-- Every encrypted value is self-describing (`tpenc:1:<dek_version>:…`) so DEK
+- Every encrypted value is self-describing (`tpenc:<format>:<dek_version>:…`) so DEK
   rotation and mixed state during a migration are well-defined.
 - A **decryptability canary** (a known value encrypted at enable time) is checked
   on every boot. If the key is wrong or missing, the API **fails to start and
@@ -152,8 +152,36 @@ kubectl exec deploy/terrapod-api -- python -m terrapod.cli.encryption_migrate en
 kubectl exec deploy/terrapod-api -- python -m terrapod.cli.encryption_migrate decrypt
 ```
 
-`encrypt` skips rows already at the active DEK version, so it's safe to re-run
-after an interruption. **Run `decrypt` while the key is still available** — once
+`encrypt` skips rows already at the active DEK version **and in the current
+envelope format**, so it's safe to re-run after an interruption.
+
+### Advancing the envelope format
+
+The number after `tpenc:` is the envelope **format** version, and it says how a
+value is authenticated rather than only how it is laid out. Format 2 binds a
+**purpose** into the AES-GCM tag — `column` for a database column, the workspace
+for a Pulumi secret — so a ciphertext can only be opened by the thing it was
+sealed for. Format 1 bound nothing, which meant every ciphertext in a deployment
+was interchangeable: one lifted from a database column could be presented to the
+surface that opens Pulumi secrets, and would be opened
+(GHSA-579q-r46q-9v65). Encryption at rest exists for a leaked `pg_dump`, so that
+mattered.
+
+New writes are format 2 from this release. Values written earlier stay format 1
+and are still read correctly — that is deliberate and permanent, because a Pulumi
+`secure:` value lives in your own git repository where Terrapod cannot rewrite
+it. **But a format-1 column can still be presented to the Pulumi surface, so if
+you have encryption enabled, run `encryption_migrate encrypt` to advance your
+existing rows.** On a deployment whose DEK has never rotated that run is the only
+thing that advances them, and until it has run the residual above stands.
+
+```bash
+kubectl exec deploy/terrapod-api -- python -m terrapod.cli.encryption_migrate encrypt
+```
+
+It is the same resumable, verify-readback run as above and needs no downtime.
+With encryption **disabled** there is nothing to do: no envelope is written, so
+there is no ciphertext for anyone to present anywhere. **Run `decrypt` while the key is still available** — once
 the key is gone, encrypted rows can't be converted back.
 
 ## Key rotation

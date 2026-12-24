@@ -872,8 +872,8 @@ class TestSecrets:
         from terrapod.api.routers.pulumi_service import decrypt_secret, encrypt_secret
 
         svc = MagicMock()
-        svc.encrypt.side_effect = lambda p: f"sealed:{p}"
-        svc.decrypt.side_effect = lambda s: s.removeprefix("sealed:")
+        svc.encrypt.side_effect = lambda p, **kw: f"sealed:{p}"
+        svc.decrypt.side_effect = lambda s, **kw: s.removeprefix("sealed:")
 
         secret = "hunter2"
         enc_req = MagicMock()

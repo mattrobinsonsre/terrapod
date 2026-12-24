@@ -27,7 +27,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from terrapod.crypto import envelope
-from terrapod.crypto.columns import ENCRYPTED_COLUMNS
+from terrapod.crypto.columns import ENCRYPTED_COLUMNS, PURPOSE_COLUMN
 from terrapod.crypto.service import get_encryption, init_encryption
 from terrapod.db.session import close_db, get_db_session, init_db
 
@@ -46,14 +46,28 @@ def _plan_row(stored: str, mode: str, active: int | None, svc) -> tuple[str | No
     """
     encrypted = envelope.is_encrypted(stored)
     if mode == "encrypt":
-        if encrypted and envelope.parse_version(stored) == active:
-            return None, None  # already at active DEK → skip
-        plaintext = svc.decrypt(stored)  # legacy plaintext passes through; old versions decrypt
-        return svc.encrypt(plaintext), plaintext
+        if (
+            encrypted
+            and envelope.parse_version(stored) == active
+            and envelope.parse_format_version(stored) == envelope.FORMAT_VERSION
+        ):
+            return None, None  # already at the active DEK AND the current format → skip
+        # The format version is part of the skip test, not just the DEK version.
+        # Without it a row already on the active DEK would be skipped for ever and
+        # could never advance to a purpose-bound envelope -- and advancing them is
+        # what closes GHSA-579q-r46q-9v65 for values written before the binding
+        # existed. A format-1 column ciphertext is interchangeable with a format-1
+        # Pulumi secret, because neither authenticates anything; once a column is
+        # format 2 the Pulumi surface refuses it on the version alone, before any
+        # key touches it. So `encryption_migrate encrypt` is what completes the
+        # advance, and on a deployment whose DEK has not rotated it is the ONLY
+        # thing that does.
+        plaintext = svc.decrypt(stored, purpose=PURPOSE_COLUMN)  # legacy plaintext passes through
+        return svc.encrypt(plaintext, purpose=PURPOSE_COLUMN), plaintext
     # decrypt
     if not encrypted:
         return None, None  # already plaintext → skip
-    plaintext = svc.decrypt(stored)
+    plaintext = svc.decrypt(stored, purpose=PURPOSE_COLUMN)
     return plaintext, plaintext
 
 
@@ -95,7 +109,9 @@ async def _migrate_column(db: AsyncSession, table: str, col: str, mode: str) -> 
                 {"id": rid},
             )
         ).scalar_one()
-        readback = svc.decrypt(check) if envelope.is_encrypted(check) else check
+        readback = (
+            svc.decrypt(check, purpose=PURPOSE_COLUMN) if envelope.is_encrypted(check) else check
+        )
         if readback != plaintext:
             await db.rollback()
             raise RuntimeError(

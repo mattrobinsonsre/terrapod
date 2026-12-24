@@ -21,7 +21,7 @@ from sqlalchemy import select
 from terrapod.cli.kek_rotate import RotationError, rotate
 from terrapod.crypto import envelope
 from terrapod.crypto.providers import _WRAP_V2, StaticKEKProvider
-from terrapod.crypto.service import _CANARY
+from terrapod.crypto.service import _CANARY, PURPOSE_CANARY
 from terrapod.db.models import CryptoKey
 from terrapod.db.session import get_db_session
 
@@ -52,7 +52,7 @@ async def _seed(*, versions=(1,), legacy=False, provider="static", canary=True):
                 version=v,
                 wrapped_dek=wrapped,
                 provider=provider,
-                canary=envelope.encrypt(_CANARY, dek, v) if canary else "",
+                canary=envelope.encrypt(_CANARY, dek, v, purpose=PURPOSE_CANARY) if canary else "",
                 active=(v == max(versions)),
             )
             db.add(row)
@@ -93,7 +93,9 @@ class TestARotationThatWorks:
             )
             # And the canary still decrypts, which is what proves it is the real DEK
             # rather than 32 bytes that happened to decrypt.
-            assert envelope.decrypt(row.canary, deks[row.version]) == _CANARY
+            assert (
+                envelope.decrypt(row.canary, deks[row.version], purpose=PURPOSE_CANARY) == _CANARY
+            )
 
     async def test_the_new_wraps_are_the_STRETCHED_format(self, app) -> None:
         """A rotation that re-wrapped in the legacy format would move the secret and
@@ -183,7 +185,9 @@ class TestWhatIsRefusedBeforeAnythingIsWritten:
         await _seed(versions=(1,))
         async with get_db_session() as db:
             rows = list((await db.execute(select(CryptoKey))).scalars())
-            rows[0].canary = envelope.encrypt("not-the-canary", envelope.new_dek(), 1)
+            rows[0].canary = envelope.encrypt(
+                "not-the-canary", envelope.new_dek(), 1, purpose=PURPOSE_CANARY
+            )
             await db.commit()
         before = [r.wrapped_dek for r in await _rows()]
 
