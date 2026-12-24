@@ -23,6 +23,10 @@ logger = get_logger(__name__)
 
 # Known plaintext encrypted at key-creation; decrypted + compared on every boot.
 _CANARY = "terrapod-encryption-canary-v1"
+#: The canary is key-management rather than application data, so it is bound
+#: under its own purpose. A canary already stored by an older release is format
+#: 1 and reads unbound, so enabling this needs no re-mint.
+PURPOSE_CANARY = "canary"
 
 
 class EncryptionService:
@@ -52,14 +56,30 @@ class EncryptionService:
             "decryptable": decryptable,
         }
 
-    def encrypt(self, plaintext: str) -> str:
-        """Encrypt when enabled; otherwise return plaintext unchanged."""
+    def encrypt(self, plaintext: str, *, purpose: str) -> str:
+        """Encrypt when enabled; otherwise return plaintext unchanged.
+
+        ``purpose`` is bound into the ciphertext's authentication tag so it can
+        only be opened under the same purpose. Required, with no default: a
+        default is how an unbound write gets back in.
+
+        When encryption is disabled this is a passthrough and nothing is bound --
+        which is correct rather than a gap, because with no envelope there is no
+        ciphertext for anyone to present anywhere.
+        """
         if not self.enabled or self._active_version is None:
             return plaintext
-        return envelope.encrypt(plaintext, self._deks[self._active_version], self._active_version)
+        return envelope.encrypt(
+            plaintext, self._deks[self._active_version], self._active_version, purpose=purpose
+        )
 
-    def decrypt(self, stored: str) -> str:
-        """Decrypt a tpenc envelope; pass legacy plaintext through unchanged."""
+    def decrypt(self, stored: str, *, purpose: str) -> str:
+        """Decrypt a tpenc envelope; pass legacy plaintext through unchanged.
+
+        ``purpose`` must match what the value was sealed under. A format-1
+        envelope bound nothing and is read without the check, for ever; a
+        format-2 envelope fails the tag on a mismatch.
+        """
         if not envelope.is_encrypted(stored):
             return stored
         version = envelope.parse_version(stored)
@@ -70,7 +90,7 @@ class EncryptionService:
                 f"cannot decrypt: no DEK for version {version} "
                 "(wrong/rotated-away key, or encryption disabled before a decrypt pass)"
             )
-        return envelope.decrypt(stored, dek)
+        return envelope.decrypt(stored, dek, purpose=purpose)
 
     # ── State-file (binary blob) path (#635) ──────────────────────────────────
     #
@@ -214,7 +234,7 @@ async def _load_keys_into(svc: EncryptionService, provider, db: AsyncSession, ro
                 "encryption enable aborted: KEK provider wrap→unwrap round-trip failed "
                 f"(provider={provider.id}). Refusing to encrypt data the provider cannot decrypt."
             )
-        canary = envelope.encrypt(_CANARY, dek, 1)
+        canary = envelope.encrypt(_CANARY, dek, 1, purpose=PURPOSE_CANARY)
         row = CryptoKey(
             version=1, wrapped_dek=wrapped, provider=provider.id, canary=canary, active=True
         )
@@ -240,7 +260,7 @@ async def _load_keys_into(svc: EncryptionService, provider, db: AsyncSession, ro
     # mint/rotate always writes a canary, so this only guards hand-edited rows).
     active = next((r for r in rows if r.version == svc._active_version), None)
     if active is not None and active.canary:
-        if svc.decrypt(active.canary) != _CANARY:
+        if svc.decrypt(active.canary, purpose=PURPOSE_CANARY) != _CANARY:
             raise RuntimeError("encryption canary mismatch — refusing to start (wrong key?)")
         svc._canary_ok = True
     elif rows:
@@ -270,7 +290,7 @@ async def rotate_dek(db: AsyncSession) -> int:
         raise RuntimeError(
             "DEK rotation aborted: provider wrap→unwrap round-trip failed — nothing changed"
         )
-    canary = envelope.encrypt(_CANARY, dek, new_version)
+    canary = envelope.encrypt(_CANARY, dek, new_version, purpose=PURPOSE_CANARY)
 
     for r in rows:
         r.active = False
@@ -371,7 +391,7 @@ async def verify_live(db: AsyncSession) -> dict:
         # unwrapped key is wrong) — catch it so the doctor reports a clean
         # failure instead of crashing.
         try:
-            if row.canary and envelope.decrypt(row.canary, dek) != _CANARY:
+            if row.canary and envelope.decrypt(row.canary, dek, purpose=PURPOSE_CANARY) != _CANARY:
                 failures.append(f"v{row.version}: canary did not decrypt to the expected value")
         except Exception as exc:  # noqa: BLE001
             failures.append(f"v{row.version}: canary decrypt failed: {exc}")

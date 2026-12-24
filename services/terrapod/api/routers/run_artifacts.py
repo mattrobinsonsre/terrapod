@@ -1218,7 +1218,9 @@ def _pulumi_service_url(request: Request) -> str:
     return f"{base.rstrip('/')}/api/v1/pulumi"
 
 
-def _seal_uploaded_deployment(path: str, encrypt, provider: dict) -> tuple[bytes, str, str]:  # type: ignore[no-untyped-def]
+def _seal_uploaded_deployment(
+    path: str, encrypt, provider: dict, workspace_id
+) -> tuple[bytes, str, str]:  # type: ignore[no-untyped-def]
     """Parse an uploaded export and seal it for storage (worker thread).
 
     Returns the stored payload with its md5 and sha256. Raises ValueError for a
@@ -1234,7 +1236,7 @@ def _seal_uploaded_deployment(path: str, encrypt, provider: dict) -> tuple[bytes
         raise ValueError(
             "expected the output of `pulumi stack export`: an object with a `deployment`"
         )
-    payload = json.dumps(seal_secrets(deployment, encrypt, provider)).encode()
+    payload = json.dumps(seal_secrets(deployment, encrypt, provider, workspace_id)).encode()
     md5 = hashlib.md5(payload).hexdigest()  # noqa: S324  # nosemgrep: insecure-hash-algorithm-md5
     return payload, md5, hashlib.sha256(payload).hexdigest()
 
@@ -1273,7 +1275,7 @@ async def download_pulumi_deployment(
         if stored:
             try:
                 deployment = await asyncio.to_thread(
-                    reveal_secrets, stored, get_encryption().decrypt
+                    reveal_secrets, stored, get_encryption().decrypt, ws.id
                 )
             except UnreadableSecretsError as exc:
                 raise HTTPException(
@@ -1364,7 +1366,7 @@ async def upload_pulumi_deployment(
     try:
         try:
             payload, md5, sha256 = await asyncio.to_thread(
-                _seal_uploaded_deployment, tmp_path, get_encryption().encrypt, provider
+                _seal_uploaded_deployment, tmp_path, get_encryption().encrypt, provider, ws.id
             )
         except SealedSecretInUploadError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
