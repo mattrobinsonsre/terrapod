@@ -34,6 +34,7 @@ class EncryptedText(TypeDecorator):
         if value is None:
             return None
         from terrapod.crypto import envelope
+        from terrapod.crypto.columns import PURPOSE_COLUMN
         from terrapod.crypto.service import get_encryption
 
         svc = get_encryption()
@@ -55,11 +56,12 @@ class EncryptedText(TypeDecorator):
                 f"a value may not begin with {envelope.MARKER!r}: that prefix marks "
                 "an encrypted value and would make this row unreadable"
             )
-        return svc.encrypt(value)
+        return svc.encrypt(value, purpose=PURPOSE_COLUMN)
 
     def process_result_value(self, value: str | None, dialect) -> str | None:  # type: ignore[no-untyped-def]
         if value is None:
             return None
+        from terrapod.crypto.columns import PURPOSE_COLUMN
         from terrapod.crypto.service import get_encryption
 
-        return get_encryption().decrypt(value)
+        return get_encryption().decrypt(value, purpose=PURPOSE_COLUMN)

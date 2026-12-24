@@ -46,7 +46,7 @@ from sqlalchemy import select
 
 from terrapod.crypto import envelope
 from terrapod.crypto.providers import StaticKEKProvider
-from terrapod.crypto.service import _CANARY
+from terrapod.crypto.service import _CANARY, PURPOSE_CANARY
 from terrapod.db.models import CryptoKey
 from terrapod.db.session import close_db, get_db_session, init_db
 
@@ -121,7 +121,7 @@ async def rotate(db, old_secret: str, new_secret: str) -> int:  # type: ignore[n
         # happened to decrypt. An ACTIVE row with a bad canary is fatal.
         if row.canary:
             try:
-                if envelope.decrypt(row.canary, dek) != _CANARY:
+                if envelope.decrypt(row.canary, dek, purpose=PURPOSE_CANARY) != _CANARY:
                     raise RotationError(
                         f"DEK version {row.version} decrypted its canary to the wrong "
                         f"value. Nothing has been written."
