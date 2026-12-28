@@ -25,7 +25,7 @@ starlette = ">=1.3.1,<1.4.0"
 # (out-of-bounds read on Unpacker reuse) is HIGH and fixed in 1.2.1; it failed
 # every image scan. Floor, not a pin, so patches still flow.
 msgpack = ">=1.2.1"
-uvicorn = {extras = ["standard"], version = ">=0.42,<0.57"}
+uvicorn = {extras = ["standard"], version = ">=0.42,<0.59"}
 pydantic = "^2.10.0"
 pydantic-settings = "^2.14.2"
 structlog = ">=25.5,<27.0"
@@ -82,7 +82,7 @@ python3-saml = "^1.16.0"
 # left to be rediscovered.
 cryptography = ">=50.0.0,<51.0.0"
 zxcvbn = "^4.4.28"
-python-multipart = ">=0.0.26,<0.0.35"
+python-multipart = ">=0.0.26,<0.0.38"
 # Kubernetes (runner listener)
 kubernetes = ">=35,<38"
 # GPG key parsing for provider registry
@@ -101,7 +101,7 @@ aiosmtplib = "^5.1.0"
 # SSE (Server-Sent Events) for real-time run status updates
 sse-starlette = "^3.3.2"
 # Prometheus metrics exposition
-prometheus-client = ">=0.24,<0.27"
+prometheus-client = ">=0.24,<0.28"
 # imghdr removed in Python 3.13; pgpy still imports it
 standard-imghdr = "^3.13"
 # LiteLLM SDK for the AI plan-summary feature (#401). One library, every
